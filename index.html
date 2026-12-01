@@ -963,7 +963,7 @@ function vPayList(k){
  var list=D.pays.filter(function(x){if(!inPer(k,x.date))return false;if(k==='sret')return !!x.ret;if(x.ret)return false;if(k==='pout')return !!x.out&&!/^With purchase/.test(x.note||'');return !x.out&&!/^With bill/.test(x.note||'')}).sort(function(a,b){return b.date-a.date}),tot=0;
  list.forEach(function(x){if(!x.x)tot+=x.amt});
  var head=['Date','Party',k==='sret'?'Items':'Note','Amount','Status'];
- var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),c:[dt(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc(x.note||''),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
+ var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),k:"mxPay(\\'"+x.id+"\\')",c:[dt(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc(x.note||''),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
  RCUR={name:T[0].replace(/\W+/g,'-').toLowerCase(),h:head,r:rows.map(function(r){return r.c})};
  return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">'+T[0]+'</h2><button class="b addb" onclick="'+T[2]+'">'+T[1]+'</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+perUI(k)+'<input placeholder="Search party" oninput="flt(this.value)" style="width:200px;margin:0"></div><div class="card"><div class="mu">Total</div><b style="font-size:22px">'+money(tot)+'</b></div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'}
 vPayIn=function(){setTimeout(pinInfo,0);var o=pdraft.out;
@@ -3136,7 +3136,7 @@ function mTxRows(pid){var rows=[];
  return rows.sort(function(a,b){return b.d-a.d})}
 function mTxCard(r,showParty){
  var cl=r.st==='CANCELLED'?'x':(r.st==='PAID'||r.st==='RECEIVED')?'g':'',
-  go=r.k==='bill'?"viewB="+r.id+";tab='bill';openB=null;render()":"openP='"+r.pid+"';render()",
+  go=r.k==='bill'?"viewB="+r.id+";tab='bill';openB=null;render()":"mxPay(\\'"+r.id+"\\')",
   title=showParty?esc(r.n):(r.k==='bill'?'Sale':r.ty==='PAYMENT-IN'?'Payment-In':r.ty==='PAYMENT-OUT'?'Payment-Out':'Sale Return'),
   chip=showParty?(r.st==='CANCELLED'?'CANCELLED':r.ty+' : '+r.st):r.st,
   icons=r.k==='bill'?'<span onclick="printBill('+r.id+')">'+VIC.print+'</span><span onclick="wa('+r.id+')">'+VIC.share+'</span><span class="pdf" onclick="printBill('+r.id+')">Pdf</span><span class="dots" onclick="billMenu('+r.id+')">⋮</span>'
@@ -12372,6 +12372,112 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
    r=r.replace('Pay online by UPI, card or net banking. Your plan switches on by itself within a minute. No key to paste.','Pay securely with Google Play. Your plan switches on by itself.');
    setTimeout(restore,300)}
   return r};
+})();
+</script>
+<script>
+/* =====================================================================
+   PHONE: every saved transaction opens in ONE compact billing-style screen
+   (Sale, Purchase, Purchase Return, Estimate, Sale Order, Challan,
+   Payment-In, Payment-Out, Sale Return). Phone only - desktop untouched.
+   ===================================================================== */
+(function(){
+ var st=document.createElement('style');
+ st.textContent='@media(max-width:899px){'+
+ 'html body .sv{padding-bottom:84px}'+
+ 'html body .sv .s3>div{padding:7px 14px}html body .sv .s3 small{font-size:12px}html body .sv .s3 b{font-size:15px}'+
+ 'html body .sv .fm{padding:7px 15px;font-size:15px;border-bottom-width:7px}html body .sv .fm b{font-size:15px;margin-left:6px}'+
+ 'html body .sv .pb{padding:14px 15px 6px;font-size:12px}html body .sv .pb b{font-size:12px}'+
+ 'html body .sv .ff{margin:10px 15px 12px;padding:13px 12px 10px;font-size:16px;line-height:20px;border-width:1px;border-radius:8px}'+
+ 'html body .sv .ff label{top:-8px;left:10px;padding:0 3px;font-size:11px;line-height:14px}'+
+ 'html body .sv .bi{margin:14px 15px 8px;padding:4px 12px;font-size:15px;border-radius:8px;gap:8px}html body .sv .bi i{width:18px;height:18px;font-size:11px}'+
+ 'html body .sv .it{margin:8px 15px;padding:10px 12px;border-radius:8px;border:1px solid var(--k130,#e3e7ee)}'+
+ 'html body .sv .it .a{font-size:16px;gap:8px;line-height:20px}'+
+ 'html body .sv .it .a em{font-size:11px;padding:0 5px;margin-right:8px;border-radius:3px;vertical-align:2px}'+
+ 'html body .sv .it .b{font-size:13px;margin-top:8px}'+
+ 'html body .sv .it .d{display:flex;justify-content:space-between;font-size:13px;color:var(--k155,#ff9500);margin-top:6px}'+
+ 'html body .sv .it .c{font-size:12px;margin-top:4px}'+
+ 'html body .sv .tt{padding:4px 15px;font-size:13px}'+
+ 'html body .sv .dc{padding:14px 15px 10px;font-size:15px;border-top-width:7px;margin-top:12px;border-bottom:1px solid var(--k130,#e6e9f0);margin-bottom:8px}'+
+ 'html body .sv .dr{padding:6px 15px;font-size:16px}'+
+ 'html body .sv .bx{gap:8px}html body .sv .bx span{padding:5px 10px;font-size:16px;line-height:20px;min-width:84px;border-width:1px;border-radius:8px}html body .sv .bx span.o{min-width:56px}'+
+ 'html body .sv .tot{margin-top:10px;padding:6px 15px}html body .sv .tot .r{padding:8px 0;font-size:16px}'+
+ 'html body .sv .ck{width:24px;height:24px;font-size:15px;margin-right:8px;border-radius:5px}'+
+ 'html body .sv .ob{width:calc(100% - 30px);margin:12px 15px 0;padding:11px;font-size:15px;border-width:1px;border-radius:8px}'+
+ 'html body .sv .tn{font-size:13px;margin:8px 15px 0}html body .sv .ad{margin:12px 15px;font-size:13px}'+
+ 'html body .sv .ac{margin:12px 15px 0;gap:8px}html body .sv .ac button{padding:10px 6px;font-size:14px;border-width:1px;border-radius:8px}'+
+ 'html body .sv .xc{color:var(--k90,#e8213a);font-weight:700;font-size:12px;letter-spacing:.5px;padding:6px 15px}'+
+ 'html body .sf button{font-size:16px!important;padding:11px 8px!important}'+
+ '#mxp{position:fixed;inset:0;z-index:60;background:var(--k26,#fff);overflow:auto;-webkit-overflow-scrolling:touch}'+
+ '#mxp .sv{margin:0;min-height:0}'+
+ '#mxp .mxh{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--k130,#e6e9f0);position:sticky;top:0;background:var(--k26,#fff);z-index:2}'+
+ '#mxp .mxh .mttl{flex:1;font-size:18px;font-weight:700;color:var(--k61,#1f2437)}'+
+ '#mxp .mxh button{background:none;border:0;font-size:22px;padding:2px 8px;color:var(--k163,#2d3350)}'+
+ '}';
+ document.head.appendChild(st);
+
+ function nm(n){return money(n).replace(/^₹\s?/,'')}
+ function shIcon(){return VIC.share.replace('<svg','<svg style="width:22px;height:22px;stroke:var(--k163,#2d3350);fill:none;stroke-width:1.8"')}
+
+ /* top part: number/date/time, firm, party balance, party fields */
+ function mxTop(o){var p=o.p,dd=new Date(o.date),pb=p?bal(p):0;
+  return '<div class="s3"><div><small>'+o.lab+'</small><b>'+(o.no===''?'&nbsp;':o.no)+'</b></div><div><small>Date</small><b>'+dd.toLocaleDateString('en-GB')+'</b></div><div><small>Time</small><b>'+dd.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase()+'</b></div></div>'
+  +'<div class="fm">Firm Name:<b>'+esc(D.shop||'')+'</b></div>'
+  +'<div class="pb">Party Balance:<b class="'+(Math.abs(pb)<0.01?'z':'')+'">'+money(Math.abs(pb))+'</b></div>'
+  +svF('Party Name*',esc(p?p.name:'?'))+svF('Billing Name(Optional)',esc(p?p.name:'?'))+svF('Phone Number',esc(p&&p.phone||''),1)}
+ /* billed items */
+ function mxItems(lines,sent){
+  return '<div class="bi"><i>⌄</i>Billed Items</div>'+(lines||[]).map(function(l,k){var a=+l.amt||((+l.qty||0)*(+l.rate||0));
+   return '<div class="it"><div class="a"><span><em>#'+(k+1)+'</em>'+esc(l.name)+'</span><span style="flex:none">'+nm(a)+'</span></div><div class="b"><span>Item Subtotal</span><span>'+l.qty+' '+esc(l.unit||'')+' x '+l.rate+' = '+nm(a)+'</span></div><div class="d"><span>Discount (%): 0</span><span>0</span></div>'+(sent&&l.qty?'<div class="c">Sent '+dq(l)+' / '+l.qty+' '+esc(l.unit||'')+'</div>':'')+'</div>'}).join('')}
+ /* totals + discount box */
+ function mxTotals(lines,disc){var sub=0,qty=0;(lines||[]).forEach(function(l){sub+=(+l.amt||((+l.qty||0)*(+l.rate||0)));qty+=+l.qty||0});
+  var pct=sub>0&&disc>0?Math.round(disc/sub*10000)/100:0;
+  return '<div class="tt"><span>Total Disc: '+disc.toFixed(2)+'</span><span>Total Tax Amt: 0.00</span></div><div class="tt"><span>Total Qty: '+qty+'</span><span>Subtotal: '+sub.toFixed(2)+'</span></div>'
+  +'<div class="dc">Discount &amp; Charges</div><div class="dr"><span>Discount</span><div class="bx"><span class="o">'+pct+' %</span><span>₹ '+disc.toFixed(2)+'</span></div></div>'}
+
+ /* ---------- SALE ---------- */
+ vMBill=function(b){var p=P(b.pid),pd=paidOn(b),due=Math.max(b.total-pd,0),disc=+b.disc||0,ad=(typeof bAddr==='function')?bAddr(b):{a:'',s:''};
+  return '<div class="sv">'+mxTop({p:p,date:b.date,no:b.no,lab:'Invoice No.'})+(b.x?'<div class="xc">CANCELLED</div>':'')
+  +mxItems(b.lines,1)+mxTotals(b.lines,disc)
+  +'<div class="tot"><div class="r"><span>Total Amount</span><em>₹ '+(+b.total).toFixed(2)+'</em></div><div class="r"><span><i class="ck">✓</i>Received</span><em>₹ '+pd.toFixed(2)+'</em></div><div class="r '+(due>0.009?'d':'g')+'"><span>Balance Due</span><em>₹ '+due.toFixed(2)+'</em></div></div>'
+  +'<button class="ob" onclick="var n=this.nextElementSibling;n.style.display=n.style.display===\'block\'?\'none\':\'block\'">Transportation Details</button><div class="tn">Transport: '+esc(b.tn||'-')+'<br>Vehicle: '+esc(b.vn||'-')+'</div>'
+  +((ad.a||ad.s)?'<div class="ad">'+(ad.a?'<small>Billing address</small>'+nl2(ad.a):'')+(ad.s?'<small style="margin-top:8px">Shipping address</small>'+nl2(ad.s):'')+'</div>':'')
+  +(b.x?'':'<div class="ac"><button onclick="recvBill('+b.no+')">Receive payment</button><button onclick="openB='+b.no+';render()">Dispatch (items sent)</button><button onclick="shareBill('+b.no+')">Bill picture</button><button onclick="printBill('+b.no+')">Print</button></div>')
+  +'</div><div class="sf"><button class="gy" onclick="delBill('+b.no+')">Delete</button>'+(b.x?'<button class="rd" onclick="restoreBill('+b.no+')">Restore</button>':'<button class="rd" onclick="editBill('+b.no+')">Edit</button>')+'</div>'};
+
+ /* ---------- PURCHASE / PURCHASE RETURN / ESTIMATE / ORDER / CHALLAN ---------- */
+ function vMDoc(d){var c=DT[d.t],p=P(d.pid),isP=d.t==='pur',pd=isP?paidDoc(d):0,due=Math.max(d.total-pd,0),disc=+d.disc||0,id="\\'"+d.id+"\\'";
+  var lab=isP?'Bill No.':d.t==='pret'?'Return No.':'Ref No.',cv=(d.t==='est'||d.t==='so'||d.t==='chal');
+  return '<button style="display:none" onclick="viewD=null;render()">← Back</button><div class="sv">'+mxTop({p:p,date:d.date,no:d.no,lab:lab})+(d.x?'<div class="xc">CANCELLED</div>':'')
+  +mxItems(d.lines,0)+mxTotals(d.lines,disc)
+  +'<div class="tot"><div class="r"><span>Total Amount</span><em>₹ '+(+d.total).toFixed(2)+'</em></div>'+(isP?'<div class="r"><span><i class="ck">✓</i>Paid</span><em>₹ '+pd.toFixed(2)+'</em></div><div class="r '+(due>0.009?'d':'g')+'"><span>Balance Due</span><em>₹ '+due.toFixed(2)+'</em></div>':'')+'</div>'
+  +(isP&&d.gd?'<div class="ad"><small>Godown / Block</small>'+esc(d.gd)+'</div>':'')
+  +(d.bn?'<div class="ad">Converted to Sale #'+d.bn+'</div>':'')
+  +(d.x?'':'<div class="ac">'+(cv?'<button onclick="convertDoc('+id+')">Convert to Sale</button>':'')+(isP?'<button onclick="payDoc('+id+')">Payment-Out</button>':'')+'<button onclick="docWA('+id+')">WhatsApp</button><button onclick="printDoc('+id+')">Print</button><button onclick="cancelDoc('+id+')">Cancel</button></div>')
+  +'</div><div class="sf"><button class="gy" onclick="delDoc('+id+')">Delete</button>'+(d.x?'<button class="rd" onclick="restoreDoc('+id+')">Restore</button>':'<button class="rd" onclick="editDoc('+id+')">Edit</button>')+'</div>'}
+ var _vdv=vDocView;
+ vDocView=function(){var d=docById(viewD);if(isM()&&d&&!form&&!sub){try{return vMDoc(d)}catch(e){try{console.error('vMDoc',e)}catch(_){}}}return _vdv.apply(this,arguments)};
+ var _mbx=mBar;
+ mBar=function(){_mbx();if(!isM())return;
+  var top=$('#mtop'),bar=$('#mbar'),fab=document.getElementById('mfab'),d=viewD&&docById(viewD);
+  if(d&&!form&&!sub&&!openB&&!viewB){
+   if(top){top.innerHTML='<button onclick="goBack()">←</button><div class="mttl">'+esc(DT[d.t].s)+'</div><button onclick="docWA(\''+d.id+'\')">'+shIcon()+'</button>';top.style.display=''}
+   if(bar)bar.style.display='none';if(fab)fab.classList.remove('show')}};
+
+ /* ---------- PAYMENT-IN / PAYMENT-OUT / SALE RETURN (full-screen sheet) ---------- */
+ window.mxClose=function(){var el=document.getElementById('mxp');if(el)el.remove()};
+ window.mxAct=function(a,id){
+  if(a==='del')delPay(id);else if(a==='edit')editPay(id);else if(a==='tog')togPay(id);
+  setTimeout(function(){if(D.pays.some(function(q){return q.id===id}))window.mxPay(id);else mxClose()},60)};
+ window.mxPay=function(id){
+  if(!isM()){if(window.openPayRO)openPayRO(id);return}
+  var x=D.pays.find(function(q){return q.id===id});if(!x)return mxClose();
+  var p=P(x.pid),ret=!!x.ret,title=ret?'Sale Return':x.out?'Payment-Out':'Payment-In',lab=ret?'Return Amount':x.out?'Amount Paid':'Amount Received',q="\\'"+id+"\\'";
+  var body=mxTop({p:p,date:x.date,no:'-',lab:'Ref No.'})+(x.x?'<div class="xc">CANCELLED</div>':'');
+  if(ret)body+=mxItems(x.lines,0)+'<div class="tot"><div class="r"><span>Total Amount</span><em>₹ '+(+x.amt).toFixed(2)+'</em></div></div>';
+  else body+=svF(lab,'₹ '+(+x.amt).toFixed(2))+svF('Payment Type',esc(x.pt||'Cash'))+(x.note?svF('Note',esc(x.note),1):'');
+  var foot='<button class="gy" onclick="mxAct(\'del\','+q+')">Delete</button>'+(ret?'<button class="rd" onclick="mxAct(\'tog\','+q+')">'+(x.x?'Restore':'Cancel')+'</button>':'<button class="rd" onclick="mxAct(\'edit\','+q+')">Edit</button>');
+  var el=document.getElementById('mxp');if(!el){el=document.createElement('div');el.id='mxp';document.body.appendChild(el)}
+  el.innerHTML='<div class="mxh"><button onclick="mxClose()">←</button><div class="mttl">'+title+'</div><button onclick="payWA('+q+')">'+shIcon()+'</button></div><div class="sv">'+body+'</div><div class="sf">'+foot+'</div>'};
 })();
 </script>
 </body>
