@@ -3136,11 +3136,11 @@ function mTxRows(pid){var rows=[];
  return rows.sort(function(a,b){return b.d-a.d})}
 function mTxCard(r,showParty){
  var cl=r.st==='CANCELLED'?'x':(r.st==='PAID'||r.st==='RECEIVED')?'g':'',
-  go=r.k==='bill'?"viewB="+r.id+";tab='bill';openB=null;render()":"mxPay(\\'"+r.id+"\\')",
+  go=r.k==='bill'?"viewB="+r.id+";tab='bill';openB=null;render()":"mxPay('"+r.id+"')",
   title=showParty?esc(r.n):(r.k==='bill'?'Sale':r.ty==='PAYMENT-IN'?'Payment-In':r.ty==='PAYMENT-OUT'?'Payment-Out':'Sale Return'),
   chip=showParty?(r.st==='CANCELLED'?'CANCELLED':r.ty+' : '+r.st):r.st,
   icons=r.k==='bill'?'<span onclick="printBill('+r.id+')">'+VIC.print+'</span><span onclick="wa('+r.id+')">'+VIC.share+'</span><span class="pdf" onclick="printBill('+r.id+')">Pdf</span><span class="dots" onclick="billMenu('+r.id+')">⋮</span>'
-   :'<span onclick="payWA(\''+r.id+'\')">'+VIC.share+'</span><span class="dots" onclick="payMenu(\''+r.id+'\')">⋮</span>';
+   :'<span onclick="rpPrintPay(\''+r.id+'\')">'+VIC.print+'</span><span onclick="payWA(\''+r.id+'\')">'+VIC.share+'</span><span class="pdf" onclick="rpPrintPay(\''+r.id+'\')">Pdf</span><span class="dots" onclick="payMenu(\''+r.id+'\')">⋮</span>';
  return '<div class="mc tx" onclick="'+go+'"><div class="t"><b>'+title+'</b><span>'+(r.no?'#'+r.no+'<br>':'')+mDate(r.d)+'</span></div><span class="chip '+cl+'">'+chip+'</span><div class="mc3"><div><span>Total</span><b>'+money(r.amt)+'</b></div>'+(r.bal===''?'<div></div>':'<div><span>Balance</span><b>'+money(r.bal)+'</b></div>')+'<div class="mic" onclick="event.stopPropagation()">'+icons+'</div></div></div>'}
 function payMenu(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
  var a=[['WhatsApp message',"payWA('"+id+"')"]];if(!x.ret)a.push(['Edit',"editPay('"+id+"')"]);
@@ -12738,6 +12738,24 @@ html body nav:not(#_a):not(#_b){padding-bottom:56px!important}
    return h.slice(0,k)+sec+h.slice(k);
   }catch(e){return h}
  };
+})();
+</script>
+<style id="d3-print-css">@media(max-width:899px){html body #v tbody td:last-child:not(#_a):not(#_b){flex-wrap:wrap!important;row-gap:6px!important}}</style>
+<script id="d3-print-actions">
+(function(){
+ function mob(){try{return isM()}catch(e){return false}}
+ var PB='style="background:#d9534f;color:#fff;border-color:#d9534f"';
+ function addP(h,fn,pf){
+  var re=new RegExp('<button class="s" onclick="'+fn+"\\('([^']+)'\\)\">\u2197</button>",'g');
+  return h.replace(re,function(m,id){
+   return '<button class="s" title="Print" onclick="'+pf+"('"+id+"')\">\uD83D\uDDA8</button> "+m+' <button class="s" title="PDF" '+PB+' onclick="'+pf+"('"+id+"')\">Pdf</button>"});
+ }
+ var pl=window.vPayList;
+ if(typeof pl==='function'){window.vPayList=vPayList=function(){var h=pl.apply(this,arguments);return (mob()&&typeof h==='string')?addP(h,'payWA','rpPrintPay'):h}}
+ var dl=window.vDocList;
+ if(typeof dl==='function'){window.vDocList=vDocList=function(){var h=dl.apply(this,arguments);return (mob()&&typeof h==='string')?addP(h,'docWA','printDoc'):h}}
+ var mp=window.mxPay;
+ if(typeof mp==='function'){window.mxPay=mxPay=function(id){var r=mp.apply(this,arguments);try{if(mob()){var h=document.querySelector('#mxp .mxh');if(h&&!h.querySelector('.d3p')){var b=document.createElement('button');b.className='d3p';b.setAttribute('aria-label','Print');b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V4h10v5"/><path d="M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6"/></svg>';b.onclick=function(){rpPrintPay(id)};h.insertBefore(b,h.lastElementChild)}}}catch(e){}return r}}
 })();
 </script>
 </body>
