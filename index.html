@@ -9879,8 +9879,10 @@ window.bcNext=function(){var u={},mx=99;
   if(typeof oldMobileRows==='function'){
     window.mTxRows=function(){
       var rows=oldMobileRows.apply(this,arguments);
+      var pm=null; /* speed: look payments up in a map built once (first match wins, same as find) */
       rows.forEach(function(r){if(r.k==='pay'){
-        var x=(D.pays||[]).find(function(z){return z.id===r.id});
+        if(!pm){pm=new Map();(D.pays||[]).forEach(function(z){if(!pm.has(z.id))pm.set(z.id,z)})}
+        var x=pm.get(r.id);
         if(x)r.firmLabel=label(x);
       }});
       return rows;
@@ -11378,19 +11380,25 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
 <script id="big-device-store">
 /* 22-Nov-C: keep the full data on this device in IndexedDB (big storage). localStorage is only about 5 MB and the data is now bigger. */
 (function(){
- var DBN='sbMain',KEY='D',tmr=0,busy=0,again=0,big=0;
+ var DBN='sbMain',KEY='D',tmr=0,busy=0,again=0,big=0,dirty=1,forceNext=0,lastSig='';
+ /* speed: remember when data really changed, so the 30-second save does not re-save the same 5 MB again and again */
+ try{var _si=Storage.prototype.setItem;Storage.prototype.setItem=function(k){if(k==='sb')dirty=1;return _si.apply(this,arguments)}}catch(e){}
  function has(x){x=x||D;return !!x&&((x.bills||[]).length+(x.parties||[]).length+(x.items||[]).length)>0}
  function open(){return new Promise(function(res,rej){if(!window.indexedDB)return rej(new Error('no idb'));var r=indexedDB.open(DBN,1);r.onupgradeneeded=function(){if(!r.result.objectStoreNames.contains('kv'))r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
  function put(){
   if(busy){again=1;return}
   if(!has())return;
+  var sg=K()+'|'+(D.bills||[]).length+'|'+(D.pays||[]).length+'|'+(D.items||[]).length+'|'+(D.parties||[]).length;
+  if(!dirty&&!forceNext&&sg===lastSig)return;
+  forceNext=0;
   var s;try{s=JSON.stringify(D)}catch(e){return}
-  busy=1;
+  busy=1;dirty=0;
   open().then(function(db){return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})
-  .catch(function(){}).then(function(){busy=0;if(again){again=0;sched()}})}
+  .then(function(){lastSig=sg},function(){dirty=1}).then(function(){busy=0;if(again){again=0;sched()}})}
  function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
  try{
   window.local=local=function(){
+   dirty=1;
    if(!big){try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){big=1;try{localStorage.removeItem('sb')}catch(e2){}}}
    sched()}
  }catch(e){}
@@ -11414,8 +11422,8 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(o&&!localStorage.getItem('sbLegacyOwner')){try{localStorage.setItem('sbLegacyOwner',o)}catch(x){}}
     if(o&&o===e&&use(old))sched()})})}).catch(function(){})}
  restore();
- setTimeout(put,6000);
- setInterval(put,30000);
+ setTimeout(function(){forceNext=1;put()},6000);
+ var tk=0;setInterval(function(){tk++;if(tk%10===0)forceNext=1;put()},30000);
  document.addEventListener('visibilitychange',function(){if(document.hidden)put()});
  window.addEventListener('pagehide',put);
 })();
