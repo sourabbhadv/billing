@@ -13429,5 +13429,77 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
  document.addEventListener('touchcancel',function(){end(true)},{passive:true});
 })();
 </script>
+<style id="smooth-empty-css">
+.sn-es{text-align:center!important;padding:30px 18px!important;color:var(--mu,#6b7390);display:flex;flex-direction:column;align-items:center;gap:6px;animation:snesIn .25s ease-out both}
+.sn-es .sn-es-ic{width:54px;height:54px;border-radius:50%;background:var(--k81,#eef3ff);color:var(--k60,#1a73e8);display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.sn-es .sn-es-ic svg{width:26px;height:26px}
+.sn-es .sn-es-t{font-size:16px;font-weight:600;color:var(--k61,#1f2437)}
+.sn-es .sn-es-h{font-size:13.5px;line-height:1.45;max-width:320px}
+.sn-es .sn-es-b{margin-top:8px;padding:10px 20px;border:0;border-radius:999px;background:var(--k60,#1a73e8);color:#fff;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+.sn-es .sn-es-b.sn-es-g{background:transparent;color:var(--k60,#1a73e8);box-shadow:inset 0 0 0 1.5px currentColor}
+@keyframes snesIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.sn-es{animation:none}}
+</style>
+<script id="smooth-empty">
+/* Batch 12 - Friendlier empty states. Finds the app's own short "No parties yet" / "No invoices found" style lines
+   inside #v and dresses them up with an icon, a title, a hint and (when a matching button already exists on the
+   screen) a button that simply clicks that existing button. The original wording is kept; nothing is removed from your
+   screens' code. Skips popups, suggestion dropdowns, tables and anything longer than 170 characters. */
+(function(){
+ if(window.__smoothEmpty)return;window.__smoothEmpty=1;
+ var v=document.getElementById('v');if(!v)return;
+ var EMPTY=/^(no\s+(parties|party|items?|transactions?|invoices?|bills?|messages?|data|activity|money|compan(y|ies)|salesm[ae]n|transporters?|godowns?|people|campaign|price suggestions?|saved)\b|nothing\s+(in|to show|matches|here|saved|assigned))/i;
+ var NOT=/(chosen|selected|uploaded|change until|pending)/i;
+ var I={
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
+  box:'<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+  receipt:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6l3.5-7z"/>'};
+ var ACT=[ /* [text test, friendly label, existing button text test, icon fallback] */
+  [/part(y|ies)/i,'Add party',/^\+?\s*(add|new)\s+party$/i],
+  [/\bitems?\b/i,'Add item',/^\+?\s*(add|new)\s+item$/i],
+  [/godown/i,'Add godown',/^\+?\s*add\s+godown$/i],
+  [/transporter/i,'Add transporter',/^\+?\s*add\s+transporter$/i],
+  [/salesm/i,'Add salesman',/^\+?\s*add\s+salesman$/i],
+  [/people/i,'Add person',/^\+?\s*add\s+person$/i],
+  [/compan/i,'Add company',/^\+?\s*add\s+new\s+company$/i]];
+ var HINT=[[/part(y|ies)/i,'Add your first party to start billing.'],[/\bitems?\b/i,'Add your first item to track stock.'],[/transaction|bill|invoice|money|activity/i,'Bills and payments will show up here.']];
+ function icon(t){return t.search?'search':/part|people|salesm|transporter/i.test(t.s)?'users':/item|godown|price|stock/i.test(t.s)?'box':/transaction|invoice|bill|money|activity|payment/i.test(t.s)?'receipt':'inbox'}
+ function svg(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+I[k]+'</svg>'}
+ function vis(b){return b&&b.offsetParent!==null&&!b.disabled}
+ function findBtn(re,self){var bs=v.querySelectorAll('button');for(var i=0;i<bs.length;i++){var b=bs[i];if(self.contains(b))continue;if(re.test(b.textContent.trim())&&vis(b))return b}return null}
+ function searchBox(){var q=v.querySelectorAll('input[type=search],input[type=text],input:not([type])');for(var i=0;i<q.length;i++){var x=q[i];if(x.value&&x.value.trim()&&vis(x)&&/search|find|party|item|name/i.test((x.placeholder||'')+(x.id||'')+(x.type||'')))return x}return null}
+ function make(el){
+  var raw=(el.textContent||'').replace(/\s+/g,' ').trim();
+  var m=raw.match(/^(.+?[a-z0-9"”'\)])(?:\.\s+|\s*$)(.*)$/i),title=(m?m[1]:raw).replace(/\.$/,''),rest=m?m[2].trim():'';
+  var low=title.toLowerCase(),isSearch=/(matches|found)$/.test(low),isPeriod=/period/.test(low);
+  var hint=rest,btn=null,btnTxt='',ghost=0,fn=null;
+  if(isSearch){var sb=searchBox();if(sb){hint=hint||'Try a different word, or clear the search.';btnTxt='Clear search';ghost=1;fn=function(){sb.value='';['input','keyup','change'].forEach(function(n){sb.dispatchEvent(new Event(n,{bubbles:true}))});try{sb.focus({preventScroll:true})}catch(e){}}}
+   else hint=hint||'Try a different word or filter.'}
+  else if(isPeriod){hint=hint||'Try a wider date range.'}
+  else{
+   for(var i=0;i<ACT.length;i++)if(ACT[i][0].test(low)&&/yet|here|added/.test(low+' '+raw.toLowerCase())){
+    btn=findBtn(ACT[i][2],el);if(btn){btnTxt=ACT[i][1];(function(b){fn=function(){b.click()}})(btn)}break}
+   if(!hint)for(var j=0;j<HINT.length;j++)if(HINT[j][0].test(low)&&/yet/.test(low)){hint=HINT[j][1];break}}
+  var h='<div class="sn-es-ic">'+svg(icon({search:isSearch,s:low}))+'</div><div class="sn-es-t"></div>'+(hint?'<div class="sn-es-h"></div>':'');
+  el.innerHTML=h;el.querySelector('.sn-es-t').textContent=title;if(hint)el.querySelector('.sn-es-h').textContent=hint;
+  if(fn&&btnTxt){var b=document.createElement('button');b.type='button';b.className='sn-es-b'+(ghost?' sn-es-g':'');b.textContent=btnTxt;b.onclick=function(e){e.stopPropagation();try{fn()}catch(x){}};el.appendChild(b)}
+  el.classList.add('sn-es');el.setAttribute('data-sn-es','1')}
+ function run(){
+  try{
+   var L=v.querySelectorAll('.mu,.dxm,.acm');
+   for(var i=0;i<L.length;i++){var e=L[i];
+    if(e.getAttribute('data-sn-es')||e.closest('.sn-es,table,#sug,.vsm,#mdl,#plk,#sn-dlg,.pke,.pr-warn,select,label'))continue;
+    if(e.classList.contains('vsm')||e.querySelector('button,input,select,textarea,a,table'))continue;
+    var t=(e.textContent||'').replace(/\s+/g,' ').trim();
+    if(t.length<6||t.length>170||!EMPTY.test(t)||NOT.test(t))continue;
+    make(e)}
+  }catch(x){}}
+ var q=0;function later(){if(q)return;q=requestAnimationFrame(function(){q=0;run()})}
+ try{new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var t=ms[i].target;if(t&&t.closest&&t.closest('.sn-es'))continue;later();return}}).observe(v,{childList:true,subtree:true,characterData:true})}catch(e){}
+ later();
+})();
+</script>
 </body>
 </html>
