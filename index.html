@@ -5580,6 +5580,104 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     return h;
   };
 })();
+/* Learns your words (party): ask "You said X -> Name? Yes / No" and remember the answer */
+(function(){
+  function al(){if(!D.alias||typeof D.alias!=='object')D.alias={};if(!D.alias.p||typeof D.alias.p!=='object')D.alias.p={};return D.alias}
+  function pById(id){return D.parties.find(function(x){return x.id===id})}
+  function learn(h,name){var p=findP(name);if(!p||!nz(h))return;al().p[nz(h)]=p.id;(al().w=al().w||{})['p:'+nz(h)]=String(h).trim();try{save()}catch(e){}}
+  function need(c){var hp=c&&c.hp;if(!hp||!c.p)return false;if(nz(hp)===nz(c.p))return false;return !!findP(c.p)}
+  function listHtml(c,t){var q=String(t||'').trim().toLowerCase(),a=D.parties.slice();
+    if(q)a=a.filter(function(p){return String(p.name).toLowerCase().indexOf(q)>=0});
+    else a=a.map(function(p){return {p:p,s:sim(p.name,c.hp)}}).sort(function(x,y){return y.s-x.s}).map(function(x){return x.p});
+    a=a.slice(0,8);
+    return a.length?a.map(function(p){return '<button type="button" class="s" style="display:block;width:100%;text-align:left;margin-top:4px" data-i="'+esc(p.id)+'" onclick="vcQP(this.dataset.i)">'+esc(p.name)+'</button>'}).join(''):'<div class="mu vsm">No party found</div>'}
+  function pqHtml(c){
+    if(!need(c))return '';
+    if(c.pq==='ok'&&c.pqp===c.p)return '<div class="vsm" style="margin:6px 0;color:var(--gr,#2e9e5b)">&#10003; Remembered: &ldquo;'+esc(c.hp)+'&rdquo; = '+esc(c.p)+'</div>';
+    var h='<div class="vcqb" style="margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div>You said &ldquo;'+esc(c.hp)+'&rdquo; &rarr; <b>'+esc(c.p)+'</b> ?</div>';
+    if(c.pq==='list')h+='<div class="mu vsm" style="margin-top:6px">Pick the right party:</div><input id="vcqs" autocomplete="off" placeholder="Search party" oninput="vcQS(this.value)" style="margin-top:4px"><div id="vcql">'+listHtml(c,'')+'</div>';
+    else h+='<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="s" style="flex:1" onclick="vcQN()">No</button><button type="button" class="b" style="flex:1" onclick="vcQY()">Yes</button></div>';
+    return h+'</div>'}
+  function qDraw(){var v=AI.vc,e=gid('vcq');if(e&&v&&v.conf)e.innerHTML=pqHtml(v.conf)}
+  window.vcQY=function(){var c=AI.vc&&AI.vc.conf;if(!c)return;learn(c.hp,c.p);c.pq='ok';c.pqp=c.p;qDraw()};
+  window.vcQN=function(){var c=AI.vc&&AI.vc.conf;if(!c)return;c.pq='list';qDraw();var e=gid('vcqs');if(e&&!isM())e.focus()};
+  window.vcQS=function(t){var c=AI.vc&&AI.vc.conf,e=gid('vcql');if(c&&e)e.innerHTML=listHtml(c,t)};
+  window.vcQP=function(id){var c=AI.vc&&AI.vc.conf,p=pById(id);if(!c||!p)return;c.p=p.name;var i=gid('vcp');if(i)i.value=p.name;var b=gid('vcpb');if(b)b.textContent=pinfo(p.name);learn(c.hp,p.name);c.pq='ok';c.pqp=c.p;qDraw()};
+  var _cl6=clarify;
+  clarify=function(j,force){var sp='';try{if(j&&typeof j==='object'){sp=String(j.party||'').trim();var id=sp&&al().p[nz(sp)];if(id&&!findP(sp)){var p=pById(id);if(p){var j3={};for(var k in j)j3[k]=j[k];j3.party=p.name;j=j3}}}}catch(e){}
+    return Promise.resolve(_cl6(j,force)).then(function(j2){try{if(j2&&typeof j2==='object')j2._hp=sp}catch(e){}return j2})};
+  var _ls6=lrnSet;
+  lrnSet=function(kind,sp,name){_ls6(kind,sp,name);try{if(kind==='p'){var p=findP(name);if(p&&nz(sp)&&nz(sp)!==nz(name)){al().p[nz(sp)]=p.id;(al().w=al().w||{})['p:'+nz(sp)]=String(sp).trim();save();window.__pickP={k:nz(sp),n:name}}}}catch(e){}};
+  var _mk6=mkConf;
+  mkConf=function(c,force){var r=_mk6(c,force);try{if(r){r.hp=String(c&&(c._hp||c.party)||'').trim();var pk=window.__pickP;if(pk&&pk.k===nz(r.hp)&&pk.n===r.p){r.pq='ok';r.pqp=r.p}window.__pickP=null}}catch(e){}return r};
+  var _vm6=vmerge;
+  vmerge=function(c,n){_vm6(c,n);try{if(n&&n.p){c.hp=n.hp||'';c.pq=0}}catch(e){}};
+  var _sp6=window.vcSetP;
+  window.vcSetP=function(x){_sp6(x);try{qDraw()}catch(e){}};
+  var _ch6=confHtml;
+  confHtml=function(v){var h=_ch6(v);try{if(v&&v.conf){var q='<div id="vcq">'+pqHtml(v.conf)+'</div>';h=h.replace(/<div id="vcpb"[^>]*>[^<]*<\/div>/,function(m){return m+q})}}catch(e){}return h};
+})();
+/* Learns your words (items): ask "You said X -> Item? Yes / No" and remember the answer */
+(function(){
+  function al(){if(!D.alias||typeof D.alias!=='object')D.alias={};if(!D.alias.i||typeof D.alias.i!=='object')D.alias.i={};return D.alias}
+  function iById(id){return D.items.find(function(x){return x.id===id})}
+  function learnI(h,name){var it=findI(name);if(!it||!nz(h))return;al().i[nz(h)]=it.id;(al().w=al().w||{})['i:'+nz(h)]=String(h).trim();try{save()}catch(e){}}
+  function needR(r){return !!(r&&r.h&&r.n&&nz(r.h)!==nz(r.n)&&findI(r.n))}
+  function listI(k,t){var c=AI.vc&&AI.vc.conf,r=c&&c.rows[k];if(!r)return '';var q=String(t||'').trim().toLowerCase(),a=D.items.slice();
+    if(q)a=a.filter(function(p){return String(p.name).toLowerCase().indexOf(q)>=0});
+    else a=a.map(function(p){return {p:p,s:sim(p.name,r.h)}}).sort(function(x,y){return y.s-x.s}).map(function(x){return x.p});
+    a=a.slice(0,8);
+    return a.length?a.map(function(p){return '<button type="button" class="s" style="display:block;width:100%;text-align:left;margin-top:4px" data-i="'+esc(p.id)+'" onclick="vcIP('+k+',this.dataset.i)">'+esc(p.name)+'</button>'}).join(''):'<div class="mu vsm">No item found</div>'}
+  function qiHtml(c){
+    var h='';
+    (c.rows||[]).forEach(function(r,k){
+      if(!needR(r))return;
+      if(r.pq==='ok'&&r.pqp===r.n){h+='<div class="vsm" style="margin:6px 0;color:var(--gr,#2e9e5b)">&#10003; Remembered: &ldquo;'+esc(r.h)+'&rdquo; = '+esc(r.n)+'</div>';return}
+      h+='<div class="vcqb" style="margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div>You said &ldquo;'+esc(r.h)+'&rdquo; &rarr; <b>'+esc(r.n)+'</b> ?</div>';
+      if(r.pq==='list')h+='<div class="mu vsm" style="margin-top:6px">Pick the right item:</div><input id="vcis'+k+'" autocomplete="off" placeholder="Search item" oninput="vcIS('+k+',this.value)" style="margin-top:4px"><div id="vcil'+k+'">'+listI(k,'')+'</div>';
+      else h+='<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="s" style="flex:1" onclick="vcIN('+k+')">No</button><button type="button" class="b" style="flex:1" onclick="vcIY('+k+')">Yes</button></div>';
+      h+='</div>'});
+    return h}
+  function qiDraw(){var v=AI.vc,e=gid('vcqi');if(e&&v&&v.conf)e.innerHTML=qiHtml(v.conf)}
+  function row(k){var c=AI.vc&&AI.vc.conf;return c&&c.rows[k]}
+  window.vcIY=function(k){var r=row(k);if(!r)return;learnI(r.h,r.n);r.pq='ok';r.pqp=r.n;qiDraw()};
+  window.vcIN=function(k){var r=row(k);if(!r)return;r.pq='list';qiDraw();var e=gid('vcis'+k);if(e&&!isM())e.focus()};
+  window.vcIS=function(k,t){var e=gid('vcil'+k);if(e)e.innerHTML=listI(k,t)};
+  window.vcIP=function(k,id){var r=row(k),it=iById(id);if(!r||!it)return;var inp=document.querySelectorAll('#vcr .vn')[k];if(inp)inp.value=it.name;window.vcRow(k,'n',it.name);learnI(r.h,it.name);r.pq='ok';r.pqp=r.n;qiDraw()};
+  var _vr7=window.vcRow;
+  window.vcRow=function(k,f,x){_vr7(k,f,x);if(f==='n'){try{qiDraw()}catch(e){}}};
+  var _cl7=clarify;
+  clarify=function(j,force){try{if(j&&typeof j==='object'&&Array.isArray(j.items)){var j3={};for(var k in j)j3[k]=j[k];
+      j3.items=j.items.map(function(x){var y={};for(var q in (x||{}))y[q]=x[q];var nm=String(y.name||'').trim();y._h=nm;var id=nm&&al().i[nz(nm)];if(id&&!findI(nm)){var it=iById(id);if(it)y.name=it.name}return y});j=j3}}catch(e){}
+    return _cl7(j,force)};
+  var _ls7=lrnSet;
+  lrnSet=function(kind,sp,name){_ls7(kind,sp,name);try{if(kind==='i'){var it=findI(name);if(it&&nz(sp)&&nz(sp)!==nz(name)){al().i[nz(sp)]=it.id;(al().w=al().w||{})['i:'+nz(sp)]=String(sp).trim();save();(window.__pickI=window.__pickI||{})[nz(sp)+'|'+name]=1}}}catch(e){}};
+  var _mk7=mkConf;
+  mkConf=function(c,force){var r=_mk7(c,force);try{if(r&&r.rows&&!/^payment/.test(r.a||'')){var src=(c.items||[]).filter(function(x){return String(x&&x.name||'').trim()});if(src.length===r.rows.length){var pk=window.__pickI||{};r.rows.forEach(function(rw,k){rw.h=String(src[k]._h||'').trim();if(pk[nz(rw.h)+'|'+rw.n]){rw.pq='ok';rw.pqp=rw.n}})}}window.__pickI=null}catch(e){}return r};
+  var _ch7=confHtml;
+  confHtml=function(v){var h=_ch7(v);try{if(v&&v.conf&&v.conf.rows){var m='<button type="button" class="s" onclick="vcAdd()">';var i=h.indexOf(m);if(i>=0)h=h.slice(0,i)+'<div id="vcqi">'+qiHtml(v.conf)+'</div>'+h.slice(i)}}catch(e){}return h};
+})();
+/* Saved words list on the Ask AI page (with Delete) */
+(function(){
+  var all=0;
+  function rows(){var a=D.alias||{},w=a.w||{},o=[];
+    ['p','i'].forEach(function(k){var m=a[k]||{};Object.keys(m).forEach(function(key){var t=(k==='p'?D.parties:D.items).find(function(x){return x.id===m[key]});o.push({k:k,key:key,say:w[k+':'+key]||key,to:t?t.name:'',gone:!t})})});
+    o.sort(function(x,y){return String(x.say).toLowerCase()<String(y.say).toLowerCase()?-1:1});return o}
+  function card(){
+    var r=rows(),cl=isM()?'mc':'card',lim=all?r.length:30;
+    var h='<div class="'+cl+'"><b>Saved words &middot; सेव किए शब्द</b><div class="mu" style="margin:4px 0 8px">Words you confirmed with Yes, or picked from a list, in Ask AI. Delete a word if it is wrong.</div>';
+    if(!r.length)return h+'<div class="mu">Nothing saved yet. Say a short name in Ask AI and press Yes, and it will be saved here.</div></div>';
+    r.slice(0,lim).forEach(function(x){h+='<div class="row" style="gap:8px;padding:6px 0;border-top:1px solid var(--bd)"><span style="flex:1;min-width:0;word-break:break-word">&ldquo;'+esc(x.say)+'&rdquo; &rarr; <b>'+(x.gone?'<span class="red">(removed)</span>':esc(x.to))+'</b><br><span class="mu vsm">'+(x.k==='p'?'Party':'Item')+'</span></span><button type="button" class="s" data-k="'+x.k+'" data-n="'+esc(x.key)+'" onclick="vcAlDel(this.dataset.k,this.dataset.n)">Delete</button></div>'});
+    if(r.length>lim)h+='<button type="button" class="s" style="width:100%;margin-top:8px" onclick="vcAlAll()">Show all ('+r.length+' words)</button>';
+    return h+'</div>'}
+  window.vcAlAll=function(){all=1;render()};
+  window.vcAlDel=function(k,key){if(!confirm('Delete this saved word?'))return;
+    try{var a=D.alias||{};if(a[k])delete a[k][key];if(a.w)delete a.w[k+':'+key];save()}catch(e){}
+    try{var m=JSON.parse(localStorage.getItem('ash_lrn')||'{}');delete m[k+':'+key];localStorage.setItem('ash_lrn',JSON.stringify(m))}catch(e){}
+    render()};
+  var _va8=window.vAi;
+  window.vAi=function(){var h=_va8.apply(this,arguments);try{h+=card()}catch(e){}return h};
+})();
 })();
 
 </script>
