@@ -13001,6 +13001,7 @@ html body #v.lxin:not(#_x){animation:none}
    return true
   }catch(e){try{html.classList.remove('sn-push')}catch(_){}return false}}
  function setScroll(y){html.style.scrollBehavior='auto';window.scrollTo(0,y);clearTimeout(sbT);sbT=setTimeout(function(){html.style.scrollBehavior=''},160)}
+ window.__snTab={info:info,mkGhost:mkGhost,mkFab:mkFab,RT:RT};
  var _r=render;
  render=function(){
   var v=document.getElementById('v'),pre=info(),ghost=null,res,fabG=null,tabMode=false;
@@ -13717,6 +13718,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   opacity:var(--pl-o,0);z-index:-1;pointer-events:none}
  #mbar.sn-pl-ready::before{transition:transform .46s cubic-bezier(.3,1.3,.45,1),width .46s cubic-bezier(.3,1.3,.45,1),height .3s ease,opacity .2s ease}
  #mbar.sn-pl-go::before{animation:snPill .46s ease-out}
+ #mbar.sn-pl-drag::before{transition:none!important}
+ #mbar,.mpills{touch-action:none}
  #mbar.sn-pl button.on{background:none!important;box-shadow:none!important;border-color:transparent!important}
 }
 @keyframes snPill{0%{scale:1 1}35%{scale:1.14 .9}70%{scale:.98 1.04}100%{scale:1 1}}
@@ -13725,11 +13728,11 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
 <script id="smooth-pill">
 (function(){
  if(window.__snPill)return;window.__snPill=1;
- var bar=null,mo=null,ready=0,last=null,goT=0;
+ var bar=null,mo=null,ready=0,last=null,goT=0,hold=0,lw=0;
  function isM(){return window.innerWidth<900}
  function arm(){requestAnimationFrame(function(){requestAnimationFrame(function(){if(bar)bar.classList.add('sn-pl-ready')})})}
  function run(){
-  if(!bar)return;
+  if(!bar||hold)return;
   var on=bar.querySelector('button.on');
   if(!isM()||!on||bar.style.display==='none'||!bar.offsetWidth){bar.classList.remove('sn-pl');bar.style.setProperty('--pl-o','0');last=null;return}
   bar.classList.remove('sn-pl');/* so we read the theme's own capsule, not the hidden one */
@@ -13746,7 +13749,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   if(ready&&last&&Math.abs(last-x)>2){
    bar.classList.remove('sn-pl-go');void bar.offsetWidth;bar.classList.add('sn-pl-go');
    clearTimeout(goT);goT=setTimeout(function(){if(bar)bar.classList.remove('sn-pl-go')},520)}
-  last=x;bar.classList.add('sn-pl');
+  last=x;lw=r.width;bar.classList.add('sn-pl');
   if(!ready){ready=1;arm()}
  }
  function reset(){if(!bar)return;ready=0;last=null;bar.classList.remove('sn-pl-ready');run()}
@@ -13756,7 +13759,125 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   window.addEventListener('resize',reset);
   try{new MutationObserver(reset).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
  }
+ var fx=0,fw=0,tx=0,tw=0;
+ function squash(){bar.classList.remove('sn-pl-go');void bar.offsetWidth;bar.classList.add('sn-pl-go');clearTimeout(goT);goT=setTimeout(function(){if(bar)bar.classList.remove('sn-pl-go')},520)}
+ window.__snPillCtl={/* used by the finger-follow swipe (smooth-drag) */
+  begin:function(){if(!bar||last==null||!isM())return false;hold=1;fx=last;fw=lw;return true},
+  measure:function(){var on=bar&&bar.querySelector('button.on');if(!on)return false;var br=bar.getBoundingClientRect(),r=on.getBoundingClientRect();tx=r.left-br.left-bar.clientLeft;tw=r.width;return r.width>4},
+  at:function(p){if(!bar)return;bar.classList.add('sn-pl-drag');bar.style.setProperty('--pl-x',(fx+(tx-fx)*p)+'px');bar.style.setProperty('--pl-w',(fw+(tw-fw)*p)+'px')},
+  release:function(c){if(!bar)return;bar.classList.remove('sn-pl-drag');bar.style.setProperty('--pl-x',(c?tx:fx)+'px');bar.style.setProperty('--pl-w',(c?tw:fw)+'px');if(c)squash();last=c?tx:fx;lw=c?tw:fw},
+  end:function(){hold=0;try{run()}catch(e){}}
+ };
  var iv=setInterval(function(){var b=document.getElementById('mbar');if(b){clearInterval(iv);attach(b)}},300);
+})();
+</script>
+<script id="smooth-drag">
+/* BATCH 18 - FINGER-FOLLOW SWIPE BETWEEN MAIN SCREENS (phone)
+   (a) Drag sideways on a main screen (Transaction > Party > Dashboard > Items > More): the screen follows your finger, the next one
+       slides in beside it, the bottom-bar pill stretches along with you. Let go past a third of the width (or flick) to go there;
+       let go earlier and it springs back.
+   (b) Press a bottom tab (or a Transaction/Party pill) and slide your finger across to another one without lifting: each tab you
+       touch opens with the push animation. */
+(function(){
+ if(window.__snDrag)return;window.__snDrag=1;
+ var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false},html=document.documentElement,st=null,EASE='cubic-bezier(.32,.72,0,1)';
+ function mob(){return window.innerWidth<900}
+ function busy(){return !!(document.getElementById('mdl')||document.getElementById('plk')||document.getElementById('sn-dlg')||document.querySelector('#msheet.open,#vsheet.open,.sn-ghost')||html.classList.contains('sn-push'))}
+ function hScroller(n){while(n&&n!==document.body&&n!==document){if(n.nodeType===1){var o=getComputedStyle(n).overflowX;if((o==='auto'||o==='scroll')&&n.scrollWidth>n.clientWidth+4)return true}n=n.parentNode}return false}
+ function keyOf(b){return b?(b.getAttribute('onclick')||b.textContent):null}
+ function fabEl(){var f=document.getElementById('mfab');return f&&f.classList.contains('show')?f:null}
+ function kidsOf(keep){var v=document.getElementById('v');return v?[].filter.call(v.children,function(c){return !(keep&&c.classList.contains('mpills'))}):[]}
+ function ts0(e){
+  st=null;var T=window.__snTab;
+  if(!T||!mob()||e.touches.length!==1||html.classList.contains('sn-push'))return;
+  var t=e.touches[0],el=e.target;if(!el||!el.closest)return;
+  var b=el.closest('#mbar button,.mpills .mp');
+  if(el.closest('#mbar,.mpills')){if(!document.getElementById('mdl')&&!document.getElementById('plk'))st={mode:'scrub',key:keyOf(b),moved:0};return}
+  if(rm.matches||busy()||t.clientX<28||t.clientX>window.innerWidth-28)return;
+  if(!el.closest('#v')||el.closest('input,textarea,select,[contenteditable],.dkf,#vsheet')||hScroller(el))return;
+  var i=T.info();if(!i||i.t<0||i.deep)return;
+  st={mode:'wait',x:t.clientX,y:t.clientY,from:i.t,lx:t.clientX,lt:Date.now(),vx:0,dx:0,cdx:0}
+ }
+ /* The screen/bar is redrawn while the finger is down, which removes the touched element from the page; touch events
+    keep going to that removed element, so we listen on it as well as on the document. */
+ var tEl=null;
+ function attach(el){detach();tEl=el;el.addEventListener('touchmove',mv,{passive:false});el.addEventListener('touchend',en,{passive:false});el.addEventListener('touchcancel',cn,{passive:true})}
+ function detach(){if(tEl){tEl.removeEventListener('touchmove',mv);tEl.removeEventListener('touchend',en);tEl.removeEventListener('touchcancel',cn);tEl=null}}
+ function en(e){endTouch(false,e)}
+ function cn(e){endTouch(true,e)}
+ document.addEventListener('touchstart',function(e){ts0(e);if(st&&e.target&&e.target.addEventListener)attach(e.target)},{passive:true});
+ function engage(dx){
+  var T=window.__snTab,RT=T.RT,dir=dx<0?1:-1,ti=st.from+dir,W=window.innerWidth,v=document.getElementById('v');
+  st.dir=dir;st.W=W;
+  if(!v||v.querySelector('.dkf,#vsheet'))return false;
+  if(ti<0||ti>=RT.length){st.mode='band';html.classList.add('sn-push');return true}
+  var ghost=T.mkGhost(v);if(!ghost)return false;
+  var fabG=T.mkFab(),oldP=!!ghost.querySelector('.mpills'),pc=window.__snPillCtl,pcOn=!!(pc&&pc.begin());
+  st.y0=window.scrollY;
+  try{window.__snSkip=1;nav(RT[ti])}catch(x){window.__snSkip=0;ghost.remove();if(fabG)fabG.remove();if(pcOn)pc.end();return false}
+  window.__snSkip=0;
+  var nv=document.getElementById('v');
+  st.keep=oldP&&!!(nv&&nv.querySelector('.mpills'));
+  if(st.keep)[].forEach.call(ghost.querySelectorAll('.mpills'),function(x){x.style.visibility='hidden'});
+  if(pcOn&&!pc.measure()){pc.end();pcOn=false}
+  st.ghost=ghost;st.fabG=fabG;st.pc=pcOn?pc:null;st.ti=ti;
+  html.classList.add('sn-push');st.mode='swipe';return true}
+ function apply(dx){
+  var W=st.W,dir=st.dir;
+  if(st.mode==='band'){var o=dx*.22;kidsOf(0).forEach(function(c){c.style.transition='none';c.style.transform='translate3d('+o+'px,0,0)'});return}
+  dx=dir>0?Math.min(0,Math.max(-W,dx)):Math.max(0,Math.min(W,dx));st.cdx=dx;
+  st.ghost.style.transform='translate3d('+dx+'px,0,0)';
+  kidsOf(st.keep).forEach(function(c){c.style.transition='none';c.style.transform='translate3d('+(dx+dir*W)+'px,0,0)'});
+  if(st.fabG)st.fabG.style.translate=dx+'px 0';
+  var f=fabEl();if(f)f.style.translate=(dx+dir*W)+'px 0';
+  if(st.pc)st.pc.at(Math.abs(dx)/W)}
+ function mv(e){
+  if(!st||e._sd)return;e._sd=1;var t=e.touches[0];
+  if(st.mode==='scrub'){
+   if(e.cancelable)e.preventDefault();
+   var h=document.elementFromPoint(t.clientX,t.clientY),b=h&&h.closest?h.closest('#mbar button,.mpills .mp'):null;
+   if(b){var k=keyOf(b);if(k!==st.key){st.key=k;if(!b.classList.contains('on')){st.moved=1;try{b.click()}catch(x){}}}}
+   return}
+  if(st.mode==='wait'){
+   var dx=t.clientX-st.x,dy=t.clientY-st.y;
+   if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+   if(Math.abs(dy)>Math.abs(dx)*.8){st=null;return}
+   var ok=false;try{ok=engage(dx)}catch(x){ok=false}
+   if(!ok){st=null;return}
+  }
+  if(st.mode==='swipe'||st.mode==='band'){
+   var n=Date.now(),inst=(t.clientX-st.lx)/Math.max(1,n-st.lt);st.vx=.6*inst+.4*st.vx;st.lx=t.clientX;st.lt=n;
+   apply(t.clientX-st.x);if(e.cancelable)e.preventDefault()}
+ }
+ document.addEventListener('touchmove',mv,{passive:false});
+ function settleBand(){
+  kidsOf(0).forEach(function(c){c.style.transition='transform .3s '+EASE;c.style.transform='translate3d(0,0,0)'});
+  setTimeout(function(){kidsOf(0).forEach(function(c){c.style.transition='';c.style.transform=''});html.classList.remove('sn-push')},330)}
+ function finish(s,commit){
+  var W=s.W,dir=s.dir,tr='transform .3s '+EASE,ga=commit?-dir*W:0,ko=commit?0:dir*W,f=fabEl();
+  s.ghost.style.transition=tr;s.ghost.style.transform='translate3d('+ga+'px,0,0)';
+  kidsOf(s.keep).forEach(function(c){c.style.transition=tr;c.style.transform='translate3d('+ko+'px,0,0)'});
+  if(f){f.style.setProperty('transition','translate .3s '+EASE,'important');f.style.translate=ko+'px 0'}
+  if(s.fabG){s.fabG.style.transition='translate .3s '+EASE;s.fabG.style.translate=ga+'px 0'}
+  if(s.pc)s.pc.release(commit);
+  setTimeout(function(){
+   kidsOf(0).forEach(function(c){c.style.transition='';c.style.transform=''});
+   var f2=fabEl();if(f2){f2.style.removeProperty('transition');f2.style.translate=''}
+   s.ghost.remove();if(s.fabG)s.fabG.remove();
+   if(s.pc)s.pc.end();
+   if(!commit){try{window.__snSkip=1;nav(window.__snTab.RT[s.from])}catch(x){}window.__snSkip=0;window.scrollTo(0,s.y0)}
+   html.classList.remove('sn-push')},330)}
+ function endTouch(cancel,e){
+  if(e&&e._sd)return;if(e)e._sd=1;detach();
+  var s=st;st=null;if(!s)return;
+  if(s.mode==='scrub'){if(s.moved&&e&&e.cancelable)e.preventDefault();return}
+  if(s.mode==='band'){settleBand();return}
+  if(s.mode!=='swipe')return;
+  if(e&&e.cancelable)e.preventDefault();
+  var dx=s.cdx||0,W=s.W,commit=!cancel&&(Math.abs(dx)>W*.32||(Math.abs(dx)>24&&Math.abs(s.vx)>.5&&s.vx*s.dir<0));
+  finish(s,commit)}
+ document.addEventListener('touchend',en,{passive:false});
+ document.addEventListener('touchcancel',cn,{passive:true});
 })();
 </script>
 </body>
