@@ -13547,7 +13547,9 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   var m=/^(Digit|Numpad)([1-7])$/.exec(c);
   if(m){var bs=document.querySelectorAll('body>nav>button,nav>button');var b=bs[+m[2]-1];if(vis(b)){e.preventDefault();b.click()}}
  });
- try{if(window.innerWidth>=900&&!localStorage.getItem('snKeysTip')){setTimeout(function(){try{localStorage.setItem('snKeysTip','1')}catch(e){}
+ try{if(window.innerWidth>=900&&!localStorage.getItem('snKeysTip')){setTimeout(function(){
+  if(document.getElementById('gdw')||document.getElementById('mdl')||document.getElementById('plk')||!window.__sbSess)return;
+  try{localStorage.setItem('snKeysTip','1')}catch(e){}
   if(typeof window.snToast==='function')window.snToast('Tip: press ? for keyboard shortcuts')},5000)}}catch(e){}
 })();
 </script>
@@ -13571,6 +13573,101 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',fade)}catch(e){}
  window.addEventListener('beforeprint',function(){noTx=1;clearTimeout(t);h.classList.remove('sn-tx')},true);
  window.addEventListener('afterprint',function(){clearTimeout(nt);nt=setTimeout(function(){noTx=0},6000)},true);
+})();
+</script>
+<style id="smooth-dblclick-css">
+@media (hover:hover) and (pointer:fine) and (min-width:900px){
+ .sn-sel{box-shadow:inset 0 0 0 2px var(--ac,#2563eb),inset 0 0 0 999px rgba(37,99,235,.08)!important;user-select:none;-webkit-user-select:none}
+ tr.sn-sel{box-shadow:none!important}
+ tr.sn-sel>td{box-shadow:inset 0 2px 0 var(--ac,#2563eb),inset 0 -2px 0 var(--ac,#2563eb),inset 0 0 0 999px rgba(37,99,235,.08)!important;user-select:none;-webkit-user-select:none}
+ tr.sn-sel>td:first-child{box-shadow:inset 2px 2px 0 var(--ac,#2563eb),inset 0 -2px 0 var(--ac,#2563eb),inset 0 0 0 999px rgba(37,99,235,.08)!important}
+ tr.sn-sel>td:last-child{box-shadow:inset -2px 2px 0 var(--ac,#2563eb),inset 0 -2px 0 var(--ac,#2563eb),inset 0 0 0 999px rgba(37,99,235,.08)!important}
+}
+</style>
+<script id="smooth-dblclick">
+(function(){
+ if(window.__snDbl)return;window.__snDbl=1;
+ var mq=null;try{mq=matchMedia('(hover:hover) and (pointer:fine) and (min-width:900px)')}catch(e){}
+ var OPEN=/\b(openI|openP|openB|viewB|viewD|dcBill|slsBill|editBill|CE\.openItem|openRep|homeGo|gstOpen)\b/;
+ var MASTER=/^\s*(selP|selI|rsel|tsel)\s*=[^;]*;\s*((pform|iform|tform)\s*=\s*null;\s*)?render\(\)\s*$|slsOpen\(|dhPick\(|actTog\(/;
+ var SKIP='button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=tab],#mdl,#plk,#msheet,#vsheet,#top,#mbar,#sug,.vsm,.side,nav';
+ var sel=null,selKey=null;
+ function on(){try{if(localStorage.getItem('snDbl')==='0')return false}catch(e){}return !!(mq&&mq.matches)}
+ function dialogOpen(){return !!(document.getElementById('mdl')||document.getElementById('plk')||document.querySelector('#msheet.open,#vsheet.open'))}
+ function cand(t){
+  if(!t||!t.closest)return null;
+  if(t.closest(SKIP))return null;
+  var el=t.closest('[onclick]');if(!el)return null;
+  if(el.closest(SKIP))return null;
+  var s=el.getAttribute('onclick')||'';
+  if(MASTER.test(s))return null;
+  if(OPEN.test(s)||el.tagName==='TR'||el.classList.contains('clk'))return el;
+  return null;
+ }
+ function unmark(){if(sel&&sel.classList)sel.classList.remove('sn-sel');sel=null}
+ function mark(el,k){unmark();sel=el;selKey=k;el.classList.add('sn-sel')}
+ function tip(){try{if(localStorage.getItem('snDblTip'))return;localStorage.setItem('snDblTip','1');if(window.snToast)window.snToast('Tip: click to select, double-click to open (Enter also opens)')}catch(e){}}
+ document.addEventListener('mousedown',function(e){
+  if(e.detail>=2&&on()&&cand(e.target))e.preventDefault();
+ },true);
+ document.addEventListener('click',function(e){
+  if(!e.isTrusted||e.detail===0||!on())return;
+  if(dialogOpen()){return}
+  var el=cand(e.target);
+  if(!el){unmark();selKey=null;return}
+  var k=el.getAttribute('onclick');
+  if(e.detail>=2&&selKey===k){unmark();selKey=null;return}
+  e.preventDefault();e.stopImmediatePropagation();
+  mark(el,k);tip();
+ },true);
+ document.addEventListener('keydown',function(e){
+  if(!on()||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.defaultPrevented||dialogOpen())return;
+  if(e.key!=='Enter'&&e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+  if(!sel||!document.contains(sel)){sel=null;return}
+  var a=document.activeElement;
+  if(a&&(/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName)||a.isContentEditable))return;
+  if(e.key==='Enter'){
+   e.preventDefault();var el=sel;unmark();selKey=null;el.click();return;
+  }
+  var list=[].filter.call(sel.parentNode.children,function(x){return x.getAttribute&&x.getAttribute('onclick')&&cand(x)===x});
+  var i=list.indexOf(sel),n=list[i+(e.key==='ArrowDown'?1:-1)];
+  if(n){e.preventDefault();mark(n,n.getAttribute('onclick'));try{n.scrollIntoView({block:'nearest'})}catch(x){}}
+ },true);
+ document.addEventListener('contextmenu',function(e){
+  if(!on()||dialogOpen())return;
+  var el=cand(e.target);if(!el)return;
+  var b=el.querySelector('[onclick*="billMenu("],[onclick*="quickMenu("]');if(!b)return;
+  e.preventDefault();mark(el,el.getAttribute('onclick'));b.click();
+ },true);
+})();
+</script>
+<style id="smooth-gdsame-css">
+#gdw .sn-same{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;cursor:pointer;line-height:1.3}
+#gdw .sn-same input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ac,#2563eb)}
+#gdw #gdwE[readonly]{opacity:.8;cursor:not-allowed}
+</style>
+<script id="smooth-gdsame">
+(function(){
+ if(window.__snGdSame)return;window.__snGdSame=1;
+ function mail(){try{var u=window.__sbSess&&window.__sbSess.user;return String((u&&u.email)||'').trim()}catch(e){return ''}}
+ function add(){
+  var inp=document.getElementById('gdwE');
+  if(!inp||document.getElementById('gdwSame'))return;
+  var em=mail();if(!em)return;
+  var lab=document.createElement('label');lab.className='sn-same';
+  var cb=document.createElement('input');cb.type='checkbox';cb.id='gdwSame';
+  var sp=document.createElement('span');sp.textContent='Use the same email I signed in with ('+em+')';
+  lab.appendChild(cb);lab.appendChild(sp);
+  inp.insertAdjacentElement('afterend',lab);
+  var saved='';
+  function fire(){try{inp.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}}
+  cb.addEventListener('change',function(){
+   if(cb.checked){saved=inp.value;inp.value=em;inp.readOnly=true;fire()}
+   else{inp.readOnly=false;inp.value=(saved&&saved.toLowerCase()!==em.toLowerCase())?saved:'';fire();try{inp.focus()}catch(e){}}
+  });
+  if(inp.value.trim().toLowerCase()===em.toLowerCase()){cb.checked=true;inp.readOnly=true}
+ }
+ setInterval(add,350);
 })();
 </script>
 </body>
