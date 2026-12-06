@@ -13331,5 +13331,103 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
  document.addEventListener('touchcancel',function(){end(true)},{passive:true});
 })();
 </script>
+<style id="smooth-haptics-css">
+@media(max-width:899px){
+#sn-ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--k26,#fff);color:var(--k60,#1a73e8);box-shadow:0 2px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;z-index:40;pointer-events:none;opacity:0;transform:translate3d(0,-64px,0)}
+#sn-ptr svg{width:20px;height:20px;transition:transform .15s ease}
+#sn-ptr.rdy svg{transform:rotate(180deg)}
+#sn-ptr.spin svg{animation:snptr .8s linear infinite;transform:none}
+#sn-ptr.snap{transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s ease}
+@keyframes snptr{to{transform:rotate(360deg)}}
+}
+@media(prefers-reduced-motion:reduce){#sn-ptr.snap{transition:none}#sn-ptr svg{transition:none}}
+</style>
+<script id="smooth-haptics">
+/* Batch 11a - Haptics. Android/Chrome: navigator.vibrate. iPhone Safari and Home Screen app (iOS 17.4+): hidden switch trick.
+   Turn off: localStorage.snHaptic='0'. Reusable: window.snHaptic('tick'|'medium'|'success'|'warn'). */
+(function(){
+ if(window.__smoothHaptics)return;window.__smoothHaptics=1;
+ var last=0,lab=null;
+ function off(){try{if(localStorage.getItem('snHaptic')==='0')return 1}catch(e){}try{if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return 1}catch(e){}return 0}
+ function ios(){
+  try{if(!lab){lab=document.createElement('label');lab.setAttribute('aria-hidden','true');lab.style.cssText='position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none';
+   var i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;lab.appendChild(i);document.body.appendChild(lab)}
+   lab.click()}catch(e){}}
+ var P={tick:8,medium:16,success:[14,40,14],warn:[24,40,24]};
+ function h(k){
+  try{if(off())return;var n=Date.now();if(n-last<35)return;last=n;
+   var p=P[k]||P.tick;
+   if(navigator.vibrate){navigator.vibrate(p)}
+   else if(/iPhone/.test(navigator.userAgent)){ios();if(Array.isArray(p))setTimeout(ios,70)}
+  }catch(e){}}
+ window.snHaptic=h;
+ document.addEventListener('click',function(e){
+  var t=e.target;if(!t||!t.closest||window.innerWidth>=900)return;
+  var d=t.closest('#sn-dlg .sn-b');
+  if(d){h(d.classList.contains('sn-d')?'warn':d.classList.contains('sn-o')?'medium':'tick');return}
+  var b=t.closest('button,[role=button],.chip,.clk');
+  if(!b||b.disabled||b.closest('input,textarea,select'))return;
+  h('tick')},true);
+ try{new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){
+  if(n.id==='sn-dlg'&&n.querySelector&&n.querySelector('.sn-d'))h('warn')})})}).observe(document.body,{childList:true})}catch(e){}
+})();
+</script>
+<script id="smooth-ptr">
+/* Batch 11b - Pull to refresh (phone only, list/home screens only).
+   Refresh = re-draw the current screen; if Google Drive live sync is already on, also ask it to sync now.
+   Never starts live sync, never opens a login. #v is never transformed (keeps fixed bars in place). */
+(function(){
+ if(window.__smoothPtr)return;window.__smoothPtr=1;
+ var busyFn=new Function("try{return !!(typeof form!=='undefined'&&form||typeof iform!=='undefined'&&iform||typeof pform!=='undefined'&&pform||typeof viewB!=='undefined'&&viewB||typeof viewD!=='undefined'&&viewD||typeof openB!=='undefined'&&openB)}catch(e){return false}");
+ var TH=72,MAX=120,el=null,sy=0,sx=0,mode=0,pull=0,ready=0,loading=0;
+ function mk(){if(el)return el;el=document.createElement('div');el.id='sn-ptr';el.setAttribute('aria-hidden','true');
+  el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13"/><path d="M6 12l6 6 6-6"/></svg>';document.body.appendChild(el);return el}
+ function top(){return window.pageYOffset||document.documentElement.scrollTop||document.body.scrollTop||0}
+ function blocked(t){
+  if(window.innerWidth>=900||loading||busyFn())return 1;
+  if(document.getElementById('sn-dlg')||document.getElementById('mdl')||document.getElementById('plk'))return 1;
+  var m=document.getElementById('msheet'),s=document.getElementById('vsheet');
+  if((m&&m.classList.contains('open'))||(s&&s.classList.contains('open')))return 1;
+  var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return 1;
+  for(var n=t;n&&n!==document.body&&n.nodeType===1;n=n.parentNode){
+   if(/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)||n.isContentEditable)return 1;
+   var cs=getComputedStyle(n),oy=cs.overflowY,ox=cs.overflowX;
+   if((oy==='auto'||oy==='scroll')&&n.scrollHeight>n.clientHeight+1)return 1;
+   if((ox==='auto'||ox==='scroll')&&n.scrollWidth>n.clientWidth+1)return 1}
+  return 0}
+ function paint(p){var e=mk();e.classList.remove('snap');e.style.opacity=String(Math.min(1,p/(TH*.6)));
+  e.style.transform='translate3d(0,'+(p-64)+'px,0)';
+  var r=p>=TH;if(r!==!!ready){ready=r?1:0;e.classList.toggle('rdy',!!ready);if(ready&&window.snHaptic)window.snHaptic('tick')}}
+ function hide(){if(!el)return;el.classList.add('snap');el.classList.remove('rdy','spin');el.style.opacity='0';el.style.transform='translate3d(0,-64px,0)';ready=0}
+ function toast(m){if(typeof window.snToast==='function')window.snToast(m)}
+ function refresh(){
+  loading=1;var e=mk();e.classList.add('snap','spin');e.classList.remove('rdy');e.style.opacity='1';e.style.transform='translate3d(0,'+(TH*.6)+'px,0)';
+  var live=0;try{live=localStorage.getItem('lvOn')==='1'&&typeof window.lvSyncNow==='function'&&navigator.onLine!==false}catch(x){}
+  var off=navigator.onLine===false;
+  try{if(live)window.lvSyncNow()}catch(x){}
+  setTimeout(function(){
+   try{if(!busyFn())render()}catch(x){}
+   hide();loading=0;
+   if(window.snHaptic)window.snHaptic('success');
+   toast(live?'Sync requested':off?'Refreshed (offline)':'Refreshed')},live?1400:650)}
+ document.addEventListener('touchstart',function(e){
+  mode=0;if(e.touches.length!==1)return;var t=e.touches[0];
+  if(t.clientX<=24||top()>0||blocked(e.target))return;
+  sy=t.clientY;sx=t.clientX;pull=0;mode=1},{passive:true});
+ document.addEventListener('touchmove',function(e){
+  if(!mode)return;var t=e.touches[0],dy=t.clientY-sy,dx=t.clientX-sx;
+  if(mode===1){
+   if(dy<-4||Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>8||top()>0){mode=0;return}
+   if(dy<=8)return;mode=2}
+  if(top()>0){mode=0;hide();return}
+  pull=Math.min(MAX,Math.max(0,dy-8)*.55);paint(pull);
+  if(e.cancelable)e.preventDefault()},{passive:false});
+ function end(cancel){
+  if(mode!==2){mode=0;return}mode=0;
+  if(!cancel&&pull>=TH)refresh();else hide();pull=0}
+ document.addEventListener('touchend',function(){end(false)},{passive:true});
+ document.addEventListener('touchcancel',function(){end(true)},{passive:true});
+})();
+</script>
 </body>
 </html>
