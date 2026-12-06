@@ -12975,7 +12975,7 @@ html body #v.lxin:not(#_x){animation:none}
  render=function(){
   var v=document.getElementById('v'),pre=info(),ghost=null,res;
   clearGhosts();
-  if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=mkGhost(v)}catch(e){ghost=null}}
+  if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=window.__snSkip?null:mkGhost(v)}catch(e){ghost=null}}
   try{res=_r.apply(this,arguments)}
   finally{try{
    var post=info(),changed=lastKey!==null&&post.k!==lastKey,old={deep:lastDeep,g:lastG};
@@ -12984,7 +12984,7 @@ html body #v.lxin:not(#_x){animation:none}
    var dir=post.m&&(post.deep&&!old.deep?'fwd':!post.deep&&old.deep?'back':post.deep?'fwd':(post.g>=0&&old.g>=0&&post.g!==old.g?(post.g>old.g?'next':'prev'):'')),
        y=dir==='back'&&pos[post.k]!=null?pos[post.k]:0;
    setScroll(y);requestAnimationFrame(function(){setScroll(y)});
-   var nv=document.getElementById('v'),mo=motion(dir,post.m);
+   var nv=document.getElementById('v'),mo=motion(dir,post.m);if(window.__snSkip){window.__snSkip=0;mo=['none','none']}
    if(cur){try{cur.cancel()}catch(e){}cur=null}
    if(ghost){var go=ghost.animate([{opacity:1,transform:'none'},{opacity:0,transform:mo[0]}],{duration:150,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
     go.onfinish=function(){ghost.remove()};setTimeout(function(){ghost.remove()},500)}
@@ -13015,7 +13015,7 @@ html body #v.lxin:not(#_x){animation:none}
  function toast(m){var t=document.getElementById('sn-toast');if(!t){t=document.createElement('div');t.id='sn-toast';t.setAttribute('role','status');document.body.appendChild(t)}
   t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},2000)}
  window.snToast=toast;
- function closeTop(){var e=document.getElementById('plk');if(e){e.remove();return 1}
+ function closeTop(){if(typeof window.snDlgCancel==='function'&&window.snDlgCancel())return 1;var e=document.getElementById('plk');if(e){e.remove();return 1}
   e=document.getElementById('mdl');if(e){if(typeof closeM==='function')closeM();else e.remove();return 1}
   e=document.getElementById('msheet');if(e&&e.classList.contains('open')){e.classList.remove('open');return 1}
   e=document.getElementById('vsheet');if(e&&e.classList.contains('open')){e.classList.remove('open');return 1}
@@ -13136,6 +13136,199 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
     card.animate(mob?[{transform:'none'},{transform:'translate3d(0,100%,0)'}]:[{transform:'none',opacity:1},{transform:'translate3d(0,10px,0)',opacity:0}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})}
    a.onfinish=kill;setTimeout(kill,450)
   }catch(e){var x=document.getElementById('mdlx')||m;if(x&&x.parentNode)x.remove()}}
+})();
+</script>
+<style id="smooth-dialogs-css">
+/* BATCH 7 - in-app dialogs (replace browser alert / confirm / prompt) */
+#sn-dlg{position:fixed;inset:0;z-index:2147482600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,30,.5)}
+#sn-dlg .sn-box{width:100%;max-width:380px;background:var(--card,#fff);color:var(--tx,#1f2437);border-radius:16px;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(8,12,30,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#sn-dlg .sn-msg{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}
+#sn-dlg .sn-in{width:100%;margin:12px 0 0;padding:11px 12px;font-size:16px;border:1px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--bg,#fff);color:inherit}
+#sn-dlg .sn-row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+#sn-dlg .sn-b{min-height:44px;padding:0 18px;border-radius:999px;border:0;font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+#sn-dlg .sn-c{background:var(--ac2,#e8eefc);color:var(--tx,#1f2437)}
+#sn-dlg .sn-o{background:var(--ac,#1a73e8);color:var(--k1,#fff)}
+#sn-dlg .sn-d{background:var(--rd,#d21f30);color:#fff}
+@media(max-width:899px){#sn-dlg.sheet{align-items:flex-end;padding:0}#sn-dlg.sheet .sn-box{max-width:none;border-radius:20px 20px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}#sn-dlg .sn-row .sn-b{flex:1}}
+</style>
+<script id="smooth-dialogs">
+/* BATCH 7 - IN-APP DIALOGS
+   alert()   -> toast (short) or OK notice (long / multi-line). Never blocks.
+   confirm() -> in-app Yes/No for the 50+ "Are you sure?" questions asked after a tap.
+   prompt()  -> in-app input for 7 everyday questions (amount received, add stock, new rate, set stock, shop name, salesman name).
+   confirm/prompt must answer instantly, so a tap is handled by "ask, then replay": the first run is told "cancelled" (these
+   handlers do nothing on cancel), our dialog opens, and on OK the same tap is replayed with the answer already filled in.
+   Anything not safe to replay (asked from a timer / file read / key press, or "Saved. Send ... WhatsApp?") uses the browser's
+   own dialog exactly as before. */
+(function(){
+ if(window.__smoothDlg)return;window.__smoothDlg=1;
+ var pc=window.confirm,pp=window.prompt,rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
+ var POST=/^(Saved\.|Payment saved\.) Send .*WhatsApp\?$/,
+  PROMPT_OK=/^(Shop name|Purchased quantity to add|Quantity to add to stock|New default rate|Set correct stock quantity|Amount received|Amount paid for purchase #|New salesman name)/,
+  DANGER=/delete|cancel|remove|log out|unlink|for ever|undo|close /i;
+ var cur=null,chain=null,supp=0,open=null,queue=[],pf=null;
+ function say(s){var t=document.getElementById('sn-toast');if(!t){t=document.createElement('div');t.id='sn-toast';t.setAttribute('role','status');document.body.appendChild(t)}
+  t.textContent=s;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},Math.min(7000,2200+s.length*45))}
+ function btn(txt,cls){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;return b}
+ function openDlg(o){
+  if(open){queue.push(o);return}
+  var mob=window.innerWidth<900,ov=document.createElement('div'),box=document.createElement('div'),tx=document.createElement('div'),inp=null,row=document.createElement('div'),fd=0;
+  ov.id='sn-dlg';ov.setAttribute('role','alertdialog');ov.setAttribute('aria-modal','true');if(o.kind!=='prompt')ov.className='sheet';
+  box.className='sn-box';tx.className='sn-msg';tx.textContent=o.msg;box.appendChild(tx);
+  if(o.kind==='prompt'){inp=document.createElement('input');inp.type='text';inp.className='sn-in';inp.value=o.def==null?'':String(o.def);
+   if(/quantity|rate|amount/i.test(o.msg))inp.setAttribute('inputmode','decimal');box.appendChild(inp)}
+  row.className='sn-row';
+  var bc=o.kind==='notice'?null:btn('Cancel','sn-b sn-c'),bo=btn(o.kind==='confirm'&&o.danger?'Confirm':'OK','sn-b sn-o'+(o.danger?' sn-d':''));
+  if(bc)row.appendChild(bc);row.appendChild(bo);box.appendChild(row);ov.appendChild(box);
+  var cv=o.kind==='confirm'?false:o.kind==='prompt'?null:undefined;
+  pf=document.activeElement;
+  function kd(e){if(e.key==='Escape'){e.preventDefault();close(cv)}else if(e.key==='Enter'&&inp&&e.target===inp){e.preventDefault();close(inp.value)}}
+  function fin(){if(fd)return;fd=1;ov.remove();try{if(pf&&pf.focus)pf.focus()}catch(e){}var n=queue.shift();if(n)openDlg(n)}
+  function close(v){
+   if(!open||open.ov!==ov)return;open=null;ov.id='';document.removeEventListener('keydown',kd,true);
+   if(ov.animate&&!rm.matches){ov.style.pointerEvents='none';var a=ov.animate([{opacity:1},{opacity:0}],{duration:130,fill:'forwards'});a.onfinish=fin;setTimeout(fin,350)}else fin();
+   try{if(o.done)o.done(v)}catch(e){try{console.error('smooth-dialogs',e)}catch(_){}}}
+  if(bc)bc.onclick=function(){close(cv)};
+  bo.onclick=function(){close(o.kind==='confirm'?true:o.kind==='prompt'?inp.value:true)};
+  ov.addEventListener('click',function(e){if(e.target===ov)close(cv)});
+  open={ov:ov,cancel:function(){close(cv)}};
+  document.addEventListener('keydown',kd,true);document.body.appendChild(ov);
+  if(ov.animate&&!rm.matches){ov.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
+   box.animate(mob&&o.kind!=='prompt'?[{transform:'translate3d(0,40px,0)',opacity:.6},{transform:'none',opacity:1}]:[{transform:'scale(.96)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}
+  try{(inp||(o.danger&&bc?bc:bo)).focus({preventScroll:true});if(inp)inp.select()}catch(e){}}
+ window.snDlgCancel=function(){if(open){open.cancel();return true}return false};
+ window.snAsk={
+  confirm:function(m){return new Promise(function(r){openDlg({kind:'confirm',msg:String(m),danger:DANGER.test(String(m)),done:r})})},
+  prompt:function(m,d){return new Promise(function(r){openDlg({kind:'prompt',msg:String(m),def:d,done:r})})},
+  notice:function(m){return new Promise(function(r){openDlg({kind:'notice',msg:String(m),done:r})})}};
+ /* remember the tap that is being handled right now (cleared right after it finishes) */
+ window.addEventListener('click',function(e){
+  var t=e.target;if(t&&t.closest&&t.closest('#sn-dlg'))return;
+  if(e.isTrusted)chain=null;cur={t:t};setTimeout(function(){cur=null},0)},true);
+ function replay(){
+  var c=chain;if(!c)return;c.replay=true;c.idx=0;c.asked=false;
+  try{c.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))}catch(e){try{console.error('smooth-dialogs replay',e)}catch(_){}}
+  if(chain===c){if(c.asked)c.replay=false;else chain=null}}
+ function fallback(k,m,d){return k==='confirm'?pc.call(window,m):pp.call(window,m,d)}
+ function ask(k,m,d){
+  var c=chain;
+  if(c&&c.replay&&c.idx<c.ans.length){var a=c.ans[c.idx];if(a.k===k&&a.m===m){c.idx++;return a.v}chain=null;return fallback(k,m,d)}
+  if(!cur)return fallback(k,m,d);
+  if(!chain)chain=c={t:cur.t,ans:[],idx:0,replay:false,asked:false};
+  chain.asked=true;supp=1;setTimeout(function(){supp=0},0);
+  var ch=chain;
+  openDlg({kind:k,msg:m,def:d,danger:k==='confirm'&&DANGER.test(m),done:function(v){
+   if(chain!==ch)return;
+   if(v===false||v===null||v===undefined){chain=null;return}
+   ch.ans.push({k:k,m:m,v:v});replay()}});
+  return k==='confirm'?false:null}
+ window.confirm=function(m){var s=m==null?'':String(m);if(!cur||POST.test(s))return pc.apply(window,arguments);return ask('confirm',s)};
+ window.prompt=function(m,d){var s=m==null?'':String(m);if(!cur||!PROMPT_OK.test(s))return pp.apply(window,arguments);return ask('prompt',s,d)};
+ window.alert=function(m){
+  if(supp||(chain&&chain.replay&&chain.idx<chain.ans.length))return;
+  var s=m==null?'':String(m);if(!s)return;
+  if(s.length>90||s.indexOf('\n')>=0)openDlg({kind:'notice',msg:s});else say(s)};
+})();
+</script>
+<script id="smooth-routes">
+/* BATCH 8 - SCREEN ADDRESSES
+   The address bar now follows the screen: #/party, #/party/<id>, #/items/<id>, #/rep ... A reload (or a copied link) opens the same screen.
+   Only list and detail screens get an address; unsaved forms are never stored. Never touches a hash that does not start with "#/"
+   (sign-in redirects use those). Uses replaceState, so it adds no history entries and does not disturb Batch 2's Back handling. */
+(function(){
+ if(window.__smoothRoutes||typeof render!=='function'||typeof nav!=='function')return;window.__smoothRoutes=1;
+ var KNOWN=['home','party','items','gd','si','est','pin','so','chal','sret','pur','pout','pret','rep','bk','set','out','sls','plan','ai','act','more','ins','dcol','dash','ana'];
+ var ST=new Function("try{return {pg:pg,sub:sub,form:form,viewB:viewB,viewD:viewD,openB:openB,iform:iform,pform:pform,selP:selP,selI:selI}}catch(e){return null}");
+ var ready=false,applying=false;
+ function want(){var s=ST();if(!s||KNOWN.indexOf(s.pg)<0)return '';
+  var id='';if(!(s.sub||s.form||s.viewB||s.viewD||s.openB||s.iform||s.pform)){if(s.pg==='party'&&s.selP)id=s.selP;else if(s.pg==='items'&&s.selI)id=s.selI}
+  return '#/'+s.pg+(id?'/'+encodeURIComponent(id):'')}
+ function sync(){
+  if(!ready||applying)return;
+  try{var w=want(),c=location.hash;if(!w||w===c)return;if(c&&c.indexOf('#/')!==0)return;
+   history.replaceState(history.state,'',location.pathname+location.search+w)}catch(e){}}
+ function apply(h){
+  var m=/^#\/([a-z]+)(?:\/([^\/]+))?$/.exec(h||'');if(!m||KNOWN.indexOf(m[1])<0)return false;
+  var id=m[2]?decodeURIComponent(m[2]):'';applying=true;
+  try{nav(m[1]);
+   if(id&&m[1]==='party'&&typeof P==='function'&&P(id)){selP=id;render()}
+   else if(id&&m[1]==='items'&&typeof I==='function'&&I(id)){selI=id;render()}
+  }catch(e){}
+  applying=false;return true}
+ var _r=render;
+ render=function(){var r=_r.apply(this,arguments);try{sync()}catch(e){}return r};
+ window.addEventListener('hashchange',function(){if(!ready)return;var h=location.hash;if(h===want())return;apply(h)});
+ function boot(){try{if(location.hash&&location.hash.indexOf('#/')===0)apply(location.hash)}catch(e){}ready=true;try{sync()}catch(e){}}
+ if(document.readyState==='complete')setTimeout(boot,700);else window.addEventListener('load',function(){setTimeout(boot,700)});
+})();
+</script>
+<style id="smooth-update-css">
+#sn-update{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:2147482500;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:var(--card,#fff);color:var(--tx,#1f2437);box-shadow:0 8px 28px rgba(15,20,50,.28);font:500 14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;transform:translateY(20px);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;max-width:460px;margin:0 auto}
+#sn-update.on{transform:none;opacity:1}
+#sn-update span{flex:1}
+#sn-update button{border:0;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;background:var(--ac,#1a73e8);color:var(--k1,#fff)}
+#sn-update button.x{background:transparent;color:var(--mu,#7b8194);padding:8px 10px;font-size:16px}
+@media(min-width:900px){#sn-update{left:auto;right:24px;bottom:24px;margin:0}}
+@media (prefers-reduced-motion:reduce){#sn-update{transition:opacity .01s;transform:none}}
+</style>
+<script id="smooth-update">
+/* BATCH 9 - "NEW VERSION READY" BAR
+   Checks for a newer copy of the app when it opens, when you come back to it, and every 30 minutes. When one has downloaded,
+   shows "A new version is ready" with Update / dismiss. Update asks the new service worker to take over (message SKIP_WAITING,
+   supported by the supplied sw-new.js) and reloads once. Nothing reloads by itself. Needs https and a registered sw.js. */
+(function(){
+ if(window.__smoothUpd||!('serviceWorker' in navigator))return;window.__smoothUpd=1;
+ var bar=null,reloading=false,dismissed=false;
+ function hide(){if(bar){var b=bar;bar=null;b.classList.remove('on');setTimeout(function(){b.remove()},320)}}
+ function show(w){
+  if(bar||dismissed)return;
+  bar=document.createElement('div');bar.id='sn-update';bar.setAttribute('role','status');
+  bar.innerHTML='<span>A new version is ready. Your saved data is safe; open forms will reset.</span><button class="u">Update</button><button class="x" aria-label="Later">\u2715</button>';
+  bar.querySelector('.u').onclick=function(){
+   try{w.postMessage({type:'SKIP_WAITING'})}catch(e){}
+   setTimeout(function(){if(!reloading){reloading=true;location.reload()}},1500)};
+  bar.querySelector('.x').onclick=function(){dismissed=true;hide()};
+  document.body.appendChild(bar);requestAnimationFrame(function(){requestAnimationFrame(function(){if(bar)bar.classList.add('on')})})}
+ navigator.serviceWorker.addEventListener('controllerchange',function(){if(reloading)return;if(bar){reloading=true;location.reload()}});
+ navigator.serviceWorker.ready.then(function(reg){
+  function watch(w){if(!w)return;w.addEventListener('statechange',function(){if(w.state==='installed'&&navigator.serviceWorker.controller)show(w)})}
+  if(reg.waiting&&navigator.serviceWorker.controller)show(reg.waiting);
+  watch(reg.installing);
+  reg.addEventListener('updatefound',function(){watch(reg.installing)});
+  function chk(){try{reg.update().catch(function(){})}catch(e){}}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});
+  setInterval(chk,30*60*1000);setTimeout(chk,4000)
+ }).catch(function(){});
+})();
+</script>
+<script id="smooth-swipe">
+/* BATCH 10 - SWIPE BACK (iPhone home-screen app only)
+   Drag from the left edge: the screen follows your finger; release past about a third of the width (or flick) to go back with the
+   app's own goBack(); release earlier and it springs back. Off in Safari tabs and on Android, where the phone's own
+   back gesture already works (Batch 2), so Back can never fire twice. */
+(function(){
+ if(window.__smoothSwipe||navigator.standalone!==true)return;window.__smoothSwipe=1;
+ var deepFn=new Function("try{return !!(typeof pg!=='undefined'&&pg!=='home'||typeof sub!=='undefined'&&sub||typeof form!=='undefined'&&form||typeof viewB!=='undefined'&&viewB||typeof viewD!=='undefined'&&viewD||typeof openB!=='undefined'&&openB||typeof iform!=='undefined'&&iform||typeof pform!=='undefined'&&pform||typeof selP!=='undefined'&&selP||typeof selI!=='undefined'&&selI)}catch(e){return false}");
+ var sx=0,sy=0,t0=0,dx=0,mode=0,v=null;
+ function reset(anim){if(!v)return;var e=v;if(anim){e.style.transition='transform .2s ease,opacity .2s ease';e.style.transform='';e.style.opacity='';setTimeout(function(){e.style.transition=''},230)}else{e.style.transition='';e.style.transform='';e.style.opacity=''}}
+ document.addEventListener('touchstart',function(e){
+  mode=0;if(e.touches.length!==1||window.innerWidth>=900)return;var t=e.touches[0];
+  if(t.clientX>24||!deepFn()||document.getElementById('sn-dlg')||document.getElementById('mdl')||document.getElementById('plk'))return;
+  v=document.getElementById('v');if(!v)return;sx=t.clientX;sy=t.clientY;t0=Date.now();dx=0;mode=1},{passive:true});
+ document.addEventListener('touchmove',function(e){
+  if(!mode)return;var t=e.touches[0],mx=t.clientX-sx,my=t.clientY-sy;
+  if(mode===1){if(Math.abs(my)>Math.abs(mx)&&Math.abs(my)>8){mode=0;return}if(mx>8)mode=2;else return}
+  dx=Math.max(0,mx);v.style.transition='none';v.style.transform='translate3d('+dx+'px,0,0)';v.style.opacity=String(Math.max(.35,1-dx/(window.innerWidth*1.4)));
+  if(e.cancelable)e.preventDefault()},{passive:false});
+ function end(cancel){
+  if(mode!==2){mode=0;return}mode=0;
+  var w=window.innerWidth,vel=dx/Math.max(1,Date.now()-t0),e=v;
+  if(!cancel&&(dx>w*.33||vel>.6)&&e.animate){
+   var a=e.animate([{transform:'translate3d('+dx+'px,0,0)',opacity:e.style.opacity||1},{transform:'translate3d(100%,0,0)',opacity:0}],{duration:150,easing:'ease-out',fill:'forwards'});
+   a.onfinish=function(){window.__snSkip=1;setTimeout(function(){window.__snSkip=0},700);a.cancel();reset(false);try{goBack()}catch(x){}}}
+  else reset(true)}
+ document.addEventListener('touchend',function(){end(false)},{passive:true});
+ document.addEventListener('touchcancel',function(){end(true)},{passive:true});
 })();
 </script>
 </body>
