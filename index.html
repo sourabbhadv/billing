@@ -12927,5 +12927,133 @@ html body nav:not(#_a):not(#_b){padding-bottom:56px!important}
   window.prMobileOpen(c,'reg')};
 })();
 </script>
+<style id="smooth-nav-css">
+/* BATCH 1 - page transitions. The old per-render fade is switched off; navigation animates instead. */
+html[data-theme] body #v>*:not(#_x){animation:none}
+html body #v.lxin:not(#_x){animation:none}
+.sn-ghost{position:fixed;margin:0;z-index:1;pointer-events:none;overflow:hidden;contain:layout paint;backface-visibility:hidden}
+@media (prefers-reduced-motion:reduce){.sn-ghost{display:none!important}}
+</style>
+<script id="smooth-nav">
+/* BATCH 1 - SMOOTH PAGE TRANSITIONS
+   Wraps render(). Animates only when the screen really changes (page, form, detail, tab), never on same-screen re-renders.
+   Phone: push/pop slide with the old screen sliding out. PC: soft fade + rise. Scroll: reset on forward, restored on back. */
+(function(){
+ if(window.__smoothNav||typeof render!=='function')return;window.__smoothNav=1;
+ var N=['pg','tab','sub','form','viewB','viewD','openB','iform','pform','selP','selI','rsel','dhSel','dhEd','tsel'],B={form:1,iform:1,pform:1};
+ var S=new Function('try{return ['+N.map(function(n){return "typeof "+n+"!=='undefined'?"+(B[n]?'!!'+n:n)+":''"}).join(',')+']}catch(e){return []}');
+ var ORDER=['home','party','items','gd','sale','pur','rep','bk','set'];
+ var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
+ var lastKey=null,lastDeep=false,lastG=-1,pos={},cur=null,sbT=0,html=document.documentElement;
+ function isMob(){return window.innerWidth<900}
+ function info(){var a=S(),m=isMob();
+  var r=[a[0],a[1],a[2],a[3]?1:0,a[4],a[5],a[6],a[7]?1:0,a[8]?1:0];
+  if(m)r.push(a[9],a[10],a[11],a[12],a[13],a[14]);
+  var deep=!!(a[2]||a[3]||a[4]||a[5]||a[6]||a[7]||a[8]||(m&&(a[9]||a[10]||a[11]||a[12]||a[13]||a[14])));
+  var g=-1;try{g=ORDER.indexOf(grpOf(a[0]))}catch(e){}
+  return {k:r.join('|'),deep:deep,g:g,m:m}}
+ function clearGhosts(){[].forEach.call(document.querySelectorAll('.sn-ghost'),function(x){x.remove()})}
+ function mkGhost(v){
+  if(rm.matches||document.hidden||!v.animate)return null;
+  var r=v.getBoundingClientRect(),top=Math.max(r.top,0),h=Math.min(r.bottom,window.innerHeight)-top;
+  if(h<40||r.width<40||v.getElementsByTagName('*').length>3000)return null;
+  var g=document.createElement('div'),c=v.cloneNode(true);
+  g.className='sn-ghost';g.setAttribute('aria-hidden','true');g.inert=true;
+  [].forEach.call(c.querySelectorAll('input[type=radio]'),function(x){x.removeAttribute('name')});
+  c.style.marginTop=(r.top-top)+'px';
+  g.style.cssText='top:'+top+'px;left:'+r.left+'px;width:'+r.width+'px;height:'+h+'px';
+  g.appendChild(c);document.body.appendChild(g);return g}
+ function motion(dir,m){/* [old screen leaves to, new screen enters from] */
+  if(!m)return ['none','translate3d(0,8px,0)'];
+  if(dir==='fwd')return ['translate3d(-20px,0,0)','translate3d(28px,0,0)'];
+  if(dir==='back')return ['translate3d(20px,0,0)','translate3d(-24px,0,0)'];
+  if(dir==='next')return ['translate3d(-12px,0,0)','translate3d(16px,0,0)'];
+  if(dir==='prev')return ['translate3d(12px,0,0)','translate3d(-16px,0,0)'];
+  return ['none','translate3d(0,8px,0)']}
+ function setScroll(y){html.style.scrollBehavior='auto';window.scrollTo(0,y);clearTimeout(sbT);sbT=setTimeout(function(){html.style.scrollBehavior=''},160)}
+ var _r=render;
+ render=function(){
+  var v=document.getElementById('v'),pre=info(),ghost=null,res;
+  clearGhosts();
+  if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=mkGhost(v)}catch(e){ghost=null}}
+  try{res=_r.apply(this,arguments)}
+  finally{try{
+   var post=info(),changed=lastKey!==null&&post.k!==lastKey,old={deep:lastDeep,g:lastG};
+   lastKey=post.k;lastDeep=post.deep;lastG=post.g;
+   if(!changed){if(ghost)ghost.remove();return res}
+   var dir=post.m&&(post.deep&&!old.deep?'fwd':!post.deep&&old.deep?'back':post.deep?'fwd':(post.g>=0&&old.g>=0&&post.g!==old.g?(post.g>old.g?'next':'prev'):'')),
+       y=dir==='back'&&pos[post.k]!=null?pos[post.k]:0;
+   setScroll(y);requestAnimationFrame(function(){setScroll(y)});
+   var nv=document.getElementById('v'),mo=motion(dir,post.m);
+   if(cur){try{cur.cancel()}catch(e){}cur=null}
+   if(ghost){var go=ghost.animate([{opacity:1,transform:'none'},{opacity:0,transform:mo[0]}],{duration:150,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+    go.onfinish=function(){ghost.remove()};setTimeout(function(){ghost.remove()},500)}
+   if(nv&&nv.animate&&!rm.matches){
+    var t=nv.querySelector('.dkf,#vsheet')?'none':mo[1];
+    cur=nv.animate([{opacity:0,transform:t},{opacity:1,transform:'none'}],{duration:260,delay:ghost?30:0,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+    cur.onfinish=function(){cur=null}}
+  }catch(e){if(ghost)ghost.remove();try{console.error('smooth-nav',e)}catch(_){}}}
+  return res}
+})();
+</script>
+<style id="smooth-history-css">
+/* BATCH 2 - toast used by the back-button "press again to exit" hint (also reusable: window.snToast('text')) */
+#sn-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);background:rgba(20,22,30,.92);color:#fff;padding:10px 16px;border-radius:999px;font:500 14px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:2147483000;max-width:86vw;text-align:center}
+#sn-toast.on{opacity:1;transform:translate(-50%,0)}
+@media(min-width:900px){#sn-toast{bottom:28px}}
+@media (prefers-reduced-motion:reduce){#sn-toast{transition:opacity .01s}}
+</style>
+<script id="smooth-history">
+/* BATCH 2 - BACK BUTTON / HISTORY
+   Phone Back button, iPhone edge-swipe and browser Back now step back inside the app (close the open popup, else run the
+   app's own goBack()) instead of leaving it. At Home on a phone: first Back shows "Press back again to exit", second exits.
+   Method: one permanent "trap" history entry, re-armed after every handled Back. No URL change. */
+(function(){
+ if(window.__smoothHist)return;window.__smoothHist=1;
+ var deepFn=new Function("try{return !!(typeof pg!=='undefined'&&pg!=='home'||typeof sub!=='undefined'&&sub||typeof form!=='undefined'&&form||typeof viewB!=='undefined'&&viewB||typeof viewD!=='undefined'&&viewD||typeof openB!=='undefined'&&openB||typeof iform!=='undefined'&&iform||typeof pform!=='undefined'&&pform||typeof selP!=='undefined'&&selP||typeof selI!=='undefined'&&selI)}catch(e){return false}");
+ var armed=0,at=0;
+ function toast(m){var t=document.getElementById('sn-toast');if(!t){t=document.createElement('div');t.id='sn-toast';t.setAttribute('role','status');document.body.appendChild(t)}
+  t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},2000)}
+ window.snToast=toast;
+ function closeTop(){var e=document.getElementById('plk');if(e){e.remove();return 1}
+  e=document.getElementById('mdl');if(e){if(typeof closeM==='function')closeM();else e.remove();return 1}
+  e=document.getElementById('msheet');if(e&&e.classList.contains('open')){e.classList.remove('open');return 1}
+  e=document.getElementById('vsheet');if(e&&e.classList.contains('open')){e.classList.remove('open');return 1}
+  return 0}
+ function push(){try{history.pushState({sn:1},'',location.href)}catch(e){}}
+ try{history.replaceState({sn:0},'',location.href);history.pushState({sn:1},'',location.href)}catch(e){return}
+ window.addEventListener('popstate',function(ev){
+  if(ev.state&&ev.state.sn===1)return;
+  if(closeTop()){push();return}
+  if(deepFn()&&typeof goBack==='function'){push();try{goBack()}catch(e){}return}
+  if(window.innerWidth>=900||armed){armed=0;history.go(-1);return}
+  armed=1;clearTimeout(at);at=setTimeout(function(){armed=0},2000);push();toast('Press back again to exit')});
+})();
+</script>
+<style id="smooth-panes-css">
+/* BATCH 3 - PC split-pane detail transition */
+@media (prefers-reduced-motion:reduce){.sn-pane-skip{animation:none}}
+</style>
+<script id="smooth-panes">
+/* BATCH 3 - PC SPLIT PANES
+   On PC, picking a party, item or report keeps the list and swaps the right-hand detail. That swap now fades/rises (190ms)
+   instead of snapping. Phone is unaffected (Batch 1 already slides whole screens). */
+(function(){
+ if(window.__smoothPanes||typeof render!=='function')return;window.__smoothPanes=1;
+ var K=new Function("try{return [typeof selP!=='undefined'?selP:'',typeof selI!=='undefined'?selI:'',typeof rsel!=='undefined'?rsel:'',typeof dhSel!=='undefined'?dhSel:'',typeof tsel!=='undefined'?tsel:'',typeof pg!=='undefined'?pg:''].join('|')}catch(e){return ''}");
+ var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false},last=null,cur=null,_r=render;
+ render=function(){
+  var res=_r.apply(this,arguments);
+  try{var k=K(),prev=last;last=k;
+   if(prev===null||prev===k||window.innerWidth<900||rm.matches||document.hidden)return res;
+   if(prev.split('|')[5]!==k.split('|')[5])return res;/* page changed: Batch 1 handles it */
+   var v=document.getElementById('v'),sp=v&&v.querySelector('.split,.hsplit'),p=sp&&sp.lastElementChild;
+   if(p&&p.animate){if(cur){try{cur.cancel()}catch(e){}}
+    cur=p.animate([{opacity:0,transform:p.querySelector('.dkf,#vsheet')?'none':'translate3d(0,6px,0)'},{opacity:1,transform:'none'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});
+    cur.onfinish=function(){cur=null}}
+  }catch(e){}
+  return res}
+})();
+</script>
 </body>
 </html>
