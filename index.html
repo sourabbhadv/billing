@@ -12932,6 +12932,7 @@ html body nav:not(#_a):not(#_b){padding-bottom:56px!important}
 html[data-theme] body #v>*:not(#_x){animation:none}
 html body #v.lxin:not(#_x){animation:none}
 .sn-ghost{position:fixed;margin:0;z-index:1;pointer-events:none;overflow:hidden;contain:layout paint;backface-visibility:hidden}
+html.sn-push{overflow-x:hidden}
 @media (prefers-reduced-motion:reduce){.sn-ghost{display:none!important}}
 </style>
 <script id="smooth-nav">
@@ -12942,16 +12943,16 @@ html body #v.lxin:not(#_x){animation:none}
  if(window.__smoothNav||typeof render!=='function')return;window.__smoothNav=1;
  var N=['pg','tab','sub','form','viewB','viewD','openB','iform','pform','selP','selI','rsel','dhSel','dhEd','tsel'],B={form:1,iform:1,pform:1};
  var S=new Function('try{return ['+N.map(function(n){return "typeof "+n+"!=='undefined'?"+(B[n]?'!!'+n:n)+":''"}).join(',')+']}catch(e){return []}');
- var ORDER=['home','party','items','gd','sale','pur','rep','bk','set'];
+ var ORDER=['home','party','items','gd','sale','pur','rep','bk','set'],RT=['home','party','dash','items','more'];
  var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false};
- var lastKey=null,lastDeep=false,lastG=-1,pos={},cur=null,sbT=0,html=document.documentElement;
+ var lastKey=null,lastDeep=false,lastG=-1,lastT=-1,pos={},cur=null,sbT=0,html=document.documentElement;
  function isMob(){return window.innerWidth<900}
  function info(){var a=S(),m=isMob();
   var r=[a[0],a[1],a[2],a[3]?1:0,a[4],a[5],a[6],a[7]?1:0,a[8]?1:0];
   if(m)r.push(a[9],a[10],a[11],a[12],a[13],a[14]);
   var deep=!!(a[2]||a[3]||a[4]||a[5]||a[6]||a[7]||a[8]||(m&&(a[9]||a[10]||a[11]||a[12]||a[13]||a[14])));
   var g=-1;try{g=ORDER.indexOf(grpOf(a[0]))}catch(e){}
-  return {k:r.join('|'),deep:deep,g:g,m:m}}
+  return {k:r.join('|'),deep:deep,g:g,m:m,t:(m&&!deep)?RT.indexOf(a[0]):-1}}
  function clearGhosts(){[].forEach.call(document.querySelectorAll('.sn-ghost'),function(x){x.remove()})}
  function mkGhost(v){
   if(rm.matches||document.hidden||!v.animate)return null;
@@ -12967,32 +12968,53 @@ html body #v.lxin:not(#_x){animation:none}
   if(!m)return ['none','translate3d(0,8px,0)'];
   if(dir==='fwd')return ['translate3d(-20px,0,0)','translate3d(28px,0,0)'];
   if(dir==='back')return ['translate3d(20px,0,0)','translate3d(-24px,0,0)'];
+  if(dir==='tabn')return ['translate3d(-12px,0,0)','translate3d(16px,0,0)'];
+  if(dir==='tabp')return ['translate3d(12px,0,0)','translate3d(-16px,0,0)'];
   if(dir==='next')return ['translate3d(-12px,0,0)','translate3d(16px,0,0)'];
   if(dir==='prev')return ['translate3d(12px,0,0)','translate3d(-16px,0,0)'];
   return ['none','translate3d(0,8px,0)']}
  function setScroll(y){html.style.scrollBehavior='auto';window.scrollTo(0,y);clearTimeout(sbT);sbT=setTimeout(function(){html.style.scrollBehavior=''},160)}
+ function mkFab(){/* copy of the floating Add button, so the old one can slide away while the new one slides in */
+  var f=document.getElementById('mfab');if(!f||!f.classList.contains('show'))return null;
+  var r=f.getBoundingClientRect();if(r.width<20)return null;
+  var cs=getComputedStyle(f),g=document.createElement('div');g.className='sn-ghost sn-fabghost';g.setAttribute('aria-hidden','true');g.textContent=f.textContent;
+  g.style.cssText='position:fixed;margin:0;contain:none;overflow:visible;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:nowrap;z-index:9;border-radius:'+cs.borderRadius+';background-color:'+cs.backgroundColor+';background-image:'+cs.backgroundImage+';color:'+cs.color+';font:'+cs.font+';box-shadow:'+cs.boxShadow;
+  document.body.appendChild(g);return g}
+ function pushTabs(dir,ghost,fg,nv){/* Vyapar-style: old and new screen move together, full width; pills and top bar stay still */
+  var W=window.innerWidth,s=dir==='tabn'?1:-1,D=340,E='cubic-bezier(.32,.72,0,1)',A=[];
+  html.classList.add('sn-push');
+  [].forEach.call(ghost.querySelectorAll('.mpills'),function(p){p.style.visibility='hidden'});
+  A.push(ghost.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+(-s*W)+'px,0,0)'}],{duration:D,easing:E,fill:'forwards'}));
+  [].forEach.call(nv.children,function(k){if(k.classList&&k.classList.contains('mpills'))return;
+   A.push(k.animate([{transform:'translate3d('+(s*W)+'px,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:D,easing:E,fill:'backwards'}))});
+  if(fg)A.push(fg.animate([{transform:'translate3d(0,0,0)'},{transform:'translate3d('+(-s*W)+'px,0,0)'}],{duration:D,easing:E,fill:'forwards'}));
+  var nf=document.getElementById('mfab');
+  if(nf&&nf.classList.contains('show')){try{A.push(nf.animate([{translate:(s*W)+'px 0'},{translate:'0 0'}],{duration:D,easing:E,fill:'backwards'}))}catch(e){}}
+  cur={cancel:function(){A.forEach(function(a){try{a.cancel()}catch(e){}})}};
+  setTimeout(function(){html.classList.remove('sn-push');ghost.remove();if(fg)fg.remove();cur=null},D+80)}
  var _r=render;
  render=function(){
-  var v=document.getElementById('v'),pre=info(),ghost=null,res;
+  var v=document.getElementById('v'),pre=info(),ghost=null,fg=null,res,pushed=0;
   clearGhosts();
-  if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=window.__snSkip?null:mkGhost(v)}catch(e){ghost=null}}
+  if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=window.__snSkip?null:mkGhost(v);fg=ghost?mkFab():null}catch(e){ghost=null;fg=null}}
   try{res=_r.apply(this,arguments)}
   finally{try{
-   var post=info(),changed=lastKey!==null&&post.k!==lastKey,old={deep:lastDeep,g:lastG};
-   lastKey=post.k;lastDeep=post.deep;lastG=post.g;
-   if(!changed){if(ghost)ghost.remove();return res}
-   var dir=post.m&&(post.deep&&!old.deep?'fwd':!post.deep&&old.deep?'back':post.deep?'fwd':(post.g>=0&&old.g>=0&&post.g!==old.g?(post.g>old.g?'next':'prev'):'')),
+   var post=info(),changed=lastKey!==null&&post.k!==lastKey,old={deep:lastDeep,g:lastG,t:lastT};
+   lastKey=post.k;lastDeep=post.deep;lastG=post.g;lastT=post.t;
+   if(!changed){if(ghost)ghost.remove();if(fg)fg.remove();return res}
+   var dir=post.m&&!post.deep&&!old.deep&&post.t>=0&&old.t>=0&&post.t!==old.t?(post.t>old.t?'tabn':'tabp'):post.m&&(post.deep&&!old.deep?'fwd':!post.deep&&old.deep?'back':post.deep?'fwd':(post.g>=0&&old.g>=0&&post.g!==old.g?(post.g>old.g?'next':'prev'):'')),
        y=dir==='back'&&pos[post.k]!=null?pos[post.k]:0;
    setScroll(y);requestAnimationFrame(function(){setScroll(y)});
-   var nv=document.getElementById('v'),mo=motion(dir,post.m);if(window.__snSkip){window.__snSkip=0;mo=['none','none']}
+   var nv=document.getElementById('v'),mo=motion(dir,post.m),sk=!!window.__snSkip;if(window.__snSkip){window.__snSkip=0;mo=['none','none']}
    if(cur){try{cur.cancel()}catch(e){}cur=null}
+   if((dir==='tabn'||dir==='tabp')&&ghost&&!sk&&nv&&nv.animate&&!rm.matches&&!nv.querySelector('.dkf,#vsheet')){try{pushTabs(dir,ghost,fg,nv);pushed=1;ghost=null;fg=null}catch(e){pushed=0}}
    if(ghost){var go=ghost.animate([{opacity:1,transform:'none'},{opacity:0,transform:mo[0]}],{duration:150,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
     go.onfinish=function(){ghost.remove()};setTimeout(function(){ghost.remove()},500)}
-   if(nv&&nv.animate&&!rm.matches){
+   if(!pushed&&nv&&nv.animate&&!rm.matches){
     var t=nv.querySelector('.dkf,#vsheet')?'none':mo[1];
     cur=nv.animate([{opacity:0,transform:t},{opacity:1,transform:'none'}],{duration:260,delay:ghost?30:0,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
     cur.onfinish=function(){cur=null}}
-  }catch(e){if(ghost)ghost.remove();try{console.error('smooth-nav',e)}catch(_){}}}
+  }catch(e){if(ghost)ghost.remove();if(fg)fg.remove();try{console.error('smooth-nav',e)}catch(_){}}}
   return res}
 })();
 </script>
@@ -13547,7 +13569,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   var m=/^(Digit|Numpad)([1-7])$/.exec(c);
   if(m){var bs=document.querySelectorAll('body>nav>button,nav>button');var b=bs[+m[2]-1];if(vis(b)){e.preventDefault();b.click()}}
  });
- try{if(window.innerWidth>=900&&!localStorage.getItem('snKeysTip')){setTimeout(function(){try{localStorage.setItem('snKeysTip','1')}catch(e){}
+ try{if(window.innerWidth>=900&&!localStorage.getItem('snKeysTip')){setTimeout(function(){if(document.getElementById('gdw')||document.getElementById('lgn')||document.getElementById('fnw'))return;try{localStorage.setItem('snKeysTip','1')}catch(e){}
   if(typeof window.snToast==='function')window.snToast('Tip: press ? for keyboard shortcuts')},5000)}}catch(e){}
 })();
 </script>
@@ -13571,6 +13593,140 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',fade)}catch(e){}
  window.addEventListener('beforeprint',function(){noTx=1;clearTimeout(t);h.classList.remove('sn-tx')},true);
  window.addEventListener('afterprint',function(){clearTimeout(nt);nt=setTimeout(function(){noTx=0},6000)},true);
+})();
+</script>
+<style id="smooth-dblclick-css">
+@media (hover:hover) and (pointer:fine) and (min-width:900px){
+ #v tr[onclick*="viewB"],#v tr[onclick*="dcBill"],#v tr[onclick*="slsBill"],#v :not(button):not(a)[onclick*="openI"],#v :not(button):not(a)[onclick*="openP"],#v :not(button):not(a)[onclick*="openB"],#v :not(button):not(a)[onclick*="CE.openItem"]{cursor:default;-webkit-user-select:none;user-select:none}
+ #v .sn-sel{background:var(--ac2,#d6e9f9)!important;outline:2px solid var(--ac,#1a73e8);outline-offset:-2px}
+ #v tr.sn-sel>td{background:var(--ac2,#d6e9f9)!important}
+}
+</style>
+<script id="smooth-dblclick">
+/* Batch 15 - Desktop feel: on a laptop/PC (mouse, wide screen) a LIST ROW is selected by one click and opened by a
+   double click, like a desktop program. Also: Enter opens the selected row, Up/Down arrows move the selection,
+   right-click on a bill row opens its "..." menu.
+   Only rows that OPEN something (bills, items, party ledger, salesman/transporter bills) behave this way.
+   Buttons, tabs, menus, dashboard tiles, sort headers and master-detail lists (click a party to see it on the right)
+   keep single click. Touch / phone / tablet is untouched (single tap opens as before).
+   Turn off: localStorage.snDbl='0' (then reload). */
+(function(){
+ if(window.__smoothDbl)return;window.__smoothDbl=1;
+ var v=document.getElementById('v');if(!v)return;
+ var OPEN=/\b(openI|openP|openB|viewB|dcBill|slsBill|CE\.openItem)\b/;
+ var UI='button,a,input,select,textarea,label,#sn-dlg,#mdl,#plk,#msheet,#vsheet,#bwpov,#sn-keys';
+ var sel=null,allow=0;
+ function on(){try{if(localStorage.getItem('snDbl')==='0')return 0}catch(e){}
+  try{return matchMedia('(hover:hover) and (pointer:fine)').matches&&window.innerWidth>=900}catch(e){return 0}}
+ function openEl(t){var n=t;while(n&&n!==v){if(n.nodeType===1&&n.hasAttribute&&n.hasAttribute('onclick'))return OPEN.test(n.getAttribute('onclick'))?n:null;n=n.parentNode}return null}
+ function rowOf(el){return el.closest('tr,.row,.mc,.card')||el}
+ function mark(row,el){if(sel&&sel.row)sel.row.classList.remove('sn-sel');sel=null;if(row){row.classList.add('sn-sel');sel={row:row,el:el}}}
+ function open(el){allow=1;try{el.click()}finally{allow=0}mark(null)}
+ function rows(){var out=[],seen=[],L=v.querySelectorAll('[onclick]');
+  for(var i=0;i<L.length;i++){var n=L[i];if(!OPEN.test(n.getAttribute('onclick')))continue;if(n.closest('button,a,input,select,textarea,label'))continue;
+   var r=rowOf(n);if(seen.indexOf(r)>-1||r.offsetParent===null)continue;seen.push(r);out.push({row:r,el:n})}return out}
+ function tip(){try{if(localStorage.getItem('snDblTip'))return;localStorage.setItem('snDblTip','1')}catch(e){return}
+  if(typeof window.snToast==='function')window.snToast('Tip: double-click a row to open it')}
+ document.addEventListener('mousedown',function(e){var t=e.target;
+  if(e.detail>1&&t&&t.closest&&v.contains(t)&&on()&&!t.closest(UI)&&openEl(t))e.preventDefault()},true);
+ document.addEventListener('click',function(e){
+  if(allow)return;var t=e.target;if(!t||!t.closest||!v.contains(t))return;
+  if(e.pointerType==='touch'||!on())return;
+  if(t.closest(UI))return;
+  var el=openEl(t);if(!el){mark(null);return}
+  var row=rowOf(el);e.preventDefault();e.stopImmediatePropagation();
+  if(sel&&sel.row===row&&document.contains(row)&&e.detail>=2)open(el);else{mark(row,el);tip()}},true);
+ document.addEventListener('keydown',function(e){
+  if(!sel||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||!on())return;
+  var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName)||t.isContentEditable))return;
+  if(document.querySelector('#sn-dlg,#mdl,#plk,#msheet.open,#vsheet.open,#bwpov,#sn-keys'))return;
+  if(!document.contains(sel.row)){sel=null;return}
+  if(e.key==='Enter'){e.preventDefault();open(sel.el)}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){var L=rows(),i=-1;for(var k=0;k<L.length;k++)if(L[k].row===sel.row){i=k;break}
+   if(i<0)return;var n=L[i+(e.key==='ArrowDown'?1:-1)];e.preventDefault();if(n){mark(n.row,n.el);try{n.row.scrollIntoView({block:'nearest'})}catch(x){}}}
+ });
+ document.addEventListener('contextmenu',function(e){
+  var t=e.target;if(!t||!t.closest||!v.contains(t)||!on()||t.closest(UI))return;
+  var row=null,n=t;while(n&&n!==v){if(n.nodeType===1&&n.matches&&n.matches('tr,.row,.mc,.card')){
+    var has=OPEN.test(n.getAttribute('onclick')||'');if(!has){var q=n.querySelectorAll('[onclick]');for(var i=0;i<q.length;i++)if(OPEN.test(q[i].getAttribute('onclick'))){has=1;break}}
+    if(has){row=n;break}}n=n.parentNode}
+  if(!row)return;var m=row.querySelector('[onclick*="Menu("]');if(!m)return;
+  e.preventDefault();var oe=row.querySelector('[onclick]');mark(row,OPEN.test(row.getAttribute('onclick')||'')?row:(function(){var q=row.querySelectorAll('[onclick]');for(var i=0;i<q.length;i++)if(OPEN.test(q[i].getAttribute('onclick')))return q[i];return oe})());
+  allow=1;try{m.click()}finally{allow=0}});
+})();
+</script>
+<style id="smooth-gdsame-css">
+#gdw #gdwSame{display:flex;align-items:center;gap:10px;margin:10px 2px 2px;min-height:36px;font-size:14px;line-height:1.35;cursor:pointer;color:var(--tx,#1f2437)}
+#gdw #gdwSame input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--k53,#1a73e8);cursor:pointer}
+#gdw #gdwSame b{word-break:break-all;font-weight:600}
+</style>
+<script id="smooth-gdsame">
+/* Batch 16 - "Use the same email I signed in with" tick on the Set up Google Drive screen.
+   Tick = the login email is typed into the Drive email box (box locked while ticked). Untick = your own text comes back.
+   Shown only when the app knows the login email (window.__sbSess.user.email). Nothing else on the screen is changed:
+   the Choose Google account button still reads the box exactly as before. */
+(function(){
+ if(window.__smoothGdSame)return;window.__smoothGdSame=1;
+ function mail(){try{var e=String(window.__sbSess.user.email||'').trim().toLowerCase();return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)?e:''}catch(x){return ''}}
+ function lock(inp,on){inp.readOnly=!!on;inp.style.opacity=on?'.75':''}
+ function add(){
+  var inp=document.getElementById('gdwE');if(!inp||document.getElementById('gdwSame'))return;
+  var m=mail();if(!m)return;
+  var lb=document.createElement('label');lb.id='gdwSame';
+  lb.innerHTML='<input type="checkbox"><span>Use the same email I signed in with <b></b></span>';
+  lb.querySelector('b').textContent='('+m+')';
+  var cb=lb.querySelector('input'),prev='';
+  cb.addEventListener('change',function(){
+   if(cb.checked){prev=inp.value.trim().toLowerCase()===m?'':inp.value;inp.value=m;lock(inp,1)}
+   else{lock(inp,0);inp.value=prev;try{inp.focus()}catch(e){}}
+   try{inp.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}});
+  inp.insertAdjacentElement('afterend',lb);
+  if(inp.value.trim().toLowerCase()===m){cb.checked=true;lock(inp,1)}}
+ setInterval(add,350);
+})();
+</script>
+<style id="smooth-pill-css">
+@media(max-width:899px){
+ #mbar{--px:0px;--pw:0px;--pt:0px;--ph:0px;--pbc:transparent;--pbi:linear-gradient(transparent,transparent);--psh:0 0 0 transparent;--prad:20px}
+ #mbar::before{content:"";position:absolute;left:0;top:0;width:var(--pw);height:var(--ph);transform:translate3d(var(--px),var(--pt),0);border-radius:var(--prad);background-color:var(--pbc);background-image:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 60%),var(--pbi);box-shadow:var(--psh),inset 0 1px 1px rgba(255,255,255,.35);-webkit-backdrop-filter:blur(8px) saturate(1.4);backdrop-filter:blur(8px) saturate(1.4);pointer-events:none;opacity:0;transition:transform .5s cubic-bezier(.3,1.4,.5,1),width .5s cubic-bezier(.3,1.4,.5,1),height .3s ease,opacity .2s ease}
+ #mbar.sn-pl::before{opacity:1}
+ #mbar.sn-nt::before{transition:none!important}
+ #mbar.sn-mv::before{animation:snpill .5s ease-out}
+ html body #mbar button{position:relative;z-index:1}
+ html body #mbar.sn-on0 button.on{background:none!important;box-shadow:none!important}
+}
+@keyframes snpill{0%{scale:1 1}30%{scale:1.12 .93}65%{scale:.98 1.03}100%{scale:1 1}}
+@media(prefers-reduced-motion:reduce){#mbar::before{transition:none!important;animation:none!important}}
+</style>
+<script id="smooth-pill">
+/* Batch 17 - bottom bar: one glass highlight that glides (with a small squash) from the old tab to the new one,
+   like Vyapar. It copies the look of the app's own active-tab capsule (colour, gradient, shadow, corners) from the
+   theme, then hides the per-button capsule so there is only one moving shape. Phone only.
+   Works from a MutationObserver on #mbar (the app rebuilds the bar on every draw), so no other code was changed. */
+(function(){
+ if(window.__smoothPill)return;window.__smoothPill=1;
+ var bar=null,key='',rs=0;
+ function place(){
+  if(!bar||window.innerWidth>=900)return;
+  var b=bar.querySelector('button.on');if(!b||!b.offsetWidth)return;
+  bar.classList.remove('sn-on0');
+  var cs=getComputedStyle(b),bi=cs.backgroundImage&&cs.backgroundImage!=='none'?cs.backgroundImage:'linear-gradient(transparent,transparent)';
+  bar.style.setProperty('--pbc',cs.backgroundColor);bar.style.setProperty('--pbi',bi);
+  bar.style.setProperty('--psh',cs.boxShadow&&cs.boxShadow!=='none'?cs.boxShadow:'0 0 0 transparent');bar.style.setProperty('--prad',cs.borderRadius||'20px');
+  var x=b.offsetLeft,y=b.offsetTop,w=b.offsetWidth,h=b.offsetHeight,k=x+'|'+y+'|'+w+'|'+h,first=!bar.classList.contains('sn-pl');
+  if(first||rs)bar.classList.add('sn-nt');
+  bar.style.setProperty('--px',x+'px');bar.style.setProperty('--pt',y+'px');bar.style.setProperty('--pw',w+'px');bar.style.setProperty('--ph',h+'px');
+  bar.classList.add('sn-on0');
+  if(first||rs){void bar.offsetWidth;bar.classList.add('sn-pl');rs=0;requestAnimationFrame(function(){requestAnimationFrame(function(){bar.classList.remove('sn-nt')})})}
+  else if(k!==key){bar.classList.remove('sn-mv');void bar.offsetWidth;bar.classList.add('sn-mv')}
+  key=k}
+ function start(){bar=document.getElementById('mbar');if(!bar)return false;
+  try{new MutationObserver(function(){try{place()}catch(e){}}).observe(bar,{childList:true})}catch(e){}
+  place();return true}
+ if(!start()){var n=0,t=setInterval(function(){if(start()||++n>40)clearInterval(t)},250)}
+ window.addEventListener('resize',function(){rs=1;try{place()}catch(e){}});
+ window.addEventListener('orientationchange',function(){rs=1;setTimeout(function(){try{place()}catch(e){}},250)});
+ window.addEventListener('load',function(){rs=1;try{place()}catch(e){}});
 })();
 </script>
 </body>
