@@ -13055,5 +13055,88 @@ html body #v.lxin:not(#_x){animation:none}
   return res}
 })();
 </script>
+<style id="smooth-feel-css">
+/* BATCH 4 - touch feedback, keyboard focus ring */
+@media (hover:none){
+ html body #v [onclick]:not(button):not(input):not(select):not(textarea):not(a){transition:opacity .18s ease}
+ html body #v [onclick]:not(button):not(input):not(select):not(textarea):not(a):active{opacity:.7;transition-duration:.04s}
+ html body #v .tbl tr[onclick]:active td{background:var(--ac2)}
+}
+html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a73e8);outline-offset:2px}
+/* BATCH 5 - install chip */
+#sn-install{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:2147482500;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:var(--card,#fff);color:var(--tx,#1f2437);box-shadow:0 8px 28px rgba(15,20,50,.28);font:500 14px/1.25 system-ui,-apple-system,"Segoe UI",sans-serif;transform:translateY(20px);opacity:0;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;max-width:460px;margin:0 auto}
+#sn-install.on{transform:none;opacity:1}
+#sn-install span{flex:1}
+#sn-install button{border:0;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;background:var(--ac,#1a73e8);color:var(--k1,#fff)}
+#sn-install button.x{background:transparent;color:var(--mu,#7b8194);padding:8px 10px;font-size:16px}
+@media(min-width:900px){#sn-install{display:none}}
+@media (prefers-reduced-motion:reduce){#sn-install{transition:opacity .01s;transform:none}}
+</style>
+<script id="smooth-feel">
+/* BATCH 4 - FEEL: (a) phone keyboard no longer covers the field you tap; (b) tappable rows/cards dim while pressed (CSS above). */
+(function(){
+ if(window.__smoothFeel)return;window.__smoothFeel=1;
+ var t=0;
+ document.addEventListener('focusin',function(e){
+  var el=e.target;if(!el||window.innerWidth>=900||!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||el.type==='checkbox'||el.type==='radio')return;
+  clearTimeout(t);t=setTimeout(function(){try{
+   if(document.activeElement!==el)return;
+   var vv=window.visualViewport,h=vv?vv.height:window.innerHeight,r=el.getBoundingClientRect();
+   if(r.bottom>h-16||r.top<56)el.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},340)});
+})();
+</script>
+<script id="smooth-install">
+/* BATCH 5 - APP FEEL: (a) "offline / back online" notice; (b) "Install app" chip on Android/Chrome phones (shown at Home after 20 s,
+   hidden 14 days after dismiss, never inside the installed app). iPhone has no install prompt API, so nothing shows there. */
+(function(){
+ if(window.__smoothInstall)return;window.__smoothInstall=1;
+ function toast(m){if(typeof window.snToast==='function')window.snToast(m)}
+ window.addEventListener('offline',function(){toast('You are offline. Your work is saved on this device.')});
+ window.addEventListener('online',function(){toast('Back online')});
+ var dp=null,chip=null,KEY='snInstNo',tries=0,iv=0;
+ function standalone(){try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}}
+ function dismissed(){try{var v=+localStorage.getItem(KEY)||0;return v&&Date.now()-v<14*864e5}catch(e){return false}}
+ function hide(keep){if(chip){var c=chip;chip=null;c.classList.remove('on');setTimeout(function(){c.remove()},320)}if(!keep){try{localStorage.setItem(KEY,String(Date.now()))}catch(e){}}}
+ function show(){
+  if(chip||!dp||standalone()||dismissed()||window.innerWidth>=900)return;
+  chip=document.createElement('div');chip.id='sn-install';chip.setAttribute('role','dialog');chip.setAttribute('aria-label','Install app');
+  chip.innerHTML='<span>Install ezy Billing for faster, full-screen use</span><button class="i">Install</button><button class="x" aria-label="Not now">\u2715</button>';
+  chip.querySelector('.i').onclick=function(){var p=dp;dp=null;hide(true);try{p.prompt()}catch(e){}};
+  chip.querySelector('.x').onclick=function(){hide(false)};
+  document.body.appendChild(chip);requestAnimationFrame(function(){requestAnimationFrame(function(){if(chip)chip.classList.add('on')})})}
+ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;
+  if(iv)return;iv=setInterval(function(){tries++;if(chip||!dp||tries>18){clearInterval(iv);return}
+   if(typeof pg!=='undefined'&&pg==='home'&&!document.getElementById('mdl'))show()},10000)});
+ window.addEventListener('appinstalled',function(){dp=null;hide(true);toast('App installed')});
+})();
+</script>
+<script id="smooth-popups">
+/* BATCH 6 - POPUP EXIT ANIMATION
+   closeM() used to delete the popup instantly. Now the popup is renamed #mdlx (so no other code can find it, and a new popup
+   opened in the same tap is unaffected), fades out and, on phone, slides down as a sheet, then is removed.
+   #mdlx gets copies of every #mdl style rule (built once, on first close) so it looks identical while leaving. */
+(function(){
+ if(window.__smoothPop||typeof closeM!=='function')return;window.__smoothPop=1;
+ var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false},cloned=0,RX=/#mdl(?![\w-])/g;
+ function walk(list,parent){var n=list.length;
+  for(var i=0;i<n;i++){var r=list[i];
+   try{if(r.type===1){var s=r.selectorText;if(s&&s.search(RX)>=0&&s.indexOf('#mdlx')<0)parent.insertRule(s.replace(RX,'#mdlx')+'{'+r.style.cssText+'}',parent.cssRules.length)}
+    else if(r.cssRules&&(r.type===4||r.type===12))walk(r.cssRules,r)}catch(e){}}}
+ function cloneRules(){if(cloned)return;cloned=1;[].forEach.call(document.styleSheets,function(sh){try{walk(sh.cssRules,sh)}catch(e){}})}
+ var _c=closeM;
+ closeM=function(){
+  var m=document.getElementById('mdl');
+  if(!m||!m.animate||rm.matches||document.hidden||m.classList.contains('lx-out'))return _c.apply(this,arguments);
+  try{
+   cloneRules();
+   m.id='mdlx';m.inert=true;m.onclick=null;m.style.pointerEvents='none';m.style.animation='none';
+   var card=m.firstElementChild,mob=window.innerWidth<900,kill=function(){if(m.parentNode)m.remove()};
+   var a=m.animate([{opacity:1},{opacity:0}],{duration:170,easing:'ease-in',fill:'forwards'});
+   if(card&&card.animate){card.style.animation='none';
+    card.animate(mob?[{transform:'none'},{transform:'translate3d(0,100%,0)'}]:[{transform:'none',opacity:1},{transform:'translate3d(0,10px,0)',opacity:0}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'})}
+   a.onfinish=kill;setTimeout(kill,450)
+  }catch(e){var x=document.getElementById('mdlx')||m;if(x&&x.parentNode)x.remove()}}
+})();
+</script>
 </body>
 </html>
