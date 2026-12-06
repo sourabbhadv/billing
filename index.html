@@ -13501,5 +13501,77 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
  later();
 })();
 </script>
+<style id="smooth-keys-css">
+#sn-keys{position:fixed;inset:0;z-index:2147480000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#sn-keys .sn-kb{background:var(--card,#fff);color:var(--tx,#1f2437);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:380px;width:100%;padding:18px 20px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+#sn-keys h3{margin:0 0 10px;font-size:16px}
+#sn-keys .sn-kr{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid var(--bd,#e4e8f0)}
+#sn-keys .sn-kr:last-of-type{border-bottom:0}
+#sn-keys kbd{font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;background:var(--bg,#eef1f7);border:1px solid var(--bd,#d5d9e4);border-bottom-width:2px;border-radius:5px;padding:3px 7px;white-space:nowrap}
+#sn-keys .sn-kf{margin-top:10px;font-size:12px;color:var(--mu,#6b7390)}
+</style>
+<script id="smooth-keys">
+/* Batch 13 - Keyboard shortcuts (computer keyboard). Plain keys only, never while typing, never while a form/dialog is open.
+   /  or Ctrl+K : search   n : new sale   p : new purchase   1-7 : tabs   ? : list of shortcuts   Esc : close the list
+   Uses key POSITION (e.code), so it works with Hindi and other keyboard layouts too. */
+(function(){
+ if(window.__smoothKeys)return;window.__smoothKeys=1;
+ var busy=new Function("try{return !!(typeof form!=='undefined'&&form||typeof iform!=='undefined'&&iform||typeof pform!=='undefined'&&pform||typeof viewB!=='undefined'&&viewB||typeof openB!=='undefined'&&openB)}catch(e){return false}");
+ function typing(t){return !!(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))}
+ function overlay(){return !!(document.getElementById('sn-dlg')||document.getElementById('mdl')||document.getElementById('plk')||document.getElementById('bwpov')||document.getElementById('sn-keys'))}
+ function vis(b){return b&&b.offsetParent!==null&&!b.disabled}
+ function click(sel){var b=document.querySelector(sel);if(vis(b)){b.click();return true}return false}
+ function close(){var k=document.getElementById('sn-keys');if(k)k.remove()}
+ function sheet(){
+  if(document.getElementById('sn-keys')){close();return}
+  var R=[['/ or Ctrl+K','Search'],['N','New sale'],['P','New purchase'],['1 - 7','Home, Sale, Parties, Items, Transactions, Reports, Backup'],['?','This list'],['Esc','Close this list']];
+  var d=document.createElement('div');d.id='sn-keys';d.setAttribute('role','dialog');d.setAttribute('aria-label','Keyboard shortcuts');
+  d.innerHTML='<div class="sn-kb"><h3>Keyboard shortcuts</h3>'+R.map(function(r){return '<div class="sn-kr"><span></span><kbd></kbd></div>'}).join('')+'<div class="sn-kf">Shortcuts pause while you are typing or a form is open.</div></div>';
+  var rows=d.querySelectorAll('.sn-kr');R.forEach(function(r,i){rows[i].children[0].textContent=r[1];rows[i].children[1].textContent=r[0]});
+  d.addEventListener('click',function(e){if(e.target===d)close()});document.body.appendChild(d)}
+ function focusSearch(){var g=document.getElementById('gs');if(!vis(g)){var q=document.querySelectorAll('#v input[type=search],#v input[placeholder*="earch"]');g=null;for(var i=0;i<q.length;i++)if(vis(q[i])){g=q[i];break}}
+  if(g){g.focus();try{g.select()}catch(e){}return true}return false}
+ document.addEventListener('keydown',function(e){
+  if(e.defaultPrevented||e.isComposing)return;
+  try{if(window.matchMedia('(pointer:coarse)').matches&&window.innerWidth<900)return}catch(x){}
+  var c=e.code;
+  if(c==='Escape'){if(document.getElementById('sn-keys')){e.preventDefault();close()}return}
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&c==='KeyK'){if(!document.getElementById('sn-dlg')&&focusSearch())e.preventDefault();return}
+  if(e.ctrlKey||e.metaKey||e.altKey||typing(e.target))return;
+  if(c==='Slash'&&e.shiftKey){e.preventDefault();sheet();return}
+  if(e.shiftKey||overlay())return;
+  if(c==='Slash'){if(focusSearch())e.preventDefault();return}
+  if(busy())return;
+  if(c==='KeyN'){if(click('#top .addb'))e.preventDefault();return}
+  if(c==='KeyP'){if(click('#top .b:not(.addb)'))e.preventDefault();return}
+  var m=/^(Digit|Numpad)([1-7])$/.exec(c);
+  if(m){var bs=document.querySelectorAll('body>nav>button,nav>button');var b=bs[+m[2]-1];if(vis(b)){e.preventDefault();b.click()}}
+ });
+ try{if(window.innerWidth>=900&&!localStorage.getItem('snKeysTip')){setTimeout(function(){try{localStorage.setItem('snKeysTip','1')}catch(e){}
+  if(typeof window.snToast==='function')window.snToast('Tip: press ? for keyboard shortcuts')},5000)}}catch(e){}
+})();
+</script>
+<style id="smooth-theme-css">
+html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-color .35s ease,color .35s ease,border-color .35s ease,fill .35s ease,stroke .35s ease,box-shadow .35s ease!important}
+@media print,(prefers-reduced-motion:reduce){html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:none!important}}
+</style>
+<script id="smooth-theme">
+/* Batch 14 - Smooth theme change. When the theme switches (Settings, or the phone/PC flips light/dark) colors fade
+   for about 0.4 s instead of jumping. Not used for the first paint, not while printing (the app flips to the plain
+   theme for print), not with "reduce motion", and not on very large pages. */
+(function(){
+ if(window.__smoothTheme)return;window.__smoothTheme=1;
+ var h=document.documentElement,t=0,noTx=0,nt=0;
+ function reduce(){try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}}
+ function fade(){
+  if(noTx||reduce())return;
+  try{if(document.getElementsByTagName('*').length>6000)return}catch(e){}
+  h.classList.add('sn-tx');clearTimeout(t);t=setTimeout(function(){h.classList.remove('sn-tx')},480)}
+ try{new MutationObserver(function(){fade()}).observe(h,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
+ try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',fade)}catch(e){}
+ window.addEventListener('beforeprint',function(){noTx=1;clearTimeout(t);h.classList.remove('sn-tx')},true);
+ window.addEventListener('afterprint',function(){clearTimeout(nt);nt=setTimeout(function(){noTx=0},6000)},true);
+})();
+</script>
 </body>
 </html>

@@ -2,7 +2,7 @@
    HOW TO USE: this is a NEW file and is NOT active. Your current sw.js was not provided, so I did not replace it.
    If your current sw.js only caches the app (no push, background sync or custom routes), rename this file to sw.js and upload it
    next to index.html. Change VERSION every time you publish a new index.html: that is what makes the "new version" bar appear. */
-var VERSION='ezy-v1';
+var VERSION='ezy-v2';
 var SHELL=['./','index.html','manifest.json'];
 self.addEventListener('install',function(e){
  e.waitUntil(caches.open(VERSION).then(function(c){return Promise.all(SHELL.map(function(u){return c.add(u).catch(function(){})}))}));
