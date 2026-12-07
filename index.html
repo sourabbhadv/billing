@@ -13624,11 +13624,12 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
 (function(){
  if(window.__snDbl)return;window.__snDbl=1;
  var mq=null;try{mq=matchMedia('(hover:hover) and (pointer:fine) and (min-width:900px)')}catch(e){}
- var OPEN=/\b(openI|openP|openB|viewB|viewD|dcBill|slsBill|editBill|CE\.openItem|openRep|homeGo|gstOpen)\b/;
+ var OPEN=/\b(openI|openP|openB|viewB|viewD|dcBill|slsBill|editBill|CE\.openItem|openRep|homeGo|gstOpen|selP|selI|rsel|tsel|slsOpen|dhPick|gsel|lnEdit)\b/;
  var MASTER=/^\s*(selP|selI|rsel|tsel)\s*=[^;]*;\s*((pform|iform|tform)\s*=\s*null;\s*)?render\(\)\s*$|slsOpen\(|dhPick\(|actTog\(/;
  var SKIP='button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=tab],#mdl,#plk,#msheet,#vsheet,#top,#mbar,#sug,.vsm,.side,nav';
  var sel=null,selKey=null;
  function on(){try{if(localStorage.getItem('snDbl')==='0')return false}catch(e){}return !!(mq&&mq.matches)}
+ function keepMaster(){try{return localStorage.getItem('snDblMaster')==='1'}catch(e){return false}}
  function dialogOpen(){return !!(document.getElementById('mdl')||document.getElementById('plk')||document.querySelector('#msheet.open,#vsheet.open'))}
  function cand(t){
   if(!t||!t.closest)return null;
@@ -13636,7 +13637,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   var el=t.closest('[onclick]');if(!el)return null;
   if(el.closest(SKIP))return null;
   var s=el.getAttribute('onclick')||'';
-  if(MASTER.test(s))return null;
+  if(MASTER.test(s)&&keepMaster())return null;/* default: parties/items/reports lists ALSO need a double click */
   if(OPEN.test(s)||el.tagName==='TR'||el.classList.contains('clk'))return el;
   return null;
  }
@@ -13878,6 +13879,42 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   finish(s,commit)}
  document.addEventListener('touchend',en,{passive:false});
  document.addEventListener('touchcancel',cn,{passive:true});
+})();
+</script>
+<style id="smooth-reconnect-css">
+#sn-recon{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);z-index:2147482600;display:flex;align-items:center;gap:10px;max-width:min(94vw,520px);padding:10px 10px 10px 14px;border-radius:14px;background:var(--card,#fff);color:var(--tx,#1f2437);box-shadow:0 8px 28px rgba(0,0,0,.28);font:500 14px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}
+#sn-recon.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#sn-recon span{flex:1}
+#sn-recon button{border:0;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;background:var(--ac,#1a73e8);color:var(--k1,#fff);cursor:pointer}
+#sn-recon button.x{background:transparent;color:var(--mu,#7b8194);padding:8px 10px;font-size:16px}
+@media(min-width:900px){#sn-recon{bottom:28px}}
+@media (prefers-reduced-motion:reduce){#sn-recon{transition:opacity .01s;transform:translate(-50%,0)}}
+</style>
+<script id="smooth-reconnect">
+/* BATCH 19 - FRIENDLY "RECONNECT GOOGLE DRIVE"
+   When Google Drive answers 401 (sign-in expired), show a small bar with a Reconnect button instead of leaving only the raw error
+   in the sync log. The button runs the app's own lvSyncNow(): that is a real tap, so the browser allows Google's window.
+   No sync code is changed; it only watches Drive replies. */
+(function(){
+ if(window.__snRecon||typeof window.fetch!=='function')return;window.__snRecon=1;
+ var bar=null,hideAt=0,lastShow=0;
+ function mk(){
+  if(bar)return bar;
+  bar=document.createElement('div');bar.id='sn-recon';bar.setAttribute('role','status');
+  var t=document.createElement('span');t.textContent='Google Drive sign-in expired. Your work is saved on this device.';
+  var b=document.createElement('button');b.type='button';b.textContent='Reconnect';
+  var x=document.createElement('button');x.type='button';x.className='x';x.textContent='\u2715';x.setAttribute('aria-label','Dismiss');
+  b.onclick=function(){hide();try{if(typeof window.lvSyncNow==='function')window.lvSyncNow();else if(typeof window.lvStart==='function')window.lvStart()}catch(e){}};
+  x.onclick=function(){hide();hideAt=Date.now()};
+  bar.appendChild(t);bar.appendChild(b);bar.appendChild(x);document.body.appendChild(bar);return bar}
+ function show(){if(Date.now()-hideAt<60000||Date.now()-lastShow<5000)return;lastShow=Date.now();var e=mk();requestAnimationFrame(function(){e.classList.add('on')})}
+ function hide(){if(bar)bar.classList.remove('on')}
+ var _f=window.fetch;
+ window.fetch=function(u){
+  var p=_f.apply(window,arguments);
+  try{var url=typeof u==='string'?u:(u&&u.url)||'';
+   if(/googleapis\.com\/(upload\/)?drive/.test(url)){p.then(function(r){if(!r)return;if(r.status===401)show();else if(r.ok)hide()}).catch(function(){})}}catch(e){}
+  return p};
 })();
 </script>
 </body>
