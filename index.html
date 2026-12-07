@@ -2020,8 +2020,10 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
  box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
  box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');if(!d||!cur)return;if(Math.abs(e.clientX-spx)>8||Math.abs(e.clientY-spy)>8)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
   if(inp.id==='bi'){var q2=document.getElementById('bq');if(q2){q2.focus();try{q2.select()}catch(x){}}}});
- document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.dl)show(t)});
- document.addEventListener('focusin',function(e){var t=e.target;if(window.__sugOff&&Date.now()<window.__sugOff)return;if(t&&t.dataset&&t.dataset.dl)show(t)});
+ /* Customer / supplier / party fields in bills: show nothing until a letter is typed */
+ function isPty(t){return /^(pl\d?|vcpl)$/.test(t.dataset.dl||'')}
+ document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.dl){if(isPty(t)&&!String(t.value).trim()){hide();return}show(t)}});
+ document.addEventListener('focusin',function(e){var t=e.target;if(window.__sugOff&&Date.now()<window.__sugOff)return;if(t&&t.dataset&&t.dataset.dl){if(isPty(t)&&!String(t.value).trim()){hide();return}show(t)}});
  document.addEventListener('focusout',function(e){setTimeout(function(){if(cur&&document.activeElement!==cur)hide()},120)});
  window.addEventListener('scroll',pos,true);window.addEventListener('resize',pos);if(window.visualViewport){visualViewport.addEventListener('resize',pos);visualViewport.addEventListener('scroll',pos)}
  document.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
@@ -11037,6 +11039,7 @@ function amt(p){
 function build(){
  var e=inp();if(!e||!ok())return;
  var q=(e.value||'').trim().toLowerCase(),qd=q.replace(/\D/g,'');
+ if(!q){closeD();return}/* nothing typed yet: no party list */
  var ps=D.parties.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base'})}).filter(function(p){
   if(!q)return true;
   var n=String(p.name||'').toLowerCase(),ph=String(p.phone||'').replace(/\D/g,'');
@@ -13660,15 +13663,20 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  document.addEventListener('keydown',function(e){
   if(!on()||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.defaultPrevented||dialogOpen())return;
   if(e.key!=='Enter'&&e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
-  if(!sel||!document.contains(sel)){sel=null;return}
+  if((!sel||!sel.isConnected)&&selKey){/* the screen was redrawn: pick the same row up again */
+   var all=document.querySelectorAll('#v [onclick]'),f=null;
+   for(var q=0;q<all.length;q++){if(all[q].getAttribute('onclick')===selKey&&cand(all[q])===all[q]){f=all[q];break}}
+   if(f)mark(f,selKey);else{sel=null;selKey=null}
+  }
+  if(!sel||!sel.isConnected){sel=null;return}
   var a=document.activeElement;
   if(a&&(/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(a.tagName)||a.isContentEditable))return;
-  if(e.key==='Enter'){
-   e.preventDefault();var el=sel;unmark();selKey=null;el.click();return;
-  }
-  var tg=sel.tagName,list=[].filter.call(sel.parentNode.children,function(x){return x.tagName===tg&&x.hasAttribute('onclick')});
+  /* the row you clicked owns Up/Down/Enter: keep the app's own list walker (the left list) from moving as well */
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.key==='Enter'){var el=sel;unmark();selKey=null;el.click();return}
+  var tg=sel.tagName,list=[].filter.call(sel.parentNode.children,function(x){return x.tagName===tg&&x.hasAttribute('onclick')&&cand(x)===x});
   var i=list.indexOf(sel),n=list[i+(e.key==='ArrowDown'?1:-1)];
-  if(n){e.preventDefault();mark(n,n.getAttribute('onclick'));try{n.scrollIntoView({block:'nearest'})}catch(x){}}
+  if(n){mark(n,n.getAttribute('onclick'));try{n.scrollIntoView({block:'nearest'})}catch(x){}}
  },true);
  document.addEventListener('contextmenu',function(e){
   if(!on()||dialogOpen())return;
