@@ -13622,14 +13622,14 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
 </style>
 <script id="smooth-dblclick">
 (function(){
- if(window.__snDbl)return;window.__snDbl=1;
+ try{if(localStorage.getItem('snLite')==='1')return}catch(e){}if(window.__snDbl)return;window.__snDbl=1;
  var mq=null;try{mq=matchMedia('(hover:hover) and (pointer:fine) and (min-width:900px)')}catch(e){}
  var OPEN=/\b(openI|openP|openB|viewB|viewD|dcBill|slsBill|editBill|CE\.openItem|openRep|homeGo|gstOpen|selP|selI|rsel|tsel|slsOpen|dhPick|gsel|lnEdit)\b/;
- var MASTER=/^\s*(selP|selI|rsel|tsel)\s*=[^;]*;\s*((pform|iform|tform)\s*=\s*null;\s*)?render\(\)\s*$|slsOpen\(|dhPick\(|actTog\(/;
+ var MASTER=/^\s*(selP|selI|rsel|tsel|gsel)\s*=[^;]*;\s*((pform|iform|tform)\s*=\s*null;\s*)?render\(\)\s*$|slsOpen\(|dhPick\(|actTog\(/;
  var SKIP='button,input,select,textarea,label,summary,[contenteditable],[role=button],[role=tab],#mdl,#plk,#msheet,#vsheet,#top,#mbar,#sug,.vsm,.side,nav';
  var sel=null,selKey=null;
  function on(){try{if(localStorage.getItem('snDbl')==='0')return false}catch(e){}return !!(mq&&mq.matches)}
- function keepMaster(){try{return localStorage.getItem('snDblMaster')==='1'}catch(e){return false}}
+ function keepMaster(){try{return localStorage.getItem('snDblMaster')!=='0'}catch(e){return true}}
  function dialogOpen(){return !!(document.getElementById('mdl')||document.getElementById('plk')||document.querySelector('#msheet.open,#vsheet.open'))}
  function cand(t){
   if(!t||!t.closest)return null;
@@ -13637,7 +13637,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   var el=t.closest('[onclick]');if(!el)return null;
   if(el.closest(SKIP))return null;
   var s=el.getAttribute('onclick')||'';
-  if(MASTER.test(s)&&keepMaster())return null;/* default: parties/items/reports lists ALSO need a double click */
+  if(MASTER.test(s)&&keepMaster())return null;/* parties/items/godowns/reports lists: one click shows details at once (set localStorage.snDblMaster='0' to need a double click) */
   if(OPEN.test(s)||el.tagName==='TR'||el.classList.contains('clk'))return el;
   return null;
  }
@@ -13666,7 +13666,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   if(e.key==='Enter'){
    e.preventDefault();var el=sel;unmark();selKey=null;el.click();return;
   }
-  var list=[].filter.call(sel.parentNode.children,function(x){return x.getAttribute&&x.getAttribute('onclick')&&cand(x)===x});
+  var tg=sel.tagName,list=[].filter.call(sel.parentNode.children,function(x){return x.tagName===tg&&x.hasAttribute('onclick')});
   var i=list.indexOf(sel),n=list[i+(e.key==='ArrowDown'?1:-1)];
   if(n){e.preventDefault();mark(n,n.getAttribute('onclick'));try{n.scrollIntoView({block:'nearest'})}catch(x){}}
  },true);
@@ -13685,7 +13685,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
 </style>
 <script id="smooth-gdsame">
 (function(){
- if(window.__snGdSame)return;window.__snGdSame=1;
+ try{if(localStorage.getItem('snLite')==='1')return}catch(e){}if(window.__snGdSame)return;window.__snGdSame=1;
  function mail(){try{var u=window.__sbSess&&window.__sbSess.user;return String((u&&u.email)||'').trim()}catch(e){return ''}}
  function add(){
   var inp=document.getElementById('gdwE');
@@ -13704,7 +13704,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   });
   if(inp.value.trim().toLowerCase()===em.toLowerCase()){cb.checked=true;inp.readOnly=true}
  }
- setInterval(add,350);
+ setInterval(function(){if(document.getElementById('gdw'))add()},500);
 })();
 </script>
 <style id="smooth-pill-css">
@@ -13728,7 +13728,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
 </style>
 <script id="smooth-pill">
 (function(){
- if(window.__snPill)return;window.__snPill=1;
+ try{if(localStorage.getItem('snLite')==='1')return}catch(e){}if(window.__snPill)return;window.__snPill=1;
  var bar=null,mo=null,ready=0,last=null,goT=0,hold=0,lw=0;
  function isM(){return window.innerWidth<900}
  function arm(){requestAnimationFrame(function(){requestAnimationFrame(function(){if(bar)bar.classList.add('sn-pl-ready')})})}
@@ -13780,7 +13780,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
    (b) Press a bottom tab (or a Transaction/Party pill) and slide your finger across to another one without lifting: each tab you
        touch opens with the push animation. */
 (function(){
- if(window.__snDrag)return;window.__snDrag=1;
+ try{if(localStorage.getItem('snLite')==='1')return}catch(e){}if(window.__snDrag)return;window.__snDrag=1;
  var rm=window.matchMedia?matchMedia('(prefers-reduced-motion:reduce)'):{matches:false},html=document.documentElement,st=null,EASE='cubic-bezier(.32,.72,0,1)';
  function mob(){return window.innerWidth<900}
  function busy(){return !!(document.getElementById('mdl')||document.getElementById('plk')||document.getElementById('sn-dlg')||document.querySelector('#msheet.open,#vsheet.open,.sn-ghost')||html.classList.contains('sn-push'))}
@@ -13896,7 +13896,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
    in the sync log. The button runs the app's own lvSyncNow(): that is a real tap, so the browser allows Google's window.
    No sync code is changed; it only watches Drive replies. */
 (function(){
- if(window.__snRecon||typeof window.fetch!=='function')return;window.__snRecon=1;
+ try{if(localStorage.getItem('snLite')==='1')return}catch(e){}if(window.__snRecon||typeof window.fetch!=='function')return;window.__snRecon=1;
  var bar=null,hideAt=0,lastShow=0;
  function mk(){
   if(bar)return bar;
