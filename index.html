@@ -9104,7 +9104,7 @@ window.bcNext=function(){var u={},mx=99;
   var sel='<select id="dfm" style="width:100%;margin-bottom:4px"><option value="">Firm (choose)</option>'+F.map(function(f){return '<option value="'+esc(f.id)+'">'+esc(f.name)+'</option>'}).join('')+'</select>';
   h=h.replace('<input id="dit"',sel+'<input id="dit"');
   var L=ddraft.lines||[];
-  if(L.length){
+  if(L.length&&F.length>1){
    h+='<div class="card" style="max-width:600px"><b>Firm of each item</b>'+L.map(function(l,k){
     var i=findI(l.name),id=l.fm||(i&&i.fm)||'',n=id?fname(id):'';
     return '<div class="row" style="padding:4px 0"><span>'+(k+1)+'. '+esc(l.name)+'</span><b style="'+(n?'color:var(--k53,#1a73e8)':'color:var(--k312,#d33)')+'">'+(n?esc(n):'no firm')+'</b></div>'}).join('')+'</div>'}
@@ -9851,7 +9851,7 @@ window.bcNext=function(){var u={},mx=99;
       var h=oldView.apply(this,arguments),no=draft&&draft.edit,b=no!=null?bl(no):null;
       if(!b)return h;
       var F=window.firmList?firmList():(PS().firms||[]).filter(function(f){return f.name});
-      if(!F.length)return h;
+      if(F.length<2)return h;/* only when more than one firm exists */
       var rows=(draft.lines||[]).map(function(l,k){
         var id=lineFirm(l,b),item=(l.iid&&I(l.iid))||findI(l.name);
         return '<div class="row" style="gap:10px;padding:7px 0;border-bottom:1px solid var(--k320,#eee);align-items:center"><span style="flex:1;min-width:100px">'+(k+1)+'. '+esc(l.name)+'</span><select id="fm-old-line-'+k+'" style="max-width:210px;margin:0">'+firmOptions(id)+'</select></div>';
