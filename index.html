@@ -6329,11 +6329,17 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   else if(a==='unlink'){if(!confirm('Unlink this WhatsApp number from the sender? Waiting messages will stop going out.'))return;f={request:'unlink'}}
   else if(a==='cancel')f={request:'unlink'};
   else if(a==='pause')f={paused:true};
-  else if(a==='resume'){var n=(window.OB&&OB.rows||[]).filter(function(m){return m.status==='pending'}).length;if(!confirm(n?(n+' messages are waiting and will start going out, one by one. Continue?'):'Start sending?'))return;f={paused:false}}
+  else if(a==='resume'){
+   var n=(window.OB&&OB.rows||[]).filter(function(m){return m.status==='pending'}).length;
+   if(!WL.armed){WL.armed=1;var bb=document.querySelector('#walink .b');if(bb)bb.textContent='Tap again to START ('+n+' waiting)';setTimeout(function(){WL.armed=0;paint()},6000);return}
+   WL.armed=0;f={paused:false}}
   else return;
-  Promise.resolve(SB.from('wa_link').update(f).not('owner','is',null)).then(function(r){
+  Promise.resolve(SB.from('wa_link').update(f).not('owner','is',null).select()).then(function(r){
    if(r&&r.error)return alert('Could not do that: '+r.error.message);
-   if(WL.row)for(var k in f)WL.row[k]=f[k];paint();setTimeout(tick,1500)})};
+   if(!r||!r.data||!r.data.length)return alert('NOT saved: the cloud accepted nothing (0 rows changed). Log out and log in again, then retry.');
+   if(WL.row)for(var k in f)WL.row[k]=f[k];paint();
+   setTimeout(function(){fetchRow().then(function(){paint();
+    if(a==='resume'&&WL.row&&WL.row.paused!==false)alert('Start was saved but the sender on the server paused itself again. Check the sender (pm2 logs sender) on the Google Cloud VM.')})},3500)})};
  var prev=vOutbox;
  vOutbox=function(){
   var h=prev.apply(this,arguments);
