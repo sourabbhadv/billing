@@ -13005,14 +13005,18 @@ html body #v.lxin:not(#_x){animation:none}
   }catch(e){try{html.classList.remove('sn-push')}catch(_){}return false}}
  function setScroll(y){html.style.scrollBehavior='auto';window.scrollTo(0,y);clearTimeout(sbT);sbT=setTimeout(function(){html.style.scrollBehavior=''},160)}
  window.__snTab={info:info,mkGhost:mkGhost,mkFab:mkFab,RT:RT};
- var _r=render;
+ var _r=render,ema=0,pema=0,heavy=false;/* heavy = this device/data renders or paints slowly: then skip the page animations so switching stays quick */
+ function upd(){if(ema>90||pema>260)heavy=true;else if(ema<60&&pema<160)heavy=false;window.__snHeavy=heavy}
  render=function(){
-  var v=document.getElementById('v'),pre=info(),ghost=null,res,fabG=null,tabMode=false;
+  var v=document.getElementById('v'),pre=info(),ghost=null,res,fabG=null,tabMode=false,t0=performance.now();
+  try{if(heavy||localStorage.getItem('snLite')==='1')window.__snSkip=1}catch(e){if(heavy)window.__snSkip=1}
   clearGhosts();
   if(v&&lastKey!==null&&pre.k!==lastKey){pos[lastKey]=window.scrollY;try{ghost=window.__snSkip?null:mkGhost(v)}catch(e){ghost=null}
    try{if(ghost&&pre.m&&pre.t>=0&&lastT>=0&&pre.t!==lastT&&!v.querySelector('.dkf,#vsheet')){tabMode=true;fabG=mkFab()}}catch(e){}}
   try{res=_r.apply(this,arguments)}
   finally{try{
+   var rt=performance.now()-t0;ema=ema?ema*.6+rt*.4:rt;upd();
+   try{requestAnimationFrame(function(){requestAnimationFrame(function(){var pt=performance.now()-t0;pema=pema?pema*.6+pt*.4:pt;upd()})})}catch(e){}
    var post=info(),changed=lastKey!==null&&post.k!==lastKey,old={deep:lastDeep,g:lastG,t:lastT};
    lastKey=post.k;lastDeep=post.deep;lastG=post.g;lastT=post.t;
    if(!changed){if(ghost)ghost.remove();if(fabG)fabG.remove();return res}
@@ -13817,6 +13821,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  document.addEventListener('touchstart',function(e){ts0(e);if(st&&e.target&&e.target.addEventListener)attach(e.target)},{passive:true});
  function engage(dx){
   var T=window.__snTab,RT=T.RT,dir=dx<0?1:-1,ti=st.from+dir,W=window.innerWidth,v=document.getElementById('v');
+  if(window.__snHeavy)return false;/* slow device/data: no finger-follow, plain taps stay fast */
   st.dir=dir;st.W=W;
   if(!v||v.querySelector('.dkf,#vsheet'))return false;
   if(ti<0||ti>=RT.length){st.mode='band';html.classList.add('sn-push');return true}
