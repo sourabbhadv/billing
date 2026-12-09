@@ -4114,7 +4114,7 @@ function prFull(c,type,prev){var body,css;
 window.__printFrame=function(html){var f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:-99px;top:0';
  f.onload=function(){setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('Printing is not available in this browser. Open the app in Chrome.')}setTimeout(function(){f.remove()},120000)},500)};
  f.srcdoc=html;document.body.appendChild(f)};
-function prOpen(c,type){if(window.innerWidth<900&&window.prMobileOpen)return window.prMobileOpen(c,type);return window.__printFrame(prFull(c,type,false))}
+function prOpen(c,type){if(window.innerWidth<900&&window.prMobileOpen)return (window.prMobilePrint||window.prMobileOpen)(c,type);return window.__printFrame(prFull(c,type,false))}
 printBill=function(no,type){var b=bl(no);if(b)prOpen(ctxBill(b),type||g('pr_tp','reg'))};
 printDoc=function(id,type){var d=docById(id);if(d)prOpen(ctxDoc(d),type||g('pr_tp','reg'))};
 prTest=function(type){prOpen(prCtx(),type||PRT)};
@@ -4439,6 +4439,8 @@ window.prClose=function(){var o=document.getElementById('prov');if(o)o.remove();
 window.prGo=function(){var c=window.__prc,t=window.__prt;if(!c)return;var f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:-99px';
  f.onload=function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('Printing is not available in this browser. Open the app in Chrome.')}setTimeout(function(){f.remove()},60000)};
  f.srcdoc=prFull(c,t,false);document.body.appendChild(f)};
+/* Print button on a phone: go straight to the phone's print options (no extra preview screen) */
+window.prMobilePrint=function(c,type){window.__prc=c;window.__prt=type;prClose();window.prGo()};
 window.prMobileOpen=function(c,type){window.__prc=c;window.__prt=type;prClose();var o=document.createElement('div');o.id='prov';
  o.innerHTML='<div class="prh"><button class="s" onclick="prClose()">✕ Close</button><b>'+(type==='th'?'Thermal bill':'Bill')+' preview</b><button class="b" onclick="prGo()">🖨 Print</button></div><div id="prvb"><iframe id="prif"></iframe></div>';
  document.body.appendChild(o);document.body.style.overflow='hidden';
@@ -9770,7 +9772,7 @@ window.bcNext=function(){var u={},mx=99;
   function openPrint(ctx,type){
     if(!ctx)return;
     var t=type||((PS()||{}).pr_tp)||'reg';
-    if(window.innerWidth<900&&typeof window.prMobileOpen==='function')return window.prMobileOpen(ctx,t);
+    if(window.innerWidth<900&&typeof window.prMobileOpen==='function')return (window.prMobilePrint||window.prMobileOpen)(ctx,t);
     if(typeof window.prFull==='function'&&typeof window.__printFrame==='function')return window.__printFrame(window.prFull(ctx,t,false));
     alert('The print preview could not be opened. Please reload the app and try again.');
   }
@@ -13062,7 +13064,7 @@ html body nav:not(#_a):not(#_b){padding-bottom:56px!important}
   var x=(D.pays||[]).find(function(q){return q.id===id});if(!x)return;var p=P(x.pid)||{name:'?'};
   var c={title:x.ret?'Sale Return':x.out?'Payment-Out':'Payment-In',noLb:'Receipt No.',no:'',date:x.date,disc:0,total:x.amt,paid:0,hasPay:false,tn:'',vn:'',x:!!x.x,cb:null,
    party:{name:p.name,phone:p.phone||'',addr:p.addr||'',ship:''},lines:(x.lines||[]).map(function(l){return {name:l.name,unit:l.unit,qty:l.qty,rate:l.rate,amt:l.amt}}),__pay:1,note:x.note||''};
-  window.prMobileOpen(c,'reg')};
+  (window.prMobilePrint||window.prMobileOpen)(c,'reg')};
 })();
 </script>
 <style id="smooth-nav-css">
