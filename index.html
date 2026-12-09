@@ -2020,10 +2020,12 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
  box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
  box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');if(!d||!cur)return;if(Math.abs(e.clientX-spx)>8||Math.abs(e.clientY-spy)>8)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
   if(inp.id==='bi'){var q2=document.getElementById('bq');if(q2){q2.focus();try{q2.select()}catch(x){}}}});
- /* Customer / supplier / party fields in bills: show nothing until a letter is typed */
+ /* Customer / supplier / party and ITEM fields: show nothing until a letter is typed */
  function isPty(t){return /^(pl\d?|vcpl)$/.test(t.dataset.dl||'')}
- document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.dl){if(isPty(t)&&!String(t.value).trim()){hide();return}show(t)}});
- document.addEventListener('focusin',function(e){var t=e.target;if(window.__sugOff&&Date.now()<window.__sugOff)return;if(t&&t.dataset&&t.dataset.dl){if(isPty(t)&&!String(t.value).trim()){hide();return}show(t)}});
+ function isItm(t){var l=document.getElementById(t.dataset.dl||'');return !!(l&&l.querySelector&&l.querySelector('option[data-s]'))}
+ function noOpen(t){return isPty(t)||isItm(t)}
+ document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.dl){if(noOpen(t)&&!String(t.value).trim()){hide();return}show(t)}});
+ document.addEventListener('focusin',function(e){var t=e.target;if(window.__sugOff&&Date.now()<window.__sugOff)return;if(t&&t.dataset&&t.dataset.dl){if(noOpen(t)&&!String(t.value).trim()){hide();return}show(t)}});
  document.addEventListener('focusout',function(e){setTimeout(function(){if(cur&&document.activeElement!==cur)hide()},120)});
  window.addEventListener('scroll',pos,true);window.addEventListener('resize',pos);if(window.visualViewport){visualViewport.addEventListener('resize',pos);visualViewport.addEventListener('scroll',pos)}
  document.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
