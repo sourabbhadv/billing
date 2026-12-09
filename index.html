@@ -1344,18 +1344,19 @@ function impGo(x){
  x.bills=x.bills||[];x.pays=x.pays||[];x.docs=x.docs||[];D.docs=D.docs||[];
  var old=D.parties.length+D.items.length+D.bills.length+D.pays.length+D.docs.length,
  info='The backup has <b>'+x.parties.length+'</b> parties, <b>'+x.items.length+'</b> items, <b>'+x.bills.length+'</b> sale bills, <b>'+x.pays.length+'</b> payments and returns, <b>'+x.docs.length+'</b> purchases, orders and estimates.';
- if(!old){if(!confirm(plain(info)+'\n\nPut this in the app now?'))return;return impRun(x,false)}
  window.__rx=x;
+ if(!old){return modal('<b style="font-size:16px">Restore this backup</b><p class="mu" style="margin:8px 0 12px">'+info+'</p><button class="b" style="width:100%" onclick="rxPick(0)">Restore now</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM();window.__rx=null">Cancel</button>')}
  modal('<b style="font-size:16px">Restore this backup</b><p class="mu" style="margin:8px 0">'+info+'</p><p class="mu" style="margin:0 0 12px">Your app already has <b>'+D.bills.length+'</b> bills, <b>'+D.parties.length+'</b> parties and <b>'+D.items.length+'</b> items. What should happen to them?</p>'
  +'<button class="b" style="width:100%;background:var(--k30,#e8213a)" onclick="rxPick(1)">Replace</button><p class="mu" style="margin:4px 0 14px;font-size:12px">Erases ALL current data. Only the data from this backup will remain.</p>'
  +'<button class="b" style="width:100%" onclick="rxPick(0)">Merge</button><p class="mu" style="margin:4px 0 14px;font-size:12px">Keeps your current data and adds this backup on top. Records with the same ID are updated from the backup. Bill numbers can clash if you made different bills with the same numbers.</p>'
  +'<button class="s" style="width:100%" onclick="closeM();window.__rx=null">Cancel</button>')}
 function rxPick(rep){var x=window.__rx;closeM();if(!x)return;
- if(rep&&!confirm('REPLACE will permanently erase all current parties, items, bills, payments and documents in this app (and in the cloud, if connected). Only the backup data will remain.\n\nA copy of your current data is downloaded to this computer first.\n\nOK = erase and restore. Cancel = stop.'))return;
- window.__rx=null;impRun(x,!!rep)}
+ if(rep){window.__rx=x;return modal('<b style="font-size:16px;color:var(--k30,#e8213a)">Erase everything and restore?</b><p class="mu" style="margin:8px 0 12px">This will permanently erase all current parties, items, bills, payments and documents in this app (and in the cloud, if connected). Only the backup data will remain. A copy of your current data is saved first.</p><button class="b" style="width:100%;background:var(--k30,#e8213a)" onclick="rxGo()">Yes, erase and restore</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM();window.__rx=null">Cancel</button>')}
+ window.__rx=null;impRun(x,false)}
+function rxGo(){var x=window.__rx;closeM();if(!x)return;window.__rx=null;impRun(x,true)}
 function impRun(x,rep){
  var cols=RCOLS,db=(DB&&synced)?DB:null;
- if(rep)dlBk();
+ if(rep){try{dlBk()}catch(e){}}
  IMPORTING=1;impMsg('Please wait... putting the data in the app');
  setTimeout(function(){
   var wipe=Promise.resolve();
@@ -1570,8 +1571,8 @@ function vybHandle(f){
  rdr.readAsArrayBuffer(f)}
 function vybPick(){
  var i=document.createElement('input');i.type='file';
- i.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
- i.onchange=function(){var f=i.files&&i.files[0];setTimeout(function(){i.remove()},120000);vybHandle(f)};
+ i.style.cssText='position:fixed;left:0;top:0;width:40px;height:40px;opacity:.01;z-index:-1';i.setAttribute('accept','.json,.vyb,application/json,application/octet-stream,text/plain,*/*');
+ var fired=0,go=function(){if(fired)return;var f=i.files&&i.files[0];if(!f)return;fired=1;setTimeout(function(){i.remove()},120000);try{vybHandle(f)}catch(e){impMsg('');alert('Could not open this file.\n\n'+((e&&e.message)||e))}};i.onchange=go;i.oninput=go;
  document.body.appendChild(i);i.click()}
 impFile=function(inp){var f=inp&&inp.files&&inp.files[0];if(inp)try{inp.value=''}catch(e){}vybHandle(f)};
 
