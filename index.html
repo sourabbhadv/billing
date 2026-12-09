@@ -2831,6 +2831,7 @@ vSettings=function(){
  var P1='<div class="sec"><h3>Page</h3>'
   +prSel('size','Paper size',[['A4','A4 (big paper)'],['A5','A5 (half paper)']],'A4')
   +prSel('pr_or','Orientation',[['port','Portrait'],['land','Landscape']],'port')
+  +'<div class="ck" style="cursor:default;flex-wrap:wrap"><span style="flex:1;min-width:160px">My real paper size (mm) - width x height</span><input type="number" inputmode="numeric" min="0" max="500" placeholder="width" style="width:76px;margin:0" value="'+(+p.pr_fw||'')+'" onchange="setPq(\'pr_fw\',Math.max(0,Math.min(500,+this.value||0)))"> x <input type="number" inputmode="numeric" min="0" max="500" placeholder="height" style="width:76px;margin:0" value="'+(+p.pr_fh||'')+'" onchange="setPq(\'pr_fh\',Math.max(0,Math.min(500,+this.value||0)))"></div><div class="hint">Paper a little smaller than A5/A4 and the bill is cut? Measure your paper, type its width and height here (e.g. 140 x 200). The bill is shrunk to fit exactly. Leave empty to turn off.</div>'
   +prSel('pr_fs','Text size',[['S','Small'],['M','Medium'],['L','Large']],'M')
   +'<div class="ck" style="cursor:default"><span style="flex:1">Blank space on top (mm)</span><input type="number" inputmode="numeric" min="0" max="80" step="5" style="width:84px;margin:0" value="'+(+p.pr_top||0)+'" onchange="setPq(\'pr_top\',Math.max(0,Math.min(80,+this.value||0)))"></div><div class="hint">Use this if your paper already has a printed letterhead.</div>'
   +'<div style="margin-top:10px"><button class="b" onclick="prTest()">Test print</button></div><div class="hint">Prints your latest bill with these settings.</div></div>';
@@ -7663,7 +7664,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
- var lastId='',curFrom='',curChain=[],pend=null,lastScan=0,rescan=0,stamped={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
+ var lastId='',curFrom='',curChain=[],pend=null,lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
  var base=loadBase(),dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
  (function(){try{var o=JSON.parse(ls('lvTok')||'null');if(o&&o.t&&o.e>Date.now()+60000){tok=o.t;exp=o.e;var tm=o.m||'';setTimeout(function(){lockMail().then(function(lk){if(lk&&tm!==lk){tok=null;exp=0;ls('lvTok',null)}})},0)}}catch(e){}})();   /* login survives a refresh */
  function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
@@ -7776,7 +7777,12 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   var have={};
   colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=Date.now();stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
-  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Date.now()})}
+  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Date.now()});
+  /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
+  var mt=D._mt=D._mt||{},cl=colsOf(D);
+  Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
+   var cur=cs(D[k]===undefined?null:D[k]);
+   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
  function rnd3(n){return Math.round(n*1000)/1000}
  function mergeAll(L,R){
   var out={},chL=false,chR=false,i;
@@ -7808,10 +7814,15 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
   Object.keys(keys).forEach(function(k){
    var lv=cs(L[k]===undefined?null:L[k]),rv=cs(R[k]===undefined?null:R[k]),bh=base.m[k],v;
+   var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
    if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
-   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else v=L[k];
+   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
+   else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
+   else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
    out[k]=v;if(cs(v===undefined?null:v)!==lv)chL=true;if(cs(v===undefined?null:v)!==rv)chR=true});
   out._del=T;if(cs(T)!==cs(L._del||{}))chL=true;if(cs(T)!==cs(R._del||{}))chR=true;
+  var MT={};[L._mt,R._mt].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(MT[k]>=x[k]))MT[k]=x[k]})});
+  out._mt=MT;if(cs(MT)!==cs(L._mt||{}))chL=true;if(cs(MT)!==cs(R._mt||{}))chR=true;
   return {out:out,chL:chL,chR:chR}}
 
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
@@ -7828,6 +7839,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function applyMerged(o){
   suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
+   Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=cs(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
  function makeBase(){
@@ -13934,6 +13946,76 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   try{var url=typeof u==='string'?u:(u&&u.url)||'';
    if(/googleapis\.com\/(upload\/)?drive/.test(url)){p.then(function(r){if(!r)return;if(r.status===401)show();else if(r.ok)hide()}).catch(function(){})}}catch(e){}
   return p};
+})();
+</script>
+
+<script id="print-fit-paper">
+/* Print: fit the bill to the REAL paper size (paper a little smaller than A5/A4) by shrinking the whole bill to scale.
+   Used only when "My real paper size" is filled in Print settings; otherwise printing is unchanged. */
+(function(){
+ function fitPaper(html){
+  var p={};try{p=(window.PS&&window.PS())||{}}catch(e){}
+  var W=+p.pr_fw||0,H=+p.pr_fh||0;
+  if(!(W>=60&&H>=60))return html;
+  html=String(html);
+  if(/@page\s*\{[^}]*size:\s*\d+(\.\d+)?mm\s+auto/i.test(html))return html;   /* thermal roll printers: leave alone */
+  var land=p.pr_or==='land',a5=p.size==='A5',bw=a5?148:210,bh=a5?210:297;
+  var pw=Math.min(W,H),ph=Math.max(W,H);
+  if(land){var t=bw;bw=bh;bh=t;t=pw;pw=ph;ph=t}
+  var Z=Math.min(pw/bw,ph/bh);if(!(Z>0)||Z>=0.999)return html;
+  Z=Math.round(Z*10000)/10000;
+  var has=/@page\s*\{/i.test(html);
+  html=html.replace(/@page\s*\{([^}]*)\}/i,function(m,b){
+   var mg=/margin:\s*([\d.]+)mm/i.exec(b),mm=mg?(+mg[1]):10;
+   return '@page{size:'+pw+'mm '+ph+'mm;margin:'+(Math.round(mm*Z*10)/10)+'mm}'});
+  var css='<style>'+(has?'':'@page{size:'+pw+'mm '+ph+'mm;margin:'+(Math.round(10*Z*10)/10)+'mm}')+'html{zoom:'+Z+'}</style>';
+  return /<\/head>/i.test(html)?html.replace(/<\/head>/i,css+'</head>'):css+html;
+ }
+ window.__fitPaperHtml=fitPaper;
+ var old=window.__printFrame;
+ if(typeof old==='function')window.__printFrame=function(html){try{html=fitPaper(html)}catch(e){}return old.call(this,html)};
+})();
+</script>
+
+<script id="table-fit">
+/* Tables: show every column without sideways scrolling. If a table is wider than the space it has, make its cells a little tighter
+   step by step and, as the last step, shrink the whole table to scale. Runs again whenever the screen or the window changes. */
+(function(){
+ var st=document.createElement('style');
+ st.textContent='table.fit1 th,table.fit1 td{padding-left:6px!important;padding-right:6px!important}table.fit1 th{white-space:normal!important}table.fit1 td{font-size:13px}'
+  +'table.fit2 th,table.fit2 td{padding-left:4px!important;padding-right:4px!important}table.fit2 th{white-space:normal!important;font-size:11px!important}table.fit2 td{font-size:12px}'
+  +'table.fit3 th,table.fit3 td{padding-left:3px!important;padding-right:3px!important}table.fit3 th{white-space:normal!important;font-size:10px!important}table.fit3 td{font-size:11px}'
+  +'table.fit1 td,table.fit2 td,table.fit3 td{overflow-wrap:break-word}';
+ document.head.appendChild(st);
+ var MINZ=0.55,busy=false,tmr=null,ro=null,seen=new WeakSet();
+ function ox(e){var o=getComputedStyle(e).overflowX;return o==='auto'||o==='scroll'}
+ function over(w){return w.scrollWidth>w.clientWidth+1}
+ function fit(w,t){
+  t.className=t.className.replace(/\bfit[123]\b/g,'').trim();t.style.zoom='';
+  if(!over(w))return;
+  for(var i=1;i<=3;i++){t.classList.add('fit'+i);if(!over(w))return;t.classList.remove('fit'+i)}
+  t.classList.add('fit3');
+  var z=w.clientWidth/w.scrollWidth*0.985;
+  if(z<1&&z>=MINZ){t.style.zoom=(Math.round(z*1000)/1000)}
+ }
+ function run(){
+  if(busy)return;busy=true;
+  try{
+   var ts=document.querySelectorAll('table');
+   for(var i=0;i<ts.length;i++){
+    var t=ts[i],w=t.parentElement;
+    if(!w||!ox(w)||!w.clientWidth||w.closest('#prroot,#prroot-st,[id^="pr_"]'))continue;
+    if(w.firstElementChild!==t&&w.querySelector(':scope>table')!==t)continue;
+    fit(w,t);
+    if(window.ResizeObserver&&!seen.has(w)){seen.add(w);ro=ro||new ResizeObserver(function(){sched()});ro.observe(w)}
+   }
+  }catch(e){}
+  busy=false}
+ function sched(){clearTimeout(tmr);tmr=setTimeout(run,120)}
+ try{new MutationObserver(sched).observe(document.body,{childList:true,subtree:true})}catch(e){}
+ window.addEventListener('resize',sched);
+ setTimeout(run,600);setTimeout(run,2500);
+ window.__fitTables=run;
 })();
 </script>
 </body>
