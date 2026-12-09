@@ -513,7 +513,7 @@ function saveBill2(){
  var nm=(draft.name||'').trim(),walk=!nm&&draft.mode==='cash';if(!nm&&!walk)return alert('Enter party name');
  var ph=(draft.phone||'').trim(),p=walk?WALK:findP(nm);
  if(!p){p={id:uid(),name:nm,phone:ph,open:0};D.parties.push(p)}else if(!walk&&ph&&p.phone!==ph)p.phone=ph;
- var paid=+($('#bp').value||0),total=0,no=(window.__realBills||D.bills).reduce(function(m,b){return Math.max(m,b.no)},0)+1;var di=+draft.ino;if(di>0&&di%1===0&&!D.bills.some(function(b){return b.no===di}))no=di;var ts=draftTs();
+ var paid=+($('#bp').value||0),total=0,no=window.__nextNo();var di=+draft.ino;if(di>0&&di%1===0&&!D.bills.some(function(b){return b.no===di}))no=di;var ts=draftTs();
  draft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;i.qty=Math.round((i.qty-l.qty)*100)/100;i.rate=l.rate;total+=l.amt});
  draft.lines.forEach(applySend);D.bills.push({id:'b'+uid(),no:no,pid:p.id,date:ts,lines:draft.lines,total:total,paid:paid});
  if(paid>0)D.pays.push({id:uid(),pid:p.id,date:ts,amt:paid,note:'With bill #'+no});
@@ -778,7 +778,7 @@ function vTx(){
  var rows=[],F=[['all','All'],['sale','Sale'],['pay','Payment-In'],['ret','Sale Return'],['cancel','Cancelled']];
  D.bills.forEach(function(b){var p=P(b.pid),pd=paidOn(b);rows.push({d:b.date,t:b.x?'Sale (cancelled)':'Sale',k:b.x?'cancel':'sale',no:b.no,n:p?p.name:'?',amt:b.total,bal:b.x?'':Math.max(b.total-pd,0),st:b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid'),go:"viewB="+b.no+";tab='bill';openB=null"})});
  D.pays.forEach(function(x){if(/^With bill #/.test(x.note||''))return;var p=P(x.pid);rows.push({d:x.date,t:x.ret?(x.x?'Sale Return (cancelled)':'Sale Return'):(x.x?'Payment-In (cancelled)':'Payment-In'),k:x.x?'cancel':(x.ret?'ret':'pay'),no:'',n:p?p.name:'?',amt:x.amt,bal:'',st:x.x?'Cancelled':(x.ret?'Returned':'Received'),go:"openP='"+x.pid+"';tab='party'"})});
- rows=rows.filter(function(r){return txf==='all'||r.k===txf}).sort(function(a,b){return b.d-a.d});
+ rows=rows.filter(function(r){return txf==='all'||r.k===txf});rows=window.__ordInv(rows);
  var ts=0,tp=0;rows.forEach(function(r){if(r.k==='sale')ts+=r.amt;if(r.k==='pay')tp+=r.amt});
  var h='<h2 style="font-size:20px;margin-top:4px">All Transactions</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+F.map(function(f){return '<button class="'+(txf===f[0]?'b':'s')+'" onclick="txf=\''+f[0]+'\';render()">'+f[1]+'</button>'}).join('')+'</div><input placeholder="Search party name" oninput="flt(this.value)">';
  h+='<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Date</th><th>Type</th><th>No</th><th>Party</th><th>Amount</th><th>Balance</th><th>Status</th></tr>'+rows.map(function(r){return '<tr data-n="'+esc(r.n.toLowerCase())+'" style="cursor:pointer'+(r.k==='cancel'?';opacity:.6':'')+'" onclick="'+r.go+';render()"><td>'+dt(r.d)+'</td><td>'+r.t+'</td><td>'+r.no+'</td><td>'+esc(r.n)+'</td><td>'+money(r.amt)+'</td><td>'+(r.bal===''?'':money(r.bal))+'</td><td class="'+(r.st==='Unpaid'?'red':r.st==='Paid'||r.st==='Received'?'grn':'mu')+'">'+r.st+'</td></tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu">No transactions yet</p>')+'<p><b>Sale '+money(ts)+' · Payment-In '+money(tp)+'</b></p></div>';
@@ -3376,9 +3376,9 @@ function sfUpd(){var s=subTot(),d=+draft.disc||0,t=Math.max(s-d,0),b=$('#bp'),q=
  [['sfbd',money(Math.max(t-r,0))],['sfq',q],['sfsb',money(s)],['sfdd',money(d)]].forEach(function(a){var e=$('#'+a[0]);if(e)e.textContent=a[1]})}
 var _rtSF=refTot;refTot=function(){_rtSF();if(isM())sfUpd()};
 var _dnSF=dueNow;dueNow=function(t){_dnSF(t);if(isM())sfUpd()};
-function sfSave(nw){if(!flushPend())return;if(!draft.dt)return alert('Select invoice date');if(!draft.edit){if(draft.inoAuto!==false)draft.ino=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,+x.no||0)},0)+1;var n=+draft.ino;if(!(n>0)||n%1)return alert('Enter a valid invoice number');if(D.bills.some(function(b){return b.no===n}))return alert('Invoice number '+n+' is already used')}if(!draft.lines.length)return alert('Add at least one item first');var e=draft.edit,n=D.bills.length;e?saveEdit():saveBill2();if(!e&&!nw&&D.bills.length>n){viewB=D.bills[D.bills.length-1].no;form=false;last=null;render()}}
+function sfSave(nw){if(!flushPend())return;if(!draft.dt)return alert('Select invoice date');if(!draft.edit){if(draft.inoAuto!==false)draft.ino=window.__nextNo();var n=+draft.ino;if(!(n>0)||n%1)return alert('Enter a valid invoice number');if(D.bills.some(function(b){return b.no===n}))return alert('Invoice number '+n+' is already used')}if(!draft.lines.length)return alert('Add at least one item first');var e=draft.edit,n=D.bills.length;e?saveEdit():saveBill2();if(!e&&!nw&&D.bills.length>n){viewB=D.bills[D.bills.length-1].no;form=false;last=null;render()}}
 var _vBdesk=vBill2;var _vBmob=function(){
- var eb=draft.edit?bl(draft.edit):null,nx=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,x.no)},0)+1,dd=eb?new Date(eb.date):new Date(),sub=0,d=+draft.disc||0,h='';
+ var eb=draft.edit?bl(draft.edit):null,nx=window.__nextNo(),dd=eb?new Date(eb.date):new Date(),sub=0,d=+draft.disc||0,h='';
  if(draft.terms===undefined)draft.terms=dtcDef();if(draft.dt===undefined){var p2=function(n){return (n<10?'0':'')+n};draft.dt=dd.getFullYear()+'-'+p2(dd.getMonth()+1)+'-'+p2(dd.getDate());draft.tm=p2(dd.getHours())+':'+p2(dd.getMinutes())}if(draft.ino===undefined||draft.inoAuto!==false){draft.ino=nx;draft.inoAuto=true}if(draft.pt===undefined)draft.pt='Cash';if(draft.mode===undefined)draft.mode='credit';
  draft.lines.forEach(function(l){sub+=l.amt});
  if(last){var lb=D.bills.find(function(x){return x.no===last});if(lb)h+='<div class="ok">Bill #'+lb.no+' saved. <button class="b" onclick="wa('+lb.no+')">Send text</button> <button class="b" onclick="shareBill('+lb.no+')">Send bill picture</button> <button class="s" onclick="printHtml(\'Bill '+lb.no+'\',billHtml(bl('+lb.no+')))">Print</button></div>'}
@@ -3782,7 +3782,7 @@ function rpPrintTx(){var t=rpTx();printHtml('All Transactions','<h2>'+esc(D.shop
 function dkF(l,i){return '<div class="fl2"><label>'+l+'</label>'+i+'</div>'}
 function dkMode(m){draft.mode=m;var t=document.getElementById('dktg');if(t)t.outerHTML=dkTog();var b=$('#bp');if(b){b.value=m==='cash'?(Math.max(subTot()-(+draft.disc||0),0)||''):''}refTot();dueNow(subTot())}
 function dkTog(){var c=draft.mode==='cash';return '<div class="dkw" id="dktg"><span class="'+(c?'':'on')+'">Credit</span><button type="button" class="dks2'+(c?' cash':'')+'" title="Switch Credit / Cash" onclick="dkMode(\''+(c?'credit':'cash')+'\')"><b></b></button><span class="'+(c?'on':'')+'">Cash</span></div>'}
-function dkSave(){if(!draft.dt)return alert('Select invoice date');if(!draft.edit){if(draft.inoAuto!==false)draft.ino=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,+x.no||0)},0)+1;var n=+draft.ino;if(!(n>0)||n%1)return alert('Enter a valid invoice number');if(D.bills.some(function(b){return b.no===n}))return alert('Invoice number '+n+' is already used')}doSave()}
+function dkSave(){if(!draft.dt)return alert('Select invoice date');if(!draft.edit){if(draft.inoAuto!==false)draft.ino=window.__nextNo();var n=+draft.ino;if(!(n>0)||n%1)return alert('Enter a valid invoice number');if(D.bills.some(function(b){return b.no===n}))return alert('Invoice number '+n+' is already used')}doSave()}
 function dkSaveThen(fn){if(!flushPend())return;if(!draft.lines.length)return alert('Add at least one item first');if(!draft.dt)return alert('Select invoice date');var e=draft.edit,n0=D.bills.length;e?saveEdit():saveBill2();var b=e?bl(e):(D.bills.length>n0?D.bills[D.bills.length-1]:null);if(b)fn(b)}
 function dkPrintMenu(){mItems('Print / share options',[['Save & Print','saveAndPrint()'],['Save & send bill picture',"dkSaveThen(function(b){shareBill(b.no)})"],['Save & send on WhatsApp',"dkSaveThen(function(b){wa(b.no)})"]])}
 function dkDesc(k,v){if(draft.lines[k])draft.lines[k].desc=v}
@@ -3790,7 +3790,7 @@ var _alDK=addLine2;addLine2=function(){var d=($('#bds2')||{}).value||'',n=draft.
 var _fpDK=flushPend;flushPend=function(){var d=($('#bds2')||{}).value||'',n=draft.lines.length,r=_fpDK.apply(this,arguments);if(d&&draft.lines.length>n)draft.lines[draft.lines.length-1].desc=d;var e=$('#bds2');if(e)e.value='';return r};
 function dkSale(){
  dkSync();
- var eb=draft.edit?bl(draft.edit):null,nx=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,x.no)},0)+1,dd=eb?new Date(eb.date):new Date(),sub=0,qt=0,d=+draft.disc||0,h='',rows='',p2=function(n){return (n<10?'0':'')+n};
+ var eb=draft.edit?bl(draft.edit):null,nx=window.__nextNo(),dd=eb?new Date(eb.date):new Date(),sub=0,qt=0,d=+draft.disc||0,h='',rows='',p2=function(n){return (n<10?'0':'')+n};
  if(draft.terms===undefined)draft.terms=dtcDef();
  if(draft.dt===undefined){draft.dt=dd.getFullYear()+'-'+p2(dd.getMonth()+1)+'-'+p2(dd.getDate());draft.tm=p2(dd.getHours())+':'+p2(dd.getMinutes())}
  if(draft.ino===undefined||draft.inoAuto!==false){draft.ino=nx;draft.inoAuto=true}if(draft.pt===undefined)draft.pt='Cash';if(draft.mode===undefined)draft.mode='credit';
@@ -9283,7 +9283,7 @@ window.bcNext=function(){var u={},mx=99;
    var tt=r2(Math.max(s-d,0));
    var p=last?r2(paid-pl):r2(net?paid*tt/net:0);pl+=p;
    var nb;
-   if(k===0)nb=b;else{nb=JSON.parse(JSON.stringify(base));nb.id='b'+uid();nb.no=++maxNo;D.bills.push(nb)}
+   if(k===0)nb=b;else{nb=JSON.parse(JSON.stringify(base));nb.id='b'+uid();nb.no=window.__nextNo();D.bills.push(nb)}
    nb.lines=JSON.parse(JSON.stringify(g.lines));nb.disc=d;nb.total=tt;nb.paid=p;nb.fm=g.f;out.push(nb)});
   /* the payment that was saved "with bill" */
   var note='With bill #'+base.no,px=null;
@@ -9894,7 +9894,7 @@ window.bcNext=function(){var u={},mx=99;
       var p=last?r2(paid-paidUsed):r2(netAll?paid*net/netAll:(grossAll?paid*gross[id]/grossAll:0));paidUsed=r2(paidUsed+p);
       var part;
       if(k===0)part=b;
-      else{part=JSON.parse(JSON.stringify(b));part.id='b'+uid();part.no=++maxNo;D.bills.push(part)}
+      else{part=JSON.parse(JSON.stringify(b));part.id='b'+uid();part.no=window.__nextNo();D.bills.push(part)}
       part.lines=JSON.parse(JSON.stringify(groups[id]));part.fm=id;part.disc=d;part.total=net;part.paid=p;
       billByFirm[id]=part;made.push(part);
     });
@@ -14016,6 +14016,111 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  window.addEventListener('resize',sched);
  setTimeout(run,600);setTimeout(run,2500);
  window.__fitTables=run;
+})();
+</script>
+<script id="party-safety">
+/* Batch 1: party-name safety net + "Check data" button */
+(function(){
+ function nmOf(p){return String(p&&p.name||'').trim()}
+ /* 1. every bill keeps its own copy of the party name and phone (pn / pph) */
+ function stampBill(b){
+  if(!b||!b.pid)return 0;
+  var p=(D.parties||[]).find(function(q){return q.id===b.pid});
+  if(!p||!nmOf(p))return 0;
+  var ph=String(p.phone||'');
+  if(b.pn===nmOf(p)&&(b.pph||'')===ph)return 0;
+  b.pn=nmOf(p);b.pph=ph;return 1}
+ function stampAll(){var n=0;(D.bills||[]).forEach(function(b){n+=stampBill(b)});return n}
+ /* after a bill is saved or edited, copy the party name onto it */
+ var _sb=saveBill2;
+ saveBill2=function(){var n0=D.bills.length;_sb.apply(this,arguments);
+  if(D.bills.length>n0){var b=D.bills[D.bills.length-1];if(stampBill(b))save()}};
+ var _se=saveEdit;
+ saveEdit=function(){var e=draft&&draft.edit;_se.apply(this,arguments);
+  if(e!=null){var b=bl(e);if(b&&stampBill(b))save()}};
+ /* copy the name onto all existing bills once the data is loaded (only where the party still exists) */
+ setTimeout(function(){try{if(window.__realBills)return;if(stampAll())save()}catch(e){}},5000);
+ /* 2. if a party record is missing, still show the name kept on its bill instead of "?" */
+ var _P=P,GH=null,GK='';
+ P=function(id){
+  var p=_P(id);if(p||!id)return p;
+  try{var bs=window.__realBills||D.bills,k=bs.length+'|'+(bs.length?bs[bs.length-1].id:'');
+   if(!GH||GK!==k){GH={};GK=k;bs.forEach(function(b){if(b.pid&&b.pn&&!GH[b.pid])GH[b.pid]={id:b.pid,name:b.pn,phone:b.pph||'',open:0,ghost:1}})}
+   return GH[id]||p}catch(e){return p}};
+ /* 3. "Check data": make a party again for every bill / payment / document whose party is missing */
+ function realLists(){return {b:window.__realBills||D.bills,pa:D.parties}}
+ function scan(){
+  var have={};have[WALK.id]=1;(D.parties||[]).forEach(function(p){have[p.id]=1});
+  var miss={};
+  function hit(pid,kind,ref,b){if(!pid||have[pid])return;var m=miss[pid]=miss[pid]||{nm:'',ph:'',bills:[],pays:0,docs:0};
+   if(kind==='b'){m.bills.push(ref);if(b&&b.pn&&!m.nm){m.nm=b.pn;m.ph=b.pph||''}}else if(kind==='p')m.pays++;else m.docs++}
+  (D.bills||[]).forEach(function(b){hit(b.pid,'b',b.no,b)});
+  (D.pays||[]).forEach(function(x){hit(x.pid,'p')});
+  (D.docs||[]).forEach(function(d){hit(d.pid,'d')});
+  return miss}
+ window.checkData=function(){
+  if(window.__realBills)return alert('Please try again in a moment.');
+  var miss=scan(),ids=Object.keys(miss);
+  if(!ids.length){alert('Check data: everything is fine. Every bill, payment and document has its party.');return}
+  var named=ids.filter(function(i){return miss[i].nm}).length,unk=ids.length-named;
+  var msg=ids.length+' missing part'+(ids.length>1?'ies':'y')+' found.\n'+(named?named+' will come back with the name saved on its bill.\n':'')+(unk?unk+' had no name saved. They will be added as "Unknown party" with the bill number, so you can rename them in Parties.\n':'')+'\nAdd them now?';
+  if(!confirm(msg))return;
+  var made=[];
+  ids.forEach(function(id){var m=miss[id],name=m.nm||('Unknown party (bill '+(m.bills[0]!=null?'#'+m.bills[0]:'no bill')+')');
+   D.parties.push({id:id,name:name,phone:m.ph||'',open:0});
+   if(D._del)delete D._del['parties/'+id];
+   made.push(name)});
+  stampAll();save();render();
+  alert('Done. '+made.length+' party record'+(made.length>1?'s':'')+' added:\n'+made.slice(0,8).join('\n')+(made.length>8?'\n...and '+(made.length-8)+' more':''))};
+ var _vb=vBk;
+ vBk=function(){return _vb()+'<div class="card"><b>Check data</b><p class="mu">If a bill shows "?" instead of a party name, tap this. It finds missing parties and adds them back.</p><button class="b" onclick="checkData()">Check data</button></div>'};
+ window.__partyScan=scan;window.__stampAll=stampAll;
+})();
+</script>
+<script id="invoice-order">
+/* Batch 2: bills are listed by invoice number, newest first, on PC and phone (payments stay in date order between them) */
+(function(){
+ window.__ordInv=function(rows){
+  var bills=rows.filter(function(r){return +r.no>0}).sort(function(a,b){return a.no-b.no}),m=0;
+  bills.forEach(function(r){m=Math.max(m,+r.d||0);r._e=m});
+  rows.forEach(function(r){if(!(+r.no>0))r._e=+r.d||0});
+  return rows.sort(function(a,b){return b._e-a._e||(+b.no||0)-(+a.no||0)||(b.d-a.d)})};
+ var _h=mhRows;mhRows=function(){return window.__ordInv(_h.apply(this,arguments))};
+ var _t=mTxRows;mTxRows=function(){return window.__ordInv(_t.apply(this,arguments))};
+ try{var _w=window.mTxRows;window.mTxRows=mTxRows}catch(e){}
+})();
+</script>
+<script id="bill-blocks">
+/* Batch 3: each device can use its own block of 100 bill numbers, so two devices never create the same invoice number.
+   Until a device number is chosen, numbering works exactly as before (highest number + 1). */
+(function(){
+ var BS=100,N=3,KEY='lab_devno';
+ function devNo(){try{var v=+localStorage.getItem(KEY);return v>=1&&v<=N?v:0}catch(e){return 0}}
+ function maxBill(){var m=0;(window.__realBills||D.bills||[]).forEach(function(b){var n=+b.no||0;if(n>m)m=n});return m}
+ window.__nextNo=function(){
+  var bs=window.__realBills||D.bills||[],dev=devNo(),B=+D.numBase||0,used={},mx=0;
+  bs.forEach(function(b){var n=+b.no||0;used[n]=1;if(n>mx)mx=n});
+  if(!dev||!(B>0))return mx+1;
+  for(var k=0;k<5000;k++){var s=B+(k*N+dev-1)*BS;
+   for(var n=s;n<s+BS;n++){if(!used[n])return n}}
+  return mx+1};
+ function blockText(){var dev=devNo(),B=+D.numBase||0;
+  if(!dev)return 'Not set on this device. Bill numbers go one after another as before.';
+  var nx=window.__nextNo(),s=B+Math.floor((nx-B)/BS)*BS;
+  return 'This device is number '+dev+'. Its current block is '+s+' to '+(s+BS-1)+'. Next bill: '+nx+'.'}
+ window.setDevNo=function(v){
+  v=+v;if(!(v>=1&&v<=N))return;
+  if(devNo()===v)return alert('Already set to device '+v+'.');
+  if(!(+D.numBase>0)){
+   var m=maxBill();D.numBase=Math.ceil((m+1)/BS)*BS;
+   if(!confirm('Start the separate number blocks from '+D.numBase+'?\nThe highest bill now is '+m+'. Old bills stay as they are.\nDo this on ONE device first, wait for sync, then set the other devices.'))return delete D.numBase}
+  try{localStorage.setItem(KEY,String(v))}catch(e){return alert('Could not save the device number on this device.')}
+  save();render();alert('Done. '+blockText())};
+ window.clearDevNo=function(){if(!confirm('Go back to one-after-another numbering on this device?'))return;try{localStorage.removeItem(KEY)}catch(e){}render()};
+ var _vb=vBk;
+ vBk=function(){var dev=devNo();
+  var opts=[1,2,3].map(function(i){return '<button class="s" style="margin:3px 6px 3px 0'+(dev===i?';font-weight:700':'')+'" onclick="setDevNo('+i+')">'+(dev===i?'✓ ':'')+'Device '+i+'</button>'}).join('');
+  return _vb()+'<div class="card"><b>Bill number blocks</b><p class="mu">Stops two devices from making the same invoice number when one is offline. Choose a different number on each device (PC = 1, phone = 2). Set the PC first, wait for sync, then the phone.</p><div>'+opts+(dev?'<button class="s" onclick="clearDevNo()">Turn off</button>':'')+'</div><p class="mu" style="margin-top:8px">'+blockText()+'</p></div>'};
 })();
 </script>
 </body>
