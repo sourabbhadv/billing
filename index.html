@@ -725,9 +725,9 @@ function vPendDisp(){
  var bs=D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})}),hl=[];try{hl=dhList()}catch(e){}
  var hn=hl.length,hint=hn?hn+' dispatch'+(hn===1?'':'es')+' · last '+dt(hl[0].d):'No dispatches recorded yet';
  if(!bs.length)return '<div class="card clk" role="button" tabindex="0" style="cursor:pointer" onclick="dhOpen()" onkeydown="if(event.key===\'Enter\')dhOpen()"><div class="row"><span><b>Remaining dispatch</b> <span class="mu">(0 bills)</span></span></div><p class="grn" style="margin:8px 0 0">✔ Nothing pending. All sent.</p><div class="dhlink"><span>'+dxI('hist')+'<span>View dispatch history<small>'+hint+'</small></span></span><span class="dhch">›</span></div></div>';
- var h='<div class="card"><div class="row"><span><b>Remaining dispatch</b> <span class="mu">('+bs.length+' bills)</span></span><button class="s" onclick="dhOpen()">'+dxI('hist')+' History</button></div><div class="pend">';
- (window.__pendAll?bs:bs.slice(0,20)).forEach(function(b){var p=P(b.pid);h+='<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px;cursor:pointer" onclick="tab=\'bill\';viewB=null;openB='+b.no+';render()"><b>#'+b.no+' '+esc(p?p.name:'?')+'</b> <span class="mu">'+dt(b.date)+'</span>'+b.lines.filter(function(l){return rem(l)>0}).map(function(l){return '<div class="row mu" style="margin-top:2px"><span>'+esc(l.name)+locTag(l)+'</span><span class="red">'+rem(l)+' of '+l.qty+' '+esc(l.unit)+'</span></div>'}).join('')+'</div>'});
- if(!window.__pendAll&&bs.length>20)h+='<button class="s" style="margin-top:12px;width:100%" onclick="window.__pendAll=1;render()">Show all ('+bs.length+' bills)</button>';
+ var h='<div class="card"><div class="row"><span><b>Remaining dispatch</b><br><span class="mu">'+bs.length+' bill'+(bs.length===1?'':'s')+' waiting</span></span><span style="display:flex;gap:6px;flex:none"><button class="s" style="white-space:nowrap" onclick="pdOpen()">View all</button><button class="s" style="white-space:nowrap" onclick="dhOpen()">'+dxI('hist')+' History</button></span></div><div class="pend">';
+ (window.__pendAll?bs:bs.slice(0,20)).forEach(function(b){var p=P(b.pid);h+='<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px;cursor:pointer" onclick="pdOpen('+b.no+')"><b>#'+b.no+' '+esc(p?p.name:'?')+'</b> <span class="mu">'+dt(b.date)+'</span>'+b.lines.filter(function(l){return rem(l)>0}).map(function(l){return '<div class="row mu" style="margin-top:2px"><span>'+esc(l.name)+locTag(l)+'</span><span class="red">'+rem(l)+' of '+l.qty+' '+esc(l.unit)+'</span></div>'}).join('')+'</div>'});
+ if(!window.__pendAll&&bs.length>20)h+='<button class="s" style="margin-top:12px;width:100%" onclick="pdOpen()">Show all ('+bs.length+' bills)</button>';
  return h+'</div></div>';
 }
 var _vHome=vHome;vHome=function(){return '<div class="hsplit"><div>'+_vHome()+'</div><div>'+vPendDisp()+'</div></div>'};
@@ -931,7 +931,7 @@ render=function(){
  buildNav();$('#sh').textContent=D.shop;
  var h,over=true;
  if(sub==='pin')h=vPayIn();else if(sub==='ret')h=vRet();else if(sub==='doc'&&ddraft)h=vDocForm();
- else if(openB)h=vDispatch();else if(viewB)h=vBillView();else if(viewD)h=vDocView();else if(form)h=vBill2();
+ else if(openB&&pg!=='pd')h=vDispatch();else if(viewB)h=vBillView();else if(viewD)h=vDocView();else if(form)h=vBill2();
  else{over=false;h=pills()+vPage()}
  $('#v').innerHTML=h};
 function vPage(){switch(pg){case 'home':return vHome();case 'party':return vParties();case 'items':return vItems();case 'si':return vSI();
@@ -2705,7 +2705,7 @@ function vDH(){
 
  dhAuto=(!dhSel&&cur)?cur.id:null;
  var h=(sel?'':'<button class="s dhbk" onclick="nav(\'home\')">← Back</button>')
-  +'<div class="dxdesk" style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><h2 style="font-size:20px;margin:0">Dispatch History</h2><button class="s" onclick="nav(\'home\')">'+dxI('truck')+' Remaining dispatch</button></div>';
+  +'<div class="dxdesk" style="margin:6px 0"><h2 style="font-size:20px;margin:0">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('h',pdList().length));
  var Lt='<div class="dxst" style="margin:0 0 12px"><div><span>Dispatches</span><b>'+L.length+'</b></div><div><span>Last dispatch</span><b>'+(L.length?dt(L[0].d):'-')+'</b></div></div>'
   +'<div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(dhQ)+'" oninput="dhSearch(this.value)">'+perUI('dh')+'</div><div id="dhl">'+dhRows()+'</div>';
  var R=cur?(dhEd?dhForm(cur):dhView(cur)):'<div class="dxc dxm dxdesk">Click a dispatch to see its details</div>';
@@ -2789,6 +2789,62 @@ var _bnDh=buildNav;buildNav=function(){_bnDh();if(pg==='dh'){var b=document.quer
 var _mbDh=mBar;mBar=function(){_mbDh();if(pg!=='dh')return;
  var t=document.querySelector('#mtop .mttl');
  if(t&&!viewB&&!openB&&!form&&!sub){var L=dhList(),c=dhSel&&L.find(function(x){return x.id===dhSel});t.textContent=c?(dhEd?'Edit dispatch':'Dispatch · Bill #'+c.no):'Dispatch History'}
+ var bs=document.querySelectorAll('#mbar button');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',i===0);
+ var f=document.getElementById('mfab');if(f)f.classList.remove('show')};
+
+/* ================= PENDING DELIVERY PAGE (added) =================
+   - Full page for all bills that still have goods to send. Opened from "View all" on Home.
+   - Two tabs: Pending | History (History is the existing Dispatch History page).
+   - PC: list of pending bills on the left, the full dispatch screen of the chosen bill on the right.
+   - Phone: list first, tap a bill to open its dispatch screen full width (Back returns to the list).
+   - The dispatch screen itself is the existing one (same Save dispatch / transporter / WhatsApp / trips). */
+var pdSel=null,pdQ='';
+(function(){var st=document.createElement('style');st.textContent=
+'.pdsp{display:block}.pdcnt{font-size:13px;color:var(--k67,#7b8194);margin:0 4px 8px}'+
+'.pdtabs{margin:4px 0 12px}.pdseg{display:inline-flex;gap:4px;padding:4px;background:var(--lx-tint,#eef2fb);border:1px solid var(--lx-line,#e3e8f4);border-radius:14px}.pdseg button{border:0;background:none;padding:9px 22px;border-radius:10px;font:inherit;font-weight:700;font-size:14.5px;color:var(--lx-mu,#5a6c92);cursor:pointer;height:auto;box-shadow:none}.pdseg button.on{background:var(--lx-c1,#fff);color:var(--lx-at,#1a56b8);box-shadow:0 2px 8px -2px rgba(0,0,0,.25)}'+
+'.pdsp .dxq input{padding-right:58px}'+
+'.pdrow small{display:block;line-height:1.45;margin-top:2px}.pdrow .dxtm{min-width:0}'+
+'.pdrow .pdit{display:block;color:var(--k67,#7b8194);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.pdrow .pdold{color:var(--k108,#d92d3a);font-weight:600}'+
+'@media(max-width:899px){.pdhm{display:none}}'+
+'@media(min-width:900px){.pdsp{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}.pdsp .dx{grid-template-columns:minmax(0,1fr) 310px}.pdsp>.pdlc{position:sticky;top:12px}.pdl{max-height:calc(100vh - 250px);overflow-y:auto;padding-right:2px}}';
+document.head.appendChild(st)})();
+function pdList(){return D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})}).sort(function(a,b){return (+a.date||0)-(+b.date||0)||a.no-b.no})}
+function pdLeft(b){return b.lines.filter(function(l){return rem(l)>0})}
+function pdOpen(no){leave();pg='pd';pdSel=(no==null?null:no);pdQ='';render();window.scrollTo(0,0)}
+function pdPick(no){pdSel=no;lastDisp=null;render();window.scrollTo(0,0)}
+function pdBack(){pdSel=null;lastDisp=null;openB=null;render();window.scrollTo(0,0)}
+function pdCur(L){var b=pdSel!=null&&bl(pdSel);if(b&&!b.x)return b;return (!isM()&&L.length)?L[0]:null}
+function pdTabs(a,n){
+ if(isM())return '<div class="mpills pdtabs"><button class="mp '+(a==='p'?'on':'')+'" onclick="pdOpen()">Pending'+(n!=null?' ('+n+')':'')+'</button><button class="mp '+(a==='h'?'on':'')+'" onclick="dhOpen()">History</button></div>';
+ return '<div class="pdtabs"><div class="pdseg"><button class="'+(a==='p'?'on':'')+'" onclick="pdOpen()">Pending'+(n!=null?' ('+n+')':'')+'</button><button class="'+(a==='h'?'on':'')+'" onclick="dhOpen()">History</button></div></div>'}
+function pdRows(L,cur){
+ var q=pdQ.toLowerCase().trim(),now=Date.now();
+ L=L.filter(function(b){if(!q)return true;var p=P(b.pid);return (b.no+' '+(p?p.name:'')+' '+pdLeft(b).map(function(l){return l.name}).join(' ')).toLowerCase().indexOf(q)>=0});
+ if(!L.length)return '<div class="dxc dxm">'+(q?'No pending bill matches your search.':'✔ Nothing pending. All goods have been sent.')+'</div>';
+ return '<div class="dxc" style="padding:0;overflow:hidden">'+L.map(function(b){
+  var p=P(b.pid)||{name:'?'},it=pdLeft(b),age=Math.floor((now-(+b.date||now))/864e5),n=it.length;
+  return '<div class="dxtrow dhrow pdrow'+(cur&&cur.no===b.no?' on':'')+'" onclick="pdPick('+b.no+')"><span class="dxav">'+dxIni(p.name)+'</span><span class="dxtm"><b>'+esc(p.name)+'</b>'
+   +'<small>Bill #'+b.no+' · '+dt(b.date)+(age>=1?' · <span class="'+(age>=7?'pdold':'')+'">'+age+' day'+(age===1?'':'s')+' waiting</span>':' · today')+'</small>'
+   +'<small class="pdit">'+esc(it.slice(0,2).map(function(l){return l.name+' '+rem(l)+' '+l.unit}).join(', '))+(n>2?' +'+(n-2)+' more':'')+'</small></span>'
+   +'<span class="dxchip r">'+n+' item'+(n===1?'':'s')+'</span></div>'}).join('')+'</div>'}
+function pdSearch(v){pdQ=v;var e=document.getElementById('pdl');if(e)e.innerHTML=pdRows(pdList(),pdCur(pdList()))}
+function vPD(){
+ var L=pdList(),cur=pdCur(L),sel=!!(pdSel!=null&&cur&&cur.no===pdSel);
+ if(cur&&pdSel==null)pdSel=cur.no;
+ openB=cur?cur.no:null;
+ var h='<div class="dxdesk" style="margin:6px 0"><h2 style="font-size:20px;margin:0">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('p',L.length));
+ var left='<div class="pdlc'+(sel?' pdhm':'')+'"><div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(pdQ)+'" oninput="pdSearch(this.value)"></div>'
+  +'<div class="pdcnt">'+L.length+' bill'+(L.length===1?'':'s')+' waiting for delivery · oldest first</div><div class="pdl" id="pdl">'+pdRows(L,cur)+'</div></div>';
+ var R='<div class="dxc dxm dxdesk">Nothing pending. All goods have been sent.</div>';
+ if(cur){var d=vDispatch();d=d.replace(/^<button class="s dxback"[^>]*>← Back<\/button>/,'');
+  R='<button class="s dxback dhbk" onclick="pdBack()">← Back</button>'+d}
+ return h+'<div class="pdsp">'+left+'<div>'+R+'</div></div>'}
+var _vPpd=vPage;vPage=function(){return pg==='pd'?vPD():_vPpd()};
+var _bnPd=buildNav;buildNav=function(){_bnPd();if(pg==='pd'){var b=document.querySelector('nav button');if(b)b.className='on'}};
+var _mbPd=mBar;mBar=function(){_mbPd();if(pg!=='pd')return;
+ var t=document.querySelector('#mtop .mttl');
+ if(t&&!form&&!sub){t.textContent=(pdSel!=null&&bl(pdSel)&&!bl(pdSel).x)?'Dispatch · Bill #'+pdSel:'Pending Delivery'}
  var bs=document.querySelectorAll('#mbar button');for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',i===0);
  var f=document.getElementById('mfab');if(f)f.classList.remove('show')};
 
@@ -3103,6 +3159,7 @@ var _bn9=buildNav;buildNav=function(){_bn9();var n=$('nav');if(!n||n.querySelect
  '.pr .r.g b,.pr .r.g span{color:var(--k132,#3dbf7d)}.pr .r.d b,.pr .r.d span{color:var(--k90,#e8213a)}'+
  '.pdc{background:var(--k26,#fff);border-radius:10px;box-shadow:0 1px 4px rgba(25,35,80,.1);margin:0 0 12px;overflow:hidden}'+
  '.pdh{display:flex;justify-content:space-between;gap:10px;padding:14px 14px 12px}.pdn{font-size:16px;color:var(--k131,#2d3350);text-transform:uppercase}.pdp{font-size:16px;color:var(--k93,#9097a8);margin-top:6px;display:flex;align-items:center;gap:8px}'+
+ '.pdcall{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:rgba(26,115,232,.2)}'+
  '.pdp svg{width:20px;height:20px;stroke:var(--k51,#1a73e8);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'+
  '.pdr{text-align:right}.pdrec{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:17px;font-weight:600}.pdrec.g{color:var(--k133,#16b36a)}.pdrec.d{color:var(--k90,#e8213a)}.pdrec.z{color:var(--k99,#4a5068)}'+
  '.pdrec i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px}.pdrec.g i{background:var(--k134,#d9f6e8)}.pdrec.d i{background:var(--k92,#fde1e5)}.pdrec.z i{display:none}'+
@@ -3179,7 +3236,7 @@ function pdCards(pid,q){q=String(q||'').toLowerCase().trim();var rows=mTxRows(pi
  if(q)rows=rows.filter(function(r){return (r.ty+' '+r.st+' '+r.no).toLowerCase().indexOf(q)>=0});
  var all=rows.length;rows=rows.slice(0,PDN);return rows.map(function(r){return mTxCard(r,0)}).join('')+(rows.length?'':'<div class="mc mu">No transactions found</div>')+(all>PDN?'<button class="s" style="width:100%;margin:6px 0 90px" onclick="PDN+=60;pdSearch(PDQ)">Show older transactions ('+(all-PDN)+' more)</button>':'')}
 function vMPartyDet(p){if(selP!==_pdSel){_pdSel=selP;PDN=60}var b=bal(p),c=b>0.009?'g':b<-0.009?'d':'z',lab=c==='g'?'Receivable':c==='d'?'Payable':'Balance';
- return '<div class="pdc"><div class="pdh"><div><div class="pdn">'+esc(p.name)+'</div><div class="pdp">'+esc(p.phone||'no phone')+(p.phone?VIC.phone:'')+'</div></div>'
+ return '<div class="pdc"><div class="pdh"><div><div class="pdn">'+esc(p.name)+'</div><div class="pdp">'+(p.phone?'<a class="pdcall" href="tel:'+esc(String(p.phone).replace(/[^\d+]/g,''))+'" onclick="event.stopPropagation()">'+esc(p.phone)+VIC.phone+'</a>':'no phone')+'</div></div>'
   +'<div class="pdr"><div class="pdrec '+c+'"><i>'+(c==='g'?'↙':'↗')+'</i>'+lab+': '+money(Math.abs(b))+'</div><div class="pdcl">No Credit Limit Set</div></div></div>'
   +'<div class="pda"><button onclick="remindP(\''+p.id+'\')">'+VIC.bell+'Send Reminder</button><span class="dv"></span><button onclick="stmtOf(\''+p.id+'\')">'+VIC.stmt+'Send Statement</button></div></div>'
   +'<div class="pbar"><div class="psb" style="padding-right:4px">'+VIC.search+'<input placeholder="Search transactions" value="'+esc(PDQ)+'" oninput="pdSearch(this.value)"><span class="vd"></span><button onclick="pdFilt()">'+VIC.filter+'</button></div></div>'
@@ -10972,6 +11029,20 @@ st.textContent='@media(min-width:900px){'+
 '#cmx .cmf{background:var(--k350,#ffe58f);padding:14px 30px;border-radius:0 0 6px 6px;font-size:16px;color:var(--k351,#3b3320);display:flex;align-items:center;gap:10px}'+
 '#cmx .cmf kbd{background:var(--k352,#fff3c4);border-radius:6px;padding:6px 12px;font-family:inherit;font-weight:700;color:var(--k353,#7a5a00)}'+
 '}';
+var _cmx2='@media(min-width:900px){'+
+'html[data-theme] #cmx .cmbox{background:var(--lx-c1,#fff);color:var(--lx-txt,#1f2437);border:1px solid var(--lx-line,rgba(0,0,0,.1));border-radius:22px;box-shadow:0 24px 60px -16px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}'+
+'html[data-theme] #cmx .cmbox:before{background:var(--lx-c1,#fff);border-radius:3px;border-left:1px solid var(--lx-line,rgba(0,0,0,.1));border-top:1px solid var(--lx-line,rgba(0,0,0,.1))}'+
+'html[data-theme] #cmx .cmcols{background:transparent;border-radius:22px 22px 0 0;padding:24px 28px 14px;gap:0 28px}'+
+'html[data-theme] #cmx .cmh{font-size:12px;font-weight:800;letter-spacing:1.4px;color:var(--lx-at,#1565c0);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--lx-line,rgba(0,0,0,.1))}'+
+'html[data-theme] #cmx .cmi{border:0;border-radius:12px;padding:10px 12px;margin:0 0 4px;color:var(--lx-txt,#1f2437);font-weight:600;font-size:15px;transition:background .15s,transform .15s}'+
+'html[data-theme] #cmx .cmi:before{border-left-color:var(--lx-a,#1565c0)}'+
+'html[data-theme] #cmx .cmi small{color:var(--lx-mu,#8a90a6);font-weight:500}'+
+'html[data-theme] #cmx .cmi kbd{color:var(--lx-mu,#4a5068);background:var(--lx-inp,rgba(0,0,0,.04));border:1px solid var(--lx-line,rgba(0,0,0,.1));border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700}'+
+'html[data-theme] #cmx .cmi:hover,html[data-theme] #cmx .cmi:focus{background:var(--lx-tint,rgba(21,101,192,.08));color:var(--lx-at,#1565c0);border:0;transform:translateX(2px)}'+
+'html[data-theme] #cmx .cmf{background:var(--lx-tint,rgba(21,101,192,.08));border-top:1px solid var(--lx-line,rgba(0,0,0,.1));color:var(--lx-mu,#3b3320);border-radius:0 0 22px 22px;padding:12px 28px;font-size:13px}'+
+'html[data-theme] #cmx .cmf kbd{background:linear-gradient(135deg,var(--lx-a,#1565c0),var(--lx-a2,#1565c0));color:var(--lx-onA,#fff);border-radius:8px;padding:4px 10px;font-size:12px}'+
+'}';
+var st2=document.createElement('style');st2.textContent=_cmx2;document.head.appendChild(st2);
 document.head.appendChild(st);
 
 var COLS=[
@@ -11092,6 +11163,49 @@ var _rPK=render;render=function(){_rPK.apply(this,arguments);try{stripList()}cat
 window.addEventListener('resize',function(){if(!ok())closeD()});
 })();
 </script>
+<script>
+/* ===== PC three-dot menus: open as a small dropdown next to the dots (like Vyapar). Phone (<900px) untouched. ===== */
+(function(){
+var prev=window.mItems,last=null,acts=[];
+document.addEventListener('click',function(e){last={t:e.target,x:e.clientX,y:e.clientY,at:Date.now()}},true);
+var st=document.createElement('style');
+st.textContent='@media(min-width:900px){'+
+'#ddx{position:fixed;inset:0;z-index:70;background:transparent}'+
+'#ddx .ddm{position:fixed;min-width:200px;max-width:300px;max-height:calc(100vh - 24px);overflow-y:auto;padding:6px;background:var(--lx-c1,var(--k26,#fff));color:var(--lx-txt,var(--k61,#1f2437));border:1px solid var(--lx-line,rgba(0,0,0,.1));border-radius:14px;box-shadow:0 18px 44px -14px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);font-family:inherit;animation:ddIn .14s ease-out;transform-origin:top right}'+
+'#ddx .ddm.up{transform-origin:bottom right}'+
+'#ddx .ddi{display:block;width:100%;text-align:left;background:none;border:0;border-radius:9px;margin:0;padding:10px 14px;font:inherit;font-size:14.5px;font-weight:500;line-height:1.3;color:inherit;cursor:pointer;height:auto;box-shadow:none}'+
+'#ddx .ddi:hover,#ddx .ddi:focus{background:var(--lx-tint,rgba(21,101,192,.09));color:var(--lx-at,#1565c0);outline:none}'+
+'@keyframes ddIn{from{opacity:0;transform:scale(.96) translateY(-4px)}to{opacity:1;transform:none}}'+
+'}';
+document.head.appendChild(st);
+function closeDD(){var m=document.getElementById('ddx');if(m)m.remove();document.removeEventListener('keydown',onKey,true);window.removeEventListener('resize',closeDD);window.removeEventListener('scroll',onScroll,true)}
+function onKey(e){if(e.key==='Escape'){e.stopPropagation();closeDD()}}
+function onScroll(e){var m=document.getElementById('ddx');if(m&&!m.contains(e.target))closeDD()}
+window.mItems=mItems=function(t,a){
+ var L=last;
+ if(window.innerWidth<900||!L||Date.now()-L.at>1500||!L.t||t==='Create new'||!a||!a.length)return prev.apply(this,arguments);
+ var el=L.t.closest?(L.t.closest('button,.dots,.ib,[onclick]')||L.t):L.t,r=el.getBoundingClientRect();
+ if(r.width>220||r.height>90||(!r.width&&!r.height))r={left:L.x,right:L.x,top:L.y,bottom:L.y,width:0,height:0};
+ closeDD();acts=a;
+ var o=document.createElement('div');o.id='ddx';
+ o.onclick=function(e){if(e.target===o)closeDD()};
+ o.oncontextmenu=function(e){e.preventDefault();closeDD()};
+ var h='<div class="ddm" id="ddm">';
+ a.forEach(function(x,i){h+='<button class="ddi" data-i="'+i+'">'+x[0]+'</button>'});
+ o.innerHTML=h+'</div>';
+ o.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.ddi');if(!b)return;var c=acts[+b.getAttribute('data-i')];closeDD();if(c)(new Function(c[1]))()});
+ document.body.appendChild(o);
+ var m=document.getElementById('ddm'),vw=window.innerWidth,vh=window.innerHeight,w=m.offsetWidth,hh=m.offsetHeight;
+ var left=Math.max(12,Math.min(r.right-w,vw-w-12));
+ var top=r.bottom+6,up=false;
+ if(top+hh>vh-12){if(r.top-6-hh>=12){top=r.top-6-hh;up=true}else top=Math.max(12,vh-hh-12)}
+ m.style.left=left+'px';m.style.top=top+'px';if(up)m.classList.add('up');
+ document.addEventListener('keydown',onKey,true);window.addEventListener('resize',closeDD);window.addEventListener('scroll',onScroll,true);
+ var f=m.querySelector('.ddi');if(f)f.focus({preventScroll:true});
+};
+})();
+</script>
+
 
 
 <script id="bill-pic-ad-wa">
