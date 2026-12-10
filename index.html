@@ -14646,5 +14646,28 @@ saveBill2=wrap(saveBill2);saveEdit=wrap(saveEdit);savePin=wrap(savePin);saveRet=
 if(typeof doSave==='function'){var ds=wrap(doSave);doSave=function(){var r=ds.apply(this,arguments);if(!isM())render();return r}}
 })();
 </script>
+<script>
+/* ---------- PC ONLY: Payment-In / Out with balance, Received + Discount = Total ---------- */
+(function(){
+window.txTot=function(){var e=document.getElementById('ptot');if(e)e.textContent=money(Math.round(((+pdraft.amt||0)+Math.max(+pdraft.disc||0,0))*100)/100)};
+var _pi=pinInfo;
+pinInfo=function(){if(isM())return _pi.apply(this,arguments);var e=$('#pi'),p=findP(pdraft.name);if(!e)return;
+ if(!p){e.textContent=(pdraft.name||'').trim()?'New party, will be created':'';return}
+ var b=Math.round(bal(p)*100)/100;e.innerHTML='<b style="color:'+(b<0?'#d93025':'#0a8f5b')+'">BAL: '+Math.abs(b)+(b<0?' (to pay)':'')+'</b>'};
+var _v=vPayIn;
+vPayIn=function(){if(isM()||pdraft.edit)return _v.apply(this,arguments);
+ var o=pdraft.out,tt=o?'Payment-Out':'Payment-In';if(pdraft.dt===undefined){var z=dkDT(0);pdraft.dt=z.dt;pdraft.tm=z.tm}if(!pdraft.pt)pdraft.pt='Cash';setTimeout(function(){pinInfo();txTot()},0);
+ var num=function(id,val,k){return '<input id="'+id+'" type="number" inputmode="decimal" style="text-align:right;margin:0" value="'+esc(val||'')+'" oninput="pdraft.'+k+'=this.value;txTot()">'};
+ return '<div class="dks">'+dkTabs()+dkHd(tt)
+ +'<div style="display:flex;justify-content:space-between;gap:40px;padding:16px 24px;max-width:1000px">'
+ +'<div style="width:300px">'+dkF('Party *','<input id="pn2" list="pl2" autocomplete="off" value="'+esc(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()">')+partyList('pl2')+'<div id="pi" style="margin:2px 6px 14px"></div>'
+ +dkF('Payment Type','<select onchange="pdraft.pt=this.value">'+['Cash','UPI','Bank Transfer','Cheque'].map(function(t){return '<option'+(pdraft.pt===t?' selected':'')+'>'+t+'</option>'}).join('')+'</select>')+'<div style="height:16px"></div>'
+ +dkF('Description','<input id="pnote" value="'+esc(pdraft.note||'')+'" oninput="pdraft.note=this.value">')+'</div>'
+ +'<div style="width:330px">'+dkInfo(null,'',pdraft,'pdraft')
+ +'<div style="display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center;margin-top:70px"><span>'+(o?'Paid':'Received')+'</span>'+num('pa',pdraft.amt,'amt')+'<span>Discount</span>'+num('pdisc',pdraft.disc,'disc')+'<b>Total</b><b id="ptot" style="text-align:right;font-size:18px;color:#1a73e8"></b></div></div></div>'
+ +'<div class="dkf"><button class="sv" onclick="savePin()">Save</button></div></div>'};
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='pa'&&$('#pdisc')){e.preventDefault();$('#pdisc').focus()}});
+})();
+</script>
 </body>
 </html>
