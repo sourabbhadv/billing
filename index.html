@@ -14431,11 +14431,15 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  window.pgList=function(){return (PS().pgroups||[]).slice()};
  window.pgMembers=function(id){return D.parties.filter(function(p){return p.grp&&p.grp.indexOf(id)>=0})};
  function gOf(id){return GS().filter(function(g){return g.id===id})[0]}
- var V={view:'list',gid:null,q:''};
+ var V={view:'list',gid:null,q:'',draft:null,orig:null};
  function ov(){return document.getElementById('pgov')}
- function close(){var o=ov();if(o)o.remove();try{render()}catch(e){}}
+ function close(){if(dirty()&&!confirm('You did not press Save. Close without saving the changes?'))return;V.draft=null;V.orig=null;var o=ov();if(o)o.remove();try{render()}catch(e){}}
  window.pgClose=close;
- window.pgOpen=function(gid){V.view=gid?'grp':'list';V.gid=gid||null;V.q='';paint()};
+ function dset(){return V.draft||(V.draft=[])}
+ function dirty(){if(V.view!=='grp'||!V.gid)return false;var a=(V.draft||[]).slice().sort().join(','),b=(V.orig||[]).slice().sort().join(',');return a!==b}
+ function loadDraft(){V.draft=pgMembers(V.gid).map(function(p){return p.id});V.orig=V.draft.slice()}
+ window.pgOpen=function(gid){if(dirty()&&gid!==V.gid&&!confirm('You did not press Save. Leave without saving the changes?'))return;
+  V.view=gid?'grp':'list';V.gid=gid||null;V.q='';if(gid)loadDraft();else{V.draft=null;V.orig=null}paint()};
  function paint(){var o=ov();
   if(!o){o=document.createElement('div');o.id='pgov';o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99990;background:rgba(10,12,30,.55);display:flex;align-items:center;justify-content:center;padding:12px';o.onclick=function(e){if(e.target===o)close()};document.body.appendChild(o)}
   o.innerHTML='<div class="card" style="width:min(560px,100%);max-height:90vh;overflow:auto;margin:0;padding:16px">'+(V.view==='grp'&&gOf(V.gid)?grpView():listView())+'</div>'}
@@ -14444,27 +14448,34 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   '<div class="mu" style="margin:6px 0 12px">Make groups with your own names, like Architects, Tile applicators, Wholesalers. A party stays in All Parties too. Later you can send an offer to only one group.</div>'+
   '<div style="display:flex;gap:8px"><input id="pgnew" placeholder="New group name" style="flex:1" onkeydown="if(event.key===\'Enter\')pgAdd()"><button class="b" onclick="pgAdd()">Add group</button></div>'+
   '<div style="margin-top:10px">'+(G.length?G.map(function(g){var n=pgMembers(g.id).length;return '<div onclick="pgOpen(\''+g.id+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer"><b>'+esc(g.name)+'</b><span class="mu">'+n+(n===1?' party':' parties')+' \u203A</span></div>'}).join(''):'<div class="mu" style="padding:14px 2px">No group yet. Type a name above and press Add group.</div>')+'</div>'}
- function memHtml(){var M=pgMembers(V.gid);
+ function memHtml(){var ids=dset(),M=D.parties.filter(function(p){return ids.indexOf(p.id)>=0});
   return M.length?M.map(function(p){return '<span style="display:inline-flex;align-items:center;gap:6px;margin:3px 4px 3px 0;padding:4px 10px;border-radius:14px;background:rgba(99,102,241,.14)">'+esc(p.name)+' <a style="cursor:pointer;opacity:.7" onclick="pgTog(\''+p.id+'\')">\u2715</a></span>'}).join(''):'<span class="mu">No party in this group yet. Search below and tap a party to add it.</span>'}
  function addHtml(){var q=(V.q||'').toLowerCase().trim(),L=D.parties.filter(function(p){return !q||((p.name||'')+' '+(p.phone||'')).toLowerCase().indexOf(q)>=0}).slice(0,60);
-  return L.length?L.map(function(p){var on=p.grp&&p.grp.indexOf(V.gid)>=0;return '<div onclick="pgTog(\''+p.id+'\')" style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer"><span style="width:20px;height:20px;border-radius:5px;border:2px solid #6366f1;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;'+(on?'background:#6366f1;color:#fff':'')+'">'+(on?'\u2713':'')+'</span><span style="flex:1">'+esc(p.name)+'</span><span class="mu">'+(p.phone?esc(p.phone):'no phone')+'</span></div>'}).join(''):'<div class="mu" style="padding:10px 2px">No party found.</div>'}
+  return L.length?L.map(function(p){var on=dset().indexOf(p.id)>=0;return '<div onclick="pgTog(\''+p.id+'\')" style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer"><span style="width:20px;height:20px;border-radius:5px;border:2px solid #6366f1;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;'+(on?'background:#6366f1;color:#fff':'')+'">'+(on?'\u2713':'')+'</span><span style="flex:1">'+esc(p.name)+'</span><span class="mu">'+(p.phone?esc(p.phone):'no phone')+'</span></div>'}).join(''):'<div class="mu" style="padding:10px 2px">No party found.</div>'}
  function grpView(){var g=gOf(V.gid);
   return '<div style="display:flex;justify-content:space-between;align-items:center"><button class="s" onclick="pgOpen()">\u2190 Groups</button><button class="s" onclick="pgClose()">\u2715</button></div>'+
   '<label class="mu" style="margin-top:10px;display:block">Group name</label><input id="pgren" value="'+esc(g.name)+'" onchange="pgRen(this.value)" style="width:100%">'+
   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="b" onclick="pgSend()">\uD83D\uDCE2 Send offer to this group</button><button class="s" onclick="pgDel()">Delete group</button></div>'+
-  '<div><b id="pgcnt">'+pgMembers(V.gid).length+'</b> <span class="mu">in this group</span></div><div id="pgm" style="margin:6px 0 12px">'+memHtml()+'</div>'+
-  '<b>Add or remove parties</b><input id="pgq" placeholder="\uD83D\uDD0D Search party name or number" value="'+esc(V.q)+'" oninput="pgQ(this.value)" style="width:100%;margin:8px 0"><div id="pgl">'+addHtml()+'</div>'}
- function refresh(){var a=document.getElementById('pgm'),b=document.getElementById('pgl'),c=document.getElementById('pgcnt');if(a)a.innerHTML=memHtml();if(b)b.innerHTML=addHtml();if(c)c.textContent=pgMembers(V.gid).length}
+  '<div><b id="pgcnt">'+dset().length+'</b> <span class="mu">in this group</span> <span id="pgdirty" class="mu" style="color:#d97706">'+(dirty()?'(not saved yet)':'')+'</span></div><div id="pgm" style="margin:6px 0 12px">'+memHtml()+'</div>'+
+  '<b>Add or remove parties</b><input id="pgq" placeholder="\uD83D\uDD0D Search party name or number" value="'+esc(V.q)+'" oninput="pgQ(this.value)" style="width:100%;margin:8px 0"><div id="pgl">'+addHtml()+'</div>'+
+  '<div style="position:sticky;bottom:-16px;background:var(--cd,var(--bg,#fff));padding:10px 0 4px;margin-top:8px;display:flex;gap:8px"><button class="b" id="pgsave" style="flex:1" onclick="pgSave()">\uD83D\uDCBE Save group</button></div>'}
+ function refresh(){var a=document.getElementById('pgm'),b=document.getElementById('pgl'),c=document.getElementById('pgcnt'),d=document.getElementById('pgdirty');if(a)a.innerHTML=memHtml();if(b)b.innerHTML=addHtml();if(c)c.textContent=dset().length;if(d)d.textContent=dirty()?'(not saved yet)':''}
  window.pgQ=function(v){V.q=v||'';var b=document.getElementById('pgl');if(b)b.innerHTML=addHtml()};
  window.pgAdd=function(){var i=document.getElementById('pgnew'),n=((i&&i.value)||'').trim();if(!n)return alert('Type a group name first.');
   if(GS().some(function(g){return g.name.toLowerCase()===n.toLowerCase()}))return alert('You already have a group with this name.');
-  var g={id:'pg'+uid(),name:n};GS().push(g);save();V.view='grp';V.gid=g.id;V.q='';paint()};
+  var g={id:'pg'+uid(),name:n};GS().push(g);save();V.view='grp';V.gid=g.id;V.q='';loadDraft();paint()};
  window.pgRen=function(v){var g=gOf(V.gid),n=(v||'').trim();if(!g||!n)return;g.name=n;save()};
- window.pgTog=function(pid){var p=D.parties.filter(function(x){return x.id===pid})[0];if(!p)return;p.grp=p.grp||[];var k=p.grp.indexOf(V.gid);if(k>=0)p.grp.splice(k,1);else p.grp.push(V.gid);if(!p.grp.length)delete p.grp;save();refresh()};
+ window.pgTog=function(pid){var d=dset(),k=d.indexOf(pid);if(k>=0)d.splice(k,1);else d.push(pid);refresh()};
+ window.pgSave=function(){var g=gOf(V.gid);if(!g)return;var d=dset();
+  D.parties.forEach(function(p){var has=p.grp&&p.grp.indexOf(g.id)>=0,want=d.indexOf(p.id)>=0;
+   if(want&&!has){p.grp=p.grp||[];p.grp.push(g.id)}
+   if(!want&&has){p.grp.splice(p.grp.indexOf(g.id),1);if(!p.grp.length)delete p.grp}});
+  save();V.orig=d.slice();var b=document.getElementById('pgsave');if(b){b.textContent='\u2705 Saved';setTimeout(function(){var b2=document.getElementById('pgsave');if(b2)b2.textContent='\uD83D\uDCBE Save group'},1500)}
+  refresh()};
  window.pgDel=function(){var g=gOf(V.gid);if(!g)return;if(!confirm('Delete the group "'+g.name+'"? The parties stay in your list.'))return;
   D.parties.forEach(function(p){if(p.grp){var k=p.grp.indexOf(g.id);if(k>=0)p.grp.splice(k,1);if(!p.grp.length)delete p.grp}});
-  var a=GS();a.splice(a.indexOf(g),1);if(window.__pgf===g.id)window.__pgf='';save();V.view='list';V.gid=null;paint()};
- window.pgSend=function(){var o=ov();if(o)o.remove();window.__sKeep=1;try{sTab='promo';nav('set')}finally{window.__sKeep=0}
+  var a=GS();a.splice(a.indexOf(g),1);if(window.__pgf===g.id)window.__pgf='';save();V.view='list';V.gid=null;V.draft=null;V.orig=null;paint()};
+ window.pgSend=function(){if(dirty()){if(!confirm('You did not press Save. Save the group now and continue?'))return;pgSave()}V.draft=null;V.orig=null;var o=ov();if(o)o.remove();window.__sKeep=1;try{sTab='promo';nav('set')}finally{window.__sKeep=0}
   setTimeout(function(){alert('Make a new offer here. In "Who gets it", tap your group name to choose the whole group.')},400)};
  /* ---- Parties list: group chips, tags, filter ---- */
  function searchInput(){return [].filter.call(document.querySelectorAll('#v input'),function(i){return /earch/.test(i.placeholder||'')&&/arty/.test(i.placeholder||'')})[0]}
@@ -14479,12 +14490,13 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
    var host=r.querySelector('.l span')||r.querySelector(':scope > span');
    if(host){[].forEach.call(host.querySelectorAll('.pgtag'),function(t){t.remove()});
     if(p.grp)host.insertAdjacentHTML('beforeend',p.grp.map(function(id){var g=gOf(id);return g?'<i class="pgtag" style="font-style:normal;font-size:11px;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(99,102,241,.16);white-space:nowrap">'+esc(g.name)+'</i>':''}).join(''))}})}
- function deco(){if(pg!=='party'||(typeof selP!=='undefined'&&selP)||(typeof pform!=='undefined'&&pform))return;
+ function deco(){if(pg!=='party'||(typeof pform!=='undefined'&&pform))return;
   var v=document.getElementById('v');if(!v)return;var old=document.getElementById('pgbar');if(old)old.remove();
+  var si0=searchInput();if(!si0||si0.offsetParent===null)return;
   if(!window.pgOn()){window.__pgf='';[].forEach.call(v.querySelectorAll('.pgtag'),function(t){t.remove()});return}
   var bar=document.createElement('div');bar.id='pgbar';bar.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:6px 2px;margin:6px 0';bar.innerHTML=barHtml();
-  var pb=v.querySelector('.pbar');
-  if(pb)pb.insertAdjacentElement('afterend',bar);else{var si=searchInput();if(!si)return;si.insertAdjacentElement('afterend',bar)}
+  var pb=si0.closest('.pbar');
+  if(pb)pb.insertAdjacentElement('afterend',bar);else si0.insertAdjacentElement('afterend',bar);
   apply()}
  var _r=window.render;
  window.render=render=function(){var r=_r.apply(this,arguments);try{deco()}catch(e){}return r};
@@ -14497,7 +14509,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  /* the list is redrawn by the app while you search: keep tags and the group filter on it */
  var obs=null,tm=null;
  function watch(){var v=document.getElementById('v');if(!v||obs)return;
-  obs=new MutationObserver(function(){if(tm)return;tm=setTimeout(function(){tm=null;try{if(pg==='party'&&!(typeof selP!=='undefined'&&selP)&&!(typeof pform!=='undefined'&&pform)){if(!document.getElementById('pgbar'))deco();else apply()}}catch(e){}obs.takeRecords()},30)});
+  obs=new MutationObserver(function(){if(tm)return;tm=setTimeout(function(){tm=null;try{if(pg==='party'&&!(typeof pform!=='undefined'&&pform)){if(!document.getElementById('pgbar'))deco();else apply()}}catch(e){}obs.takeRecords()},30)});
   obs.observe(v,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden']})}
  watch();setTimeout(watch,1500);
 })();
