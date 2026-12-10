@@ -14626,7 +14626,7 @@ function keep(){var c=cur();if(!c)return;var i=find(c.d);if(i>=0)T[i].row=ROW[c.
 function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:d.out?'Payment-Out':'Payment-In',ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
 function same(t){return !!t.d.edit&&JSON.stringify(t.d)===t.snap}
 function strip(){var c=cur();if(c&&find(c.d)<0){c.snap=JSON.stringify(c.d);T.push(c)}
- T=T.filter(function(t){return (c&&t.d===c.d)||(!empty(t)&&!same(t))});
+ T=T.filter(function(t){var d=t.d;return !(d.edit&&((t.k==='si'&&!bl(d.edit))||(t.k==='doc'&&!docById(d.edit))))});
  return '<div class="dkt">'+T.map(function(t,i){var on=c&&t.d===c.d;return '<span class="tb'+(on?' act':'')+'" onclick="txGo('+i+')"><span class="nm"'+(on&&t.k==='si'?' id="dktn"':'')+'>'+esc(title(t))+'</span><b title="Close" onclick="event.stopPropagation();txClose('+i+')">&times;</b></span>'}).join('')+'<button class="pl" title="New transaction" onclick="txPick()">+</button></div>'}
 function show(t){leave();var d=t.d;
  if(t.k==='si'){draft=d;form=true;pg='si';tab='bill'}
@@ -14636,6 +14636,9 @@ function show(t){leave();var d=t.d;
  render();
  setTimeout(function(){(t.row||[]).forEach(function(v,i){var e=document.getElementById(ROW[t.k][i]);if(e&&v)e.value=v})},30)}
 function shut(){var x=document.getElementById('txpick');if(x)x.remove()}
+window.txSnap=function(){return T.map(function(t){return t.d})};
+/* after Save or Delete: drop that tab and go to the next open one */
+window.txResume=function(before,done){T=T.filter(function(t){return before.indexOf(t.d)>=0&&t.d!==done});if(isM()||!T.length)return false;show(T[T.length-1]);return true};
 window.txGo=function(i){var t=T[i],c=cur();if(!t||(c&&c.d===t.d))return;keep();show(t)};
 window.txClose=function(i){keep();var t=T[i],c=cur();if(!t)return;if(!empty(t)&&!same(t)&&!confirm('Close this? What you typed in it will be lost.'))return;
  var on=c&&c.d===t.d;T.splice(i,1);if(!on){render();return}
@@ -14757,13 +14760,25 @@ function sig(){return JSON.stringify([D.bills,D.pays,D.docs])}
 function toast(t){if(window.snToast)window.snToast(t)}
 function close(page,msg){leave();if(page){pg=page;if(page==='si')tab='bill'}render();window.scrollTo(0,0);toast(msg)}
 function onSave(name,page){var old=window[name];if(typeof old!=='function')return;
-  window[name]=function(){var before=sig(),p=page(),r=old.apply(this,arguments);
+  window[name]=function(){var before=sig(),p=page(),tabs=window.txSnap?txSnap():null,mine=p==='si'?draft:p==='pin'||p==='pout'?pdraft:p==='sret'?rdraft:ddraft,r=old.apply(this,arguments);
     if(!pending&&sig()!==before){pending=true;setTimeout(function(){pending=false;
       if(keepOpen){keepOpen=false;toast('Saved');return}
       if(p==='si')draft={pid:'',name:'',phone:'',lines:[]};
       if(p!=='si'&&sub==='doc')ddraft=null;
+      if(tabs&&txResume(tabs,mine)){toast('Saved');return}
       close(p,'Saved')},360)}
     return r}}
+/* warn when a return is more than the party bought */
+var sr=saveRet;saveRet=function(){
+  if(!isM()&&typeof dkRetFlush==='function'&&!dkRetFlush())return;
+  var p=findP(rdraft.name);
+  if(p){var key=function(l){var i=(l.iid&&I(l.iid))||findI(l.name);return i?i.id:String(l.name).trim().toLowerCase()},left={},want={},over=[];
+    (window.__realBills||D.bills).forEach(function(b){if(b.pid===p.id&&!b.x)b.lines.forEach(function(l){var k=key(l);left[k]=(left[k]||0)+(+l.qty||0)})});
+    D.pays.forEach(function(x){if(x.ret&&!x.x&&x.pid===p.id)(x.lines||[]).forEach(function(l){var k=key(l);left[k]=(left[k]||0)-l.qty})});
+    rdraft.lines.forEach(function(l){var k=key(l),w=want[k]=want[k]||{n:l.name,u:l.unit,q:0};w.q+=+l.qty||0});
+    Object.keys(want).forEach(function(k){var w=want[k],have=Math.max(Math.round((left[k]||0)*100)/100,0);if(w.q>have+0.001)over.push(w.n+': returning '+w.q+' '+w.u+', but only '+have+' left to return')});
+    if(over.length&&!confirm('More than '+p.name+' bought.\n'+over.join('\n')+'\nSave this return anyway?'))return}
+  return sr.apply(this,arguments)};
 onSave('saveBill2',function(){return 'si'});
 onSave('saveEdit',function(){return 'si'});
 onSave('savePin',function(){return pdraft.out?'pout':'pin'});
@@ -14772,11 +14787,21 @@ onSave('saveDoc',function(){return ddraft&&ddraft.t});
 onSave('doSave',function(){return 'si'});
 if(typeof sfSave==='function'){var sf=sfSave;sfSave=function(nw){keepOpen=!!nw;var r=sf.apply(this,arguments);if(!pending)keepOpen=false;return r}}
 ['delBill','delPay','delDoc'].forEach(function(name){var old=window[name];if(typeof old!=='function')return;
-  window[name]=function(){var n=D.bills.length+D.pays.length+D.docs.length,r=old.apply(this,arguments);
-    if(D.bills.length+D.pays.length+D.docs.length<n){if(window.mxClose)mxClose();if(window.bwpClose)bwpClose();close(null,'Deleted')}
+  window[name]=function(){var n=D.bills.length+D.pays.length+D.docs.length,tabs=window.txSnap&&(form||sub)?txSnap():null,mine=form?draft:sub==='pin'?pdraft:sub==='ret'?rdraft:ddraft,r=old.apply(this,arguments);
+    if(D.bills.length+D.pays.length+D.docs.length<n){if(window.mxClose)mxClose();if(window.bwpClose)bwpClose();if(tabs&&txResume(tabs,mine))toast('Deleted');else close(null,'Deleted')}
     return r}});
+/* Messages must use the balance after the entry just saved, not the cached one */
+var sv=save;save=function(){BC=null;return sv.apply(this,arguments)};
+['wa','docWA','payWA','rpSharePay','waRem','shareBill','remindP','remind','stmtWA'].forEach(function(name){var old=window[name];if(typeof old!=='function')return;
+  window[name]=function(a){BC=null;
+    var x=/^(payWA|rpSharePay)$/.test(name)&&D.pays.find(function(q){return q.id===a}),d=name==='docWA'&&docById(a);
+    if(!((x&&x.out)||(d&&d.t==='pur')))return old.apply(this,arguments);
+    /* money we owe a supplier is negative: show the amount, not 0 */
+    var b0=bal;bal=function(p){return Math.abs(Math.min(b0(p),0))};
+    try{return old.apply(this,arguments)}finally{bal=b0}}});
 var lastKey='',lastAt=0;
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;
+document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app replays the tap after you answer a question */
+  var b=e.target.closest&&e.target.closest('button');if(!b)return;
   var k=b.getAttribute('onclick')||'';
   if(!/^(sfSave|dkSave\(|doSave|savePin|saveRet|saveDoc|saveBill|saveEdit)/.test(k))return;
   var now=Date.now();if(k===lastKey&&now-lastAt<1500){e.preventDefault();e.stopImmediatePropagation();return}
