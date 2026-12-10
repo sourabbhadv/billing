@@ -2277,7 +2277,7 @@ vSI=function(){
  var rows=list.map(function(b){var p=P(b.pid),nm=p?p.name:'?',pd=paidOn(b),tm=new Date(b.date).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
   return {n:nm+' '+b.no,k:"viewB="+b.no+";render()",c:[dt(b.date)+'<br><span class="mu">'+tm+'</span>',b.no,esc(nm),'Sale',money(b.total),b.x?'':money(Math.max(b.total-pd,0)),stH(saleStatus(b))],a:'<button class="ib" title="Print" onclick="printBill('+b.no+')">'+ICp+'</button><button class="ib" title="Share on WhatsApp" onclick="wa('+b.no+')">'+ICs+'</button><button class="ib" title="More" onclick="billMenu('+b.no+')">'+ICm+'</button>'}});
  RCUR={name:'sale-invoices',h:head,r:rows.map(function(r){return r.c})};
- return '<div class="sv"><div class="svh"><div class="svt" onclick="saleMenu()">Sale Invoices <i>⌄</i></div><div><button class="b addb" onclick="newSale()">＋ Add Sale</button><button class="gear" title="Settings" onclick="sTab=\'gen\';nav(\'set\')">⚙</button></div></div>'
+ return '<div class="sv"><div class="svh"><div class="svt" onclick="saleMenu()">Sale Invoices <i>⌄</i></div><div><button class="b addb" onclick="newSale()">＋ Add Sale</button><button class="gear" title="Settings" onclick="sOpen(\'gen\')">⚙</button></div></div>'
  +'<div class="svf"><b style="font-size:16px;font-weight:500">Filter by :</b><span class="fp"><select onchange="sif=this.value;render()">'+F.map(function(f){return '<option value="'+f[0]+'"'+(sif===f[0]?' selected':'')+'>'+f[1]+'</option>'}).join('')+'</select></span><span class="fp">'+perUI('si')+'</span></div>'
  +'<div class="svc"><div class="svk"><div class="mu">Total Sales Amount</div><div class="a">'+money(ts)+'</div><div class="mu">Received: <b>'+money(tr)+'</b> &nbsp;|&nbsp; Balance: <b>'+money(tb)+'</b></div></div></div>'
  +'<div class="svc"><div class="row"><b>Transactions</b><span><input placeholder="Search party or number" oninput="flt(this.value)"><button class="xls" title="Download Excel (CSV)" onclick="csvCur()">xls</button></span></div>'+tbl2(head,rows,1).replace('<th></th></tr>','<th>Actions</th></tr>')+'</div></div>'};
@@ -2619,7 +2619,7 @@ function vTrProfile(t){
  return h;
 }
 function vTransporters(){
- if(!op('trn'))return '<div class="dxc">The transporter feature is switched off. Turn it on in <a style="cursor:pointer;color:var(--k53,#1a73e8);font-weight:600" onclick="sTab=\'gen\';nav(\'set\')">Settings → General</a>.</div>';
+ if(!op('trn'))return '<div class="dxc">The transporter feature is switched off. Turn it on in <a style="cursor:pointer;color:var(--k53,#1a73e8);font-weight:600" onclick="sOpen(\'gen\')">Settings → General</a>.</div>';
  var list=TRS().slice().sort(trByName),sel=tsel?list.find(function(x){return x.id===tsel}):null,cur=sel||(window.innerWidth>=900&&!tform&&list.length?list[0]:null),hide=!!(sel||tform);
  var L='<div class="dxdesk" style="margin-bottom:8px"><button class="b" onclick="tform={};tsel=null;render()">+ Add Transporter</button></div>'+(list.length?'<input placeholder="Find transporter" oninput="flt(this.value)" style="margin:0 0 10px">':'')+'<div class="dxc" style="padding:0;overflow:hidden">'
  +list.map(function(t){var n=trCnt(t);return '<div class="dxtrow'+(cur&&cur.id===t.id&&!tform?' on':'')+'" data-n="'+esc((t.name+' '+(t.phone||'')).toLowerCase())+'" data-t="'+esc(t.id)+'" onclick="tsel=this.dataset.t;tform=null;render()"><span class="dxav">'+dxIni(t.name)+'</span><span class="dxtm"><b>'+esc(t.name)+'</b><small>'+esc(t.phone||'')+(t.veh?' · '+esc(t.veh):'')+'</small></span><span class="dxchip b">'+n+' dispatch'+(n===1?'':'es')+'</span></div>'}).join('')
@@ -4266,7 +4266,7 @@ CE.setBuy=function(id){var e=document.getElementById('nb_'+id),v=e?+e.value:0,i=
 CE.openItem=function(id){IFL='all';selI=id;iform=null;render()};
 CE.sold=function(){var sold={};D.bills.forEach(function(b){if(b.x)return;(b.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;var o=sold[i.id]||(sold[i.id]={q:0,r:0});o.q+=+l.qty||0;o.r+=+l.amt||0})});return sold};
 CE.list=function(){var sold=CE.sold();return {sold:sold,L:D.items.filter(CE.noBuy).sort(function(a,b){return ((sold[b.id]?sold[b.id].r:0)-(sold[a.id]?sold[a.id].r:0))||a.name.localeCompare(b.name)})}};
-CE.note=function(n,tr){var p=CE.pct();return '<div class="mu" style="margin:4px 2px 8px">'+(CE.on()?'Profit on these items is assumed to be <b>'+p+'%</b> of the sale price in Reports and Analytics'+(tr?' (sales so far '+money(tr)+', assumed profit about '+money(tr*p/100)+')':'')+'.':'Assumed profit is <b>OFF</b>, so their cost is counted as 0 in reports.')+' Change this in <a href="#" onclick="sTab=\'gen\';nav(\'set\');return false">Settings</a>. Type the purchase price and Save: the item leaves this list. Items you added yourself stay here until you press Remove. The price also applies to its old sales until you record real purchase bills.</div>'};
+CE.note=function(n,tr){var p=CE.pct();return '<div class="mu" style="margin:4px 2px 8px">'+(CE.on()?'Profit on these items is assumed to be <b>'+p+'%</b> of the sale price in Reports and Analytics'+(tr?' (sales so far '+money(tr)+', assumed profit about '+money(tr*p/100)+')':'')+'.':'Assumed profit is <b>OFF</b>, so their cost is counted as 0 in reports.')+' Change this in <a href="#" onclick="sOpen(\'gen\');return false">Settings</a>. Type the purchase price and Save: the item leaves this list. Items you added yourself stay here until you press Remove. The price also applies to its old sales until you record real purchase bills.</div>'};
 CE.vNoM=function(){var o=CE.list(),tr=0,h='';o.L.forEach(function(i){if(o.sold[i.id])tr+=o.sold[i.id].r});
  h+='<div class="mc" style="padding:9px 12px"><b>'+o.L.length+' item(s) without purchase price</b>'+CE.note(o.L.length,tr)+'</div>';
  o.L.forEach(function(i){var s=o.sold[i.id];
@@ -4406,7 +4406,7 @@ function head(f,t){var P=[['7','Last 7 days'],['30','Last 30 days'],['90','Last 
   +'<button class="s" onclick="render()">↻ Refresh</button><span class="mu">Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'</span></div>'
   +'<div class="antabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+T.map(function(x){return '<button class="'+(AN.tab===x[0]?'b':'s')+'" onclick="anSet(\'tab\',\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div></div>'}
 function sets(){var f=function(k,l,d,h){return '<label class="mu" style="display:block">'+l+'<input type="number" min="0" value="'+S(k,d)+'" onchange="anS(\''+k+'\',this.value)"></label>'};
- return '<details class="card"><summary><b>Rules used for suggestions</b></summary><div class="g" style="margin-top:8px">'+f('tm','Target margin %',20)+f('mm','Lowest safe margin %',8)+f('lead','Supplier delivery days',7)+f('cov','Stock to hold (days of sales)',30)+f('dead','Not moving after (days)',45)+'</div><div class="mu" style="margin-top:10px">Items with no purchase price: assumed profit is <b>'+(CE.on()?'ON ('+CE.pct()+'%)':'OFF')+'</b>. Change it in <a href="#" onclick="sTab=\'gen\';nav(\'set\');return false">Settings</a>. Margin uses the real cost of the purchase each sale came from (oldest stock sold first).</div></details>'}
+ return '<details class="card"><summary><b>Rules used for suggestions</b></summary><div class="g" style="margin-top:8px">'+f('tm','Target margin %',20)+f('mm','Lowest safe margin %',8)+f('lead','Supplier delivery days',7)+f('cov','Stock to hold (days of sales)',30)+f('dead','Not moving after (days)',45)+'</div><div class="mu" style="margin-top:10px">Items with no purchase price: assumed profit is <b>'+(CE.on()?'ON ('+CE.pct()+'%)':'OFF')+'</b>. Change it in <a href="#" onclick="sOpen(\'gen\');return false">Settings</a>. Margin uses the real cost of the purchase each sale came from (oldest stock sold first).</div></details>'}
 function ov(A,R,pv,f,t){var sn=CE.on(),bs=A.crev,gp=bs-A.cost,pg=pv?pv.crev-pv.cost:0,inv=R.reduce(function(s,r){return s+r.inv},0),dv=R.filter(function(r){return r.dead}).reduce(function(s,r){return s+r.inv},0),nob=window.__anHid||0;
  var ins=insights(A,R,pv);
  return '<div class="stats">'+kpi('Sales',money(A.rev),pv&&dlt(A.rev,pv.rev))+kpi('Gross profit',money(gp),pv&&dlt(gp,pg))+kpi('Margin',bs?pc(gp/bs*100):'-',null)+kpi('Bills',A.n,pv&&dlt(A.n,pv.n))+kpi('Average bill',money(Math.round(A.n?A.rev/A.n:0)),null)+kpi('Discount given',money(A.disc),null)+kpi('Stock value (cost)',money(inv),null)+kpi('Not-moving stock',money(dv),null)+'</div>'
@@ -8941,7 +8941,7 @@ window.bcNext=function(){var u={},mx=99;
   return h}
 
  function vSalesmen(){
-  if(!sOn())return '<div class="dxc">The salesman feature is switched off. Turn it on in <a style="cursor:pointer;color:var(--k53,#1a73e8);font-weight:600" onclick="sTab=\'gen\';nav(\'set\')">Settings → General</a>.</div>';
+  if(!sOn())return '<div class="dxc">The salesman feature is switched off. Turn it on in <a style="cursor:pointer;color:var(--k53,#1a73e8);font-weight:600" onclick="sOpen(\'gen\')">Settings → General</a>.</div>';
   try{migrate(true)}catch(e){}
   var list=SLS().slice().sort(sByName),st=allStats(),sel=ssel?list.find(function(x){return x.id===ssel}):null,cur=sel||(window.innerWidth>=900&&!sform&&list.length?list[0]:null),hide=!!(sel||sform);
   var L='<div class="dxdesk" style="margin-bottom:8px"><button class="b" onclick="slsNew()">+ Add Salesman</button></div>'+(list.length?'<input placeholder="Find salesman" oninput="flt(this.value)" style="margin:0 0 10px">':'')+'<div class="dxc" style="padding:0;overflow:hidden">'
@@ -14335,6 +14335,77 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  if(typeof _tp==='function')window.togPay=togPay=function(id){var r=_tp.apply(this,arguments),m=D.pays.find(function(q){return q.id===id});if(m&&D.pays.some(function(q){return q.lk===id})){D.pays.forEach(function(q){if(q.lk===id)q.x=m.x?1:0});save();render()}return r};
  var _dp=window.delPay;
  if(typeof _dp==='function')window.delPay=delPay=function(id){var ls=D.pays.filter(function(q){return q.lk===id}),r=_dp.apply(this,arguments);if(ls.length&&!D.pays.some(function(q){return q.id===id})){ls.forEach(function(q){try{delRec('pays',q)}catch(e){var k=D.pays.indexOf(q);if(k>=0)D.pays.splice(k,1)}});save();render()}return r};
+})();
+</script>
+<script id="settings-home-layer">
+/* Settings: one clean list (like Vyapar). Each row opens its own page. Nothing removed, only grouped. */
+(function(){
+ var SG=null,_vs=window.vSettings;
+ if(typeof _vs!=='function')return;
+ var IC={
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  txn:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 10h5a2 2 0 0 1 0 4h-1l2 2M9 12h6"/>',
+  print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
+  pic:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>',
+  tax:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l6 6M9.5 9.5h.01M14.5 14.5h.01"/>',
+  msg:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  box:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  chk:'<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+  firm:'<path d="M4 21V5l8-2v18M12 9l8 2v10M8 9h1M8 13h1M8 17h1M16 15h1M16 18h1"/>'
+ };
+ /* page definitions. tab = existing page; cards = extra cards (found by heading) shown on that page */
+ var DEF=[
+  {k:'gen',t:'General',ic:'gear',tab:null,rest:1},
+  {k:'trn',t:'Transaction',ic:'txn',tab:'trn',cards:['Default Terms','More Transactions','Transporter']},
+  {k:'prt',t:'Invoice Print',ic:'print',tab:'prt',cards:['Printing','Advertisement']},
+  {k:'bill',t:'Bill picture (WhatsApp)',ic:'pic',tab:'bill'},
+  {k:'gst',t:'Taxes & GST',ic:'tax',tab:null,cards:['GST invoice']},
+  {k:'msg',t:'Transaction Message',ic:'msg',tab:'msg',cards:['WhatsApp after saving'],alt:1},
+  {k:'item',t:'Item',ic:'box',tab:null,cards:['Slab sizes','Barcode labels','Profit estimate']},
+  {k:'gd',t:'Godowns',ic:'home',tab:'gd'},
+  {k:'chk',t:'Stock check',ic:'chk',tab:'chk'},
+  {k:'firms',t:'Firms',ic:'firm',tab:'firms'},
+  {k:'cmp',t:'Manage companies',ic:'firm',tab:'cmp'}
+ ];
+ function genHtml(){var s0=sTab;sTab='gen';var h;try{h=_vs.apply(null,arguments)}finally{sTab=s0}return h}
+ function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'</body>','text/html');return d.body}
+ function tabsOf(root){var o={};[].forEach.call(root.querySelectorAll('.pills button'),function(b){var m=/sTab=\\?'(\w+)\\?'/.exec(b.getAttribute('onclick')||'');if(m)o[m[1]]=1});return o}
+ function title(el){var h=el.querySelector('h3,h4,summary,b,.sh');return ((h||el).textContent||'').trim().replace(/\s+/g,' ')}
+ function cardsOf(root){var L=[];[].forEach.call(root.children,function(c){if(c.classList&&c.classList.contains('sgrid')){[].forEach.call(c.children,function(x){L.push(x)})}else if(c.tagName==='DIV'&&!c.classList.contains('pills'))L.push(c)});return L}
+ function owner(el){var t=title(el).toLowerCase();for(var i=0;i<DEF.length;i++){var c=DEF[i].cards||[];for(var j=0;j<c.length;j++)if(t.indexOf(c[j].toLowerCase())===0)return DEF[i].k}return null}
+ function rowH(d,last){return '<div onclick="sOpen(\''+d.k+'\')" style="display:flex;align-items:center;gap:16px;padding:17px 16px;cursor:pointer;'+(last?'':'border-bottom:1px solid var(--bd,#e3e7ee)')+'"><span style="width:26px;height:26px;display:flex;align-items:center;justify-content:center;opacity:.75"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+IC[d.ic]+'</svg></span><span style="flex:1;font-size:16px">'+d.t+'</span><span style="opacity:.45;font-size:22px;line-height:1">&#8250;</span></div>'}
+ function head(t){return '<button class="s" onclick="goBack()">\u2190 Settings</button><h2 style="font-size:20px;margin:8px 0">'+t+'</h2>'}
+ window.sOpen=function(k){var d=DEF.filter(function(x){return x.k===k})[0];if(!d)return;
+  if(d.tab){sTab=d.tab;SG=null}else{sTab='gen';SG=k}
+  window.__sKeep=1;try{if(pg!=='set')nav('set');else render()}finally{window.__sKeep=0}window.scrollTo(0,0)};
+ window.vSettings=vSettings=function(){
+  if(pg!=='set')return _vs.apply(this,arguments);
+  var args=arguments;
+  /* pages other than General (existing tab pages) */
+  if(sTab!=='gen'){var d=DEF.filter(function(x){return x.tab===sTab})[0];
+   var h=_vs.apply(this,args),r=parse(h);
+   var pl=r.querySelector('.pills');if(pl&&pl.querySelectorAll('button[onclick*="sTab="]').length>=3)pl.remove();
+   var h2=r.querySelector('h2');if(h2&&/^Settings$/.test(h2.textContent.trim()))h2.remove();
+   var hasBack=[].some.call(r.querySelectorAll('button'),function(b){return /^\u2190/.test(b.textContent.trim())});
+   var extra='';
+   if(d&&d.cards){var g=parse(genHtml.apply(this,args)),keep=cardsOf(g).filter(function(c){return owner(c)===d.k});if(keep.length)extra='<div class="sgrid">'+keep.map(function(c){return c.outerHTML}).join('')+'</div>'}
+   return (hasBack?'':head(d?d.t:'Settings'))+r.innerHTML+extra}
+  /* home list */
+  if(!SG){var g0=parse(genHtml.apply(this,args)),have=tabsOf(g0),rows=DEF.filter(function(d){if(d.rest||!d.tab)return true;if(d.tab==='trn'||d.tab==='prt'||d.tab==='bill'||d.tab==='gd'||d.tab==='msg')return true;return !!have[d.tab]});
+   /* Transaction Message: if no Messages tab, use the plain card page */
+   rows=rows.filter(function(d){return !(d.k==='msg'&&!have.msg&&!cardsOf(g0).some(function(c){return owner(c)==='msg'}))});
+   rows.forEach(function(d){if(d.k==='msg'&&!have.msg){d.tab=null}else if(d.k==='msg'){d.tab='msg'}});
+   return '<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="card" style="padding:0;max-width:640px;overflow:hidden">'+rows.map(function(d,i){return rowH(d,i===rows.length-1)}).join('')+'</div>'}
+  /* a group made from General cards */
+  var d2=DEF.filter(function(x){return x.k===SG})[0],g2=parse(genHtml.apply(this,args));
+  var pl2=g2.querySelector('.pills');if(pl2)pl2.remove();var h22=g2.querySelector('h2');if(h22&&/^Settings$/.test(h22.textContent.trim()))h22.remove();
+  cardsOf(g2).forEach(function(c){var o=owner(c),show=d2.rest?(o===null):(o===SG);if(!show)c.style.display='none'});
+  return head(d2.t)+g2.innerHTML};
+ var _gb=window.goBack;
+ window.goBack=goBack=function(){if(pg==='set'&&(SG||sTab!=='gen')){SG=null;sTab='gen';render();window.scrollTo(0,0);return}return _gb.apply(this,arguments)};
+ var _nv=window.nav;
+ if(typeof _nv==='function')window.nav=nav=function(x){if(x==='set'&&!window.__sKeep&&pg!=='set'){SG=null;sTab='gen'}return _nv.apply(this,arguments)};
 })();
 </script>
 </body>
