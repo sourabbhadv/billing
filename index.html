@@ -6112,7 +6112,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   return '<div class="pr-h"><span class="pr-n">3</span>Who gets it</div>'+
    '<div class="pr-mode"><button class="s'+(pk?' on':'')+'" onclick="prMode(\'pick\')">Only parties I choose</button><button class="s'+(!pk?' on':'')+'" onclick="prMode(\'all\')">All parties</button></div>'+
    '<div class="mu">'+(pk?'Search a party, tap its box. You can search again and choose more. Your choice stays saved in this campaign.':'Everyone gets the message. Untick the ones you want to skip.')+'</div>'+
-   '<div id="pr_sel">'+selHtml()+'</div>'+
+   grpHtml()+'<div id="pr_sel">'+selHtml()+'</div>'+
    '<input class="pr-srch" placeholder="🔍 Search party name or number" value="'+esc(PR.q)+'" oninput="prFind(this.value)">'+
    '<div class="pr-fl">'+[['all','All'],['new','Not sent yet'],['sent','Already sent']].concat(pk?[['chosen','Chosen']]:[]).map(function(f){return '<button class="s'+(PR.f===f[0]?' on':'')+'" onclick="prFilt(\''+f[0]+'\')">'+f[1]+'</button>'}).join('')+'</div>'+
    '<div id="pr_tools" class="pr-fl">'+toolsHtml()+'</div>'+
@@ -6154,6 +6154,18 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
  window.prSet=function(k,v){var x=X();if(!x)return;x[k]=(k==='msg')?v:num(v,0);psave();paint()};
  window.prTog=function(id,on){var x=X();if(!x)return;if(cfg().mode==='all'){x.skip=x.skip||{};if(on)delete x.skip[id];else x.skip[id]=1}else{x.sel=x.sel||{};if(on)x.sel[id]=1;else delete x.sel[id]}psave();paintSel();paint();var b=$('#pr_batch');if(b)b.innerHTML=batchHtml()};
  window.prRem=function(id){var x=X();if(!x)return;x.sel=x.sel||{};delete x.sel[id];psave();paintList();paintBatch()};
+ function grpHtml(){if(window.pgOn&&!pgOn())return '';var G=window.pgList?pgList():[];
+  if(!G.length)return '<div class="mu" style="margin:8px 0">Tip: in Parties, tap <b>Groups</b> to make groups like Architects or Wholesalers. Then you can choose a whole group here in one tap.</div>';
+  var cf=cfg(),h='<div class="mu" style="margin-top:10px"><b>Choose a whole group</b></div><div class="pr-fl">';
+  G.forEach(function(g){var M=pgMembers(g.id),on=M.length>0&&cf.mode==='pick'&&M.every(function(p){return isSent(cf,p)||cf.sel[p.id]});
+   h+='<button class="s'+(on?' on':'')+'" onclick="prGrp(\''+g.id+'\')">'+esc(g.name)+' ('+M.length+')</button>'});
+  return h+'</div>'}
+ window.prGrp=function(gid){var x=X();if(!x)return;var cf=cfg(),M=pgMembers(gid);if(!M.length)return alert('This group has no party yet. Add parties to it in Parties, then Groups.');
+  var all=cf.mode==='pick'&&M.every(function(p){return isSent(cf,p)||cf.sel[p.id]});
+  if(!all&&M.length>50&&!confirm('Choose all '+M.length+' parties of this group?'))return;
+  x.mode='pick';x.sel=x.sel||{};
+  if(all){M.forEach(function(p){delete x.sel[p.id]})}else{M.forEach(function(p){if(!isSent(cf,p))x.sel[p.id]=1})}
+  psave();paintWho();paintBatch()};
  window.prClear=function(){var x=X();if(!x)return;var n=elig(cfg()).length;if(!n)return;if(!confirm('Remove all '+n+' chosen parties?'))return;x.sel={};psave();paintList();paintBatch()};
  window.prAll=function(on){var x=X();if(!x)return;var cf=cfg(),M=matches(cf);
   if(on&&M.length>50&&!confirm((cf.mode==='pick'?'Choose':'Tick')+' all '+M.length+' parties shown?'))return;
@@ -14406,6 +14418,85 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  window.goBack=goBack=function(){if(pg==='set'&&(SG||sTab!=='gen')){SG=null;sTab='gen';render();window.scrollTo(0,0);return}return _gb.apply(this,arguments)};
  var _nv=window.nav;
  if(typeof _nv==='function')window.nav=nav=function(x){if(x==='set'&&!window.__sKeep&&pg!=='set'){SG=null;sTab='gen'}return _nv.apply(this,arguments)};
+})();
+</script>
+<script id="party-groups-layer">
+/* Party groups: your own names (Architects, Wholesalers...). A party stays in All Parties too. */
+(function(){
+ function GS(){var p=PS();p.pgroups=p.pgroups||[];return p.pgroups}
+ window.pgOn=function(){return PS().f_pgr!==0};
+ window.pgList=function(){return (PS().pgroups||[]).slice()};
+ window.pgMembers=function(id){return D.parties.filter(function(p){return p.grp&&p.grp.indexOf(id)>=0})};
+ function gOf(id){return GS().filter(function(g){return g.id===id})[0]}
+ var V={view:'list',gid:null,q:''};
+ function ov(){return document.getElementById('pgov')}
+ function close(){var o=ov();if(o)o.remove();try{render()}catch(e){}}
+ window.pgClose=close;
+ window.pgOpen=function(gid){V.view=gid?'grp':'list';V.gid=gid||null;V.q='';paint()};
+ function paint(){var o=ov();
+  if(!o){o=document.createElement('div');o.id='pgov';o.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:99990;background:rgba(10,12,30,.55);display:flex;align-items:center;justify-content:center;padding:12px';o.onclick=function(e){if(e.target===o)close()};document.body.appendChild(o)}
+  o.innerHTML='<div class="card" style="width:min(560px,100%);max-height:90vh;overflow:auto;margin:0;padding:16px">'+(V.view==='grp'&&gOf(V.gid)?grpView():listView())+'</div>'}
+ function listView(){var G=GS();
+  return '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:20px">Party groups</h2><button class="s" onclick="pgClose()">\u2715</button></div>'+
+  '<div class="mu" style="margin:6px 0 12px">Make groups with your own names, like Architects, Tile applicators, Wholesalers. A party stays in All Parties too. Later you can send an offer to only one group.</div>'+
+  '<div style="display:flex;gap:8px"><input id="pgnew" placeholder="New group name" style="flex:1" onkeydown="if(event.key===\'Enter\')pgAdd()"><button class="b" onclick="pgAdd()">Add group</button></div>'+
+  '<div style="margin-top:10px">'+(G.length?G.map(function(g){var n=pgMembers(g.id).length;return '<div onclick="pgOpen(\''+g.id+'\')" style="display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer"><b>'+esc(g.name)+'</b><span class="mu">'+n+(n===1?' party':' parties')+' \u203A</span></div>'}).join(''):'<div class="mu" style="padding:14px 2px">No group yet. Type a name above and press Add group.</div>')+'</div>'}
+ function memHtml(){var M=pgMembers(V.gid);
+  return M.length?M.map(function(p){return '<span style="display:inline-flex;align-items:center;gap:6px;margin:3px 4px 3px 0;padding:4px 10px;border-radius:14px;background:rgba(99,102,241,.14)">'+esc(p.name)+' <a style="cursor:pointer;opacity:.7" onclick="pgTog(\''+p.id+'\')">\u2715</a></span>'}).join(''):'<span class="mu">No party in this group yet. Search below and tap a party to add it.</span>'}
+ function addHtml(){var q=(V.q||'').toLowerCase().trim(),L=D.parties.filter(function(p){return !q||((p.name||'')+' '+(p.phone||'')).toLowerCase().indexOf(q)>=0}).slice(0,60);
+  return L.length?L.map(function(p){var on=p.grp&&p.grp.indexOf(V.gid)>=0;return '<div onclick="pgTog(\''+p.id+'\')" style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer"><span style="width:20px;height:20px;border-radius:5px;border:2px solid #6366f1;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;'+(on?'background:#6366f1;color:#fff':'')+'">'+(on?'\u2713':'')+'</span><span style="flex:1">'+esc(p.name)+'</span><span class="mu">'+(p.phone?esc(p.phone):'no phone')+'</span></div>'}).join(''):'<div class="mu" style="padding:10px 2px">No party found.</div>'}
+ function grpView(){var g=gOf(V.gid);
+  return '<div style="display:flex;justify-content:space-between;align-items:center"><button class="s" onclick="pgOpen()">\u2190 Groups</button><button class="s" onclick="pgClose()">\u2715</button></div>'+
+  '<label class="mu" style="margin-top:10px;display:block">Group name</label><input id="pgren" value="'+esc(g.name)+'" onchange="pgRen(this.value)" style="width:100%">'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="b" onclick="pgSend()">\uD83D\uDCE2 Send offer to this group</button><button class="s" onclick="pgDel()">Delete group</button></div>'+
+  '<div><b id="pgcnt">'+pgMembers(V.gid).length+'</b> <span class="mu">in this group</span></div><div id="pgm" style="margin:6px 0 12px">'+memHtml()+'</div>'+
+  '<b>Add or remove parties</b><input id="pgq" placeholder="\uD83D\uDD0D Search party name or number" value="'+esc(V.q)+'" oninput="pgQ(this.value)" style="width:100%;margin:8px 0"><div id="pgl">'+addHtml()+'</div>'}
+ function refresh(){var a=document.getElementById('pgm'),b=document.getElementById('pgl'),c=document.getElementById('pgcnt');if(a)a.innerHTML=memHtml();if(b)b.innerHTML=addHtml();if(c)c.textContent=pgMembers(V.gid).length}
+ window.pgQ=function(v){V.q=v||'';var b=document.getElementById('pgl');if(b)b.innerHTML=addHtml()};
+ window.pgAdd=function(){var i=document.getElementById('pgnew'),n=((i&&i.value)||'').trim();if(!n)return alert('Type a group name first.');
+  if(GS().some(function(g){return g.name.toLowerCase()===n.toLowerCase()}))return alert('You already have a group with this name.');
+  var g={id:'pg'+uid(),name:n};GS().push(g);save();V.view='grp';V.gid=g.id;V.q='';paint()};
+ window.pgRen=function(v){var g=gOf(V.gid),n=(v||'').trim();if(!g||!n)return;g.name=n;save()};
+ window.pgTog=function(pid){var p=D.parties.filter(function(x){return x.id===pid})[0];if(!p)return;p.grp=p.grp||[];var k=p.grp.indexOf(V.gid);if(k>=0)p.grp.splice(k,1);else p.grp.push(V.gid);if(!p.grp.length)delete p.grp;save();refresh()};
+ window.pgDel=function(){var g=gOf(V.gid);if(!g)return;if(!confirm('Delete the group "'+g.name+'"? The parties stay in your list.'))return;
+  D.parties.forEach(function(p){if(p.grp){var k=p.grp.indexOf(g.id);if(k>=0)p.grp.splice(k,1);if(!p.grp.length)delete p.grp}});
+  var a=GS();a.splice(a.indexOf(g),1);if(window.__pgf===g.id)window.__pgf='';save();V.view='list';V.gid=null;paint()};
+ window.pgSend=function(){var o=ov();if(o)o.remove();window.__sKeep=1;try{sTab='promo';nav('set')}finally{window.__sKeep=0}
+  setTimeout(function(){alert('Make a new offer here. In "Who gets it", tap your group name to choose the whole group.')},400)};
+ /* ---- Parties list: group chips, tags, filter ---- */
+ function searchInput(){return [].filter.call(document.querySelectorAll('#v input'),function(i){return /earch/.test(i.placeholder||'')&&/arty/.test(i.placeholder||'')})[0]}
+ function chip(l,on,fn){return '<button class="s" style="flex:none;white-space:nowrap;'+(on?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="'+fn+'">'+l+'</button>'}
+ function barHtml(){var G=GS(),f=window.__pgf||'';
+  return chip('\uD83D\uDC65 Groups',false,'pgOpen()')+chip('All',!f,"pgF('')")+G.map(function(g){return chip(esc(g.name)+' ('+pgMembers(g.id).length+')',f===g.id,"pgF('"+g.id+"')")}).join('')}
+ window.pgF=function(id){window.__pgf=id||'';var b=document.getElementById('pgbar');if(b)b.innerHTML=barHtml();var si=searchInput();if(si)si.dispatchEvent(new Event('input',{bubbles:true}));apply()};
+ function apply(){if(!window.pgOn())return;var f=window.__pgf||'';if(f&&!gOf(f))f=window.__pgf='';
+  [].forEach.call(document.querySelectorAll('#v [onclick*="selP="]'),function(r){var m=/selP='([^']+)'/.exec(r.getAttribute('onclick')||'');if(!m)return;
+   var p=D.parties.filter(function(x){return x.id===m[1]})[0];if(!p)return;
+   if(f&&!(p.grp&&p.grp.indexOf(f)>=0))r.style.display='none';
+   var host=r.querySelector('.l span')||r.querySelector(':scope > span');
+   if(host){[].forEach.call(host.querySelectorAll('.pgtag'),function(t){t.remove()});
+    if(p.grp)host.insertAdjacentHTML('beforeend',p.grp.map(function(id){var g=gOf(id);return g?'<i class="pgtag" style="font-style:normal;font-size:11px;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(99,102,241,.16);white-space:nowrap">'+esc(g.name)+'</i>':''}).join(''))}})}
+ function deco(){if(pg!=='party'||(typeof selP!=='undefined'&&selP)||(typeof pform!=='undefined'&&pform))return;
+  var v=document.getElementById('v');if(!v)return;var old=document.getElementById('pgbar');if(old)old.remove();
+  if(!window.pgOn()){window.__pgf='';[].forEach.call(v.querySelectorAll('.pgtag'),function(t){t.remove()});return}
+  var bar=document.createElement('div');bar.id='pgbar';bar.style.cssText='display:flex;gap:8px;overflow-x:auto;padding:6px 2px;margin:6px 0';bar.innerHTML=barHtml();
+  var pb=v.querySelector('.pbar');
+  if(pb)pb.insertAdjacentElement('afterend',bar);else{var si=searchInput();if(!si)return;si.insertAdjacentElement('afterend',bar)}
+  apply()}
+ var _r=window.render;
+ window.render=render=function(){var r=_r.apply(this,arguments);try{deco()}catch(e){}return r};
+ /* Settings > General > Features: Party grouping on / off */
+ var _vsg=window.vSettings;
+ if(typeof _vsg==='function')window.vSettings=vSettings=function(){var h=_vsg.apply(this,arguments);
+  var f=h.indexOf('Features (turn on / off)');if(f<0)return h;var m='Your old data stays safe.</div>',i=h.indexOf(m,f);if(i<0)return h;i+=m.length;
+  return h.slice(0,i)+ck('f_pgr','Party grouping','Make groups of parties (like Architects or Wholesalers), see them in the Parties list, and send an offer to one whole group. Switch off to hide all of this. Your groups stay saved.')+h.slice(i)};
+ document.addEventListener('input',function(e){if(e.target&&/earch/.test(e.target.placeholder||'')){setTimeout(function(){try{apply()}catch(x){}},0)}},true);
+ /* the list is redrawn by the app while you search: keep tags and the group filter on it */
+ var obs=null,tm=null;
+ function watch(){var v=document.getElementById('v');if(!v||obs)return;
+  obs=new MutationObserver(function(){if(tm)return;tm=setTimeout(function(){tm=null;try{if(pg==='party'&&!(typeof selP!=='undefined'&&selP)&&!(typeof pform!=='undefined'&&pform)){if(!document.getElementById('pgbar'))deco();else apply()}}catch(e){}obs.takeRecords()},30)});
+  obs.observe(v,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden']})}
+ watch();setTimeout(watch,1500);
 })();
 </script>
 </body>
