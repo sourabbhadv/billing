@@ -14597,5 +14597,54 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  try{upd()}catch(e){}
 })();
 </script>
+<script>
+/* ---------- PC ONLY: + button asks which transaction; many can stay open ---------- */
+(function(){
+var T=[];
+var ROW={si:['bi','bds2','bq','bu','br'],pin:[],ret:['rit','rds','rqt','rut','rrt'],doc:['dit','dds','dqt','dut','drt','dlc']};
+var LIST=[['Sale','newSale()'],['Payment-In','newPay(0)'],['Payment-Out','newPay(1)'],['Purchase',"newDoc('pur')"],['Sale Return','newRet()'],['Purchase Return',"newDoc('pret')"],['Estimate / Quotation',"newDoc('est')"],['Sale Order',"newDoc('so')"],['Delivery Challan',"newDoc('chal')"]];
+function cur(){if(isM())return null;if(form)return {k:'si',d:draft};if(sub==='pin')return {k:'pin',d:pdraft};if(sub==='ret')return {k:'ret',d:rdraft};if(sub==='doc'&&ddraft)return {k:'doc',d:ddraft};return null}
+function find(d){for(var i=0;i<T.length;i++)if(T[i].d===d)return i;return -1}
+function val(id){var e=document.getElementById(id);return e?e.value:''}
+function empty(t){var d=t.d;return !d.edit&&!d.fromDoc&&!(d.name||'').trim()&&!(d.phone||'').trim()&&!d.amt&&!d.note&&!(d.lines&&d.lines.length)&&!(t.row&&t.row.some(Boolean))}
+/* keep the half typed item row of the tab we are leaving */
+function keep(){var c=cur();if(!c)return;var i=find(c.d);if(i>=0)T[i].row=ROW[c.k].map(val)}
+function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:d.out?'Payment-Out':'Payment-In',ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
+function strip(){var c=cur();if(c&&find(c.d)<0)T.push(c);
+ T=T.filter(function(t){return (c&&t.d===c.d)||!empty(t)});
+ return '<div class="dkt">'+T.map(function(t,i){var on=c&&t.d===c.d;return '<span class="tb'+(on?' act':'')+'" onclick="txGo('+i+')"><span class="nm"'+(on&&t.k==='si'?' id="dktn"':'')+'>'+esc(title(t))+'</span><b title="Close" onclick="event.stopPropagation();txClose('+i+')">&times;</b></span>'}).join('')+'<button class="pl" title="New transaction" onclick="txPick()">+</button></div>'}
+function show(t){leave();var d=t.d;
+ if(t.k==='si'){draft=d;form=true;pg='si';tab='bill'}
+ else if(t.k==='pin'){pdraft=d;sub='pin';pg=d.out?'pout':'pin'}
+ else if(t.k==='ret'){rdraft=d;sub='ret';pg='sret'}
+ else{ddraft=d;sub='doc';pg=d.t}
+ render();
+ setTimeout(function(){(t.row||[]).forEach(function(v,i){var e=document.getElementById(ROW[t.k][i]);if(e&&v)e.value=v})},30)}
+function shut(){var x=document.getElementById('txpick');if(x)x.remove()}
+window.txGo=function(i){var t=T[i],c=cur();if(!t||(c&&c.d===t.d))return;keep();show(t)};
+window.txClose=function(i){keep();var t=T[i],c=cur();if(!t)return;if(!empty(t)&&!confirm('Close this? What you typed in it will be lost.'))return;
+ var on=c&&c.d===t.d;T.splice(i,1);if(!on){render();return}
+ if(T.length)show(T[Math.min(i,T.length-1)]);else{leave();pg='home';tab='home';render()}};
+window.txPick=function(){shut();var o=document.createElement('div');o.id='txpick';
+ o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+ var box=document.createElement('div');box.style.cssText='background:var(--k26,#fff);color:var(--k131,#2d3350);border-radius:10px;padding:16px;width:420px;display:grid;grid-template-columns:1fr 1fr;gap:8px';
+ box.innerHTML='<b style="grid-column:1/-1;font-size:16px">Which transaction?</b>';
+ LIST.forEach(function(x){var b=document.createElement('button');b.textContent=x[0];b.style.cssText='margin:0;padding:12px;border:1px solid var(--k27,#cfd5e3);border-radius:6px;background:transparent;color:inherit;cursor:pointer;font-size:14px';
+  b.onclick=function(){shut();keep();(new Function(x[1]))()};box.appendChild(b)});
+ o.onclick=function(e){if(e.target===o)shut()};o.appendChild(box);document.body.appendChild(o);box.querySelector('button').focus()};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')shut()});
+/* all PC transaction screens use this one tab bar */
+dkSync=function(){};
+dkTabStrip=function(){return strip()};
+dkTabs=function(){return strip()};
+/* when a tab is saved, remove it and go back to the other open one */
+function wrap(fn){return function(){if(isM())return fn.apply(this,arguments);var c=cur(),r=fn.apply(this,arguments),n=cur();
+ if(c&&(!n||n.d!==c.d)){var i=find(c.d);if(i>=0)T.splice(i,1);
+  if(T.length)setTimeout(function(){if(!cur())show(T[T.length-1])},300);}
+ return r}}
+saveBill2=wrap(saveBill2);saveEdit=wrap(saveEdit);savePin=wrap(savePin);saveRet=wrap(saveRet);saveDoc=wrap(saveDoc);
+if(typeof doSave==='function'){var ds=wrap(doSave);doSave=function(){var r=ds.apply(this,arguments);if(!isM())render();return r}}
+})();
+</script>
 </body>
 </html>
