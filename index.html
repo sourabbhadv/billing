@@ -14749,5 +14749,39 @@ dkCloseRO=function(){var r=_c.apply(this,arguments);txBack();return r};
 var _n=nav;nav=function(){BACK=null;return _n.apply(this,arguments)};
 })();
 </script>
+<script>
+/* Close the screen after Save / Delete, and ignore repeated taps on Save */
+(function(){
+var keepOpen=false,pending=false;
+function sig(){return JSON.stringify([D.bills,D.pays,D.docs])}
+function toast(t){if(window.snToast)window.snToast(t)}
+function close(page,msg){leave();if(page){pg=page;if(page==='si')tab='bill'}render();window.scrollTo(0,0);toast(msg)}
+function onSave(name,page){var old=window[name];if(typeof old!=='function')return;
+  window[name]=function(){var before=sig(),p=page(),r=old.apply(this,arguments);
+    if(!pending&&sig()!==before){pending=true;setTimeout(function(){pending=false;
+      if(keepOpen){keepOpen=false;toast('Saved');return}
+      if(p==='si')draft={pid:'',name:'',phone:'',lines:[]};
+      if(p!=='si'&&sub==='doc')ddraft=null;
+      close(p,'Saved')},360)}
+    return r}}
+onSave('saveBill2',function(){return 'si'});
+onSave('saveEdit',function(){return 'si'});
+onSave('savePin',function(){return pdraft.out?'pout':'pin'});
+onSave('saveRet',function(){return 'sret'});
+onSave('saveDoc',function(){return ddraft&&ddraft.t});
+onSave('doSave',function(){return 'si'});
+if(typeof sfSave==='function'){var sf=sfSave;sfSave=function(nw){keepOpen=!!nw;var r=sf.apply(this,arguments);if(!pending)keepOpen=false;return r}}
+['delBill','delPay','delDoc'].forEach(function(name){var old=window[name];if(typeof old!=='function')return;
+  window[name]=function(){var n=D.bills.length+D.pays.length+D.docs.length,r=old.apply(this,arguments);
+    if(D.bills.length+D.pays.length+D.docs.length<n){if(window.mxClose)mxClose();if(window.bwpClose)bwpClose();close(null,'Deleted')}
+    return r}});
+var lastKey='',lastAt=0;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b)return;
+  var k=b.getAttribute('onclick')||'';
+  if(!/^(sfSave|dkSave\(|doSave|savePin|saveRet|saveDoc|saveBill|saveEdit)/.test(k))return;
+  var now=Date.now();if(k===lastKey&&now-lastAt<1500){e.preventDefault();e.stopImmediatePropagation();return}
+  lastKey=k;lastAt=now},true);
+})();
+</script>
 </body>
 </html>
