@@ -14547,5 +14547,55 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  watch();setTimeout(watch,1500);
 })();
 </script>
+<script id="fullscreen-pc-layer">
+/* PC only: Settings and every transaction form open on the full screen (like Vyapar). Phone is not touched. */
+(function(){
+ var st=document.createElement('style');st.id='fsm-css';
+ st.textContent='@media(min-width:900px){'+
+  'body.fsm{padding:0!important}'+
+  'body.fsm header,body.fsm nav,body.fsm #top,body.fsm #langBtn,body.fsm #aifab,body.fsm #mfab,body.fsm #lx-ptr{display:none!important}'+
+  'body.fsm #v{position:fixed!important;left:0;top:0;right:0;bottom:0;z-index:30;width:auto!important;max-width:none!important;margin:0!important;overflow:auto;box-sizing:border-box}'+
+  'body.fsm .dkf{left:0!important}'+
+  'body.fsm-set #v{padding:0!important}'+
+  'body.fsm-set .sset{gap:0;max-width:none;margin:0;align-items:stretch;min-height:100%}'+
+  'body.fsm-set .ssnav{position:sticky;top:0;height:100vh;overflow:auto;border-radius:0;width:250px;padding-top:16px}'+
+  'body.fsm-set .ssbody{padding:22px 70px 30px 26px}'+
+  '#fsx{display:none}'+
+  'body.fsm-set #fsx{display:flex;position:fixed;top:14px;right:22px;z-index:35;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;border:0;background:rgba(30,33,48,.85);color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}'+
+  'body.fsm-set #fsx:hover{background:#e8213a}'+
+  '}';
+ document.head.appendChild(st);
+ var x=document.createElement('button');x.id='fsx';x.type='button';x.title='Close (Esc)';x.innerHTML='&#10005;';x.onclick=function(){fsClose()};document.body.appendChild(x);
+ function desk(){return window.innerWidth>=900}
+ function want(){
+  if(!desk())return '';
+  try{
+   if(pg==='set')return 'set';
+   if(sub==='pin'||sub==='ret'||(sub==='doc'&&ddraft))return 'txn';
+   if(!viewB&&!openB&&form)return 'txn';
+  }catch(e){}
+  return '';
+ }
+ var cur='';
+ function upd(){
+  var w=want();
+  if(w!==cur){
+   cur=w;
+   document.body.classList.toggle('fsm',!!w);
+   document.body.classList.toggle('fsm-set',w==='set');
+   var v=document.getElementById('v');if(v)v.scrollTop=0;
+  }
+ }
+ window.fsUpdate=upd;
+ window.fsClose=function(){var p=window.__fsPrev;if(!p||p==='set')p='home';try{nav(p)}catch(e){nav('home')}};
+ var _n=window.nav;
+ if(typeof _n==='function')window.nav=nav=function(k){if(k==='set'&&pg!=='set')window.__fsPrev=pg;return _n.apply(this,arguments)};
+ var _r=window.render;
+ window.render=render=function(){var r=_r.apply(this,arguments);try{upd()}catch(e){}return r};
+ window.addEventListener('resize',function(){try{upd()}catch(e){}});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&cur==='set'&&!document.getElementById('pgov')&&!document.querySelector('.ssbody :focus')){fsClose()}});
+ try{upd()}catch(e){}
+})();
+</script>
 </body>
 </html>
