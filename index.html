@@ -861,13 +861,13 @@ function savePin(){
  if(!nm)return alert('Enter party name');
  if(!(a>0))return alert('Enter the amount received');
  var p=findP(nm);
- if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+ if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
  D.pays.push({id:uid(),pid:p.id,date:Date.now(),amt:a,note:(pdraft.note||'').trim()});
  save();pdraft={name:'',amt:'',note:''};sub=null;tab='home';
  if(p.phone&&confirm('Payment saved. Send receipt on WhatsApp?'))openWA(p,'Namaste '+p.name+',\nReceived '+money(a)+' with thanks.\nPending balance: '+money(Math.max(bal(p),0))+'\n- '+D.shop);
  render();
 }
-function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'Party not found. Pick from the list.':'')}
+function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'New party, will be created':'')}
 function retFill(v){var i=findI(v);if(i){$('#rrt').value=i.rate;$('#rut').value=i.unit}}
 function vRet(){
  var tot=0,rows='';
@@ -882,7 +882,7 @@ function addRet(){
  setTimeout(function(){var e=$('#rit');if(e)e.focus()},0);
 }
 function saveRet(){
- var p=findP(rdraft.name);if(!p)return alert('Pick the customer from the list');
+ var p=findP(rdraft.name);if(!p){var nm0=(rdraft.name||'').trim();if(!nm0)return alert('Enter the customer name');p={id:uid(),name:nm0,phone:'',open:0};D.parties.push(p)}
  if(!rdraft.lines.length)return alert('Add at least one item');
  var tot=0;
  rdraft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;i.qty=Math.round((i.qty+l.qty)*100)/100;logI(i,'Sale return',l.qty);tot+=l.amt});
@@ -1030,7 +1030,7 @@ vPayIn=function(){setTimeout(pinInfo,0);var o=pdraft.out;
  return '<button class="s" onclick="sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(o?'Payment-Out':'Payment-In')+'</h2><div class="card" style="max-width:480px">'+partyList('pl2')+'<input id="pn2" list="pl2" placeholder="Party name *" autocomplete="off" value="'+esc(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()"><div id="pi" class="mu"></div><input id="pa" type="number" inputmode="decimal" placeholder="Amount '+(o?'paid':'received')+' *" value="'+esc(pdraft.amt)+'" oninput="pdraft.amt=this.value"><input id="pnote" placeholder="Note (optional)" value="'+esc(pdraft.note)+'" oninput="pdraft.note=this.value"><button class="b" style="width:100%;margin-top:6px" onclick="savePin()">Save payment</button></div>'};
 pinInfo=function(){var e=$('#pi'),p=findP(pdraft.name);if(e)e.innerHTML=p?'Existing party · '+balTxt(bal(p)):((pdraft.name||'').trim()?'New party, will be created':'')};
 savePin=function(){var nm=(pdraft.name||'').trim(),a=+pdraft.amt;if(!nm)return alert('Enter party name');if(!(a>0))return alert('Enter the amount');
- var p=findP(nm);if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+ var p=findP(nm);if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
  var x={id:uid(),pid:p.id,date:Date.now(),amt:a,note:(pdraft.note||'').trim()};if(pdraft.out)x.out=1;D.pays.push(x);save();pdraft={name:'',amt:'',note:'',out:0};sub=null;
  if(p.phone&&confirm('Payment saved. Send message on WhatsApp?'))payWA(x.id);render()};
 /* ---- DOCUMENTS (estimate, order, challan, purchase, purchase return) ---- */
@@ -7412,7 +7412,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   var nm=(pdraft.name||'').trim(),a=+pdraft.amt;
   if(!nm)return alert('Enter party name');if(!(a>0))return alert('Enter the amount');
   var p=findP(nm);
-  if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+  if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
   var s0=x.amt+'|'+(x.note||'')+'|'+x.pid;
   x.pid=p.id;x.amt=a;x.note=(pdraft.note||'').trim();x.pt=pdraft.pt||'Cash';
   var ts=dkTs(pdraft);if(ts)x.date=ts;
@@ -7427,7 +7427,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   if(!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
   if(!dkRetFlush())return;
   var x=D.pays.find(function(z){return z.id===rdraft.edit});if(!x)return;
-  var p=findP(rdraft.name);if(!p)return alert('Pick the customer from the list');
+  var p=findP(rdraft.name);if(!p){var nm0=(rdraft.name||'').trim();if(!nm0)return alert('Enter the customer name');p={id:uid(),name:nm0,phone:'',open:0};D.parties.push(p)}
   if(!rdraft.lines.length)return alert('Add at least one item');
   if(!x.x)(x.lines||[]).forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty-l.qty)});
   var tot=0;
