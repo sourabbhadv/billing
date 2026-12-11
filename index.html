@@ -2240,7 +2240,7 @@ mBar=function(){
  if(root){var sy=document.getElementById('sy');
   top.innerHTML='<div class="mlogo">'+esc((D.shop||'A').charAt(0).toUpperCase())+'</div><div class="mnm"><b>'+esc(D.shop)+'</b><small>'+esc(sy?sy.textContent:'')+'</small></div><button onclick="nav(\'set\')">⚙</button>'}
  else{var nm={plan:'Plan & Upgrade',ai:'Ask AI',ins:'Insights',si:'Sale Invoices',est:'Estimates',pin:'Payment-In',so:'Sale Orders',chal:'Delivery Challan',sret:'Sale Return',pur:'Purchase Bills',pout:'Payment-Out',pret:'Purchase Return',rep:'Reports',out:'WhatsApp Outbox',bk:'Backup',set:'Settings',party:'Parties',items:'Items',gd:'Godowns',ana:'Analytics'};
-  var t=form?'New Sale':sub==='pin'?(pdraft&&pdraft.out?'Payment-Out':'Payment-In'):sub==='ret'?'Sale Return':viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
+  var t=form?'New Sale':sub==='pin'?((pdraft&&pdraft.edit?'Edit ':'')+(pdraft&&pdraft.out?'Payment-Out':'Payment-In')):sub==='ret'?'Sale Return':viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
   top.innerHTML='<button onclick="goBack()">←</button><div class="mttl">'+esc(t)+'</div>'}
  top.style.display='';
  var lab=null,fn=null;
@@ -7407,7 +7407,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  /* ---------- saving an edited payment / return ---------- */
  var _sp=savePin;
  savePin=function(){
-  if(isM()||!pdraft||!pdraft.edit)return _sp.apply(this,arguments);
+  if(!pdraft||!pdraft.edit)return _sp.apply(this,arguments);
   var x=D.pays.find(function(z){return z.id===pdraft.edit});if(!x)return;
   var nm=(pdraft.name||'').trim(),a=+pdraft.amt;
   if(!nm)return alert('Enter party name');if(!(a>0))return alert('Enter the amount');
@@ -7419,7 +7419,9 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   save();var id=x.id,ch=s0!==(x.amt+'|'+(x.note||'')+'|'+x.pid);
   pdraft={name:'',amt:'',note:'',out:0};sub=null;
   try{if(ch&&awGo('upd',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}catch(e){}
-  render()};
+  if(isM()&&window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
+  render();
+  if(isM()&&window.__mxBack===id){window.__mxBack=null;setTimeout(function(){if(window.mxPay)mxPay(id)},0)}};
  var _sr=saveRet;
  saveRet=function(){
   if(isM()||!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
@@ -14796,7 +14798,7 @@ function val(id){var e=document.getElementById(id);return e?e.value:''}
 function empty(t){var d=t.d;return !d.edit&&!d.fromDoc&&!(d.name||'').trim()&&!(d.phone||'').trim()&&!d.amt&&!d.note&&!(d.lines&&d.lines.length)&&!(t.row&&t.row.some(Boolean))}
 /* keep the half typed item row of the tab we are leaving */
 function keep(){var c=cur();if(!c)return;var i=find(c.d);if(i>=0)T[i].row=ROW[c.k].map(val)}
-function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:d.out?'Payment-Out':'Payment-In',ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
+function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:(d.edit?'Edit ':'')+(d.out?'Payment-Out':'Payment-In'),ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
 function same(t){return !!t.d.edit&&JSON.stringify(t.d)===t.snap}
 function strip(){var c=cur();if(c&&find(c.d)<0){c.snap=JSON.stringify(c.d);T.push(c)}
  T=T.filter(function(t){var d=t.d;return !(d.edit&&((t.k==='si'&&!bl(d.edit))||(t.k==='doc'&&!docById(d.edit))))});
@@ -14846,8 +14848,9 @@ pinInfo=function(){if(isM())return _pi.apply(this,arguments);var e=$('#pi'),p=fi
  if(!p){e.textContent=(pdraft.name||'').trim()?'New party, will be created':'';return}
  var b=Math.round(bal(p)*100)/100;e.innerHTML='<b style="color:'+(b<0?'#d93025':'#0a8f5b')+'">BAL: '+Math.abs(b)+(b<0?' (to pay)':'')+'</b>'};
 var _v=vPayIn;
-vPayIn=function(){if(isM()||pdraft.edit)return _v.apply(this,arguments);
- var o=pdraft.out,tt=o?'Payment-Out':'Payment-In';if(pdraft.dt===undefined){var z=dkDT(0);pdraft.dt=z.dt;pdraft.tm=z.tm}if(!pdraft.pt)pdraft.pt='Cash';setTimeout(function(){pinInfo();txTot()},0);
+vPayIn=function(){if(isM())return _v.apply(this,arguments);
+ var o=pdraft.out,tt=o?'Payment-Out':'Payment-In';
+ if(pdraft.edit&&pdraft.__di!==pdraft.edit){var q0=D.pays.find(function(q){return q.lk===pdraft.edit&&q.disc&&!q.x});pdraft.disc=q0?q0.amt:0;pdraft.__di=pdraft.edit}if(pdraft.dt===undefined){var z=dkDT(0);pdraft.dt=z.dt;pdraft.tm=z.tm}if(!pdraft.pt)pdraft.pt='Cash';setTimeout(function(){pinInfo();txTot()},0);
  var num=function(id,val,k){return '<input id="'+id+'" type="number" inputmode="decimal" style="text-align:right;margin:0" value="'+esc(val||'')+'" oninput="pdraft.'+k+'=this.value;txTot()">'};
  return '<div class="dks">'+dkTabs()+dkHd(tt)
  +'<div style="display:flex;justify-content:space-between;gap:40px;padding:16px 24px;max-width:1000px">'
@@ -14994,6 +14997,39 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   localStorage.setItem('sbUiSeen',JSON.stringify(seen));
   if(push)save();if(got&&typeof softRender==='function')softRender()}catch(e){}}
  setTimeout(tick,4000);setInterval(tick,3000);
+})();
+</script>
+<script id="edit-pay-like-new">
+/* Editing a Payment-In / Payment-Out opens the SAME screen as making a new one (PC and phone), filled with the saved values. */
+(function(){
+ var _epF=window.editPay;
+ window.editPay=editPay=function(id){
+  var x=D.pays.find(function(q){return q.id===id});if(!x)return;
+  if(x.ret||x.disc)return _epF.apply(this,arguments);
+  if(!isM()&&window.openPayRO){openPayRO(id);if(window.dkEdit)dkEdit();return}
+  var p=P(x.pid),z=dkDT(x.date);
+  window.__pdPg=pg;leave();
+  pdraft={edit:id,name:p?p.name:'',amt:x.amt,note:x.note||'',out:x.out?1:0,pt:x.pt||'Cash',dt:z.dt,tm:z.tm};
+  pg=x.out?'pout':'pin';sub='pin';
+  if(window.mxClose)mxClose();
+  render();try{window.scrollTo(0,0)}catch(e){}};
+ /* phone: the saved-payment sheet's Edit button goes straight to the form and comes back to the sheet afterwards */
+ window.mxAct=function(a,id){
+  if(a==='edit'){window.__mxBack=id;editPay(id);return}
+  if(a==='del')delPay(id);else if(a==='tog')togPay(id);
+  setTimeout(function(){if(D.pays.some(function(q){return q.id===id}))window.mxPay(id);else mxClose()},60)};
+ window.pdEditBack=function(){
+  var id=pdraft&&pdraft.edit;pdraft={name:'',amt:'',note:'',out:0};sub=null;
+  if(window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
+  render();
+  if(id&&window.__mxBack===id){window.__mxBack=null;if(window.mxPay)mxPay(id)}};
+ var _vpE=window.vPayIn;
+ window.vPayIn=vPayIn=function(){var h=_vpE.apply(this,arguments);
+  if(!isM()||!pdraft||!pdraft.edit||typeof h!=='string')return h;
+  h=h.replace('<button class="s" onclick="sub=null;render()">','<button class="s" onclick="pdEditBack()">');
+  h=h.replace('Save payment','Save changes');
+  h=h.replace(/(<h2[^>]*>)(Payment-(?:In|Out))/,'$1Edit $2');
+  return h};
 })();
 </script>
 </body>
