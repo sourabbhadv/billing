@@ -539,7 +539,7 @@ function rs(){try{var x=JSON.parse($('#bt').value);if(!x.items||!x.parties)throw
 function snapDaily(){
  var day=new Date().toISOString().slice(0,10),r=DB.doc('snapshots/'+day+'_1');
  try{DB.pruneSnaps(new Date(Date.now()-7*864e5).toISOString().slice(0,10)).catch(function(){})}catch(e){}
- r.get().then(function(s){if(s.exists)return;var str=JSON.stringify({parties:D.parties,items:D.items,bills:D.bills,pays:D.pays,docs:D.docs,trs:D.trs,dsp:D.dsp,sls:D.sls,shop:D.shop}),n=Math.ceil(str.length/400000),k;for(k=n;k>=1;k--)DB.doc('snapshots/'+day+'_'+k).set({day:day,n:k,total:n,data:str.slice((k-1)*400000,k*400000)}).catch(function(){})}).catch(function(){});
+ r.get().then(function(s){if(s.exists)return;var str=JSON.stringify({parties:D.parties,items:D.items,bills:D.bills,pays:D.pays,docs:D.docs,trs:D.trs,dsp:D.dsp,sls:D.sls,exps:D.exps,shop:D.shop}),n=Math.ceil(str.length/400000),k;for(k=n;k>=1;k--)DB.doc('snapshots/'+day+'_'+k).set({day:day,n:k,total:n,data:str.slice((k-1)*400000,k*400000)}).catch(function(){})}).catch(function(){});
 }
 function loadSnaps(){
  var e=$('#ss');if(!e)return;if(!DB){e.textContent='Cloud not connected';return}
@@ -1397,7 +1397,7 @@ function impRun(x,rep){
  setTimeout(function(){
   var wipe=Promise.resolve();
   cols.forEach(function(c){D[c]=D[c]||[]});
-  if(rep){cols.forEach(function(c){D[c]=[];IM[c]=null});D.sls=[];Object.keys(SM).forEach(function(k){if(/^(parties|items|bills|pays|docs|trs|dsp)\//.test(k))delete SM[k]});
+  if(rep){cols.forEach(function(c){D[c]=[];IM[c]=null});D.sls=[];Object.keys(SM).forEach(function(k){if(/^(parties|items|bills|pays|docs|trs|dsp|exps)\//.test(k))delete SM[k]});
    if(db)wipe=Promise.all(cols.map(function(c){return db.wipe(c)}))}
   cols.forEach(function(c){(x[c]||[]).forEach(function(r){if(c==='bills'&&r&&!r.id)r.id='b'+r.no;if(r&&r.id)upsertRaw(c,r.id,r)})});
   if(Array.isArray(x.sls)){D.sls=D.sls||[];x.sls.forEach(function(r){if(r&&r.id)upsertRaw('sls',r.id,r)})}
@@ -7464,7 +7464,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  /* --- merge a backup into the app (newer records stay) --- */
  function merge(x){
   if(!x||!x.items||!x.parties)throw new Error('This is not a backup file of this app.');
-  ['parties','items','bills','pays','docs','trs','dsp','sls'].forEach(function(c){
+  ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
    if(!Array.isArray(x[c]))return;D[c]=D[c]||[];
    x[c].forEach(function(r){if(c==='bills'&&!r.id)r.id='b'+r.no;if(!r.id)return;var a=D[c],i=a.findIndex(function(z){return z.id===r.id});if(i<0)a.push(r);else a[i]=r})});
   if(x.shop)D.shop=x.shop;save();render()}
@@ -7787,7 +7787,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
 (function(){
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
- var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls'];
+ var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
  var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
@@ -9055,7 +9055,7 @@ window.bcNext=function(){var u={},mx=99;
 /* ================= DAILY COLLECTION (batch B) =================
    Money received in a day / period, split by Cash, UPI, Bank Transfer, Cheque.
    Counts: (1) the amount received on each Sale bill, (2) every Payment-In.
-   Not counted: cancelled bills, sale-return credits, payments-out. Old entries with no mode count as Cash.
+   Money out: every Payment-Out and expense. Net = received - paid out. Not counted: cancelled bills, sale-return credits, discounts. Old entries with no mode count as Cash.
    PC = one wide screen (tiles + table).  Phone = day strip, big total, 2x2 tiles, receipt cards.        */
 (function(){
  var MODES=['Cash','UPI','Bank Transfer','Cheque'],COLR={'Cash':'#2e7d32','UPI':'#7b3fe4','Bank Transfer':'#1565c0','Cheque':'#ef6c00'},SHORT={'Cash':'Cash','UPI':'UPI','Bank Transfer':'Bank','Cheque':'Cheque'};
@@ -9067,14 +9067,41 @@ window.bcNext=function(){var u={},mx=99;
  function fmOn(){try{return !!window.fmCur&&fmCur()==='all'&&!!window.firmList&&firmList().length>=2}catch(e){return false}}
  function fmI(id){if(!fmOn())return null;var F=firmList(),p=PS(),lg=(p.owner&&p.emails&&p.emails[p.owner])||(p.firms&&p.firms[0]&&p.firms[0].id)||'f1',fid=id||lg,ix=F.findIndex(function(f){return f.id===fid});return ix<0?null:{n:F[ix].name,c:FPAL[ix%FPAL.length]}}
  function fTag(f){return f?'<span class="dcfm" style="background:'+f.c+'">'+esc(f.n)+'</span>':''}
+ D.exps=D.exps||[];if(COLS.indexOf('exps')<0)COLS.push('exps');if(RCOLS.indexOf('exps')<0)RCOLS.push('exps');
+ function legacyFm(){var p=PS();return (p.owner&&p.emails&&p.emails[p.owner])||(p.firms&&p.firms[0]&&p.firms[0].id)||'f1'}
+ function curFm(){try{return window.fmCur?fmCur():'all'}catch(e){return 'all'}}
+ function sgn(n){return (n<-0.004?'−':'')+money(Math.abs(n))}
  function rows(){
   var a=new Date(DC.a+'T00:00:00').getTime(),z=new Date(DC.b+'T23:59:59.999').getTime(),out=[];
   (D.bills||[]).forEach(function(b){var m=+b.paid||0;if(b.x||m<=0||b.date<a||b.date>z)return;var p=P(b.pid);
    out.push({t:b.date,ty:'Sale',ref:'Bill #'+b.no,no:b.no,n:b.pid==='__cash'?'Cash Sale':(p?p.name:'?'),amt:m,m:mode(b.pt),f:fmI(b.fm)})});
   (D.pays||[]).forEach(function(x){var am=+x.amt||0;if(x.x||x.ret||x.out||x.disc||am<=0||/^With bill #/.test(x.note||'')||x.date<a||x.date>z)return;var p=P(x.pid);
    out.push({t:x.date,ty:'Payment-In',ref:x.note||'',no:null,n:p?p.name:'?',amt:am,m:mode(x.pt),f:fmI(x.fm)})});
+  (D.pays||[]).forEach(function(x){var am=+x.amt||0;if(x.x||!x.out||x.disc||x.ret||am<=0||x.date<a||x.date>z)return;var p=P(x.pid);
+   out.push({t:x.date,ty:'Payment-Out',ref:x.note||'',no:null,n:p?p.name:'?',amt:am,m:mode(x.pt),f:fmI(x.fm),o:1,id:x.id})});
+  var c=curFm();(D.exps||[]).forEach(function(x){var am=+x.amt||0;if(am<=0||x.date<a||x.date>z||(c!=='all'&&(x.fm||legacyFm())!==c))return;
+   out.push({t:x.date,ty:'Expense',ref:'',no:null,n:x.note||'Expense',amt:am,m:mode(x.pt),f:fmI(x.fm),o:1,id:x.id,e:1})});
   out.sort(function(p,q){return q.t-p.t});return out}
- function sums(R){var s={all:{n:0,a:0}};MODES.forEach(function(m){s[m]={n:0,a:0}});R.forEach(function(r){s.all.n++;s.all.a+=r.amt;s[r.m].n++;s[r.m].a+=r.amt});return s}
+ function sums(R){function z(){return {n:0,a:0,i:0,o:0,pay:0,exp:0}}var s={all:z()};MODES.forEach(function(m){s[m]=z()});
+  R.forEach(function(r){[s.all,s[r.m]].forEach(function(t){t.n++;if(r.o){t.o+=r.amt;t.a-=r.amt;t[r.e?'exp':'pay']+=r.amt}else{t.i+=r.amt;t.a+=r.amt}})});return s}
+ function io(t){return 'In '+money(t.i)+' \u00b7 Out '+money(t.o)}
+ /* cash tally: one saved opening + counted amount per day (and per firm) */
+ function tKey(d){return d+'|'+curFm()}
+ function tGet(){var T=PS().tally||{},r=T[tKey(DC.a)]||{},o=r.o,auto=0;
+  if(o==null){var best='';Object.keys(T).forEach(function(k){var p=k.split('|');if(p[1]===curFm()&&p[0]<DC.a&&p[0]>best&&T[k].c!=null)best=p[0]});if(best){o=T[tKey(best)].c;auto=1}}
+  return {o:o,c:r.c,auto:auto}}
+ function tCalc(S){var t=tGet(),c=S.Cash,exp=(+t.o||0)+c.i-c.o;return {t:t,c:c,exp:exp,diff:t.c==null?null:Math.round((t.c-exp)*100)/100}}
+ function tText(d){return d==null?'Enter the counted cash to check':Math.abs(d)<0.005?'\u2713 Cash tallied':d<0?'Short by '+money(-d):'Extra by '+money(d)}
+ function tally(S){
+  if(DC.a!==DC.b)return '<div class="card mu" style="padding:14px;margin-bottom:14px">Pick a single day to tally cash.</div>';
+  var k=tCalc(S),d=k.diff,col=d==null?'var(--k79,#6b7280)':Math.abs(d)<0.005?'#2e7d32':'#c62828';
+  function ln(l,v){return '<div class="dcln"><span>'+l+'</span><b>'+v+'</b></div>'}
+  function inp(l,key,v){return '<label class="dcln"><span>'+l+'</span><input type="number" inputmode="decimal" value="'+(v==null?'':v)+'" placeholder="0" onchange="dcTally(\''+key+'\',this.value)"></label>'}
+  return '<div class="dcty"><b>Cash tally</b>'+inp('Opening cash'+(k.t.auto?' (last count)':''),'o',k.t.o)+ln('+ Cash received',money(k.c.i))+ln('\u2212 Cash payment-out',money(k.c.pay))+ln('\u2212 Cash expenses',money(k.c.exp))
+   +'<div class="dcln tot"><span>Cash should be</span><b>'+sgn(k.exp)+'</b></div>'+inp('Cash counted in drawer','c',k.t.c)+'<div class="dcres" style="color:'+col+'">'+tText(d)+'</div></div>'}
+ function addBtns(){return '<div class="dcadd"><button type="button" class="dcc" onclick="dcExp()">+ Expense</button><button type="button" class="dcc" onclick="newPay(1,\'\')">+ Payment-Out</button></div>'}
+ function mSel(r){return '<select class="dcsel" style="--c:'+COLR[r.m]+'" data-i="'+esc(r.id)+'" data-e="'+(r.e?1:0)+'" onclick="event.stopPropagation()" onchange="dcSetMode(this.dataset.i,+this.dataset.e,this.value)">'+MODES.map(function(m){return '<option'+(m===r.m?' selected':'')+'>'+m+'</option>'}).join('')+'</select>'}
+ function delB(r){return r.e?' <button type="button" class="dcdel" data-i="'+esc(r.id)+'" onclick="dcDel(this.dataset.i)" aria-label="Delete expense">\u2715</button>':''}
  function tm(t){return new Date(t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}
  function dText(s){return new Date(s+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
  function pText(){return DC.a===DC.b?dText(DC.a):dText(DC.a)+' to '+dText(DC.b)}
@@ -9097,24 +9124,26 @@ window.bcNext=function(){var u={},mx=99;
  +'.dcp.ph .dcbig{background:var(--k319,#1a2a6c);color:var(--k1,#fff);border-radius:16px;padding:16px 18px;margin-bottom:12px}.dcp.ph .dcbig span{font-size:13px;color:var(--k317,#c9d3ff)}.dcp.ph .dcbig b{display:block;font-size:34px;margin:2px 0}.dcp.ph .dcbig small{color:var(--k317,#c9d3ff)}'
  +'.dcp.ph .dcg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.dcp.ph .dct{padding:12px 14px}.dcp.ph .dct b{font-size:20px}'
  +'.dcp.ph .dcl{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 8px}.dcp.ph .dcl a{color:var(--k53,#1a73e8);font-weight:600}'
- +'.dcp.ph .dcr{background:var(--k26,#fff);border:1px solid var(--k177,#e3e7ee);border-left:5px solid var(--c,#555);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}.dcp.ph .dcr .l{min-width:0}.dcp.ph .dcr b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dcp.ph .dcr small{color:var(--k67,#7b8194)}.dcp.ph .dcr .a{text-align:right;flex:none}.dcp.ph .dcr .a b{font-size:17px}'+'.dcfm{display:inline-block;font-size:11px;font-weight:600;line-height:1.5;padding:0 8px;border-radius:999px;color:var(--k1,#fff);white-space:nowrap}';
+ +'.dcp.ph .dcr{background:var(--k26,#fff);border:1px solid var(--k177,#e3e7ee);border-left:5px solid var(--c,#555);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:center}.dcp.ph .dcr .l{min-width:0}.dcp.ph .dcr b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dcp.ph .dcr small{color:var(--k67,#7b8194)}.dcp.ph .dcr .a{text-align:right;flex:none}.dcp.ph .dcr .a b{font-size:17px}'+'.dcfm{display:inline-block;font-size:11px;font-weight:600;line-height:1.5;padding:0 8px;border-radius:999px;color:var(--k1,#fff);white-space:nowrap}'
+ +'.dcp .dcty{background:var(--k26,#fff);border:2px solid var(--k177,#e3e7ee);border-radius:12px;padding:14px 16px;margin-bottom:14px;max-width:460px}.dcp .dcln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0}.dcp .dcln input{width:140px;margin:0;height:36px;text-align:right}.dcp .dcln.tot{border-top:1px solid var(--k177,#e3e7ee);margin-top:4px;padding-top:8px;font-size:17px}.dcp .dcres{font-size:18px;font-weight:700;text-align:right;padding-top:6px}'
+ +'.dcp .dcadd{display:flex;gap:8px;margin-bottom:12px}.dcp select.dcsel{width:auto;margin:0;padding:3px 6px;border:2px solid var(--c);border-radius:12px;font-size:12px;font-weight:700}.dcp .dcdel{border:0;background:none;color:#c62828;cursor:pointer;font-size:14px;padding:4px 6px}';
  document.head.appendChild(st);
 
  function tiles(S,ph){
-  var all='<button type="button" class="dct dctot" style="cursor:default"><span>Total received</span><b>'+money(S.all.a)+'</b><small>'+S.all.n+' receipt'+(S.all.n===1?'':'s')+'</small></button>';
-  var ms=MODES.map(function(m){return '<button type="button" class="dct'+(DC.m===m?' on':'')+'" style="--c:'+COLR[m]+'" onclick="dcMode(\''+m+'\')"><span>'+(ph?SHORT[m]:m)+'</span><b>'+money(S[m].a)+'</b><small>'+S[m].n+' receipt'+(S[m].n===1?'':'s')+'</small></button>'}).join('');
+  var all='<button type="button" class="dct dctot" style="cursor:default"><span>Net balance</span><b>'+sgn(S.all.a)+'</b><small>'+io(S.all)+'</small></button>';
+  var ms=MODES.map(function(m){return '<button type="button" class="dct'+(DC.m===m?' on':'')+'" style="--c:'+COLR[m]+'" onclick="dcMode(\''+m+'\')"><span>'+(ph?SHORT[m]:m)+'</span><b>'+sgn(S[m].a)+'</b><small>'+io(S[m])+'</small></button>'}).join('');
   return {all:all,ms:ms}}
  function showRows(R){return DC.m==='all'?R:R.filter(function(r){return r.m===DC.m})}
 
  function vPC(){
-  var FM=fmOn(),R=rows(),S=sums(R),T=tiles(S,0),L=showRows(R),tot=L.reduce(function(a,r){return a+r.amt},0);
+  var FM=fmOn(),R=rows(),S=sums(R),T=tiles(S,0),L=showRows(R),tot=L.reduce(function(a,r){return a+(r.o?-r.amt:r.amt)},0);
   var h='<div class="dcp"><h2>Daily Collection</h2><div class="dcbar">'+chips('dcc')+'<span style="flex:1"></span><span class="mu">From</span><input type="date" value="'+esc(DC.a)+'" onchange="dcA(this.value)"><span class="mu">To</span><input type="date" value="'+esc(DC.b)+'" onchange="dcB(this.value)"></div>'
-  +'<div class="dcT">'+T.all+T.ms+'</div>'
-  +'<div class="dcbar"><b>'+(DC.m==='all'?'All receipts':esc(DC.m)+' receipts')+'</b><span class="mu">· '+esc(pText())+'</span>'+(DC.m!=='all'?'<button type="button" class="dcc" onclick="dcMode(\'all\')">Show all</button>':'')+'<span style="flex:1"></span><button type="button" class="dcc" onclick="dcCsv()">Excel</button><button type="button" class="dcc" onclick="dcPrint()">Print</button></div>';
-  if(!L.length)return h+'<div class="card mu" style="padding:18px">No money received in this period'+(DC.m==='all'?'':' by '+esc(DC.m))+'.</div></div>';
+  +'<div class="dcT">'+T.all+T.ms+'</div>'+tally(S)+addBtns()
+  +'<div class="dcbar"><b>'+(DC.m==='all'?'All entries':esc(DC.m)+' entries')+'</b><span class="mu">· '+esc(pText())+'</span>'+(DC.m!=='all'?'<button type="button" class="dcc" onclick="dcMode(\'all\')">Show all</button>':'')+'<span style="flex:1"></span><button type="button" class="dcc" onclick="dcCsv()">Excel</button><button type="button" class="dcc" onclick="dcPrint()">Print</button></div>';
+  if(!L.length)return h+'<div class="card mu" style="padding:18px">No money received or paid in this period'+(DC.m==='all'?'':' by '+esc(DC.m))+'.</div></div>';
   h+='<table class="dcx"><tr><th>Date</th><th>Time</th><th>Type</th><th>Reference</th><th>Party</th>'+(FM?'<th>Firm</th>':'')+'<th>Mode</th><th class="r">Amount</th></tr>'
-  +L.map(function(r){return '<tr'+(r.no!=null?' class="k" data-b="'+r.no+'" onclick="dcBill(+this.dataset.b)"':'')+'><td>'+dt(r.t)+'</td><td>'+tm(r.t)+'</td><td>'+r.ty+'</td><td>'+esc(r.ref)+'</td><td>'+esc(r.n)+'</td>'+(FM?'<td>'+fTag(r.f)+'</td>':'')+'<td><span class="dcm" style="--c:'+COLR[r.m]+'">'+esc(r.m)+'</span></td><td class="r"><b>'+money(r.amt)+'</b></td></tr>'}).join('')
-  +'<tr><td colspan="'+(FM?7:6)+'" class="r"><b>Total shown</b></td><td class="r"><b>'+money(tot)+'</b></td></tr></table></div>';
+  +L.map(function(r){return '<tr'+(r.no!=null?' class="k" data-b="'+r.no+'" onclick="dcBill(+this.dataset.b)"':'')+'><td>'+dt(r.t)+'</td><td>'+tm(r.t)+'</td><td>'+r.ty+'</td><td>'+esc(r.ref)+'</td><td>'+esc(r.n)+'</td>'+(FM?'<td>'+fTag(r.f)+'</td>':'')+'<td>'+(r.o?mSel(r):'<span class="dcm" style="--c:'+COLR[r.m]+'">'+esc(r.m)+'</span>')+'</td><td class="r"><b'+(r.o?' style="color:#c62828">\u2212':'>')+money(r.amt)+'</b>'+delB(r)+'</td></tr>'}).join('')
+  +'<tr><td colspan="'+(FM?7:6)+'" class="r"><b>Net shown</b></td><td class="r"><b>'+sgn(tot)+'</b></td></tr></table></div>';
   return h}
 
  function vPH(){
@@ -9123,11 +9152,11 @@ window.bcNext=function(){var u={},mx=99;
   +(one?'<div class="dcnav"><button type="button" onclick="dcShift(-1)">‹</button><label class="dcd"><span>'+esc(dText(DC.a))+'</span><input type="date" value="'+esc(DC.a)+'" onchange="dcDay(this.value)"></label><button type="button" onclick="dcShift(1)"'+(DC.a>=t0?' disabled':'')+'>›</button></div>'
        :'<div class="dcnav"><label class="dcd" style="font-size:14px"><span>'+esc(dText(DC.a))+' – '+esc(dText(DC.b))+'</span></label></div>')
   +'<div class="dcpr">'+chips('dcc')+'</div>'
-  +'<div class="dcbig"><span>Total received</span><b>'+money(S.all.a)+'</b><small>'+S.all.n+' receipt'+(S.all.n===1?'':'s')+'</small></div>'
-  +'<div class="dcg">'+T.ms+'</div>'
-  +'<div class="dcl"><b>'+(DC.m==='all'?'All receipts':esc(DC.m))+'</b>'+(DC.m!=='all'?'<a onclick="dcMode(\'all\')">Show all</a>':'')+'</div>';
-  if(!L.length)return h+'<div class="card mu">No money received'+(DC.m==='all'?'':' by '+esc(DC.m))+'.</div></div>';
-  h+=L.map(function(r){return '<div class="dcr" style="--c:'+COLR[r.m]+'"'+(r.no!=null?' data-b="'+r.no+'" onclick="dcBill(+this.dataset.b)"':'')+'><div class="l"><b>'+esc(r.n)+'</b><small>'+(one?'':dt(r.t)+' · ')+tm(r.t)+' · '+(r.no!=null?esc(r.ref):'Payment-In')+(r.f?' · '+fTag(r.f):'')+'</small></div><div class="a"><b>'+money(r.amt)+'</b><span class="dcm" style="--c:'+COLR[r.m]+'">'+esc(SHORT[r.m])+'</span></div></div>'}).join('');
+  +'<div class="dcbig"><span>Net balance</span><b>'+sgn(S.all.a)+'</b><small>'+io(S.all)+'</small></div>'
+  +'<div class="dcg">'+T.ms+'</div>'+tally(S)+addBtns()
+  +'<div class="dcl"><b>'+(DC.m==='all'?'All entries':esc(DC.m))+'</b>'+(DC.m!=='all'?'<a onclick="dcMode(\'all\')">Show all</a>':'')+'</div>';
+  if(!L.length)return h+'<div class="card mu">No money received or paid'+(DC.m==='all'?'':' by '+esc(DC.m))+'.</div></div>';
+  h+=L.map(function(r){return '<div class="dcr" style="--c:'+COLR[r.m]+'"'+(r.no!=null?' data-b="'+r.no+'" onclick="dcBill(+this.dataset.b)"':'')+'><div class="l"><b>'+esc(r.n)+'</b><small>'+(one?'':dt(r.t)+' · ')+tm(r.t)+' · '+(r.no!=null?esc(r.ref):r.ty)+(r.f?' · '+fTag(r.f):'')+'</small></div><div class="a"><b'+(r.o?' style="color:#c62828">\u2212':'>')+money(r.amt)+'</b>'+(r.o?mSel(r)+delB(r):'<span class="dcm" style="--c:'+COLR[r.m]+'">'+esc(SHORT[r.m])+'</span>')+'</div></div>'}).join('');
   return h+'</div>'}
 
  function vDcol(){return isM()?vPH():vPC()}
@@ -9139,12 +9168,19 @@ window.bcNext=function(){var u={},mx=99;
  window.dcDay=function(v){if(!v)return;DC.a=DC.b=v;render()};
  window.dcShift=function(n){var d=addDays(DC.a,n);if(d>ymd(new Date()))return;DC.a=DC.b=d;render()};
  window.dcMode=function(m){DC.m=(DC.m===m)?'all':m;render()};
+ window.dcTally=function(key,v){var p=PS();p.tally=p.tally||{};D.ps=p;var r=p.tally[tKey(DC.a)]=p.tally[tKey(DC.a)]||{};if(v==='')delete r[key];else r[key]=+v||0;save();render()};
+ window.dcSetMode=function(id,e,v){var x=(e?D.exps:D.pays).find(function(q){return q.id===id});if(!x)return;x.pt=v;save();render()};
+ window.dcExp=function(){window.__expPt='Cash';modal('<b style="font-size:16px">Add expense</b><input id="exa" type="number" inputmode="decimal" placeholder="Amount *"><input id="exn" placeholder="What was it for? (tea, transport, rent)"><div class="mptc"><div class="mptl">Paid by</div><div class="mptb">'+MODES.map(function(m){return '<button type="button" data-m="'+m+'" class="'+(m==='Cash'?'on':'')+'" onclick="__expPt=this.dataset.m;[].forEach.call(this.parentNode.children,function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+m+'</button>'}).join('')+'</div></div><button class="b" style="width:100%" onclick="dcExpSave()">Save expense</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM()">Cancel</button>')};
+ window.dcExpSave=function(){var a=+$('#exa').value;if(!(a>0))return alert('Enter the amount');var c=curFm(),t=DC.a===DC.b&&DC.a!==ymd(new Date())?new Date(DC.a+'T12:00:00').getTime():Date.now();
+  if(DC.a!==DC.b){DC.a=DC.b=ymd(new Date())}
+  D.exps=D.exps||[];D.exps.push({id:uid(),date:t,amt:a,note:$('#exn').value.trim(),pt:window.__expPt,fm:c==='all'?'':c});save();closeM();render()};
+ window.dcDel=function(id){var x=D.exps.find(function(q){return q.id===id});if(!x||!confirm('Delete this expense of '+money(x.amt)+'?'))return;delRec('exps',x);save();render()};
  window.dcBill=function(no){leave();pg='si';viewB=no;render();window.scrollTo(0,0)};
- window.dcCsv=function(){var L=showRows(rows());window.RCUR={name:'daily-collection',h:(fmOn()?['Date','Time','Type','Reference','Party','Firm','Mode','Amount']:['Date','Time','Type','Reference','Party','Mode','Amount']),r:L.map(function(r){var a=[dt(r.t),tm(r.t),r.ty,r.ref,r.n,r.m,r.amt];if(fmOn())a.splice(5,0,r.f?r.f.n:'');return a})};csvCur()};
+ window.dcCsv=function(){var L=showRows(rows());window.RCUR={name:'daily-collection',h:(fmOn()?['Date','Time','Type','Reference','Party','Firm','Mode','Amount']:['Date','Time','Type','Reference','Party','Mode','Amount']),r:L.map(function(r){var a=[dt(r.t),tm(r.t),r.ty,r.ref,r.n,r.m,r.o?-r.amt:r.amt];if(fmOn())a.splice(5,0,r.f?r.f.n:'');return a})};csvCur()};
  window.dcPrint=function(){var R=rows(),S=sums(R),L=showRows(R);
-  var head=['Date','Time','Type','Reference','Party','Mode','Amount'],body=L.map(function(r){return [dt(r.t),tm(r.t),r.ty,esc(r.ref),esc(r.n),r.m,money(r.amt)]});if(fmOn()){head.splice(5,0,'Firm');body=L.map(function(r){return [dt(r.t),tm(r.t),r.ty,esc(r.ref),esc(r.n),r.f?esc(r.f.n):'',r.m,money(r.amt)]})}
+  var head=['Date','Time','Type','Reference','Party','Mode','Amount'],body=L.map(function(r){return [dt(r.t),tm(r.t),r.ty,esc(r.ref),esc(r.n),r.m,sgn(r.o?-r.amt:r.amt)]});if(fmOn()){head.splice(5,0,'Firm');body=L.map(function(r){return [dt(r.t),tm(r.t),r.ty,esc(r.ref),esc(r.n),r.f?esc(r.f.n):'',r.m,sgn(r.o?-r.amt:r.amt)]})}
   printHtml('Daily Collection','<h2>'+esc(D.shop)+'</h2><h3>Daily Collection</h3><p class="m">Period: '+esc(pText())+(DC.m==='all'?'':' · '+esc(DC.m)+' only')+'</p>'
-   +'<p><b>Total: '+money(S.all.a)+'</b> &nbsp; '+MODES.map(function(m){return esc(m)+': '+money(S[m].a)}).join(' &nbsp; ')+'</p>'+tbl(head,body))};
+   +'<p><b>Net: '+sgn(S.all.a)+'</b> ('+io(S.all)+') &nbsp; '+MODES.map(function(m){return esc(m)+': '+sgn(S[m].a)}).join(' &nbsp; ')+'</p>'+(DC.a===DC.b?(function(k){return '<p>Cash tally: Opening '+money(+k.t.o||0)+' + received '+money(k.c.i)+' \u2212 payment-out '+money(k.c.pay)+' \u2212 expenses '+money(k.c.exp)+' = <b>'+sgn(k.exp)+'</b>'+(k.t.c==null?'':'. Counted '+money(k.t.c)+': <b>'+tText(k.diff)+'</b>')+'</p>'})(tCalc(S)):'')+tbl(head,body))};
 
  var _vPd=vPage;vPage=function(){return pg==='dcol'?vDcol():_vPd.apply(this,arguments)};
  var _nvd=nav;nav=function(k){if(k==='dcol'){var t=ymd(new Date());DC.a=t;DC.b=t;DC.m='all'}_nvd.apply(this,arguments)};
