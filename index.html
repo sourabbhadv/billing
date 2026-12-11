@@ -107,7 +107,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    and the new account sees only its own data. When the owner signs in again, the data comes back. */
 (function(){
  var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','sbLic','bkLocalAt','bkFileDay'];
- var hold=0,bypass=0,busy=0;
+ var hold=0,bypass=0,busy=0,ask=window.confirm.bind(window);
  function LS(k){try{return localStorage.getItem(k)}catch(e){return null}}
  var _si=Storage.prototype.setItem;
  Storage.prototype.setItem=function(k,v){if(hold&&!bypass&&KEYS.indexOf(k)>=0)return;return _si.apply(this,arguments)};
@@ -152,12 +152,20 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
   if(!o){
    var d=readSb();
    if(!hasRows(d)||labelled(d,email)){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
-   /* old data of nobody: keep it safe aside, never show it to this account and never ask */
+    /* data made before any login: ask whose it is, so the shop name and records are not hidden by surprise */
+    if(ask('This device already has data of "'+((d&&d.shop)||'My Business')+'".\n\nKeep it in the account '+email+'?\n\nOK = yes, this is my data.\nCancel = no, keep it aside and open a clean account.')){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
    swap(email,'__legacy__');return true}
   swap(email,o);return true};
  /* at start: a signed-in account that is not the owner must never see the owner's data */
  (function(){var se=sessEmail();if(se)window.acctCheck(se)})();
- /* after a sign-in on this page */
+  /* data hidden earlier by a first login: offer it back to an account that is still empty */
+  window.addEventListener('load',function(){setTimeout(function(){var em=sessEmail();if(!em||busy||hasRows(D))return;
+   idb().then(function(d){return run(d,['kv'],'readonly',function(t){return t.objectStore('kv').get('park:__legacy__')}).then(function(q){
+    var p=q.result,x=null;try{x=JSON.parse(p.ls.sb)}catch(e){}if(!x||hasRows(D))return;
+    if(!ask('Older data of "'+(x.shop||'My Business')+'" is saved on this device.\n\nBring it into the account '+em+'?'))return;
+    if(x.ps){x.ps.owner=em}Object.keys(x).forEach(function(k){D[k]=x[k]});local();save();
+    return run(d,['kv'],'readwrite',function(t){t.objectStore('kv').delete('park:__legacy__')}).then(function(){location.reload()})})}).catch(function(){})},2500)});
+  /* after a sign-in on this page */
  document.addEventListener('DOMContentLoaded',function(){var f=window.sbReady;if(typeof f!=='function')return;
   window.sbReady=function(ss){var em=ss&&ss.user&&ss.user.email,me=this,ar=arguments;if(window.acctCheck(em,function(){f.apply(me,ar)}))return;return f.apply(this,arguments)}});
 })();
@@ -1390,6 +1398,12 @@ function rxPick(rep){var x=window.__rx;closeM();if(!x)return;
  if(rep){window.__rx=x;return modal('<b style="font-size:16px;color:var(--k30,#e8213a)">Erase everything and restore?</b><p class="mu" style="margin:8px 0 12px">This will permanently erase all current parties, items, bills, payments and documents in this app (and in the cloud, if connected). Only the backup data will remain. A copy of your current data is saved first.</p><button class="b" style="width:100%;background:var(--k30,#e8213a)" onclick="rxGo()">Yes, erase and restore</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM();window.__rx=null">Cancel</button>')}
  window.__rx=null;impRun(x,false)}
 function rxGo(){var x=window.__rx;closeM();if(!x)return;window.__rx=null;impRun(x,true)}
+function restoreSettings(src,rep){
+ var cur=D.ps||{},n=JSON.parse(JSON.stringify(src)),named=function(p){return !!(p.name||(p.firms||[]).some(function(f){return String(f.name||'').trim()}))};
+ if(!rep&&named(cur)){Object.keys(n).forEach(function(k){if(cur[k]===undefined||cur[k]==='')cur[k]=n[k]});D.ps=cur;return}
+ var em=String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||'').toLowerCase(),own=em||cur.owner;
+ if(own&&n.owner!==own){var fid=n.emails&&n.emails[n.owner];n.owner=own;if(fid){n.emails[own]=fid}}
+ D.ps=Object.assign({},cur,n)}
 function impRun(x,rep){
  var cols=RCOLS,db=(DB&&synced)?DB:null;
  if(rep){try{dlBk()}catch(e){}}
@@ -1401,7 +1415,8 @@ function impRun(x,rep){
    if(db)wipe=Promise.all(cols.map(function(c){return db.wipe(c)}))}
   cols.forEach(function(c){(x[c]||[]).forEach(function(r){if(c==='bills'&&r&&!r.id)r.id='b'+r.no;if(r&&r.id)upsertRaw(c,r.id,r)})});
   if(Array.isArray(x.sls)){D.sls=D.sls||[];x.sls.forEach(function(r){if(r&&r.id)upsertRaw('sls',r.id,r)})}
-  if(x.shop&&(rep||!D.shop))D.shop=x.shop;
+  if(x.shop&&(rep||!D.shop||/^my business$/i.test(D.shop)))D.shop=x.shop;
+   if(x.ps)restoreSettings(x.ps,rep);
   D.seq=Math.max(+D.seq||1,+x.seq||1);BC=null;
   try{openP=null;viewB=null;openB=null}catch(e){}
   local();
@@ -11745,13 +11760,14 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
  }catch(e){}
   /* each signed-in account keeps its OWN copy (key D:email). Signed out = the old key D. Nothing is ever deleted. */
  function who(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k)||'null'),u=v&&(v.user||(v.currentSession&&v.currentSession.user));if(u&&u.email)return String(u.email).toLowerCase()}}}catch(e){}return ''}
- function K(){var e=who();return e?'D:'+e:'D'}
+ function acc(){var e=who();if(e)return e;try{return String(localStorage.getItem('sbOwner')||'').toLowerCase()}catch(x){return ''}}
+  function K(){var e=acc();return e?'D:'+e:'D'}
  function get(db,k){return new Promise(function(res){var q=db.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}
  function use(r){if(!r||!r.s||has())return false;var x;try{x=JSON.parse(r.s)}catch(e){return false}if(!x||!Array.isArray(x.items)||!Array.isArray(x.parties))return false;Object.keys(x).forEach(function(k){D[k]=x[k]});try{render()}catch(e){}return true}
  function sd(){try{window.__sbDataReady&&window.__sbDataReady()}catch(e){}}
  function restore(){
   if(has()){sd();return}
-  var e=who();
+  var e=acc();
   open().then(function(db){return get(db,K()).then(function(r){
    if(use(r)||!e){db.close();return}
    /* signed in, nothing saved for this account yet: older data from before accounts were kept apart.
@@ -14842,6 +14858,21 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   if(!/^(sfSave|dkSave\(|doSave|savePin|saveRet|saveDoc|saveBill|saveEdit)/.test(k))return;
   var now=Date.now();if(k===lastKey&&now-lastAt<1500){e.preventDefault();e.stopImmediatePropagation();return}
   lastKey=k;lastAt=now},true);
+})();
+</script>
+<script id="screen-settings-sync">
+/* Theme, language, sorting and touch options are kept inside the shop data too, so Google Drive live sync carries them to every device. */
+(function(){
+ var KEYS=['sbTheme','sbUiLang','psort','isort','snDbl','snDblMaster','snHaptic','snLite'];
+ function tick(){try{
+  var seen=JSON.parse(localStorage.getItem('sbUiSeen')||'{}'),push=false,got=false;
+  KEYS.forEach(function(k){var l=localStorage.getItem(k),r=(D.ui||{})[k];
+   if(l!==null&&l!==seen[k]&&l!==r){D.ui=D.ui||{};D.ui[k]=l;seen[k]=l;push=true}
+   else if(r!=null&&r!==l){localStorage.setItem(k,r);seen[k]=r;got=true;if(k==='sbTheme')document.documentElement.setAttribute('data-theme',r)}
+   else if(l!==null){seen[k]=l;if(r==null){D.ui=D.ui||{};D.ui[k]=l;push=true}}});
+  localStorage.setItem('sbUiSeen',JSON.stringify(seen));
+  if(push)save();if(got&&typeof softRender==='function')softRender()}catch(e){}}
+ setTimeout(tick,4000);setInterval(tick,3000);
 })();
 </script>
 </body>
