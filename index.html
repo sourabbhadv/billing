@@ -147,12 +147,12 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
  window.acctCheck=function(email,cont){
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
-  var o=LS('sbOwner'),d0=curData(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
+  var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
   /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
   if(o===email)return false;
   if(!o){
-   var d=curData();
+   var d=readSb();
    if(!hasRows(d)||labelled(d,email)){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
     /* data made before any login: ask whose it is, so the shop name and records are not hidden by surprise */
     if(ask('This device already has data of "'+((d&&d.shop)||'My Business')+'".\n\nKeep it in the account '+email+'?\n\nOK = yes, this is my data.\nCancel = no, keep it aside and open a clean account.')){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
@@ -170,8 +170,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
   return false};
  window.acctGate=function(){
   if(!window.acctBlocked())return true;
-  var se=sesEm();if(se&&!busy&&!hold){try{window.acctCheck(se)}catch(e){}}
-  return !window.acctBlocked()};
+  return false};
  /* at start: a signed-in account that is not the owner must never see the owner's data */
  (function(){var se=sessEmail();if(se)window.acctCheck(se)})();
   /* data hidden earlier by a first login: offer it back to an account that is still empty */
@@ -3697,7 +3696,8 @@ function logoutNow(msg,all,note){
  setTimeout(function(){try{Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).then(fin,fin)}catch(e){fin()}},900);
  setTimeout(fin,4000)}
 function sbOut(all){
- if(!window.__sbSess){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
+ var _hasTok=false;try{_hasTok=Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token/.test(k)})}catch(e){}
+ if(!window.__sbSess&&!_hasTok){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
  if(!confirm(all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.'))return;
  logoutNow('Signing out…',all)}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
