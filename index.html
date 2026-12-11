@@ -148,6 +148,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
   var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
+  if(o===email&&po&&po!==email&&d0&&d0.ps&&hasRows(d0)){d0.ps.owner=email;po=email;try{bypass=1;localStorage.setItem('sb',JSON.stringify(d0))}catch(e){}finally{bypass=0}}
   /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
   if(o===email)return false;
@@ -164,6 +165,8 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
   if(busy||hold)return true;
   var se=sesEm();if(!se)return false;
   var o=LS('sbOwner'),d=curData(),po=String((d&&d.ps&&d.ps.owner)||'').toLowerCase();
+  /* HEAL: this device was claimed by the signed-in account, but a Drive merge copied the other sign-in's label onto the data. Same shop, shared Drive: put this account's label back. */
+  if(o===se&&po&&po!==se&&d&&d.ps&&hasRows(d)){d.ps.owner=se;po=se;try{bypass=1;localStorage.setItem('sb',JSON.stringify(d))}catch(e){}finally{bypass=0}}
   if(o&&o!==se)return true;
   if(po&&po!==se&&hasRows(d))return true;
   if(!o&&hasRows(d)&&!labelled(d,se))return true;
@@ -8003,7 +8006,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return msg}
 
  function applyMerged(o){
+  var _ow=D.ps&&D.ps.owner;
   suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
+   if(_ow&&D.ps&&D.ps.owner!==_ow)D.ps.owner=_ow;   /* keep this device's own account label, whatever the shared Drive file says */
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
    Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=cs(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
