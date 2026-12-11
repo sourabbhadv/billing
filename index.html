@@ -13598,6 +13598,8 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   if(e.isTrusted)chain=null;cur={t:t};setTimeout(function(){cur=null},0)},true);
  function replay(){
   var c=chain;if(!c)return;c.replay=true;c.idx=0;c.asked=false;
+  /* the tapped button may have been redrawn while the box was open: the replayed tap then never reaches the page, so the answer was lost. Mark the tap as current ourselves. */
+  cur={t:c.t};setTimeout(function(){cur=null},0);
   try{c.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))}catch(e){try{console.error('smooth-dialogs replay',e)}catch(_){}}
   if(chain===c){if(c.asked)c.replay=false;else chain=null}}
  function fallback(k,m,d){return k==='confirm'?pc.call(window,m):pp.call(window,m,d)}
