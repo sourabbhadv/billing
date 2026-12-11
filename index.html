@@ -3698,8 +3698,14 @@ function logoutNow(msg,all,note){
 function sbOut(all){
  var _hasTok=false;try{_hasTok=Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token/.test(k)})}catch(e){}
  if(!window.__sbSess&&!_hasTok){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
- if(!confirm(all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.'))return;
- logoutNow('Signing out…',all)}
+ var _m=all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.';
+ /* own on-screen box instead of the browser's confirm(): some phones and home-screen apps silently block confirm(), which made Log out look dead */
+ var _o=document.getElementById('lgoask');if(_o)_o.remove();
+ _o=document.createElement('div');_o.id='lgoask';_o.style.cssText='position:fixed;inset:0;background:rgba(16,19,56,.85);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px';
+ _o.innerHTML='<div class="card" style="max-width:380px;width:100%"><b>Log out?</b><p class="mu" style="margin:8px 0"></p><button class="b" id="lgoY" style="width:100%;margin-top:6px">Log out</button><button class="s" id="lgoN" style="width:100%;margin-top:8px">Cancel</button></div>';
+ _o.querySelector('p').textContent=_m;document.body.appendChild(_o);
+ document.getElementById('lgoN').onclick=function(){_o.remove()};
+ document.getElementById('lgoY').onclick=function(){_o.remove();logoutNow('Signing out\u2026',all)}}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
 function __sbOutDisabled(all){
  var w=(typeof synced!=='undefined'&&!synced)?'\n\nNote: cloud sync has not finished, so very recent changes on this device may be lost.':'';
