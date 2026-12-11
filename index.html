@@ -2240,7 +2240,7 @@ mBar=function(){
  if(root){var sy=document.getElementById('sy');
   top.innerHTML='<div class="mlogo">'+esc((D.shop||'A').charAt(0).toUpperCase())+'</div><div class="mnm"><b>'+esc(D.shop)+'</b><small>'+esc(sy?sy.textContent:'')+'</small></div><button onclick="nav(\'set\')">⚙</button>'}
  else{var nm={plan:'Plan & Upgrade',ai:'Ask AI',ins:'Insights',si:'Sale Invoices',est:'Estimates',pin:'Payment-In',so:'Sale Orders',chal:'Delivery Challan',sret:'Sale Return',pur:'Purchase Bills',pout:'Payment-Out',pret:'Purchase Return',rep:'Reports',out:'WhatsApp Outbox',bk:'Backup',set:'Settings',party:'Parties',items:'Items',gd:'Godowns',ana:'Analytics'};
-  var t=form?'New Sale':sub==='pin'?((pdraft&&pdraft.edit?'Edit ':'')+(pdraft&&pdraft.out?'Payment-Out':'Payment-In')):sub==='ret'?'Sale Return':viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
+  var t=form?'New Sale':sub==='pin'?((pdraft&&pdraft.edit?'Edit ':'')+(pdraft&&pdraft.out?'Payment-Out':'Payment-In')):sub==='ret'?((rdraft&&rdraft.edit?'Edit ':'')+'Sale Return'):viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
   top.innerHTML='<button onclick="goBack()">←</button><div class="mttl">'+esc(t)+'</div>'}
  top.style.display='';
  var lab=null,fn=null;
@@ -7424,7 +7424,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   if(isM()&&window.__mxBack===id){window.__mxBack=null;setTimeout(function(){if(window.mxPay)mxPay(id)},0)}};
  var _sr=saveRet;
  saveRet=function(){
-  if(isM()||!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
+  if(!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
   if(!dkRetFlush())return;
   var x=D.pays.find(function(z){return z.id===rdraft.edit});if(!x)return;
   var p=findP(rdraft.name);if(!p)return alert('Pick the customer from the list');
@@ -7433,7 +7433,10 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   var tot=0;
   rdraft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;if(!x.x)i.qty=rnd(i.qty+l.qty);tot+=l.amt});
   x.pid=p.id;x.lines=rdraft.lines;x.amt=tot;var ts=dkTs(rdraft);if(ts)x.date=ts;
-  save();rdraft={name:'',lines:[]};sub=null;render()};
+  var rid=x.id;save();rdraft={name:'',lines:[]};sub=null;
+  if(isM()&&window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
+  render();
+  if(isM()&&window.__mxBack===rid){window.__mxBack=null;setTimeout(function(){if(window.mxPay)mxPay(rid)},0)}};
 
  /* ---------- after delete, do not stay on a screen for a record that is gone ---------- */
  var _dp=delPay;delPay=function(id){var n=D.pays.length;_dp.apply(this,arguments);if(D.pays.length<n&&(sub==='pin'||sub==='ret')){sub=null}render()};
@@ -15005,9 +15008,16 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
  var _epF=window.editPay;
  window.editPay=editPay=function(id){
   var x=D.pays.find(function(q){return q.id===id});if(!x)return;
-  if(x.ret||x.disc)return _epF.apply(this,arguments);
+  if(x.disc)return _epF.apply(this,arguments);
   if(!isM()&&window.openPayRO){openPayRO(id);if(window.dkEdit)dkEdit();return}
   var p=P(x.pid),z=dkDT(x.date);
+  if(x.ret){
+   if(x.x)return alert('This is cancelled. Press Restore first, then Edit.');
+   window.__pdPg=pg;leave();
+   rdraft={edit:id,name:p?p.name:'',lines:JSON.parse(JSON.stringify(x.lines||[])),dt:z.dt,tm:z.tm};
+   pg='sret';sub='ret';
+   if(window.mxClose)mxClose();
+   render();try{window.scrollTo(0,0)}catch(e){}return}
   window.__pdPg=pg;leave();
   pdraft={edit:id,name:p?p.name:'',amt:x.amt,note:x.note||'',out:x.out?1:0,pt:x.pt||'Cash',dt:z.dt,tm:z.tm};
   pg=x.out?'pout':'pin';sub='pin';
@@ -15023,6 +15033,48 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   if(window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
   render();
   if(id&&window.__mxBack===id){window.__mxBack=null;if(window.mxPay)mxPay(id)}};
+ window.retEditBack=function(){
+  var id=rdraft&&rdraft.edit;rdraft={name:'',lines:[]};sub=null;
+  if(window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
+  render();
+  if(id&&window.__mxBack===id){window.__mxBack=null;if(window.mxPay)mxPay(id)}};
+ var _vrE=window.vRet;
+ window.vRet=vRet=function(){var h=_vrE.apply(this,arguments);
+  if(!isM()||!rdraft||!rdraft.edit||typeof h!=='string')return h;
+  h=h.replace('<button class="s" onclick="sub=null;render()">','<button class="s" onclick="retEditBack()">');
+  h=h.replace(/(<h2[^>]*>)Sale Return/,'$1Edit Sale Return');
+  h=h.replace('Save return','Save changes');
+  return h};
+ /* phone: a saved Sale Return can be edited too (Edit button on its sheet) */
+ var _mxP=window.mxPay;
+ window.mxPay=function(id){var r=_mxP.apply(this,arguments);
+  var x=D.pays.find(function(q){return q.id===id});
+  if(isM()&&x&&x.ret&&!x.x){var sf=document.querySelector('#mxp .sf');
+   if(sf&&!sf.querySelector('[data-pdedit]')){var b=document.createElement('button');b.className='rd';b.setAttribute('data-pdedit','1');b.textContent='Edit';b.setAttribute('onclick',"mxAct('edit','"+id+"')");sf.appendChild(b)}}
+  return r};
+ /* ONE transaction for a payment with a discount: the linked discount record (lk) stays in the books for balances,
+    but lists show a single entry, Total = received + discount */
+ function lkDisc(id){var d=0;D.pays.forEach(function(q){if(q.lk===id&&q.disc&&!q.x)d+=+q.amt||0});return Math.round(d*100)/100}
+ function merged(fn){
+  var saved=D.pays,ids={};saved.forEach(function(q){ids[q.id]=1});
+  var list=saved.filter(function(q){return !(q.disc&&q.lk&&ids[q.lk])}),orig=[];
+  list.forEach(function(x){if(x.disc||x.ret)return;var d=lkDisc(x.id);if(d>0){orig.push([x,x.amt,x.note]);x.amt=Math.round((x.amt+d)*100)/100;x.note=(x.note?x.note+' · ':'')+'incl. discount '+money(d)}});
+  D.pays=list;
+  try{return fn()}finally{D.pays=saved;orig.forEach(function(o){o[0].amt=o[1];o[0].note=o[2]})}}
+ ['vPayList','mTxRows','mhRows','vTx'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;
+  window[n]=function(){var a=arguments,t=this;return merged(function(){return f.apply(t,a)})};
+  try{(new Function(n+'=window.'+n))()}catch(e){}});
+ var _mxc=window.mTxCard;
+ if(typeof _mxc==='function'){window.mTxCard=function(r){var h=_mxc.apply(this,arguments);
+  try{if(r&&r.k==='pay'){var d=lkDisc(r.id);if(d>0)h=h.replace('<span>Total</span>','<span>Total · incl. discount '+money(d)+'</span>')}}catch(e){}return h};
+  try{(new Function('mTxCard=window.mTxCard'))()}catch(e){}}
+ var _mxP2=window.mxPay;
+ window.mxPay=function(id){var r=_mxP2.apply(this,arguments);
+  try{var x=D.pays.find(function(q){return q.id===id}),d=x&&!x.ret&&!x.disc?lkDisc(id):0,sv=document.querySelector('#mxp .sv');
+   if(d>0&&sv&&!sv.querySelector('[data-pddisc]')&&typeof svF==='function'){var w=document.createElement('div');w.setAttribute('data-pddisc','1');
+    w.innerHTML=svF(x.out?'Discount Received':'Discount Given','₹ '+d.toFixed(2))+svF('Total','₹ '+((+x.amt)+d).toFixed(2));
+    var anchor=sv.querySelector('.xc');var last=sv.lastElementChild;sv.insertBefore(w,last&&last.nextSibling)}}catch(e){}
+  return r};
  var _vpE=window.vPayIn;
  window.vPayIn=vPayIn=function(){var h=_vpE.apply(this,arguments);
   if(!isM()||!pdraft||!pdraft.edit||typeof h!=='string')return h;
