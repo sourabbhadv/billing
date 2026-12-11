@@ -13530,7 +13530,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
 </script>
 <style id="smooth-dialogs-css">
 /* BATCH 7 - in-app dialogs (replace browser alert / confirm / prompt) */
-#sn-dlg{position:fixed;inset:0;z-index:2147482600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,30,.5)}
+#sn-dlg{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,30,.5)}
 #sn-dlg .sn-box{width:100%;max-width:380px;background:var(--card,#fff);color:var(--tx,#1f2437);border-radius:16px;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(8,12,30,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #sn-dlg .sn-msg{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}
 #sn-dlg .sn-in{width:100%;margin:12px 0 0;padding:11px 12px;font-size:16px;border:1px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--bg,#fff);color:inherit}
@@ -13561,7 +13561,8 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   t.textContent=s;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},Math.min(7000,2200+s.length*45))}
  function btn(txt,cls){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;return b}
  function openDlg(o){
-  if(open){queue.push(o);return}
+  /* a box left over (gone from the page, or a plain notice nobody closed) must never hold back a question the person just asked by tapping Delete etc. */
+  if(open){var stale=!document.body.contains(open.ov);if(stale||(open.kind==='notice'&&o.kind!=='notice')){var _so=open;open=null;try{_so.ov.remove()}catch(e){}}else{queue.push(o);return}}
   var mob=window.innerWidth<900,ov=document.createElement('div'),box=document.createElement('div'),tx=document.createElement('div'),inp=null,row=document.createElement('div'),fd=0;
   ov.id='sn-dlg';ov.setAttribute('role','alertdialog');ov.setAttribute('aria-modal','true');if(o.kind!=='prompt')ov.className='sheet';
   box.className='sn-box';tx.className='sn-msg';tx.textContent=o.msg;box.appendChild(tx);
@@ -13581,7 +13582,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   if(bc)bc.onclick=function(){close(cv)};
   bo.onclick=function(){close(o.kind==='confirm'?true:o.kind==='prompt'?inp.value:true)};
   ov.addEventListener('click',function(e){if(e.target===ov)close(cv)});
-  open={ov:ov,cancel:function(){close(cv)}};
+  open={ov:ov,kind:o.kind,cancel:function(){close(cv)}};
   document.addEventListener('keydown',kd,true);document.body.appendChild(ov);
   if(ov.animate&&!rm.matches){ov.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
    box.animate(mob&&o.kind!=='prompt'?[{transform:'translate3d(0,40px,0)',opacity:.6},{transform:'none',opacity:1}]:[{transform:'scale(.96)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}
