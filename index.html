@@ -10681,8 +10681,16 @@ window.bcNext=function(){var u={},mx=99;
  function check(){
   if(later||busy||document.getElementById('gdw')||document.getElementById('lgn')||document.getElementById('fnw')||document.getElementById('acctov'))return;
   if(window.__fnSkip&&Date.now()<window.__fnSkip)return;
-  if(!sess()||connected()||LS('gdSkip')==='1')return;
+  if(!sess())return;
+  if(window.acctBlocked&&window.acctBlocked())return;
+  if(connected()){remember();return}
+  /* The Drive account was already chosen for this sign-in (kept on this device and in the account itself): use it again, never ask again */
+  var rd=recall();if(rd&&!changing){LS('gdWho',rd);LS('gdEmail',rd);LS('gdAcct',nm(rd));LS('gdLinked','1');LS('gdOn','1');LS('lvOff',null);return}
+  if(LS('gdSkip')==='1')return;
   view='start';paintW()}
+ /* remember, per sign-in account, which Drive account it uses. Kept outside the data that moves aside on an account switch. */
+ function remember(){try{var em=String(sess().user.email||'').toLowerCase(),d=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(!em||!d)return;var m=JSON.parse(LS('gdByAcct')||'{}');if(m[em]!==d){m[em]=d;LS('gdByAcct',JSON.stringify(m))}}catch(e){}}
+ function recall(){try{var em=String(sess().user.email||'').toLowerCase(),m=JSON.parse(LS('gdByAcct')||'{}');return String(m[em]||'').toLowerCase()||otherDevice()}catch(e){return ''}}
  setInterval(check,1500);setTimeout(check,800);
 })();
 </script>
