@@ -106,7 +106,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
    and the new account sees only its own data. When the owner signs in again, the data comes back. */
 (function(){
- var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','sbLic','bkLocalAt','bkFileDay'];
+ var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdTok','gdMade','lvDirty','lvFolderScanV2','lvAt','lvOff','gdWrongAcct','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','sbLic','bkLocalAt','bkFileDay'];
  var hold=0,bypass=0,busy=0,ask=window.confirm.bind(window);
  function LS(k){try{return localStorage.getItem(k)}catch(e){return null}}
  var _si=Storage.prototype.setItem;
@@ -130,7 +130,8 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    bypass=1;try{
     KEYS.forEach(function(k){localStorage.removeItem(k)});
     if(newPark&&newPark.ls)Object.keys(newPark.ls).forEach(function(k){if(KEYS.indexOf(k)>=0)localStorage.setItem(k,newPark.ls[k])});
-    localStorage.setItem('sbOwner',newEm)
+    localStorage.setItem('sbOwner',newEm);
+    if(ls.gdLinked==='1'||ls.lvOn==='1'||ls.gdOn==='1')localStorage.setItem('sbSwitched','1')
    }catch(e){try{KEYS.forEach(function(k){localStorage.removeItem(k)});Object.keys(ls).forEach(function(k){localStorage.setItem(k,ls[k])})}catch(x){}throw e}finally{bypass=0}
    return run(d0,['snaps','kv'],'readwrite',function(t){var ss=t.objectStore('snaps');ss.clear();if(newPark&&newPark.snaps)newPark.snaps.forEach(function(x){ss.put(x)});t.objectStore('kv').delete('park:'+newEm)})})
   .then(function(){location.reload()},function(){
@@ -140,22 +141,37 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    location.reload()})}
 
  function readSb(){try{return JSON.parse(LS('sb')||'null')}catch(e){return null}}
+ function curData(){try{if(typeof D!=='undefined'&&D&&typeof D==='object')return D}catch(e){}return readSb()}
  function hasRows(d){return !!(d&&((d.items&&d.items.length)||(d.parties&&d.parties.length)||(d.bills&&d.bills.length)||(d.docs&&d.docs.length)||(d.pays&&d.pays.length)))}
  function labelled(d,em){var p=(d&&d.ps)||{};return String(p.owner||'').toLowerCase()===em}
  window.acctCheck=function(email,cont){
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
-  var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
+  var o=LS('sbOwner'),d0=curData(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
   /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
   if(o===email)return false;
   if(!o){
-   var d=readSb();
+   var d=curData();
    if(!hasRows(d)||labelled(d,email)){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
     /* data made before any login: ask whose it is, so the shop name and records are not hidden by surprise */
     if(ask('This device already has data of "'+((d&&d.shop)||'My Business')+'".\n\nKeep it in the account '+email+'?\n\nOK = yes, this is my data.\nCancel = no, keep it aside and open a clean account.')){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
    swap(email,'__legacy__');return true}
   swap(email,o);return true};
+ /* GATE: Drive sync and Drive backup ask this before touching Drive. Data of another account (or of unknown owner) is never uploaded or merged. */
+ function sesEm(){return sessEmail()||String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||'').toLowerCase()}
+ window.acctBlocked=function(){
+  if(busy||hold)return true;
+  var se=sesEm();if(!se)return false;
+  var o=LS('sbOwner'),d=curData(),po=String((d&&d.ps&&d.ps.owner)||'').toLowerCase();
+  if(o&&o!==se)return true;
+  if(po&&po!==se&&hasRows(d))return true;
+  if(!o&&hasRows(d)&&!labelled(d,se))return true;
+  return false};
+ window.acctGate=function(){
+  if(!window.acctBlocked())return true;
+  var se=sesEm();if(se&&!busy&&!hold){try{window.acctCheck(se)}catch(e){}}
+  return !window.acctBlocked()};
  /* at start: a signed-in account that is not the owner must never see the owner's data */
  (function(){var se=sessEmail();if(se)window.acctCheck(se)})();
   /* data hidden earlier by a first login: offer it back to an account that is still empty */
@@ -3677,7 +3693,7 @@ function logoutNow(msg,all,note){
  var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:200;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
  try{flushSaves()}catch(e){}
  if(note){try{sessionStorage.setItem('sbMsg',note)}catch(e){}}
- var done=0,fin=function(){if(done)return;done=1;try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)});sessionStorage.removeItem('sbAlive')}catch(e){}location.reload()};
+ var done=0,fin=function(){if(done)return;done=1;try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='lvTok'||k==='gdTok'||/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)});sessionStorage.removeItem('sbAlive')}catch(e){}location.reload()};
  setTimeout(function(){try{Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).then(fin,fin)}catch(e){fin()}},900);
  setTimeout(fin,4000)}
 function sbOut(all){
@@ -7552,7 +7568,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
- function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(LS('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
+ function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(window.acctBlocked&&window.acctBlocked())return Promise.resolve('');if(LS('gdLinked')!=='1'&&LS('sbSwitched')!=='1')return Promise.resolve('');return lockMailOld()}
 var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
@@ -7581,7 +7597,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       Do not send login_hint: Google may use it to select an existing session. */
    /* When the customer typed a Drive email, pass it to Google's OAuth account selector as login_hint. */
    var hint=chooseAccount?(String(requestedEmail||'').trim().toLowerCase()||undefined):(lock||em()||undefined);
-   function accept(t,r,w){try{localStorage.removeItem('gdWrongAcct')}catch(e){}tok=t;tokExp=Date.now()+(+r.expires_in||3600)*1000;LS('gdLinked','1');try{LS('gdTok',JSON.stringify({t:t,e:tokExp,w:w||String(LS('gdWho')||LS('gdAcct')||'')}))}catch(e){}
+   function accept(t,r,w){try{localStorage.removeItem('gdWrongAcct')}catch(e){}tok=t;tokExp=Date.now()+(+r.expires_in||3600)*1000;LS('gdLinked','1');LS('sbSwitched',null);try{LS('gdTok',JSON.stringify({t:t,e:tokExp,w:w||String(LS('gdWho')||LS('gdAcct')||'')}))}catch(e){}
     if(w){LS('gdWho',w);LS('gdEmail',w);window.__lmC=String(w).toLowerCase();window.__gdTok={t:t,e:tokExp,w:w}}else{whoIs(t).then(function(x){if(x){LS('gdWho',x);try{paint()}catch(e){}}})}
     res(tok)}
    var cfg={client_id:cid(),scope:SCOPE,
@@ -7641,6 +7657,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- one backup run ---------- */
  function run(ask){
   if(busy)return Promise.resolve(false);
+  if(window.acctGate&&!window.acctGate())return Promise.reject(new Error('This device is switching accounts. Try again in a moment.'));
   if(!hasData())return Promise.reject(new Error('There is no data to back up yet.'));
   busy=true;lastTry=Date.now();say('gdSt','Backing up to Google Drive...');
   return getTok(ask).then(function(t){return folderId(t).then(function(fid){return listFiles(t,fid).then(function(fl){
@@ -7852,7 +7869,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function loadGsi(){return new Promise(function(res,rej){if(window.google&&google.accounts&&google.accounts.oauth2)return res();var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
- function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(ls('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
+ function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(window.acctBlocked&&window.acctBlocked())return Promise.resolve('');if(ls('gdLinked')!=='1'&&ls('sbSwitched')!=='1')return Promise.resolve('');return lockMailOld()}
 var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
@@ -8077,6 +8094,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var n404=0;
  function go(why,quiet){
   if(!on||busy)return Promise.resolve();
+  if(window.acctGate&&!window.acctGate()){setStatus('Checking which account this device belongs to...');return Promise.resolve()}
   var dAge=Date.now()-devSt.at;
   if(!devSt.ok&&dAge<30000)return Promise.resolve();
   if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false})}
@@ -8117,6 +8135,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var autoBusy=false;
  function autoOn(){
   if(on||autoBusy||ls('lvOff')==='1'||document.hidden)return;
+  if(window.acctBlocked&&window.acctBlocked())return;
   autoBusy=true;
   lockMail().then(function(lk){
    if(!lk&&!on){setStatus('No Google Drive account chosen on this device. Open Backup > Choose Drive account.');return}
