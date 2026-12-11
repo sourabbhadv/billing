@@ -14463,8 +14463,29 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   save();return r};
  /* ---- payment discount (kept as its own small record so every balance and statement stays right) ---- */
  window.pdDisc=function(v){if(pdraft)pdraft.disc=Math.max(+v||0,0)};
+  /* one discount record per payment, linked by lk: add it, change it or remove it when the payment is edited */
+  function setLinkedDisc(rp,amt){
+   var ex=D.pays.find(function(q){return q.lk===rp.id&&q.disc});
+   if(amt>0){
+    if(ex){ex.amt=amt;ex.pid=rp.pid;ex.date=rp.date;if(rp.out)ex.out=1;else delete ex.out;ex.x=rp.x?1:0}
+    else if(P(rp.pid)){var q={id:uid(),pid:rp.pid,date:rp.date,amt:amt,note:'Discount',disc:1,pt:'Discount',lk:rp.id};if(rp.out)q.out=1;if(rp.x)q.x=1;D.pays.push(q)}
+   }else if(ex){try{delRec('pays',ex)}catch(e){var k=D.pays.indexOf(ex);if(k>=0)D.pays.splice(k,1)}}
+   save();try{render()}catch(e){}}
+  /* phone: the Edit button asks Amount and Note, then Discount */
+  var _ep=window.editPay;
+  if(typeof _ep==='function')window.editPay=editPay=function(id){
+   var rp=D.pays.find(function(q){return q.id===id});if(!rp||rp.ret||rp.disc)return _ep.apply(this,arguments);
+   var op=window.prompt,first=true,cancelled=false;
+   window.prompt=function(){var r=op.apply(window,arguments);if(first){first=false;if(r===null)cancelled=true}return r};
+   var r;try{r=_ep.apply(this,arguments)}finally{window.prompt=op}
+   if(cancelled)return r;
+   var ex=D.pays.find(function(q){return q.lk===id&&q.disc}),cur=ex?ex.amt:0;
+   var v=prompt((rp.out?'Discount received':'Discount given')+' (optional, 0 = none)',cur||'');
+   if(v===null)return r;v=+v;if(!(v>=0))return alert('Enter a correct discount');
+   setLinkedDisc(rp,v);return r};
  var _vpi=window.vPayIn;
- if(typeof _vpi==='function')window.vPayIn=vPayIn=function(){var h=_vpi.apply(this,arguments);if(!pdraft||pdraft.edit)return h;
+ if(typeof _vpi==='function')window.vPayIn=vPayIn=function(){var h=_vpi.apply(this,arguments);if(!pdraft)return h;
+   if(pdraft.edit&&pdraft.__di!==pdraft.edit){var q0=D.pays.find(function(q){return q.lk===pdraft.edit&&q.disc&&!q.x});pdraft.disc=q0?q0.amt:0;pdraft.__di=pdraft.edit}
   var o=pdraft.out,lab=o?'Discount received (₹)':'Discount given (₹)',d=+pdraft.disc||0;
   if(isM()){var i=h.lastIndexOf('onclick="savePin()"');if(i<0)return h;i=h.lastIndexOf('<button',i);if(i<0)return h;
    var f='<input id="pdisc" type="number" inputmode="decimal" placeholder="'+lab+' (optional)" value="'+(d||'')+'" oninput="pdDisc(this.value)"><div class="mu" style="margin:-2px 2px 6px">'+(o?'The supplier gave you a discount. It is taken off what you owe.':'You gave the party a discount. It is taken off what the party owes.')+'</div>';
@@ -14473,7 +14494,10 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   return h.slice(0,k)+'<div>'+dkF(lab,'<input id="pdisc" type="number" inputmode="decimal" value="'+(d||'')+'" oninput="pdDisc(this.value)">')+'</div>'+h.slice(k)};
  var _sp=window.savePin;
  if(typeof _sp==='function')window.savePin=savePin=function(){
-  var disc=(pdraft&&!pdraft.edit)?(+pdraft.disc||0):0,nm=pdraft?(pdraft.name||'').trim():'',a=pdraft?+pdraft.amt:0,o=(pdraft&&pdraft.out)?1:0;
+   if(pdraft&&pdraft.edit){var eid=pdraft.edit,ed=Math.max(+pdraft.disc||0,0),er=_sp.apply(this,arguments);
+    if(!pdraft||!pdraft.edit){var rp=D.pays.find(function(q){return q.id===eid});if(rp)setLinkedDisc(rp,ed)}
+    return er}
+   var disc=(pdraft&&!pdraft.edit)?(+pdraft.disc||0):0,nm=pdraft?(pdraft.name||'').trim():'',a=pdraft?+pdraft.amt:0,o=(pdraft&&pdraft.out)?1:0;
   if(!(disc>0&&a>0&&nm))return _sp.apply(this,arguments);
   var p=findP(nm),n0=D.pays.length,pre=null;
   if(p){pre={id:uid(),pid:p.id,date:Date.now(),amt:disc,note:'Discount',disc:1,pt:'Discount'};if(o)pre.out=1;D.pays.push(pre)}
