@@ -1255,22 +1255,24 @@ function editLn(k,f,v){var l=draft.lines[k];if(!l)return;
 
 /* ================= DELETE + EDIT TRANSACTIONS, PRINT SETTINGS (v3) ================= */
 function delRec(c,o){var a=D[c],i=a.indexOf(o);if(i>=0)a.splice(i,1);var k=c+'/'+o.id;delete SM[k];if(DB&&synced&&o.id)DB.doc(k).del().catch(fail(k))}
-function delBill(no){var b=bl(no);if(!b)return;
- if(!confirm('DELETE bill #'+no+' for ever?\n\nStock will be added back and the party balance corrected. This cannot be undone.'))return;
+/* Yes/No for deletes: asks with the in-app box directly and continues when answered (no tap replay, which could lose the answer on phones) */
+function snYes(m){try{if(window.snAsk&&window.snAsk.confirm)return window.snAsk.confirm(m)}catch(e){}return Promise.resolve(confirm(m))}
+function delBill(no){if(!bl(no))return;snYes('DELETE bill #'+no+' for ever?\n\nStock will be added back and the party balance corrected. This cannot be undone.').then(function(ok){if(ok)delBillGo(no)})}
+function delBillGo(no){var b=bl(no);if(!b)return;
  if(!b.x)b.lines.forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty+l.qty)});
  D.pays.filter(function(x){return x.note==='With bill #'+no}).forEach(function(x){delRec('pays',x)});
  D.pays.forEach(function(x){if(x.bn===no)delete x.bn});
  delRec('bills',b);viewB=null;openB=null;form=false;draft={pid:'',name:'',phone:'',lines:[]};save();render()}
-function delPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
- if(!confirm('DELETE this entry of '+money(x.amt)+' for ever? This cannot be undone.'))return;
+function delPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;snYes('DELETE this entry of '+money(x.amt)+' for ever? This cannot be undone.').then(function(ok){if(ok)delPayGo(id)})}
+function delPayGo(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
  if(x.ret&&!x.x)(x.lines||[]).forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty-l.qty)});
  delRec('pays',x);save();render()}
 function editPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
  if(x.ret)return alert('To change a sale return, delete it and add it again.');
  var a=prompt('Amount',x.amt);if(a===null)return;a=+a;if(!(a>0))return alert('Enter a correct amount');
  var n=prompt('Note (optional)',x.note||'');if(n===null)n=x.note||'';x.amt=a;x.note=n;save();render()}
-function delDoc(id){var d=docById(id);if(!d)return;
- if(!confirm('DELETE '+DT[d.t].s+' #'+d.no+' for ever? Stock and balance will be corrected. This cannot be undone.'))return;
+function delDoc(id){var d=docById(id);if(!d)return;snYes('DELETE '+DT[d.t].s+' #'+d.no+' for ever? Stock and balance will be corrected. This cannot be undone.').then(function(ok){if(ok)delDocGo(id)})}
+function delDocGo(id){var d=docById(id);if(!d)return;
  if(!d.x)stockFx(d,-1);D.pays.filter(function(x){return x.dn===id}).forEach(function(x){delRec('pays',x)});
  delRec('docs',d);viewD=null;save();render()}
 var DELB='<button class="s dlb" onclick="';
@@ -9219,7 +9221,7 @@ window.bcNext=function(){var u={},mx=99;
  window.dcExpSave=function(){var a=+$('#exa').value;if(!(a>0))return alert('Enter the amount');var c=curFm(),t=DC.a===DC.b&&DC.a!==ymd(new Date())?new Date(DC.a+'T12:00:00').getTime():Date.now();
   if(DC.a!==DC.b){DC.a=DC.b=ymd(new Date())}
   D.exps=D.exps||[];D.exps.push({id:uid(),date:t,amt:a,note:$('#exn').value.trim(),pt:window.__expPt,fm:c==='all'?'':c});save();closeM();render()};
- window.dcDel=function(id){var x=D.exps.find(function(q){return q.id===id});if(!x||!confirm('Delete this expense of '+money(x.amt)+'?'))return;delRec('exps',x);save();render()};
+ window.dcDel=function(id){var x=D.exps.find(function(q){return q.id===id});if(!x)return;snYes('Delete this expense of '+money(x.amt)+'?').then(function(ok){if(!ok)return;var y=D.exps.find(function(q){return q.id===id});if(!y)return;delRec('exps',y);save();render()})};
  window.dcBill=function(no){leave();pg='si';viewB=no;render();window.scrollTo(0,0)};
  window.dcCsv=function(){var L=showRows(rows());window.RCUR={name:'daily-collection',h:(fmOn()?['Date','Time','Type','Reference','Party','Firm','Mode','Amount']:['Date','Time','Type','Reference','Party','Mode','Amount']),r:L.map(function(r){var a=[dt(r.t),tm(r.t),r.ty,r.ref,r.n,r.m,r.o?-r.amt:r.amt];if(fmOn())a.splice(5,0,r.f?r.f.n:'');return a})};csvCur()};
  window.dcPrint=function(){var R=rows(),S=sums(R),L=showRows(R);
