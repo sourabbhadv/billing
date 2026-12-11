@@ -10743,6 +10743,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     }
   }
   window.makeUpiSvg = makeUpiSvg;
+  /* QR dot grid (true = dark) so the bill picture can draw the same QR on a canvas */
+  window.__qrMatrix = function(text){
+    var q = qrcode(0, 'M'); q.addData(text); q.make();
+    var n = q.getModuleCount(), m = [], r, c;
+    for(r = 0; r < n; r++){ m[r] = []; for(c = 0; c < n; c++) m[r][c] = q.isDark(r, c); }
+    return m;
+  };
 
   // --- 1. Hook into Mobile Sale Form (_vBmob) ---
   if(typeof _vBmob === 'function'){
@@ -11329,6 +11336,53 @@ window.mItems=mItems=function(t,a){
 </script>
 
 
+
+<script id="bill-pic-upi-qr">
+/* ===== UPI QR on the bill picture =====
+   Adds a "Scan & Pay via UPI" box under the bill picture, for the amount still due on that bill.
+   Uses the same UPI ID and the same "UPI QR" setting as the printed bill (Settings > Print).
+   No QR on cancelled bills, fully paid bills, or when no UPI ID is saved. If anything fails, the normal picture is sent. */
+(function(){
+ function loadImg(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src=src})}
+ var _bi=billImg;
+ billImg=async function(b,p){
+  var blob=await _bi.apply(this,arguments);
+  try{
+   if(!b||b.x||b.show_qr===false)return blob;
+   if(typeof getUpiCfg!=='function'||typeof makeUpiUrl!=='function'||typeof window.__qrMatrix!=='function')return blob;
+   var cfg=getUpiCfg();if(!cfg.id||!cfg.enabled)return blob;
+   var due=Math.max(b.total-paidOn(b),0);if(!(due>0))return blob;
+   var qm=window.__qrMatrix(makeUpiUrl(cfg.id,cfg.name,due,'Bill #'+b.no)),n=qm.length;
+   var url=URL.createObjectURL(blob),base=await loadImg(url);URL.revokeObjectURL(url);
+   var k=base.width/1000,u=function(v){return Math.round(v*k)};
+   var P=PS()||{},A=/^#[0-9a-f]{6}$/i.test(P.pr_col||'')?P.pr_col:'#1d3a8a';
+   var FF='"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+   var top=base.height+u(10),boxH=u(270),W=base.width,H=top+boxH+u(30);
+   var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');
+   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(base,0,0);
+   /* box */
+   x.strokeStyle=A;x.lineWidth=Math.max(2,u(2));x.strokeRect(u(40),top,W-u(80),boxH);
+   /* QR: whole-pixel cells so it stays sharp and scans easily; white quiet zone around it */
+   var cell=Math.max(2,Math.floor(u(210)/n)),qs=cell*n,qz=u(14),qx=u(40)+u(30),qy=top+Math.round((boxH-qs)/2);
+   x.fillStyle='#fff';x.fillRect(qx-qz,qy-qz,qs+2*qz,qs+2*qz);
+   x.fillStyle='#000';
+   for(var r=0;r<n;r++)for(var q=0;q<n;q++)if(qm[r][q])x.fillRect(qx+q*cell,qy+r*cell,cell,cell);
+   /* text */
+   var tx=qx+qs+qz+u(30),tw=W-u(40)-u(20)-tx;
+   function fit(t,max,fn){x.font=fn;t=String(t||'');if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'}
+   x.textAlign='left';x.textBaseline='alphabetic';
+   var y=top+u(62);
+   x.fillStyle=A;x.font='bold '+u(28)+'px '+FF;x.fillText('SCAN & PAY VIA UPI',tx,y);
+   y+=u(48);x.fillStyle='#111827';var f1='bold '+u(32)+'px '+FF;x.font=f1;x.fillText(fit(cfg.id,tw,f1),tx,y);
+   if(cfg.name){y+=u(34);x.fillStyle='#6b7280';var f2=u(24)+'px '+FF;x.font=f2;x.fillText(fit(cfg.name,tw,f2),tx,y)}
+   y+=u(56);x.fillStyle='#0f6e56';var f3='bold '+u(40)+'px '+FF;x.font=f3;x.fillText(fit('Pay: '+money(due),tw,f3),tx,y);
+   y+=u(36);x.fillStyle='#6b7280';var f4=u(22)+'px '+FF;x.font=f4;x.fillText(fit('GPay · PhonePe · Paytm · any UPI app',tw,f4),tx,y);
+   return await new Promise(function(r){c.toBlob(function(o){r(o||blob)},'image/png')});
+  }catch(e){console.error('bill QR',e);return blob}
+ };
+ try{window.billImg=billImg}catch(e){}
+})();
+</script>
 
 <script id="bill-pic-ad-wa">
 /* ===== Bill picture: advertisement strip + WhatsApp button sends the PICTURE (phone) + quick "open WhatsApp after Save" switch (phone) ===== */
