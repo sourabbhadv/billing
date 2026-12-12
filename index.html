@@ -14556,19 +14556,23 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   box:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chk:'<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
-  firm:'<path d="M4 21V5l8-2v18M12 9l8 2v10M8 9h1M8 13h1M8 17h1M16 15h1M16 18h1"/>'
+  firm:'<path d="M4 21V5l8-2v18M12 9l8 2v10M8 9h1M8 13h1M8 17h1M16 15h1M16 18h1"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  wa:'<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.5 2.2 2.3 4 4.5 4.5l1.2-1.2-1.8-1-.8.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.8-1-1.8z"/>'
  };
  /* page definitions. tab = existing page; cards = extra cards (found by heading) shown on that page */
  var DEF=[
   {k:'gen',t:'General',ic:'gear',tab:null,rest:1},
   {k:'trn',t:'Transaction',ic:'txn',tab:'trn',cards:['Default Terms','More Transactions','Transporter']},
-  {k:'prt',t:'Invoice Print',ic:'print',tab:'prt',cards:['Printing','Advertisement']},
-  {k:'bill',t:'Bill picture (WhatsApp)',ic:'pic',tab:'bill'},
+  {k:'prt',t:'Invoice Print',ic:'print',tab:'prt',cards:['Printing']},
+  {k:'wa',t:'WhatsApp',ic:'wa',tab:null,cards:['WhatsApp after saving','Advertisement on bill picture']},
+  {k:'bill',t:'Bill picture (WhatsApp)',ic:'pic',tab:'bill',hide:1},
   {k:'gst',t:'Taxes & GST',ic:'tax',tab:null,cards:['GST invoice']},
-  {k:'msg',t:'Transaction Message',ic:'msg',tab:'msg',cards:['WhatsApp after saving'],alt:1},
+  {k:'msg',t:'Transaction Message',ic:'msg',tab:'msg',hide:1,alt:1},
   {k:'item',t:'Item',ic:'box',tab:null,cards:['Slab sizes','Barcode labels','Profit estimate']},
   {k:'gd',t:'Godowns',ic:'home',tab:'gd'},
   {k:'chk',t:'Stock check',ic:'chk',tab:'chk'},
+  {k:'sec',t:'Users & Security',ic:'lock',tab:null,cards:['Account & security','People & activity','Legal and account']},
   {k:'firms',t:'Firms',ic:'firm',tab:'firms'},
   {k:'cmp',t:'Manage companies',ic:'firm',tab:'cmp'},
   {k:'all',t:'All settings in one page (old view)',ic:'gear',tab:null}
@@ -14585,6 +14589,20 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  window.sOpen=function(k){var d=DEF.filter(function(x){return x.k===k})[0];if(!d)return;
   if(d.tab){sTab=d.tab;SG=null}else{sTab='gen';SG=k}
   window.__sKeep=1;try{if(pg!=='set')nav('set');else render()}finally{window.__sKeep=0}window.scrollTo(0,0)};
+ /* WhatsApp: every WhatsApp feature on ONE page */
+ function tabPart(tab,args){var s0=sTab;sTab=tab;var h;try{h=_vs.apply(null,args)}finally{sTab=s0}
+  var r=parse(h);var pl=r.querySelector('.pills');if(pl)pl.remove();var h2=r.querySelector('h2');if(h2)h2.remove();
+  [].forEach.call(r.querySelectorAll('button'),function(b){if(/^(\u2190|\u2190 |&larr;)/.test(b.textContent.trim())&&/sTab=/.test(b.getAttribute('onclick')||''))b.remove()});
+  return r.innerHTML}
+ function waPage(){var args=arguments,g=parse(genHtml.apply(this,args)),cs=cardsOf(g);
+  function pick(t){return cs.filter(function(c){return title(c).toLowerCase().indexOf(t.toLowerCase())===0}).map(function(c){return c.outerHTML}).join('')}
+  var sec=function(t,sub){return '<h3 style="margin:18px 0 4px;font-size:16px">'+t+'</h3><div class="mu" style="margin:0 0 8px">'+sub+'</div>'};
+  var h='<style>.wapg .msgtabs{display:grid!important;grid-template-columns:repeat(2,1fr);gap:8px}.wapg .msgtabs button{white-space:normal}</style><div class="wapg">'+head('WhatsApp');
+  h+=sec('1. When a transaction is saved','Choose if WhatsApp opens after saving.')+'<div class="sgrid">'+pick('WhatsApp after saving')+'</div>';
+  h+=sec('2. Message wording','Write a different WhatsApp message for each transaction, and send offers.')+tabPart('msg',args);
+  h+=sec('3. Bill picture','What the bill picture sent on WhatsApp shows, and its design.')+tabPart('bill',args)+'<div class="sgrid">'+pick('Advertisement on bill picture')+'</div>';
+  h+=sec('4. Outbox and automatic sending','Automatic messages and payment reminders are managed in the WhatsApp Outbox.')+'<div class="card" style="max-width:600px"><button class="s" style="background:var(--k60,#1a73e8);color:#fff" onclick="nav(\'out\')">Open WhatsApp Outbox &amp; Auto message \u203a</button></div></div>';
+  return h}
  var inner=function(){
   if(pg!=='set')return _vs.apply(this,arguments);
   var args=arguments;
@@ -14600,7 +14618,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   /* every setting, the old long page, nothing hidden */
   if(SG==='all'){var ha=_vs.apply(this,args),ra=parse(ha),h2a=ra.querySelector('h2');if(h2a&&/^Settings$/.test(h2a.textContent.trim()))h2a.remove();return head('All settings')+ra.innerHTML}
   /* home list */
-  if(!SG){var g0=parse(genHtml.apply(this,args)),have=tabsOf(g0),rows=DEF.filter(function(d){if(d.rest||!d.tab)return true;if(d.tab==='trn'||d.tab==='prt'||d.tab==='bill'||d.tab==='gd'||d.tab==='msg')return true;return !!have[d.tab]});
+  if(SG==='wa')return waPage.apply(this,args);
+   if(!SG){var g0=parse(genHtml.apply(this,args)),have=tabsOf(g0),rows=DEF.filter(function(d){if(d.hide)return false;if(d.rest||!d.tab)return true;if(d.tab==='trn'||d.tab==='prt'||d.tab==='gd')return true;return !!have[d.tab]});
    LASTROWS=rows;
    return '<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="card" style="padding:0;max-width:640px;overflow:hidden">'+rows.map(function(d,i){return rowH(d,i===rows.length-1)}).join('')+'</div>'}
   /* a group made from General cards */
@@ -14609,8 +14628,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   cardsOf(g2).forEach(function(c){var o=owner(c),show=d2.rest?(o===null):(o===SG);if(!show)c.style.display='none'});
   return head(d2.t)+g2.innerHTML};
  var LASTROWS=null;
- function rowsNow(){if(LASTROWS)return LASTROWS;return DEF.filter(function(d){return d.k!=='firms'})}
- function activeKey(){if(SG)return SG;if(sTab==='promo')return 'msg';var d=DEF.filter(function(x){return x.tab&&x.tab===sTab})[0];return d?d.k:'gen'}
+ function rowsNow(){if(LASTROWS)return LASTROWS;return DEF.filter(function(d){return d.k!=='firms'&&!d.hide})}
+ function activeKey(){if(SG)return SG;if(sTab==='promo'||sTab==='msg'||sTab==='bill')return 'wa';var d=DEF.filter(function(x){return x.tab&&x.tab===sTab})[0];return d?d.k:'gen'}
  function wrap(body,key){
   var items=rowsNow().filter(function(d){return d.k!=='all'}).map(function(d){
    return '<div class="ssi'+(d.k===key?' on':'')+'" onclick="sOpen(\''+d.k+'\')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+IC[d.ic]+'</svg><span>'+d.t+'</span></div>'}).join('');
@@ -14641,7 +14660,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  /* a message being edited keeps the left menu on PC */
  var _me=window.msgEdit;
  if(typeof _me==='function')window.msgEdit=msgEdit=function(){_me.apply(this,arguments);
-  if(isDesk()){var v=document.getElementById('v');if(v&&!v.querySelector('.sset'))v.innerHTML=wrap(v.innerHTML,'msg')}};
+   try{[].forEach.call(document.querySelectorAll('#v button'),function(b){if(/Back to Messages/.test(b.textContent)&&/sTab='msg'/.test(b.getAttribute('onclick')||'')){b.setAttribute('onclick',"sOpen('wa')");b.textContent='\u2190 Back to WhatsApp'}})}catch(e){}
+  if(isDesk()){var v=document.getElementById('v');if(v&&!v.querySelector('.sset'))v.innerHTML=wrap(v.innerHTML,'wa')}};
  var _gb=window.goBack;
  window.goBack=goBack=function(){if(pg==='set'&&((SG&&!(isDesk()&&SG==='gen'))||sTab!=='gen')){SG=null;sTab='gen';render();window.scrollTo(0,0);return}return _gb.apply(this,arguments)};
  var _nv=window.nav;
