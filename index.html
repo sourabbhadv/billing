@@ -14974,15 +14974,17 @@ function onSave(name,page){var old=window[name];if(typeof old!=='function')retur
       close(p,'Saved')},360)}
     return r}}
 /* warn when a return is more than the party bought */
-var sr=saveRet;saveRet=function(){
+var okRet=null,sr=saveRet;saveRet=function(){
   if(!isM()&&typeof dkRetFlush==='function'&&!dkRetFlush())return;
   var p=findP(rdraft.name);
   if(p){var key=function(l){var i=(l.iid&&I(l.iid))||findI(l.name);return i?i.id:String(l.name).trim().toLowerCase()},left={},want={},over=[];
     (window.__realBills||D.bills).forEach(function(b){if(b.pid===p.id&&!b.x)b.lines.forEach(function(l){var k=key(l);left[k]=(left[k]||0)+(+l.qty||0)})});
-    D.pays.forEach(function(x){if(x.ret&&!x.x&&x.pid===p.id)(x.lines||[]).forEach(function(l){var k=key(l);left[k]=(left[k]||0)-l.qty})});
+    D.pays.forEach(function(x){if(x.ret&&!x.x&&x.pid===p.id&&x.id!==rdraft.edit)(x.lines||[]).forEach(function(l){var k=key(l);left[k]=(left[k]||0)-l.qty})});
     rdraft.lines.forEach(function(l){var k=key(l),w=want[k]=want[k]||{n:l.name,u:l.unit,q:0};w.q+=+l.qty||0});
     Object.keys(want).forEach(function(k){var w=want[k],have=Math.max(Math.round((left[k]||0)*100)/100,0);if(w.q>have+0.001)over.push(w.n+': returning '+w.q+' '+w.u+', but only '+have+' left to return')});
-    if(over.length&&!confirm('More than '+p.name+' bought.\n'+over.join('\n')+'\nSave this return anyway?'))return}
+    if(over.length&&okRet!==rdraft){var d=rdraft,m='More than '+p.name+' bought.\n'+over.join('\n')+'\nSave this return anyway?';
+      if(window.snAsk){snAsk.confirm(m).then(function(ok){if(!ok||rdraft!==d)return;okRet=d;try{saveRet()}finally{okRet=null}});return}
+      if(!confirm(m))return}}
   return sr.apply(this,arguments)};
 onSave('saveBill2',function(){return 'si'});
 onSave('saveEdit',function(){return 'si'});
