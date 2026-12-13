@@ -8736,7 +8736,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- buttons on the sale screen ---------- */
  function inject(){
   if(!saleOpen())return;
-  if(isM()){var a=$q('.sfad');if(a&&!a.querySelector('.bcm')){var b=document.createElement('button');b.type='button';b.className='bcm';b.innerHTML='<span>📷</span> Scan barcode';b.onclick=function(){bcScan()};a.insertBefore(b,a.firstChild)}}
+  if(isM()){var a=$q('.sfad');if(a&&!a.querySelector('.bcm')){var b=document.createElement('button');b.type='button';b.className='bcm';b.innerHTML='<span>📷</span> Scan barcode';var pd=0;b.addEventListener('pointerdown',function(){pd=Date.now()});b.onclick=function(e){if(e.detail&&Date.now()-pd>1500)return;bcScan()};a.appendChild(b)}}
   else{var f=$q('tfoot .ab');if(f&&!document.getElementById('bcdk')){var s=document.createElement('button');s.type='button';s.id='bcdk';s.className='ab bcdk';s.textContent='SCAN';s.title='Scan with the camera. A barcode gun works without pressing this.';s.onclick=function(){bcScan()};f.parentNode.appendChild(s)}
    var h=$q('#bi');if(h&&!h.getAttribute('data-bc')){h.setAttribute('data-bc','1');h.placeholder='Type item name or scan barcode'}}}
  var _r=render;render=function(){var r=_r.apply(this,arguments);try{inject()}catch(e){}return r};
@@ -15104,5 +15104,109 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   return h};
 })();
 </script>
+<script>
+/* Batch 1: a filled but not yet added item row is added automatically on Save */
+(function(){
+ function wrap(save,entry,add,onlyPhone){
+  var orig=window[save];if(typeof orig!=='function')return;
+  window[save]=function(){
+   var e=document.getElementById(entry);
+   if(e&&e.value.trim()&&!(onlyPhone&&!isM())){
+    var doc=save==='saveDoc',d=doc?ddraft:draft,n=d&&d.lines?d.lines.length:0;
+    var skip=['bi','bq','bu','br','bs','bds2','bk','dit','dqt','dut','drt','dlc','dds','dmr','dpd2'],keep={};
+    [].forEach.call(document.querySelectorAll('#v input[id],#v select[id],#v textarea[id]'),function(x){
+     if(skip.indexOf(x.id)<0&&x.type!=='file')keep[x.id]=x.type==='checkbox'?x.checked:x.value});
+    window[add]();
+    if(!d||d.lines.length===n)return;
+    Object.keys(keep).forEach(function(id){var x=document.getElementById(id);if(x){if(x.type==='checkbox')x.checked=keep[id];else x.value=keep[id]}});
+   }
+   return orig.apply(this,arguments)};
+ }
+ wrap('saveDoc','dit','addDocLine',true);
+ wrap('saveBill2','bi','addLine2',false);
+})();
+</script>
+<style>
+/* Scan button: phone and PC have their own look */
+body .sfad .bcm{margin:12px 0 2px;padding:12px;border-radius:999px;background:linear-gradient(135deg,#141b34,#2b3560);color:#fff;border:1px solid #c9a45c;font-size:14px;font-weight:600;letter-spacing:.2px;box-shadow:0 6px 16px rgba(20,27,52,.22)}
+body .sfad .bcm:active{transform:scale(.98)}
+body tfoot .ab.bcdk{background:#1b2444!important;color:#fff!important;border:1px solid #c9a45c;border-radius:999px;padding:6px 18px;margin-left:10px}
+</style>
+<script>
+/* Batch 2: party's last price, last 5 prices, on/off switch (Sale screen only) */
+(function(){
+ var typed=false,lastItem='';
+ function g(i){return document.getElementById(i)}
+ function isOn(){return (D.ps||{}).pm!==0}
+ function lc(v){return String(v||'').trim().toLowerCase()}
+ function lastSale(pn,itn){var p=findP(pn),f=null;if(!p)return null;
+  (D.bills||[]).filter(function(b){return !b.x&&b.pid===p.id}).sort(function(a,b){return b.date-a.date}).some(function(b){var l=(b.lines||[]).find(function(z){return lc(z.name)===lc(itn)});if(l){f=l;return true}});
+  return f}
+ function partyLast(it){
+  var n=(g('bn')||{}).value||(typeof draft!=='undefined'&&draft&&draft.name)||'';
+  var l=n.trim()?lastSale(n.trim(),it.name):null;
+  return l&&(!l.unit||!it.unit||lc(l.unit)===lc(it.unit))?{l:l,n:n.trim()}:null}
+ function last5(name){
+  var out=[];
+  (D.bills||[]).filter(function(b){return !b.x}).sort(function(a,b){return b.date-a.date}).some(function(b){
+   var l=(b.lines||[]).find(function(z){return lc(z.name)===lc(name)});
+   if(l){var p=P(b.pid);out.push({r:l.rate,u:l.unit||'',n:p?p.name:'?',d:b.date})}
+   return out.length>=5});
+  return out}
+ function box(){
+  var bi=g('bi'),br=g('br');if(!bi||!br)return null;
+  var x=g('pmbox');if(x)return x;
+  x=document.createElement('div');x.id='pmbox';
+  var card=bi.closest('.sfad');
+  if(card){var row=br.closest('.sfg');card.insertBefore(x,row?row.nextSibling:null)}
+  else{var t=bi.closest('table');if(!t)return null;x.className='pc';t.parentNode.parentNode.insertBefore(x,t.parentNode)}
+  return x}
+ function paint(fill){
+  var x=box();if(!x)return;
+  var it=findI(g('bi').value.trim()),on=isOn(),h='';
+  if(on&&it){
+   var f=partyLast(it);
+   if(f){
+    if(fill&&!typed){g('br').value=f.l.rate;if(typeof rowAmt==='function')try{rowAmt()}catch(e){}}
+    h='<div>Last price to <b>'+esc(f.n)+'</b>: <button type="button" class="pmc" data-r="'+(+f.l.rate)+'">'+money(f.l.rate)+'</button></div>'
+   }else{
+    if(fill&&!typed)g('br').value=(window.scanPrice?scanPrice(it):it.rate);
+    var a=last5(it.name);
+    h=a.length?'<div class="pmh">Last '+a.length+' selling prices. Tap one to use it.</div>'+a.map(function(o){return '<button type="button" class="pmc" data-r="'+(+o.r)+'">'+money(o.r)+(o.u?' / '+esc(o.u):'')+'<small>'+esc(o.n)+', '+dt(o.d)+'</small></button>'}).join(''):'<div class="pmh">This item has not been sold before.</div>'
+   }
+  }
+  x.innerHTML='<button type="button" class="pmt'+(on?' on':'')+'" aria-pressed="'+on+'"><i></i>Price memory '+(on?'on':'off')+'</button>'+h}
+ document.addEventListener('input',function(e){
+  var id=e.target&&e.target.id;
+  if(id==='br'&&e.isTrusted){typed=true;return}
+  if(id!=='bi'&&id!=='bn')return;
+  if(id==='bi'&&e.target.value!==lastItem){lastItem=e.target.value;typed=false}
+  setTimeout(function(){paint(true)},60)},true);
+ document.addEventListener('click',function(e){
+  var t=e.target.closest&&e.target.closest('#pmbox button');if(!t)return;
+  e.preventDefault();
+  if(t.classList.contains('pmt')){D.ps=D.ps||{};D.ps.pm=isOn()?0:1;save();typed=false;
+   var it=findI(g('bi').value.trim());if(it&&!isOn())g('br').value=(window.scanPrice?scanPrice(it):it.rate);paint(true)}
+  else{g('br').value=t.getAttribute('data-r');typed=true;if(typeof rowAmt==='function')try{rowAmt()}catch(x){}}});
+ var sp=window.scanPrice;
+ window.scanPrice=function(it){var f=isOn()&&it?partyLast(it):null;return f?f.l.rate:(sp?sp(it):it.rate)};
+ var r=window.render;
+ window.render=render=function(){var v=r.apply(this,arguments);try{typed=false;lastItem='';paint(false)}catch(e){}return v};
+})();
+</script>
+<style>
+#pmbox{margin:8px 0 0;font-size:13px}
+#pmbox .pmt{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;color:inherit;font-weight:600;cursor:pointer}
+#pmbox .pmt i{width:32px;height:18px;border-radius:9px;background:#9aa0b4;position:relative}
+#pmbox .pmt i:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+#pmbox .pmt.on i{background:#1f8a4c}
+#pmbox .pmt.on i:after{left:16px}
+#pmbox .pmh{opacity:.7;margin:4px 0}
+#pmbox .pmc{border:1px solid #c9a45c;background:rgba(201,164,92,.12);color:inherit;border-radius:10px;padding:6px 10px;font-weight:700;cursor:pointer}
+#pmbox .pmc small{display:block;font-weight:400;opacity:.75}
+body .sfad #pmbox>.pmc{display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:6px}
+#pmbox.pc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px}
+#pmbox.pc .pmh{margin:0}
+</style>
 </body>
 </html>
