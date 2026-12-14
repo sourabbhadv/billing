@@ -8136,9 +8136,11 @@ function nsData(st,local){var out={},f=nsFlat(local);
 async function nsRound(t){
  var s=nsMem||await nsDB('readonly');if(!s||!s.on)return 'off';nsMem=s;
  await ensureFile(t).catch(function(){});var dir=await folderId(t),G='https://www.googleapis.com/';
- var files=(await (await api(G+'drive/v3/files?q='+encodeURIComponent("name contains '"+NS_PRE+"' and trashed=false")+'&pageSize=200&fields=files(id,name)',{},t)).json()).files||[];
- var me=NS_PRE+s.dev+'.json',own=null,others=[];
- for(var f of files){if(f.name===me)own=f.id;else others=others.concat(await (await api(G+'drive/v3/files/'+f.id+'?alt=media',{},t)).json())}
+ var files=(await (await api(G+'drive/v3/files?q='+encodeURIComponent("name contains '"+NS_PRE+"' and trashed=false")+'&pageSize=200&fields=files(id,name,md5Checksum)',{},t)).json()).files||[];
+ var mineF={},others=[],news=false;s.cache=s.cache||{};
+ for(var f of files){if(f.name.indexOf(NS_PRE+s.dev)===0){mineF[f.name]=f.id;continue}
+  var c=s.cache[f.id];if(!c||!f.md5Checksum||c.m!==f.md5Checksum){var got=await (await api(G+'drive/v3/files/'+f.id+'?alt=media',{},t)).json();c=s.cache[f.id]={m:f.md5Checksum,ops:got};news=true}
+  others=others.concat(c.ops)}
  /* from here to applying there is no waiting, so a bill saved meanwhile cannot be lost */
  others.forEach(function(o){if(o.t>s.t)s.t=o.t});
  var ops=[];
@@ -8152,16 +8154,22 @@ async function nsRound(t){
  else{if(!hasData()&&s.shadow&&hasData(s.shadow))ops=[];else ops=nsDiff(s,s.shadow,D);
   var dels=ops.filter(function(o){return o.del}).length;if(dels>20&&dels>Object.keys(nsFlat(s.shadow).rec).length*0.3)throw new Error('Sync stopped: '+dels+' records would be deleted. Restore a backup or switch the new sync off.')}
  s.mine=s.mine.concat(ops);
- var st=nsReplay(s.mine.concat(others)),out=nsData(st,D);
- var fixed=fixNums(out),changed=nsC(nsFlat(out))!==nsC(nsFlat(D));
- /* the shadow is what the log says, so any renumbering made just now is sent next round */
- s.shadow=nsData(st,D);if(changed)applyMerged(out);
- s.bad=st.bad.filter(function(c){return s.done.indexOf(c.id)<0});
- await nsDB('readwrite',s);
- var body='--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(own?{}:{name:me,parents:[dir]})+'\r\n--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(s.mine)+'\r\n--x--';
- await api(G+'upload/drive/v3/files'+(own?'/'+own:'')+'?uploadType=multipart',{method:own?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=x'},body:body},t);
+ /* starting data goes in a "base" file that is uploaded once; later changes go in a small file */
+ if(s.base===undefined)s.base=s.mine.length;
+ var changed=false,fixed=false;
+ if(ops.length||news||!s.shadow){
+  var st=nsReplay(s.mine.concat(others)),out=nsData(st,D);
+  fixed=fixNums(out);changed=nsC(nsFlat(out))!==nsC(nsFlat(D));
+  s.shadow=nsData(st,D);if(changed)applyMerged(out);
+  s.bad=st.bad.filter(function(c){return s.done.indexOf(c.id)<0});
+  await nsDB('readwrite',s)}
+ async function put(name,list){var id=mineF[name],body='--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(id?{}:{name:name,parents:[dir]})+'\r\n--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(list)+'\r\n--x--';
+  await api(G+'upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=x'},body:body},t)}
+ if(!s.baseUp){await put(NS_PRE+s.dev+'-base.json',s.mine.slice(0,s.base));s.baseUp=1;await nsDB('readwrite',s)}
+ var later=s.mine.length-s.base;
+ if(later>(s.sent||0)){await put(NS_PRE+s.dev+'.json',s.mine.slice(s.base));s.sent=later;await nsDB('readwrite',s)}
  nsPanel();if(fixed)setTimeout(function(){go('force',1)},1500);
- return changed?'pulled':'saved'}
+ return changed?'pulled':ops.length?'saved':'same'}
 /* switch + conflict choices, shown on the Backup screen */
 function nsPanel(){var mark=null;[].some.call(document.querySelectorAll('h2,h3,h4,b'),function(e){if(/Copies in this browser/i.test(e.textContent)){mark=e;return true}});
  var old=document.getElementById('nsbox');if(!mark){if(old)old.remove();return}
@@ -8170,7 +8178,7 @@ function nsPanel(){var mark=null;[].some.call(document.querySelectorAll('h2,h3,h
   h+='<div style="border:1px solid #c77;border-radius:8px;padding:8px;margin:6px 0">Changed on two devices: '+esc(c.key.replace('\n',' '))+'<br>Now: '+show(c.kept)+'<br>Other: '+show(c.other)+'<br><button type="button" class="s" data-ns="k" data-id="'+esc(c.id)+'">Keep</button> <button type="button" class="s" data-ns="u" data-id="'+esc(c.id)+'">Use other</button></div>'});
  if(old&&old._h===h)return;if(!old){old=document.createElement('div');old.id='nsbox';old.style.margin='10px 0'}mark.parentNode.insertBefore(old,mark);old._h=h;old.innerHTML=h}
 document.addEventListener('click',async function(e){var b=e.target.closest&&e.target.closest('[data-ns]');if(!b)return;var a=b.getAttribute('data-ns'),s=nsMem;
- if(a==='t'){if(s&&s.on){s.on=0}else{if(!confirm('Save a backup file first. Switch on on your MAIN device first, then on the others. All devices must use it. Continue?'))return;
+ if(a==='t'){if(s&&s.on){s.on=0}else{var m='Save a backup file first. Switch on on your MAIN device first, then on the others. All devices must use it. Continue?';if(!(await (window.snAsk?snAsk.confirm(m):confirm(m))))return;
     s={on:1,dev:Math.random().toString(36).slice(2,9),n:0,t:0,mine:[],done:[],bad:[]}}
   nsMem=s;await nsDB('readwrite',s);nsPanel();go('force');return}
  var id=b.getAttribute('data-id'),c=s.bad.filter(function(x){return x.id===id})[0];if(!c)return;
