@@ -8098,7 +8098,91 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     lg('Fix4: file holds '+String(x._id).slice(-6)+', mine '+String(mine).slice(-6)+' -> '+(ok?'ours, OK':'not ours'));
     if(ok){lastStamp=nowSt;pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
     return realRace()},function(e){lg('Fix4: could not read file: '+(e&&e.message||e));return realRace()})})}
- function round(why){
+ /* ===== NEW SYNC (change log): every device writes only its own file of CHANGES. OFF until switched on. ===== */
+var NS_PRE='billing-changes-',nsMem=null;
+function nsDB(mode,val){return new Promise(function(ok,no){var q=indexedDB.open('newSync',1);q.onupgradeneeded=function(){q.result.createObjectStore('s')};q.onerror=function(){no(q.error)};
+ q.onsuccess=function(){var tx=q.result.transaction('s',mode),st=tx.objectStore('s'),r=mode==='readonly'?st.get('k'):st.put(val,'k');tx.oncomplete=function(){q.result.close();ok(r.result)};tx.onerror=function(){no(tx.error)}}})}
+function nsC(v){if(Array.isArray(v))return '['+v.map(nsC).join()+']';if(v&&typeof v==='object')return '{'+Object.keys(v).filter(function(k){return k!=='_u'&&k!=='pn'&&k!=='pph'&&v[k]!==undefined}).sort().map(function(k){return JSON.stringify(k)+':'+nsC(v[k])}).join()+'}';return JSON.stringify(v===undefined?null:v)}
+function nsCp(v){return v===undefined?v:JSON.parse(JSON.stringify(v))}
+/* split ALL shop data: lists by record id, settings by field, item stock separately */
+function nsFlat(d){var rec={},qty={},kind={};Object.keys(d).forEach(function(k){if(k.charAt(0)==='_'||k==='ui'||d[k]===undefined)return;var v=d[k];
+  if(Array.isArray(v)&&v.every(function(r){return r&&typeof r==='object'&&r.id!=null})){kind[k]='a';v.forEach(function(r){var x=nsCp(r);if(k==='items'&&typeof x.qty==='number'){qty[r.id]=x.qty;delete x.qty}rec[k+'\n'+r.id]=x})}
+  else if(v&&typeof v==='object'&&!Array.isArray(v)){kind[k]='o';Object.keys(v).forEach(function(f){rec[k+'\n'+f]=nsCp(v[f])})}
+  else rec['\n'+k]=nsCp(v)});return {rec:rec,qty:qty,kind:kind}}
+function nsDiff(s,before,after){var a=nsFlat(before),b=nsFlat(after),ops=[];
+ function add(o){o.id=s.dev+':'+(++s.n);o.t=s.t=Math.max(Date.now(),s.t+1);ops.push(o)}
+ Object.keys(b.rec).forEach(function(k){var was=a.rec[k]===undefined?null:nsC(a.rec[k]);if(was!==nsC(b.rec[k]))add({k:k,v:b.rec[k],was:was,o:b.kind[k.split('\n')[0]]})});
+ Object.keys(a.rec).forEach(function(k){if(!(k in b.rec))add({k:k,del:1,was:nsC(a.rec[k])})});
+ Object.keys(b.qty).forEach(function(id){var d=Math.round((b.qty[id]-(a.qty[id]||0))*1000)/1000;if(d||a.qty[id]===undefined)add({stock:id,d:d,first:a.qty[id]===undefined?1:0})});return ops}
+function nsReplay(all){var seen={},rec={},qty={},kind={},bad=[],gone={};
+ all.slice().sort(function(x,y){return x.t-y.t||(x.id<y.id?-1:1)}).forEach(function(o){if(seen[o.id])return;seen[o.id]=1;
+  if(o.stock){if(o.first&&o.stock in qty)return;qty[o.stock]=Math.round(((qty[o.stock]||0)+o.d)*1000)/1000;return}
+  var cur=rec[o.k],now=cur===undefined?null:nsC(cur),next=o.del?null:nsC(o.v),p=o.k.split('\n');if(o.o)kind[p[0]]=o.o;
+  /* a device that never saw this record cannot replace it */
+  if(o.was===null&&now!==null){if(now!==next)bad.push({id:o.id,key:o.k,other:o.v,kept:cur});return}
+  if(now===null&&o.was!==null&&!o.del){bad.push({id:o.id,key:o.k,other:o.v,kept:null});return}
+  if(now!==o.was&&now!==next){var num=(p[0]==='seq'||p[0]==='numBase');if(num){if(+o.v<+cur)return}else bad.push({id:o.id,key:o.k,other:cur,kept:o.del?null:o.v})}
+  if(o.del){gone[o.k]=cur;delete rec[o.k]}else rec[o.k]=o.v});
+ return {rec:rec,qty:qty,kind:kind,bad:bad,gone:gone}}
+/* turn the replayed result back into the app's data shape, keeping anything that is not synced */
+function nsData(st,local){var out={},f=nsFlat(local);
+ Object.keys(f.kind).forEach(function(k){out[k]=f.kind[k]==='a'?[]:{}});
+ Object.keys(st.kind).forEach(function(k){if(k&&!out[k])out[k]=st.kind[k]==='a'?[]:{}});
+ Object.keys(st.rec).forEach(function(key){var p=key.split('\n'),k=p[0],id=p.slice(1).join('\n'),v=nsCp(st.rec[key]);
+  if(!k)out[id]=v;else if(Array.isArray(out[k])){if(k==='items'&&st.qty[v.id]!==undefined)v.qty=st.qty[v.id];out[k].push(v)}else{out[k]=out[k]||{};out[k][id]=v}});
+ /* keep this device's list order; newcomers go at the end */
+ Object.keys(out).forEach(function(k){if(!Array.isArray(out[k])||!Array.isArray(local[k]))return;var pos={};local[k].forEach(function(r,i){if(r)pos[r.id]=i});
+  out[k].sort(function(x,y){return (x.id in pos?pos[x.id]:1e9)-(y.id in pos?pos[y.id]:1e9)})});return out}
+async function nsRound(t){
+ var s=nsMem||await nsDB('readonly');if(!s||!s.on)return 'off';nsMem=s;
+ await ensureFile(t).catch(function(){});var dir=await folderId(t),G='https://www.googleapis.com/';
+ var files=(await (await api(G+'drive/v3/files?q='+encodeURIComponent("name contains '"+NS_PRE+"' and trashed=false")+'&pageSize=200&fields=files(id,name)',{},t)).json()).files||[];
+ var me=NS_PRE+s.dev+'.json',own=null,others=[];
+ for(var f of files){if(f.name===me)own=f.id;else others=others.concat(await (await api(G+'drive/v3/files/'+f.id+'?alt=media',{},t)).json())}
+ /* from here to applying there is no waiting, so a bill saved meanwhile cannot be lost */
+ others.forEach(function(o){if(o.t>s.t)s.t=o.t});
+ var ops=[];
+ if(!s.ready){
+  if(others.length){var st0=nsReplay(others),shared=nsData(st0,D),mf=nsFlat(D),uni=nsFlat(shared);
+   var add={};Object.keys(shared).forEach(function(k){add[k]=nsCp(shared[k])});
+   Object.keys(mf.rec).forEach(function(key){if(key in uni.rec||key in st0.gone)return;var p=key.split('\n'),k=p[0];if(!Array.isArray(D[k]))return;var r=D[k].filter(function(x){return String(x.id)===p.slice(1).join('\n')})[0];if(r)(add[k]=add[k]||[]).push(nsCp(r))});
+   ops=nsDiff(s,shared,add)}
+  else{if(!hasData())throw new Error('This device has no data. Switch on the new sync on your main device first.');ops=nsDiff(s,{},D)}
+  s.ready=1}
+ else{if(!hasData()&&s.shadow&&hasData(s.shadow))ops=[];else ops=nsDiff(s,s.shadow,D);
+  var dels=ops.filter(function(o){return o.del}).length;if(dels>20&&dels>Object.keys(nsFlat(s.shadow).rec).length*0.3)throw new Error('Sync stopped: '+dels+' records would be deleted. Restore a backup or switch the new sync off.')}
+ s.mine=s.mine.concat(ops);
+ var st=nsReplay(s.mine.concat(others)),out=nsData(st,D);
+ var fixed=fixNums(out),changed=nsC(nsFlat(out))!==nsC(nsFlat(D));
+ /* the shadow is what the log says, so any renumbering made just now is sent next round */
+ s.shadow=nsData(st,D);if(changed)applyMerged(out);
+ s.bad=st.bad.filter(function(c){return s.done.indexOf(c.id)<0});
+ await nsDB('readwrite',s);
+ var body='--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(own?{}:{name:me,parents:[dir]})+'\r\n--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(s.mine)+'\r\n--x--';
+ await api(G+'upload/drive/v3/files'+(own?'/'+own:'')+'?uploadType=multipart',{method:own?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=x'},body:body},t);
+ nsPanel();if(fixed)setTimeout(function(){go('force',1)},1500);
+ return changed?'pulled':'saved'}
+/* switch + conflict choices, shown on the Backup screen */
+function nsPanel(){var mark=null;[].some.call(document.querySelectorAll('h2,h3,h4,b'),function(e){if(/Copies in this browser/i.test(e.textContent)){mark=e;return true}});
+ var old=document.getElementById('nsbox');if(!mark){if(old)old.remove();return}
+ var s=nsMem,h='<b>New sync (change log)</b>: '+(s&&s.on?'ON':'OFF')+' <button type="button" class="s" data-ns="t">'+(s&&s.on?'Switch off':'Switch on')+'</button>';
+ ((s&&s.on&&s.bad)||[]).slice(0,20).forEach(function(c){var show=function(v){return esc(v===null?'deleted':JSON.stringify(v).slice(0,160))};
+  h+='<div style="border:1px solid #c77;border-radius:8px;padding:8px;margin:6px 0">Changed on two devices: '+esc(c.key.replace('\n',' '))+'<br>Now: '+show(c.kept)+'<br>Other: '+show(c.other)+'<br><button type="button" class="s" data-ns="k" data-id="'+esc(c.id)+'">Keep</button> <button type="button" class="s" data-ns="u" data-id="'+esc(c.id)+'">Use other</button></div>'});
+ if(old&&old._h===h)return;if(!old){old=document.createElement('div');old.id='nsbox';old.style.margin='10px 0'}mark.parentNode.insertBefore(old,mark);old._h=h;old.innerHTML=h}
+document.addEventListener('click',async function(e){var b=e.target.closest&&e.target.closest('[data-ns]');if(!b)return;var a=b.getAttribute('data-ns'),s=nsMem;
+ if(a==='t'){if(s&&s.on){s.on=0}else{if(!confirm('Save a backup file first. Switch on on your MAIN device first, then on the others. All devices must use it. Continue?'))return;
+    s={on:1,dev:Math.random().toString(36).slice(2,9),n:0,t:0,mine:[],done:[],bad:[]}}
+  nsMem=s;await nsDB('readwrite',s);nsPanel();go('force');return}
+ var id=b.getAttribute('data-id'),c=s.bad.filter(function(x){return x.id===id})[0];if(!c)return;
+ if(a==='u'){var p=c.key.split('\n'),k=p[0],r=p.slice(1).join('\n'),v=nsCp(c.other);
+  if(!k)D[r]=v;else if(Array.isArray(D[k])){var i=D[k].findIndex(function(x){return String(x.id)===r});if(v===null){if(i>=0)D[k].splice(i,1)}else{if(k==='items'&&i>=0)v.qty=D[k][i].qty;if(i>=0)D[k][i]=v;else D[k].push(v)}}else if(D[k]){if(v===null)delete D[k][r];else D[k][r]=v}
+  save();render()}
+ s.done.push(id);s.bad=s.bad.filter(function(x){return x.id!==id});await nsDB('readwrite',s);nsPanel();go('force')});
+nsDB('readonly').then(function(s){nsMem=s||null;nsPanel()},function(){});
+var nsT=0;new MutationObserver(function(){if(!nsT)nsT=setTimeout(function(){nsT=0;nsPanel()},200)}).observe(document.body,{childList:true,subtree:true});
+window.__ns={round:nsRound,start:async function(){nsMem={on:1,dev:Math.random().toString(36).slice(2,9),n:0,t:0,mine:[],done:[],bad:[]};await nsDB('readwrite',nsMem)},bad:function(){return nsMem.bad}};
+function round(why){
+if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty',gen!==roundG?'1':null);ls('lvAt',String(Date.now()));return r})}
   roundG=gen;
   if(!hasData()){base={h:{},q:{},m:{}}}   /* an empty device must never delete anything in Drive */
   var t=tok;
