@@ -1779,7 +1779,7 @@ var _vS0=vSettings;
 vSettings=function(){
  var T=[['gen','General'],['trn','Transaction'],['prt','Print'],['bill','Bill picture'],['gd','Godowns']],p=PS(),h='<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="pills" style="display:flex">'+T.map(function(t){return '<button class="s" style="'+(sTab===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="sTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card" style="max-width:600px">';
  if(sTab==='gen')h+='<b>General</b>'+tg('nostk','Stop sale on negative stock','Bill will not save if quantity is more than stock.',1)+'<label class="mu">Amount decimal places</label><select onchange="setP(\'dec\',+this.value)">'+[0,1,2,3].map(function(n){return '<option value="'+n+'"'+((p.dec==null?2:p.dec)===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div style="margin-top:14px"><b>Passcode (this device)</b><div class="mu">'+(localStorage.getItem('sbpw')?'Passcode is ON.':'No passcode set.')+'</div><button class="b" onclick="setPass()">Set / change passcode</button> '+(localStorage.getItem('sbpw')?'<button class="s" onclick="rmPass()">Remove</button>':'')+'</div>';
- else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
+ else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+tg('pm','Bill memory: last price of this party','When you make a bill, the price you gave this party last time comes in by itself.')+tg('p5','Last 5 prices of an item','On the bill, shows the last 5 selling prices of the item. Helps with a new party, or when there is no old price.')+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
  else if(sTab==='prt')return _vS0();
  else if(sTab==='gd')return h+'<b>Godowns and blocks</b><div class="mu" style="margin-top:4px">Save your godown / block names here, or just type them on a purchase bill (they are saved automatically). Click a name to see what is stored in it and its history.</div></div>'+vGodowns();
  else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show current balance of party')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
@@ -2292,6 +2292,8 @@ vSettings=function(){
  +ck('blki','Block New Items from Txn Form','Only items already in your Items list can be used in a bill.',1)
  +ck('blkp','Block New Parties from Txn Form','Only parties already in your Parties list can be used in a bill or payment.',1)
  +ck('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)
+  +ck('pm','Bill memory: last price of this party','When you make a bill, the price you gave this party last time comes in by itself.')
+  +ck('p5','Last 5 prices of an item','On the bill, shows the last 5 selling prices of the item. Helps with a new party, or when there is no old price.')
  +'</div>'
  +'<div class="sec"><h3>More Transactions</h3><div class="hint">Switch off what you never use. It disappears from the menu. Old entries stay safe.</div>'
  +ck('m_est','Estimate / Quotation','Show Estimate / Quotation in the menu.')
@@ -14106,7 +14108,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  function isM(){return window.innerWidth<900}
  function arm(){requestAnimationFrame(function(){requestAnimationFrame(function(){if(bar)bar.classList.add('sn-pl-ready')})})}
  function run(){
-  if(!bar||hold)return;
+  if(!bar||(hold&&Date.now()-hold<2500))return;
   var on=bar.querySelector('button.on');
   if(!isM()||!on||bar.style.display==='none'||!bar.offsetWidth){bar.classList.remove('sn-pl');bar.style.setProperty('--pl-o','0');last=null;return}
   bar.classList.remove('sn-pl');/* so we read the theme's own capsule, not the hidden one */
@@ -14131,12 +14133,15 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   bar=b;mo=new MutationObserver(function(){try{run()}catch(e){}});
   mo.observe(bar,{childList:true});run();
   window.addEventListener('resize',reset);
+  /* self-heal: if the pill is not under the active tab (a swipe was cut off, app was in background), put it back */
+  function fix(){try{if(document.hidden||!bar||!isM()||(hold&&Date.now()-hold<2500))return;var on=bar.querySelector('button.on');if(!on||last==null)return;var br=bar.getBoundingClientRect(),r=on.getBoundingClientRect();if(r.width>4&&Math.abs(r.left-br.left-bar.clientLeft-last)>2)run()}catch(e){}}
+  setInterval(fix,800);document.addEventListener('visibilitychange',fix);window.addEventListener('pageshow',fix);
   try{new MutationObserver(reset).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
  }
  var fx=0,fw=0,tx=0,tw=0;
  function squash(){bar.classList.remove('sn-pl-go');void bar.offsetWidth;bar.classList.add('sn-pl-go');clearTimeout(goT);goT=setTimeout(function(){if(bar)bar.classList.remove('sn-pl-go')},520)}
  window.__snPillCtl={/* used by the finger-follow swipe (smooth-drag) */
-  begin:function(){if(!bar||last==null||!isM())return false;hold=1;fx=last;fw=lw;return true},
+  begin:function(){if(!bar||last==null||!isM())return false;hold=Date.now();fx=last;fw=lw;return true},
   measure:function(){var on=bar&&bar.querySelector('button.on');if(!on)return false;var br=bar.getBoundingClientRect(),r=on.getBoundingClientRect();tx=r.left-br.left-bar.clientLeft;tw=r.width;return r.width>4},
   at:function(p){if(!bar)return;bar.classList.add('sn-pl-drag');bar.style.setProperty('--pl-x',(fx+(tx-fx)*p)+'px');bar.style.setProperty('--pl-w',(fw+(tw-fw)*p)+'px')},
   release:function(c){if(!bar)return;bar.classList.remove('sn-pl-drag');bar.style.setProperty('--pl-x',(c?tx:fx)+'px');bar.style.setProperty('--pl-w',(c?tw:fw)+'px');if(c)squash();last=c?tx:fx;lw=c?tw:fw},
@@ -15145,6 +15150,8 @@ body tfoot .ab.bcdk{background:#1b2444!important;color:#fff!important;border:1px
  var typed=false,lastItem='';
  function g(i){return document.getElementById(i)}
  function isOn(){return (D.ps||{}).pm!==0}
+ function is5(){return (D.ps||{}).p5!==0}
+ function mig(){try{var q=D.ps;if(q&&q.pm===0&&q.p5===undefined)q.p5=0}catch(e){}}/* old single switch was OFF: keep both OFF */
  function lc(v){return String(v||'').trim().toLowerCase()}
  function lastSale(pn,itn){var p=findP(pn),f=null;if(!p)return null;
   (D.bills||[]).filter(function(b){return !b.x&&b.pid===p.id}).sort(function(a,b){return b.date-a.date}).some(function(b){var l=(b.lines||[]).find(function(z){return lc(z.name)===lc(itn)});if(l){f=l;return true}});
@@ -15173,19 +15180,21 @@ body tfoot .ab.bcdk{background:#1b2444!important;color:#fff!important;border:1px
   return x}
  function paint(fill){
   var x=box();if(!x)return;
-  var ids=F(),it=findI(g(ids.i).value.trim()),on=isOn(),h='';
-  if(on&&it){
-   var f=partyLast(it);
+  var ids=F(),it=findI(g(ids.i).value.trim()),pmOn=isOn(),p5On=is5(),h='';
+  if(it&&(pmOn||p5On)){
+   var f=pmOn?partyLast(it):null;
    if(f){
     if(fill&&!typed)setRate(f.l.rate);
-    h='<div>Last price to <b>'+esc(f.n)+'</b>: <button type="button" class="pmc" data-r="'+(+f.l.rate)+'">'+money(f.l.rate)+'</button></div>'
+    h='<div>Last price to <b>'+esc(f.n)+'</b>: <button type=\"button\" class=\"pmc\" data-r=\"'+(+f.l.rate)+'\">'+money(f.l.rate)+'</button></div>'
    }else{
-    if(fill&&!typed)setRate(window.scanPrice?scanPrice(it):it.rate);
-    var a=last5(it.name);
-    h=a.length?'<div class="pmh">'+(a.length>1?'Last '+a.length+' selling prices':'Last selling price')+'. Tap to use.</div>'+a.map(function(o){return '<button type="button" class="pmc" data-r="'+(+o.r)+'">'+money(o.r)+(o.u?' / '+esc(o.u):'')+'<small>'+esc(o.n)+', '+dt(o.d)+'</small></button>'}).join(''):'<div class="pmh">This item has not been sold before.</div>'
+    if(pmOn&&fill&&!typed)setRate(window.scanPrice?scanPrice(it):it.rate);
+    if(p5On){
+     var a=last5(it.name);
+     h=a.length?'<div class=\"pmh\">'+(a.length>1?'Last '+a.length+' selling prices':'Last selling price')+'. Tap to use.</div>'+a.map(function(o){return '<button type=\"button\" class=\"pmc\" data-r=\"'+(+o.r)+'\">'+money(o.r)+(o.u?' / '+esc(o.u):'')+'<small>'+esc(o.n)+', '+dt(o.d)+'</small></button>'}).join(''):'<div class=\"pmh\">This item has not been sold before.</div>'
+    }
    }
   }
-  x.innerHTML='<button type="button" class="pmt'+(on?' on':'')+'" aria-pressed="'+on+'"><i></i>Price memory '+(on?'on':'off')+'</button>'+h}
+  x.innerHTML=h}
  document.addEventListener('input',function(e){
   var id=e.target&&e.target.id;
   if((id==='br'||id==='drt')&&e.isTrusted){typed=true;return}
@@ -15195,13 +15204,11 @@ body tfoot .ab.bcdk{background:#1b2444!important;color:#fff!important;border:1px
  document.addEventListener('click',function(e){
   var t=e.target.closest&&e.target.closest('#pmbox button');if(!t)return;
   e.preventDefault();
-  if(t.classList.contains('pmt')){D.ps=D.ps||{};D.ps.pm=isOn()?0:1;save();typed=false;
-   var it=findI(g(F().i).value.trim());if(it&&!isOn())setRate(window.scanPrice?scanPrice(it):it.rate);paint(true)}
-  else{setRate(t.getAttribute('data-r'));typed=true}});
+  setRate(t.getAttribute('data-r'));typed=true});
  var sp=window.scanPrice;
  window.scanPrice=function(it){var f=isOn()&&it?partyLast(it):null;return f?f.l.rate:(sp?sp(it):it.rate)};
  var r=window.render;
- window.render=render=function(){var v=r.apply(this,arguments);try{typed=false;lastItem='';paint(false)}catch(e){}return v};
+ window.render=render=function(){mig();var v=r.apply(this,arguments);try{typed=false;lastItem='';paint(false)}catch(e){}return v};
 })();
 </script>
 <style>
