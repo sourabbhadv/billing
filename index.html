@@ -7846,20 +7846,16 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
  var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
- var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
+ var POLL=15000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
- var lastId='',curFrom='',curChain=[],pend=null,lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
- var base=loadBase(),dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
+ var lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
+ var dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
  (function(){try{var o=JSON.parse(ls('lvTok')||'null');if(o&&o.t&&o.e>Date.now()+60000){tok=o.t;exp=o.e;var tm=o.m||'';setTimeout(function(){lockMail().then(function(lk){if(lk&&tm!==lk){tok=null;exp=0;ls('lvTok',null)}})},0)}}catch(e){}})();   /* login survives a refresh */
- function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
- function saveBase(){ls('lvBase',JSON.stringify(base))}
  function tokOk(){return !!tok&&Date.now()<exp-60000}
  function hs(o){var s=cs(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
  function hasData(x){x=x||D;return !!x&&['parties','items','bills','pays'].some(function(k){return Array.isArray(x[k])&&x[k].length>0})}
- function valid(x){return !!x&&Array.isArray(x.parties)&&Array.isArray(x.items)&&Array.isArray(x.bills)&&Array.isArray(x.pays)}
- function clone(o){return JSON.parse(JSON.stringify(o))}
  function colsOf(a,b){var k=KNOWN.slice();[a,b].forEach(function(x){Object.keys(x||{}).forEach(function(c){if(k.indexOf(c)<0&&Array.isArray(x[c])&&x[c].length&&x[c].every(function(r){return r&&typeof r==='object'&&!Array.isArray(r)&&r.id!=null}))k.push(c)})});return k}
 
  /* ---------- status ---------- */
@@ -7871,24 +7867,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function stamp(){return new Date().toLocaleTimeString('en-IN')}
  var LOGS=[];
  function lg(m){try{var l=new Date().toLocaleTimeString('en-IN')+' '+m;if(LOGS.length&&LOGS[LOGS.length-1].slice(11)===l.slice(11))return;LOGS.push(l);if(LOGS.length>70)LOGS.shift();var e=$id('lvLg');if(e)e.textContent=LOGS.join('\n')}catch(x){}}
- /* "Compare with Drive": shows exactly which records differ between this device and the shared live file */
- window.lvCompare=function(){
-  if(!on||!tokOk()){lg('Compare: live sync is not connected on this device. Press Sync now first.');return}
-  lg('Comparing this device with the Drive file...');var t=tok;
-  ensureFile(t).then(function(id){if(!id)throw new Error('no live file in Drive yet');return readFile(t,id).then(function(R){return {id:id,R:R}})}).then(function(x){
-   var R=x.R,same=true;
-   lg('Drive file '+String(x.id).slice(0,6)+' saved '+String(R._saved||'?').slice(0,19)+' by '+(R._dev||'?')+(x.id===fileId?'':' (not the file this device uses!)'));
-   var cols=colsOf(D,R);
-   cols.forEach(function(c){var la=D[c]||[],ra=R[c]||[],lm={},rm={},oh=[],od=[],df=[];
-    la.forEach(function(r){lm[r.id]=r});ra.forEach(function(r){rm[r.id]=r});
-    la.forEach(function(r){if(!rm[r.id])oh.push(r.id);else if(hs(r)!==hs(rm[r.id]))df.push(r.id)});
-    ra.forEach(function(r){if(!lm[r.id])od.push(r.id)});
-    if(oh.length||od.length||df.length){same=false;lg(c+': here '+la.length+', Drive '+ra.length+(oh.length?' | only here: '+oh.slice(0,4).join(','):'')+(od.length?' | only Drive: '+od.slice(0,4).join(','):'')+(df.length?' | differ: '+df.slice(0,4).join(','):''))}});
-   var ks={},dk=[];Object.keys(D).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_'&&!ks[k]){ks[k]=1;if(cs(D[k]===undefined?null:D[k])!==cs(R[k]===undefined?null:R[k]))dk.push(k)}});
-   if(dk.length){same=false;lg('settings/other data differ: '+dk.join(', '))}
-   lg('deleted markers: here '+Object.keys(D._del||{}).length+', Drive '+Object.keys(R._del||{}).length);
-   lg(same?'RESULT: this device is identical to Drive':'RESULT: differences listed above. Press Sync now, then Compare again.')
-  }).catch(function(e){lg('Compare failed: '+(e&&e.message||e))})};
  window.lvCopy=function(){var t=LOGS.join('\n');try{navigator.clipboard.writeText(t).then(function(){alert('Log copied')},function(){prompt('Copy this log:',t)})}catch(e){prompt('Copy this log:',t)}};
 
  /* ---------- Google sign-in (token is kept across refresh for its 1 hour) ---------- */
@@ -7953,71 +7931,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function findFile(t,f){var q=encodeURIComponent("name='"+FILE+"' and '"+f+"' in parents and trashed=false");
   return api('https://www.googleapis.com/drive/v3/files?q='+q+'&pageSize=10&fields=files(id,name,modifiedTime)',{},t).then(function(r){return r.json()}).then(function(j){return j.files&&j.files[0]||null})}
  function getMeta(t,id){return api('https://www.googleapis.com/drive/v3/files/'+id+'?fields=id,modifiedTime,md5Checksum',{},t).then(function(r){return r.json()})}
- function readFile(t,id){return api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){var x=JSON.parse(tx);if(!valid(x))throw new Error('The live file in Google Drive is not a valid billing data file.');return x})}
- function writeFile(t,f,id,body){var b='lv'+Date.now(),meta={name:FILE,mimeType:'application/json'};if(!id)meta.parents=[f];
-  var data='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+b+'--';
-  return api('https://www.googleapis.com/upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart&fields=id,modifiedTime,md5Checksum',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data},t).then(function(r){return r.json()})}
-
  /* ---------- merge ---------- */
- function stampLocal(){   /* mark records changed on this device since the last sync; remember records deleted here */
-  var have={};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=Date.now();stamped[k]=hs(r)}})});
-  var tb=D._del=D._del||{};
-  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Date.now()});
-  /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
-  var mt=D._mt=D._mt||{},cl=colsOf(D);
-  Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
-   var cur=cs(D[k]===undefined?null:D[k]);
-   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
- function rnd3(n){return Math.round(n*1000)/1000}
- function mergeAll(L,R){
-   /* SAFETY: a device that is new, or has not synced for 12 hours, must not overwrite what is already in Drive */
-   var stale=!Object.keys(base.h||{}).length||Date.now()-(+ls('lvAt')||0)>12*36e5;
-  var out={},chL=false,chR=false,i;
-  var cols=colsOf(L,R),T={};
-  [L._del,R._del].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(T[k]>=x[k]))T[k]=x[k]})});
-  Object.keys(T).forEach(function(k){if(Date.now()-T[k]>90*864e5)delete T[k]});
-  cols.forEach(function(c){
-   var la=L[c]||[],ra=R[c]||[],lm={},rm={},ids=[],seen={},res=[];
-   la.forEach(function(r){lm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
-   ra.forEach(function(r){rm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
-   ids.forEach(function(id){
-    var l=lm[id],r=rm[id],k=c+'/'+id,bh=base.h[k],lh=l&&hs(l),rh=r&&hs(r),pick=null;
-    if(l&&r){
-     if(lh===rh)pick=l;
-     else if(lh===bh)pick=r;
-     else if(rh===bh)pick=l;
-     else{pick=(!stale&&(+l._u||0)>(+r._u||0))?l:r;
-      if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
-    }else pick=l||r;
-    if(pick&&T[k]&&(+pick._u||0)<=T[k])pick=null;   /* deleted on a device (and not edited after that) */
-    if(pick){res.push(pick)}
-   });
-   out[c]=res;
-   /* compare as sets (order does not matter) */
-   var om={};res.forEach(function(r){om[r.id]=hs(r)});
-   if(res.length!==la.length||la.some(function(r){return om[r.id]!==hs(r)}))chL=true;
-   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hs(r)}))chR=true;
-  });
-  var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
-  Object.keys(keys).forEach(function(k){
-   var lv=cs(L[k]===undefined?null:L[k]),rv=cs(R[k]===undefined?null:R[k]),bh=base.m[k],v;
-   var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
-   if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
-   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
-   else if(stale&&R[k]!==undefined&&R[k]!==null)v=R[k];
-    else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
-   else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
-   /* a blank or "My Business" name never replaces a real shop name */
-    var real=function(n){n=String(n||'').trim();return n&&!/^my business$/i.test(n)};
-    if(k==='shop'&&!real(v))v=real(R[k])?R[k]:real(L[k])?L[k]:v;
-    if(k==='ps'&&v&&!real(v.name)){var o=[R.ps,L.ps].filter(function(x){return x&&real(x.name)})[0];if(o)v=o}
-    out[k]=v;if(cs(v===undefined?null:v)!==lv)chL=true;if(cs(v===undefined?null:v)!==rv)chR=true});
-  out._del=T;if(cs(T)!==cs(L._del||{}))chL=true;if(cs(T)!==cs(R._del||{}))chR=true;
-  var MT={};[L._mt,R._mt].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(MT[k]>=x[k]))MT[k]=x[k]})});
-  out._mt=MT;if(cs(MT)!==cs(L._mt||{}))chL=true;if(cs(MT)!==cs(R._mt||{}))chR=true;
-  return {out:out,chL:chL,chR:chR}}
-
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
  function fixNums(o){
   var msg='';
@@ -8037,15 +7951,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=cs(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
- function makeBase(){
-  var b={h:{},q:{},m:{}};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});
-  Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=cs(D[k]===undefined?null:D[k])});
-  return b}
- function snapshotBase(){base=makeBase();saveBase()}
- function pack(){var b=build();return {body:b,snap:makeBase(),id:lastId}}   /* body + the exact state it represents, taken in the same instant */
- function build(){var x={};Object.keys(D).forEach(function(k){x[k]=D[k]});x._app='Stock & Billing';x._format='ashirwad_billing_live';x._saved=new Date().toISOString();x._dev=dev;lastId=dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);x._id=lastId;x._chain=curChain.concat(curFrom?[curFrom]:[]).slice(-40);return JSON.stringify(x)}
-
  /* ---------- one sync round: read Drive, merge, write only if Drive is missing something ---------- */
  function discoverLiveFile(t){
   /* Several folders with the same backup name can exist after account changes.
@@ -8089,19 +7994,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(found.id&&prev&&found.id!==prev){lg('Devices were using different live files. Switched to the oldest one (...'+String(found.id).slice(-5)+') and merging.');lastStamp='';ls('lvDirty','1')}
    return found.id||null});
  }
- function commit(t,j,res,pk){   /* trust the written state only if Drive still holds OUR version a moment later */
-  lastStamp=j.md5Checksum||j.modifiedTime||'';var wst=lastStamp;
-  return new Promise(function(ok){setTimeout(ok,RACE_WAIT)}).then(function(){return getMeta(t,fileId)}).then(function(m){
-   if((m.md5Checksum||m.modifiedTime||'')===lastStamp){pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
-   var nowSt=m.md5Checksum||m.modifiedTime||'';
-   function realRace(){lg('RACE: Drive file changed after our save (wrote '+String(lastStamp).slice(0,6)+', now '+String(nowSt).slice(0,6)+')');pend=pk?{id:pk.id,snap:pk.snap}:null;lastStamp='';ls('lvDirty','1');return 'race'}
-   /* Fix4: Google can show an old checksum for a while. Look inside the file: if it holds OUR save, it is not a race. */
-   var mine=pk?pk.id:lastId;
-   return api('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){
-    var x=JSON.parse(tx),ok=!!x&&(x._id===mine||(x._chain||[]).indexOf(mine)>=0);
-    lg('Fix4: file holds '+String(x._id).slice(-6)+', mine '+String(mine).slice(-6)+' -> '+(ok?'ours, OK':'not ours'));
-    if(ok){lastStamp=nowSt;pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
-    return realRace()},function(e){lg('Fix4: could not read file: '+(e&&e.message||e));return realRace()})})}
  /* ===== NEW SYNC (change log): every device writes only its own file of CHANGES. Always on. ===== */
 var NS_PRE='billing-changes-',nsMem=null;
 function nsDB(mode,val){return new Promise(function(ok,no){var q=indexedDB.open('newSync',1);q.onupgradeneeded=function(){q.result.createObjectStore('s')};q.onerror=function(){no(q.error)};
@@ -8141,7 +8033,7 @@ function nsData(st,local){var out={},f=nsFlat(local);
 function nsSave(s){return nsMem===s?nsDB('readwrite',s):Promise.resolve()}
 async function nsRound(t){
  var s=nsMem||await nsDB('readonly');if(!s||!s.on)return 'off';nsMem=s;
- await ensureFile(t).catch(function(){});var dir=await folderId(t),G='https://www.googleapis.com/';
+ if(!folder||Date.now()-lastScan>600000)await ensureFile(t).catch(function(){});var dir=await folderId(t),G='https://www.googleapis.com/';
  var files=(await (await api(G+'drive/v3/files?q='+encodeURIComponent("name contains '"+NS_PRE+"' and trashed=false")+'&pageSize=200&fields=files(id,name,md5Checksum)',{},t)).json()).files||[];
  var mineF={},others=[],news=false;s.cache=s.cache||{};
  for(var f of files){if(f.name.indexOf(NS_PRE+s.dev)===0){mineF[f.name]=f.id;continue}
@@ -8200,29 +8092,7 @@ window.__ns={reset:async function(){nsMem=nsNew();await nsDB('readwrite',nsMem)}
 function round(why){
 if(!nsMem||!nsMem.on)return nsReady.then(function(){return round(why)});
 if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty',gen!==roundG?'1':null);ls('lvAt',String(Date.now()));return r})}
-  roundG=gen;
-  if(!hasData()){base={h:{},q:{},m:{}}}   /* an empty device must never delete anything in Drive */
-  var t=tok;
-  return ensureFile(t).then(function(id){
-   if(!id){   /* first device: create the file */
-    curFrom='';curChain=[];stampLocal();var pk;return folderId(t).then(function(f){pk=pack();return writeFile(t,f,null,pk.body).catch(function(e){if(e&&e.status===404){lg('The saved backup folder cannot be used. Making a new one.');return createFolder(t).then(function(nf){return writeFile(t,nf,null,pk.body)})}throw e})}).then(function(j){fileId=j.id;ls('lvFile',fileId);return commit(t,j,'created',pk)})}
-   return getMeta(t,id).then(function(m){
-    var st=m.md5Checksum||m.modifiedTime||'';
-    var localDirty=ls('lvDirty')==='1';
-    if(why!=='poll'||st!==lastStamp||localDirty)lg('check ('+why+') drive='+st.slice(0,6)+' mine='+String(lastStamp).slice(0,6)+' unsaved='+localDirty);
-    if(st===lastStamp&&!localDirty&&why!=='force')return 'same';
-    return readFile(t,id).then(function(remote){
-     curFrom=remote._id||'';curChain=(remote._chain||[]).slice(-40);
-     if(pend&&curChain.concat(curFrom).indexOf(pend.id)>=0){base=pend.snap;saveBase()}   /* our earlier write IS inside this newer file: it is the common ancestor */
-     pend=null;
-     if(Object.keys(base.h).length)stampLocal();   /* first sync of this device: do not pretend every record was just edited here, or old local data would beat newer Drive data */
-     var r=mergeAll(D,remote),note=fixNums(r.out);lg('merge: this device '+D.bills.length+' bills/'+D.pays.length+' pays, Drive '+(remote.bills||[]).length+'/'+(remote.pays||[]).length+' -> take='+r.chL+' send='+r.chR+(note?' renumbered':''));
-     (remote.items||[]).forEach(function(it){if(it&&typeof it.qty==='number')base.q[it.id]=it.qty});saveBase();   /* stock is merged by ADDING each device's change: from now on only the change not yet in Drive may be added again */
-     if(note){r.chL=true;r.chR=true}
-     if(r.chL)applyMerged(r.out);
-     if(r.chR){var pk2=pack();return writeFile(t,folder,id,pk2.body).then(function(j){return commit(t,j,note||(r.chL?'merged':'saved'),pk2)})}
-     lastStamp=st;snapshotBase();return r.chL?'pulled':'same'})})
-  }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
+}
  var n404=0;
  function go(why,quiet){
   if(!on||busy)return Promise.resolve();
@@ -8338,14 +8208,14 @@ if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty'
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
  function isP(){return window.innerWidth<900}
  function cardM(){return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
-   '<div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Keeps one live file in your Google Drive. On every device connect the <b>same Google Drive account</b> (shown under Google Drive Backup). Different from the daily backups.</div>'+
-   '<div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</span></div><div id="lvDg" style="font-size:11.5px;color:var(--k297,#6b7390);padding:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
+   '<div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Keeps your devices in step through your Google Drive. On every device connect the <b>same Google Drive account</b> (shown under Google Drive Backup). Different from the daily backups.</div>'+
+   '<div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</span></div><div id="lvDg" style="font-size:11.5px;color:var(--k297,#6b7390);padding:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button>'+
    '<button class="b gdfull" style="width:100%;padding:13px;font-size:15px;margin:6px 0" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+
    '<button class="s gdfull" style="width:100%;padding:11px;margin:0 0 6px" onclick="lvDevices()">My devices</button>'+
    (on?'<div class="mr" style="color:var(--k227,#d93025);font-weight:600" onclick="lvStop()"><span>Stop live sync on this device</span></div>':'')+'</div>'}
  function cardD(){return '<div class="card" style="max-width:760px"><b style="font-size:16px">Live sync (several devices)'+' \u00B7 '+devLbl()+'</b>'+
-   '<p class="mu" style="margin:5px 0">Keeps one live file in your Google Drive ("'+FILE+'"). On every phone or computer connect the <b>same Google Drive account</b> (shown under Google Drive backup). Each device checks about every 6 seconds while the app is open and merges bills and payments, so devices do not overwrite each other. This is separate from the daily backups below.</p>'+
-   '<div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</div><div id="lvDg" class="mu" style="font-size:12px;margin:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
+   '<p class="mu" style="margin:5px 0">Keeps your devices in step through your Google Drive. On every phone or computer connect the <b>same Google Drive account</b> (shown under Google Drive backup). Each device checks about every 15 seconds while the app is open and combines changes, so devices do not overwrite each other. This is separate from the daily backups below.</p>'+
+   '<div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</div><div id="lvDg" class="mu" style="font-size:12px;margin:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button>'+
    '<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button class="b" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+(on?'<button class="s" onclick="lvStop()">Stop on this device</button>':'')+'<button class="s" onclick="lvDevices()">My devices</button></div></div>'}
  function diag(){var l=exp?Math.round((exp-Date.now())/60000):null,at=+ls('lvAt')||0;
   return 'Plan: '+((window.PLAN&&PLAN.tier&&PLAN.tier())||'free')+' | Sync: '+(on?'on':'off')+' | Drive: '+(ls('gdWho')||ls('gdAcct')||'none')+' | Google login: '+(!tok?'none':(l>0?l+' min left':'expired'))+' | Last good sync: '+(at?new Date(at).toLocaleTimeString('en-IN'):'never')+' | Live file: '+(fileId?('...'+String(fileId).slice(-5)):'not yet')+' | Client ID: '+(ls('gdCid')?String(ls('gdCid')).slice(0,8)+'...':'built-in')+(navigator.onLine===false?' | OFFLINE':'')}
