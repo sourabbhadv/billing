@@ -106,7 +106,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
    and the new account sees only its own data. When the owner signs in again, the data comes back. */
 (function(){
- var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdTok','gdMade','lvDirty','lvFolderScanV2','lvAt','lvOff','gdWrongAcct','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','gdLoginFor','sbLic','bkLocalAt','bkFileDay'];
+ var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','sbLic','bkLocalAt','bkFileDay'];
  var hold=0,bypass=0,busy=0,ask=window.confirm.bind(window);
  function LS(k){try{return localStorage.getItem(k)}catch(e){return null}}
  var _si=Storage.prototype.setItem;
@@ -130,8 +130,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    bypass=1;try{
     KEYS.forEach(function(k){localStorage.removeItem(k)});
     if(newPark&&newPark.ls)Object.keys(newPark.ls).forEach(function(k){if(KEYS.indexOf(k)>=0)localStorage.setItem(k,newPark.ls[k])});
-    localStorage.setItem('sbOwner',newEm);
-    if(ls.gdLinked==='1'||ls.lvOn==='1'||ls.gdOn==='1')localStorage.setItem('sbSwitched','1')
+    localStorage.setItem('sbOwner',newEm)
    }catch(e){try{KEYS.forEach(function(k){localStorage.removeItem(k)});Object.keys(ls).forEach(function(k){localStorage.setItem(k,ls[k])})}catch(x){}throw e}finally{bypass=0}
    return run(d0,['snaps','kv'],'readwrite',function(t){var ss=t.objectStore('snaps');ss.clear();if(newPark&&newPark.snaps)newPark.snaps.forEach(function(x){ss.put(x)});t.objectStore('kv').delete('park:'+newEm)})})
   .then(function(){location.reload()},function(){
@@ -141,14 +140,12 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    location.reload()})}
 
  function readSb(){try{return JSON.parse(LS('sb')||'null')}catch(e){return null}}
- function curData(){try{if(typeof D!=='undefined'&&D&&typeof D==='object')return D}catch(e){}return readSb()}
  function hasRows(d){return !!(d&&((d.items&&d.items.length)||(d.parties&&d.parties.length)||(d.bills&&d.bills.length)||(d.docs&&d.docs.length)||(d.pays&&d.pays.length)))}
  function labelled(d,em){var p=(d&&d.ps)||{};return String(p.owner||'').toLowerCase()===em}
  window.acctCheck=function(email,cont){
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
   var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
-  if(o===email&&po&&po!==email&&d0&&d0.ps&&hasRows(d0)){d0.ps.owner=email;po=email;try{bypass=1;localStorage.setItem('sb',JSON.stringify(d0))}catch(e){}finally{bypass=0}}
   /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
   if(o===email)return false;
@@ -159,21 +156,6 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
     if(ask('This device already has data of "'+((d&&d.shop)||'My Business')+'".\n\nKeep it in the account '+email+'?\n\nOK = yes, this is my data.\nCancel = no, keep it aside and open a clean account.')){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
    swap(email,'__legacy__');return true}
   swap(email,o);return true};
- /* GATE: Drive sync and Drive backup ask this before touching Drive. Data of another account (or of unknown owner) is never uploaded or merged. */
- function sesEm(){return sessEmail()||String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||'').toLowerCase()}
- window.acctBlocked=function(){
-  if(busy||hold)return true;
-  var se=sesEm();if(!se)return false;
-  var o=LS('sbOwner'),d=curData(),po=String((d&&d.ps&&d.ps.owner)||'').toLowerCase();
-  /* HEAL: this device was claimed by the signed-in account, but a Drive merge copied the other sign-in's label onto the data. Same shop, shared Drive: put this account's label back. */
-  if(o===se&&po&&po!==se&&d&&d.ps&&hasRows(d)){d.ps.owner=se;po=se;try{bypass=1;localStorage.setItem('sb',JSON.stringify(d))}catch(e){}finally{bypass=0}}
-  if(o&&o!==se)return true;
-  if(po&&po!==se&&hasRows(d))return true;
-  if(!o&&hasRows(d)&&!labelled(d,se))return true;
-  return false};
- window.acctGate=function(){
-  if(!window.acctBlocked())return true;
-  return false};
  /* at start: a signed-in account that is not the owner must never see the owner's data */
  (function(){var se=sessEmail();if(se)window.acctCheck(se)})();
   /* data hidden earlier by a first login: offer it back to an account that is still empty */
@@ -861,13 +843,13 @@ function savePin(){
  if(!nm)return alert('Enter party name');
  if(!(a>0))return alert('Enter the amount received');
  var p=findP(nm);
- if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+ if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
  D.pays.push({id:uid(),pid:p.id,date:Date.now(),amt:a,note:(pdraft.note||'').trim()});
  save();pdraft={name:'',amt:'',note:''};sub=null;tab='home';
  if(p.phone&&confirm('Payment saved. Send receipt on WhatsApp?'))openWA(p,'Namaste '+p.name+',\nReceived '+money(a)+' with thanks.\nPending balance: '+money(Math.max(bal(p),0))+'\n- '+D.shop);
  render();
 }
-function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'New party, will be created':'')}
+function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'Party not found. Pick from the list.':'')}
 function retFill(v){var i=findI(v);if(i){$('#rrt').value=i.rate;$('#rut').value=i.unit}}
 function vRet(){
  var tot=0,rows='';
@@ -882,7 +864,7 @@ function addRet(){
  setTimeout(function(){var e=$('#rit');if(e)e.focus()},0);
 }
 function saveRet(){
- var p=findP(rdraft.name);if(!p){var nm0=(rdraft.name||'').trim();if(!nm0)return alert('Enter the customer name');p={id:uid(),name:nm0,phone:'',open:0};D.parties.push(p)}
+ var p=findP(rdraft.name);if(!p)return alert('Pick the customer from the list');
  if(!rdraft.lines.length)return alert('Add at least one item');
  var tot=0;
  rdraft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;i.qty=Math.round((i.qty+l.qty)*100)/100;logI(i,'Sale return',l.qty);tot+=l.amt});
@@ -1030,7 +1012,7 @@ vPayIn=function(){setTimeout(pinInfo,0);var o=pdraft.out;
  return '<button class="s" onclick="sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(o?'Payment-Out':'Payment-In')+'</h2><div class="card" style="max-width:480px">'+partyList('pl2')+'<input id="pn2" list="pl2" placeholder="Party name *" autocomplete="off" value="'+esc(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()"><div id="pi" class="mu"></div><input id="pa" type="number" inputmode="decimal" placeholder="Amount '+(o?'paid':'received')+' *" value="'+esc(pdraft.amt)+'" oninput="pdraft.amt=this.value"><input id="pnote" placeholder="Note (optional)" value="'+esc(pdraft.note)+'" oninput="pdraft.note=this.value"><button class="b" style="width:100%;margin-top:6px" onclick="savePin()">Save payment</button></div>'};
 pinInfo=function(){var e=$('#pi'),p=findP(pdraft.name);if(e)e.innerHTML=p?'Existing party · '+balTxt(bal(p)):((pdraft.name||'').trim()?'New party, will be created':'')};
 savePin=function(){var nm=(pdraft.name||'').trim(),a=+pdraft.amt;if(!nm)return alert('Enter party name');if(!(a>0))return alert('Enter the amount');
- var p=findP(nm);if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+ var p=findP(nm);if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
  var x={id:uid(),pid:p.id,date:Date.now(),amt:a,note:(pdraft.note||'').trim()};if(pdraft.out)x.out=1;D.pays.push(x);save();pdraft={name:'',amt:'',note:'',out:0};sub=null;
  if(p.phone&&confirm('Payment saved. Send message on WhatsApp?'))payWA(x.id);render()};
 /* ---- DOCUMENTS (estimate, order, challan, purchase, purchase return) ---- */
@@ -1225,7 +1207,7 @@ function rep(k){var f=function(ts){return inPer('rep',ts)};
   D.pays.forEach(function(x){if(x.x||!x.ret||!f(x.date))return;(x.lines||[]).forEach(function(l){var key=l.iid||l.name,o=M2[key]||(M2[key]={n:l.name,u:l.unit,q:0,s:0,c:0});o.q-=l.qty;o.s-=l.amt;o.c-=l.qty*itemBuy(l)})});
   var tg3=0,r6=Object.keys(M2).map(function(id){var o=M2[id];o.g=o.s-o.c;return o}).sort(function(a,b){return b.g-a.g});r6.forEach(function(x){tg3+=x.g});
   return {per:1,h:['Item','Net qty sold','Net sale','Cost','Profit / (Loss)'],r:r6.map(function(x){return {c:[esc(x.n),rnd(x.q)+' '+esc(x.u),money(x.s),money(x.c),'<span class="'+(x.g>=0?'grn':'red')+'">'+money(x.g)+'</span>']}}),foot:'Total profit '+money(tg3)+missNote(mi)}}
- if(k==='pst'){var p=findP(pst),ex='<input id="ps" list="pl5" placeholder="Type or pick party name *" value="'+esc(pst)+'" style="width:230px;margin:0" onchange="pst=this.value;render()">'+partyList('pl5')+(p?' '+stmtUI()+' <button class="s" onclick="stmtWA()">WhatsApp text</button> <button class="s" onclick="stmtShare()">Statement picture</button>':'');
+ if(k==='pst'){var p=findP(pst),ex='<input id="ps" list="pl5" placeholder="Type or pick party name *" value="'+esc(pst)+'" style="width:230px;margin:0" onchange="pst=this.value;render()">'+partyList('pl5')+(p?' <button class="b" onclick="printStmt()">Print</button> <button class="s" onclick="stmtWA()">WhatsApp text</button> <button class="s" onclick="stmtShare()">Statement picture</button>':'');
   if(!p)return {per:1,x:ex,h:[],r:[],foot:'<p class="mu">Pick a party above to see every transaction date by date: bills with items, payments with the bill, payments made later, payments without a bill, sale returns and purchases.</p>',plain:1};
   var s=stmtData(p),rows=[{c:['','<i>Balance brought forward</i>','','',balShort(s.bf)]}].concat(s.rows.map(function(x){return {c:[dt(x.d),'<b>'+esc(x.ty)+'</b>'+x.ls.map(function(l){return '<div class="mu">'+esc(l)+'</div>'}).join(''),x.dr?money(x.dr):'',x.cr?money(x.cr):'',balShort(x.bl)]}}));
   return {per:1,x:ex,h:['Date','Particulars','Debit (bill / given)','Credit (received / returned)','Balance'],r:rows,csvName:'statement-'+p.name.replace(/\W+/g,'-'),foot:'<b>Total: Debit '+money(s.td)+' · Credit '+money(s.tc)+'</b><br><b>Closing balance: '+balTxt(s.close)+'</b><div class="mu" style="margin-top:6px">Dr = party owes you · Cr = you owe the party</div>'}}
@@ -1255,24 +1237,22 @@ function editLn(k,f,v){var l=draft.lines[k];if(!l)return;
 
 /* ================= DELETE + EDIT TRANSACTIONS, PRINT SETTINGS (v3) ================= */
 function delRec(c,o){var a=D[c],i=a.indexOf(o);if(i>=0)a.splice(i,1);var k=c+'/'+o.id;delete SM[k];if(DB&&synced&&o.id)DB.doc(k).del().catch(fail(k))}
-/* Yes/No for deletes: asks with the in-app box directly and continues when answered (no tap replay, which could lose the answer on phones) */
-function snYes(m){try{if(window.snAsk&&window.snAsk.confirm)return window.snAsk.confirm(m)}catch(e){}return Promise.resolve(confirm(m))}
-function delBill(no){if(!bl(no))return;snYes('DELETE bill #'+no+' for ever?\n\nStock will be added back and the party balance corrected. This cannot be undone.').then(function(ok){if(ok)delBillGo(no)})}
-function delBillGo(no){var b=bl(no);if(!b)return;
+function delBill(no){var b=bl(no);if(!b)return;
+ if(!confirm('DELETE bill #'+no+' for ever?\n\nStock will be added back and the party balance corrected. This cannot be undone.'))return;
  if(!b.x)b.lines.forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty+l.qty)});
  D.pays.filter(function(x){return x.note==='With bill #'+no}).forEach(function(x){delRec('pays',x)});
  D.pays.forEach(function(x){if(x.bn===no)delete x.bn});
  delRec('bills',b);viewB=null;openB=null;form=false;draft={pid:'',name:'',phone:'',lines:[]};save();render()}
-function delPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;snYes('DELETE this entry of '+money(x.amt)+' for ever? This cannot be undone.').then(function(ok){if(ok)delPayGo(id)})}
-function delPayGo(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
+function delPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
+ if(!confirm('DELETE this entry of '+money(x.amt)+' for ever? This cannot be undone.'))return;
  if(x.ret&&!x.x)(x.lines||[]).forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty-l.qty)});
  delRec('pays',x);save();render()}
 function editPay(id){var x=D.pays.find(function(q){return q.id===id});if(!x)return;
  if(x.ret)return alert('To change a sale return, delete it and add it again.');
  var a=prompt('Amount',x.amt);if(a===null)return;a=+a;if(!(a>0))return alert('Enter a correct amount');
  var n=prompt('Note (optional)',x.note||'');if(n===null)n=x.note||'';x.amt=a;x.note=n;save();render()}
-function delDoc(id){var d=docById(id);if(!d)return;snYes('DELETE '+DT[d.t].s+' #'+d.no+' for ever? Stock and balance will be corrected. This cannot be undone.').then(function(ok){if(ok)delDocGo(id)})}
-function delDocGo(id){var d=docById(id);if(!d)return;
+function delDoc(id){var d=docById(id);if(!d)return;
+ if(!confirm('DELETE '+DT[d.t].s+' #'+d.no+' for ever? Stock and balance will be corrected. This cannot be undone.'))return;
  if(!d.x)stockFx(d,-1);D.pays.filter(function(x){return x.dn===id}).forEach(function(x){delRec('pays',x)});
  delRec('docs',d);viewD=null;save();render()}
 var DELB='<button class="s dlb" onclick="';
@@ -1779,7 +1759,7 @@ var _vS0=vSettings;
 vSettings=function(){
  var T=[['gen','General'],['trn','Transaction'],['prt','Print'],['bill','Bill picture'],['gd','Godowns']],p=PS(),h='<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="pills" style="display:flex">'+T.map(function(t){return '<button class="s" style="'+(sTab===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="sTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card" style="max-width:600px">';
  if(sTab==='gen')h+='<b>General</b>'+tg('nostk','Stop sale on negative stock','Bill will not save if quantity is more than stock.',1)+'<label class="mu">Amount decimal places</label><select onchange="setP(\'dec\',+this.value)">'+[0,1,2,3].map(function(n){return '<option value="'+n+'"'+((p.dec==null?2:p.dec)===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div style="margin-top:14px"><b>Passcode (this device)</b><div class="mu">'+(localStorage.getItem('sbpw')?'Passcode is ON.':'No passcode set.')+'</div><button class="b" onclick="setPass()">Set / change passcode</button> '+(localStorage.getItem('sbpw')?'<button class="s" onclick="rmPass()">Remove</button>':'')+'</div>';
- else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+tg('pm','Bill memory: last price of this party','When you make a bill, the price you gave this party last time comes in by itself.')+tg('p5','Last 5 prices of an item','On the bill, shows the last 5 selling prices of the item. Helps with a new party, or when there is no old price.')+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
+ else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
  else if(sTab==='prt')return _vS0();
  else if(sTab==='gd')return h+'<b>Godowns and blocks</b><div class="mu" style="margin-top:4px">Save your godown / block names here, or just type them on a purchase bill (they are saved automatically). Click a name to see what is stored in it and its history.</div></div>'+vGodowns();
  else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show current balance of party')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
@@ -2053,7 +2033,7 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
  box.style.cssText='display:none;position:fixed;z-index:300;background:var(--k26,#fff);color:var(--k61,#1f2437);border:1px solid var(--k27,#cfd5e3);border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,.25);max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch';
  document.body.appendChild(box);var cur=null,sIdx=-1;
  var sst=document.createElement('style');sst.textContent='#sug{scrollbar-width:auto;scrollbar-color:var(--k68,#8a93b0) var(--k69,#e9ecf4);overscroll-behavior:contain}#sug::-webkit-scrollbar{width:12px}#sug::-webkit-scrollbar-track{background:var(--k70,#e9ecf4)}#sug::-webkit-scrollbar-thumb{background:var(--k71,#8a93b0);border-radius:6px;border:2px solid var(--k72,#e9ecf4)}#sug .sugh{position:sticky;top:0;background:var(--k73,#f4f6ff);color:var(--k74,#5a6180);font-size:12px;padding:6px 12px;border-bottom:1px solid var(--k75,#e1e5f2)}#sug .sugft{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;background:var(--k76,#eef1f8);border-top:1px solid var(--k77,#cfd5e3);padding:6px 10px;font-size:13px;color:var(--k78,#555d7a)}#sug .sugft span{flex:1}#sug .sugft b{background:var(--k60,#1a73e8);color:var(--k1,#fff);border-radius:6px;padding:6px 16px;font-size:14px;cursor:pointer;user-select:none}';sst.textContent+='#sug.dk{border-radius:10px;font-size:16px}#sug.dk .dkh{display:flex;align-items:center;padding:12px 18px;font-size:13px;font-weight:600;letter-spacing:.03em;color:var(--k79,#6b7280);background:var(--k26,#fff);border-bottom:1px solid var(--k39,#eef0f5)}#sug.dk .dkh .n{flex:1;color:var(--k53,#1a73e8);font-weight:600}#sug.dk .dkr{display:flex;align-items:center;padding:13px 18px;border-bottom:1px solid var(--k80,#f1f3f8);cursor:pointer;font-size:17px;color:var(--k61,#1f2437)}#sug.dk .dkr:hover{background:var(--k81,#eef3ff)}#sug.dk .n{flex:1;min-width:0}#sug.dk .dkr .n small.ph{display:block;font-size:14px;color:var(--k82,#8a90a6);margin-top:2px}#sug.dk .c1{width:150px;text-align:right}#sug.dk .c2{width:150px;text-align:right;display:flex;justify-content:flex-end;align-items:center;gap:10px}#sug.dk .dkh .c2{display:block}#sug.dk .c2 small{font-size:12px;color:var(--k82,#8a90a6);margin-left:4px}#sug.dk .dki{font-style:normal;width:26px;height:26px;line-height:26px;text-align:center;border-radius:6px;color:var(--k1,#fff);font-size:16px;font-weight:700}#sug.dk .dki.g{background:var(--k83,#17b890)}#sug.dk .dki.r{background:var(--k84,#e5484d)}#sug.dk .sugft{display:none!important}';document.head.appendChild(sst);
- function hide(){box.style.display='none';document.body.classList.remove('itl');box.classList.remove('itbox');cur=null;sIdx=-1}
+ function hide(){box.style.display='none';cur=null;sIdx=-1}
  function fN(n){return (Math.round(Math.abs(n)*100)/100).toLocaleString('en-IN')}
  function dkBox(M){var it=M.some(function(m){return m.s!=null}),pt=!it&&M.some(function(m){return m.b!=null});
   box.className='';box.dataset.k='';if(window.innerWidth<900||(!it&&!pt))return;
@@ -2069,7 +2049,6 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   var ww=Math.max(r.width,240);if(box.className==='dk')ww=Math.max(ww,box.dataset.k==='i'?640:460);ww=Math.min(ww,vw-8);box.style.width=ww+'px';
   box.style.left=Math.min(Math.max(4+vl,r.left),vl+vw-ww-4)+'px';
   var cap=Math.round(vh*.46);box.style.maxHeight=cap+'px';
-   if(box.classList.contains('itbox')){r=cur.getBoundingClientRect();box.style.left=(vl+10)+'px';box.style.width=(vw-20)+'px';box.style.top=(r.bottom+6)+'px';box.style.maxHeight=Math.max(120,Math.min(cap,vt+vh-r.bottom-14))+'px';return}
   var h=box.offsetHeight,below=vt+vh-r.bottom-8,above=r.top-vt-8,up=h>below&&above>below,room=Math.max(80,up?above:below);
   if(h>room){box.style.maxHeight=room+'px';h=box.offsetHeight}
   var top=up?r.top-h-4:r.bottom+3;box.style.top=Math.max(vt+4,Math.min(top,vt+vh-h-4))+'px'}
@@ -2087,15 +2066,10 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   if(!M.length||(M.length===1&&M[0].v.toLowerCase()===q)){hide();return}
   cur=inp;
   box.innerHTML='<div class="sugh">'+(q?M.length+' found · '+M.length+' मिले':'All '+M.length+' · type to search · टाइप करके खोजें')+'</div>'+M.map(function(m){var tx=(m.l&&m.l!==m.v&&m.l.indexOf(m.v)===0)?m.l:m.v;return '<div data-v="'+esc(m.v)+'" style="padding:12px 14px;border-bottom:1px solid var(--k39,#eef0f5);font-size:16px;cursor:pointer">'+esc(tx)+stkSub(m.s)+'</div>'}).join('')+'<div class="sugft"><span>'+M.length+' item'+(M.length>1?'s':'')+' · scroll</span><b data-d="-1">▲</b><b data-d="1">▼</b></div>';
-     var ph=isM()&&isItm(inp);
-   if(ph){box.innerHTML='<div class="ith"><span>Showing Saved Items</span><button type="button" class="itn">+ New Item</button></div>'+M.map(function(m){var i=findI(m.v);return '<div class="itr" data-v="'+esc(m.v)+'"><div><b>'+esc(m.v)+'</b>'+stkSub(m.s)+'</div>'+(i?'<span>'+money(i.rate)+'</span>':'')+'</div>'}).join('')}
-   dkBox(M);box.classList.toggle('itbox',ph);var ft=ph?document.createElement('i'):box.lastChild;
-   if(ph){document.body.classList.add('itl');if(inp.getBoundingClientRect().top>190){inp.style.scrollMarginTop='90px';inp.scrollIntoView({block:'start'})}}
-
+  dkBox(M);var ft=box.lastChild;
   box.style.display='block';sIdx=-1;if(box.scrollHeight<=box.clientHeight+2)ft.style.display='none';pos();[60,250,600].forEach(function(ms){setTimeout(pos,ms)})}
  var spx=0,spy=0;
- box.addEventListener('click',function(e){if(e.target.closest('.itn')){var q=document.getElementById({bi:'bq',dit:'dqt',rit:'rqt'}[cur&&cur.id]);hide();if(q)q.focus()}});
-  box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
+ box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
  box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');if(!d||!cur)return;if(Math.abs(e.clientX-spx)>8||Math.abs(e.clientY-spy)>8)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
   if(inp.id==='bi'){var q2=document.getElementById('bq');if(q2){q2.focus();try{q2.select()}catch(x){}}}});
  /* Customer / supplier / party and ITEM fields: show nothing until a letter is typed */
@@ -2246,7 +2220,7 @@ mBar=function(){
  if(root){var sy=document.getElementById('sy');
   top.innerHTML='<div class="mlogo">'+esc((D.shop||'A').charAt(0).toUpperCase())+'</div><div class="mnm"><b>'+esc(D.shop)+'</b><small>'+esc(sy?sy.textContent:'')+'</small></div><button onclick="nav(\'set\')">⚙</button>'}
  else{var nm={plan:'Plan & Upgrade',ai:'Ask AI',ins:'Insights',si:'Sale Invoices',est:'Estimates',pin:'Payment-In',so:'Sale Orders',chal:'Delivery Challan',sret:'Sale Return',pur:'Purchase Bills',pout:'Payment-Out',pret:'Purchase Return',rep:'Reports',out:'WhatsApp Outbox',bk:'Backup',set:'Settings',party:'Parties',items:'Items',gd:'Godowns',ana:'Analytics'};
-  var t=form?'New Sale':sub==='pin'?((pdraft&&pdraft.edit?'Edit ':'')+(pdraft&&pdraft.out?'Payment-Out':'Payment-In')):sub==='ret'?((rdraft&&rdraft.edit?'Edit ':'')+'Sale Return'):viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
+  var t=form?'New Sale':sub==='pin'?(pdraft&&pdraft.out?'Payment-Out':'Payment-In'):sub==='ret'?'Sale Return':viewB?'Sale #'+viewB:(pg==='party'&&P(selP))?P(selP).name:(pg==='items'&&I(selI))?I(selI).name:pform?'Party':iform?'Item':(nm[pg]||'');
   top.innerHTML='<button onclick="goBack()">←</button><div class="mttl">'+esc(t)+'</div>'}
  top.style.display='';
  var lab=null,fn=null;
@@ -2292,8 +2266,6 @@ vSettings=function(){
  +ck('blki','Block New Items from Txn Form','Only items already in your Items list can be used in a bill.',1)
  +ck('blkp','Block New Parties from Txn Form','Only parties already in your Parties list can be used in a bill or payment.',1)
  +ck('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)
-  +ck('pm','Bill memory: last price of this party','When you make a bill, the price you gave this party last time comes in by itself.')
-  +ck('p5','Last 5 prices of an item','On the bill, shows the last 5 selling prices of the item. Helps with a new party, or when there is no old price.')
  +'</div>'
  +'<div class="sec"><h3>More Transactions</h3><div class="hint">Switch off what you never use. It disappears from the menu. Old entries stay safe.</div>'
  +ck('m_est','Estimate / Quotation','Show Estimate / Quotation in the menu.')
@@ -3705,24 +3677,13 @@ function logoutNow(msg,all,note){
  var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:200;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
  try{flushSaves()}catch(e){}
  if(note){try{sessionStorage.setItem('sbMsg',note)}catch(e){}}
- var done=0,fin=function(){if(done)return;done=1;try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='lvTok'||k==='gdTok'||/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)});sessionStorage.removeItem('sbAlive')}catch(e){}
-  /* ACCT-FIX B1: logging out also cuts the Google Drive link and wipes the new-sync change log, so the next account never meets this account's Drive. Shop data and Drive files are NOT deleted. */
-  try{if(typeof window.gdResetForAccountChange==='function')window.gdResetForAccountChange()}catch(e){}
-  var rs=null;try{rs=window.__ns&&window.__ns.reset&&window.__ns.reset()}catch(e){}
-  Promise.resolve(rs).then(function(){},function(){}).then(function(){location.reload()})};
+ var done=0,fin=function(){if(done)return;done=1;try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)});sessionStorage.removeItem('sbAlive')}catch(e){}location.reload()};
  setTimeout(function(){try{Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).then(fin,fin)}catch(e){fin()}},900);
  setTimeout(fin,4000)}
 function sbOut(all){
- var _hasTok=false;try{_hasTok=Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token/.test(k)})}catch(e){}
- if(!window.__sbSess&&!_hasTok){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
- var _m=all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.';
- /* own on-screen box instead of the browser's confirm(): some phones and home-screen apps silently block confirm(), which made Log out look dead */
- var _o=document.getElementById('lgoask');if(_o)_o.remove();
- _o=document.createElement('div');_o.id='lgoask';_o.style.cssText='position:fixed;inset:0;background:rgba(16,19,56,.85);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px';
- _o.innerHTML='<div class="card" style="max-width:380px;width:100%"><b>Log out?</b><p class="mu" style="margin:8px 0"></p><button class="b" id="lgoY" style="width:100%;margin-top:6px">Log out</button><button class="s" id="lgoN" style="width:100%;margin-top:8px">Cancel</button></div>';
- _o.querySelector('p').textContent=_m;document.body.appendChild(_o);
- document.getElementById('lgoN').onclick=function(){_o.remove()};
- document.getElementById('lgoY').onclick=function(){_o.remove();logoutNow('Signing out\u2026',all)}}
+ if(!window.__sbSess){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
+ if(!confirm(all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.'))return;
+ logoutNow('Signing out…',all)}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
 function __sbOutDisabled(all){
  var w=(typeof synced!=='undefined'&&!synced)?'\n\nNote: cloud sync has not finished, so very recent changes on this device may be lost.':'';
@@ -7419,36 +7380,31 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  /* ---------- saving an edited payment / return ---------- */
  var _sp=savePin;
  savePin=function(){
-  if(!pdraft||!pdraft.edit)return _sp.apply(this,arguments);
+  if(isM()||!pdraft||!pdraft.edit)return _sp.apply(this,arguments);
   var x=D.pays.find(function(z){return z.id===pdraft.edit});if(!x)return;
   var nm=(pdraft.name||'').trim(),a=+pdraft.amt;
   if(!nm)return alert('Enter party name');if(!(a>0))return alert('Enter the amount');
   var p=findP(nm);
-  if(!p){p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
+  if(!p){if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
   var s0=x.amt+'|'+(x.note||'')+'|'+x.pid;
   x.pid=p.id;x.amt=a;x.note=(pdraft.note||'').trim();x.pt=pdraft.pt||'Cash';
   var ts=dkTs(pdraft);if(ts)x.date=ts;
   save();var id=x.id,ch=s0!==(x.amt+'|'+(x.note||'')+'|'+x.pid);
   pdraft={name:'',amt:'',note:'',out:0};sub=null;
   try{if(ch&&awGo('upd',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}catch(e){}
-  if(isM()&&window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
-  render();
-  if(isM()&&window.__mxBack===id){window.__mxBack=null;setTimeout(function(){if(window.mxPay)mxPay(id)},0)}};
+  render()};
  var _sr=saveRet;
  saveRet=function(){
-  if(!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
+  if(isM()||!rdraft||!rdraft.edit)return _sr.apply(this,arguments);
   if(!dkRetFlush())return;
   var x=D.pays.find(function(z){return z.id===rdraft.edit});if(!x)return;
-  var p=findP(rdraft.name);if(!p){var nm0=(rdraft.name||'').trim();if(!nm0)return alert('Enter the customer name');p={id:uid(),name:nm0,phone:'',open:0};D.parties.push(p)}
+  var p=findP(rdraft.name);if(!p)return alert('Pick the customer from the list');
   if(!rdraft.lines.length)return alert('Add at least one item');
   if(!x.x)(x.lines||[]).forEach(function(l){var i=(l.iid&&I(l.iid))||findI(l.name);if(i)i.qty=rnd(i.qty-l.qty)});
   var tot=0;
   rdraft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;if(!x.x)i.qty=rnd(i.qty+l.qty);tot+=l.amt});
   x.pid=p.id;x.lines=rdraft.lines;x.amt=tot;var ts=dkTs(rdraft);if(ts)x.date=ts;
-  var rid=x.id;save();rdraft={name:'',lines:[]};sub=null;
-  if(isM()&&window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
-  render();
-  if(isM()&&window.__mxBack===rid){window.__mxBack=null;setTimeout(function(){if(window.mxPay)mxPay(rid)},0)}};
+  save();rdraft={name:'',lines:[]};sub=null;render()};
 
  /* ---------- after delete, do not stay on a screen for a record that is gone ---------- */
  var _dp=delPay;delPay=function(id){var n=D.pays.length;_dp.apply(this,arguments);if(D.pays.length<n&&(sub==='pin'||sub==='ret')){sub=null}render()};
@@ -7596,7 +7552,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
- function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(window.acctBlocked&&window.acctBlocked())return Promise.resolve('');if(LS('gdLinked')!=='1'&&LS('sbSwitched')!=='1')return Promise.resolve('');return lockMailOld()}
+ function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(LS('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
 var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
@@ -7625,7 +7581,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       Do not send login_hint: Google may use it to select an existing session. */
    /* When the customer typed a Drive email, pass it to Google's OAuth account selector as login_hint. */
    var hint=chooseAccount?(String(requestedEmail||'').trim().toLowerCase()||undefined):(lock||em()||undefined);
-   function accept(t,r,w){try{localStorage.removeItem('gdWrongAcct')}catch(e){}tok=t;tokExp=Date.now()+(+r.expires_in||3600)*1000;LS('gdLinked','1');LS('sbSwitched',null);try{LS('gdTok',JSON.stringify({t:t,e:tokExp,w:w||String(LS('gdWho')||LS('gdAcct')||'')}))}catch(e){}
+   function accept(t,r,w){try{localStorage.removeItem('gdWrongAcct')}catch(e){}tok=t;tokExp=Date.now()+(+r.expires_in||3600)*1000;LS('gdLinked','1');try{LS('gdTok',JSON.stringify({t:t,e:tokExp,w:w||String(LS('gdWho')||LS('gdAcct')||'')}))}catch(e){}
     if(w){LS('gdWho',w);LS('gdEmail',w);window.__lmC=String(w).toLowerCase();window.__gdTok={t:t,e:tokExp,w:w}}else{whoIs(t).then(function(x){if(x){LS('gdWho',x);try{paint()}catch(e){}}})}
     res(tok)}
    var cfg={client_id:cid(),scope:SCOPE,
@@ -7685,7 +7641,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- one backup run ---------- */
  function run(ask){
   if(busy)return Promise.resolve(false);
-  if(window.acctGate&&!window.acctGate())return Promise.reject(new Error('This device is switching accounts. Try again in a moment.'));
   if(!hasData())return Promise.reject(new Error('There is no data to back up yet.'));
   busy=true;lastTry=Date.now();say('gdSt','Backing up to Google Drive...');
   return getTok(ask).then(function(t){return folderId(t).then(function(fid){return listFiles(t,fid).then(function(fl){
@@ -7745,7 +7700,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   window.__gdAccountSwitching=true;
   try{if(tok&&window.google&&google.accounts&&google.accounts.oauth2)google.accounts.oauth2.revoke(tok,function(){})}catch(e){}
   tok=null;tokExp=0;files=null;
-  ['gdLinked','gdOn','gdFolder','gdDay','gdAt','gdErr','gdWho','gdAcct','gdWrongAcct','gdEmail','gdLoginFor','lvFile','lvTok','gdTok','lvBase','lvStamp','lvOn'].forEach(function(k){LS(k,null)});
+  ['gdLinked','gdOn','gdFolder','gdDay','gdAt','gdErr','gdWho','gdAcct','gdWrongAcct','gdEmail','lvFile','lvTok','gdTok','lvBase','lvStamp','lvOn'].forEach(function(k){LS(k,null)});
   LS('lvOff','1');LS('gdSkip',null);window.__gdTok=null;window.__lmC='';
   try{if(window.lvDisconnect)lvDisconnect()}catch(e){}
   hidePend();paint()
@@ -7848,16 +7803,20 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
  var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
- var POLL=12000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
+ var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
- var lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
- var dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
+ var lastId='',curFrom='',curChain=[],pend=null,lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
+ var base=loadBase(),dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
  (function(){try{var o=JSON.parse(ls('lvTok')||'null');if(o&&o.t&&o.e>Date.now()+60000){tok=o.t;exp=o.e;var tm=o.m||'';setTimeout(function(){lockMail().then(function(lk){if(lk&&tm!==lk){tok=null;exp=0;ls('lvTok',null)}})},0)}}catch(e){}})();   /* login survives a refresh */
+ function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
+ function saveBase(){ls('lvBase',JSON.stringify(base))}
  function tokOk(){return !!tok&&Date.now()<exp-60000}
  function hs(o){var s=cs(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
  function hasData(x){x=x||D;return !!x&&['parties','items','bills','pays'].some(function(k){return Array.isArray(x[k])&&x[k].length>0})}
+ function valid(x){return !!x&&Array.isArray(x.parties)&&Array.isArray(x.items)&&Array.isArray(x.bills)&&Array.isArray(x.pays)}
+ function clone(o){return JSON.parse(JSON.stringify(o))}
  function colsOf(a,b){var k=KNOWN.slice();[a,b].forEach(function(x){Object.keys(x||{}).forEach(function(c){if(k.indexOf(c)<0&&Array.isArray(x[c])&&x[c].length&&x[c].every(function(r){return r&&typeof r==='object'&&!Array.isArray(r)&&r.id!=null}))k.push(c)})});return k}
 
  /* ---------- status ---------- */
@@ -7869,13 +7828,31 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function stamp(){return new Date().toLocaleTimeString('en-IN')}
  var LOGS=[];
  function lg(m){try{var l=new Date().toLocaleTimeString('en-IN')+' '+m;if(LOGS.length&&LOGS[LOGS.length-1].slice(11)===l.slice(11))return;LOGS.push(l);if(LOGS.length>70)LOGS.shift();var e=$id('lvLg');if(e)e.textContent=LOGS.join('\n')}catch(x){}}
+ /* "Compare with Drive": shows exactly which records differ between this device and the shared live file */
+ window.lvCompare=function(){
+  if(!on||!tokOk()){lg('Compare: live sync is not connected on this device. Press Sync now first.');return}
+  lg('Comparing this device with the Drive file...');var t=tok;
+  ensureFile(t).then(function(id){if(!id)throw new Error('no live file in Drive yet');return readFile(t,id).then(function(R){return {id:id,R:R}})}).then(function(x){
+   var R=x.R,same=true;
+   lg('Drive file '+String(x.id).slice(0,6)+' saved '+String(R._saved||'?').slice(0,19)+' by '+(R._dev||'?')+(x.id===fileId?'':' (not the file this device uses!)'));
+   var cols=colsOf(D,R);
+   cols.forEach(function(c){var la=D[c]||[],ra=R[c]||[],lm={},rm={},oh=[],od=[],df=[];
+    la.forEach(function(r){lm[r.id]=r});ra.forEach(function(r){rm[r.id]=r});
+    la.forEach(function(r){if(!rm[r.id])oh.push(r.id);else if(hs(r)!==hs(rm[r.id]))df.push(r.id)});
+    ra.forEach(function(r){if(!lm[r.id])od.push(r.id)});
+    if(oh.length||od.length||df.length){same=false;lg(c+': here '+la.length+', Drive '+ra.length+(oh.length?' | only here: '+oh.slice(0,4).join(','):'')+(od.length?' | only Drive: '+od.slice(0,4).join(','):'')+(df.length?' | differ: '+df.slice(0,4).join(','):''))}});
+   var ks={},dk=[];Object.keys(D).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_'&&!ks[k]){ks[k]=1;if(cs(D[k]===undefined?null:D[k])!==cs(R[k]===undefined?null:R[k]))dk.push(k)}});
+   if(dk.length){same=false;lg('settings/other data differ: '+dk.join(', '))}
+   lg('deleted markers: here '+Object.keys(D._del||{}).length+', Drive '+Object.keys(R._del||{}).length);
+   lg(same?'RESULT: this device is identical to Drive':'RESULT: differences listed above. Press Sync now, then Compare again.')
+  }).catch(function(e){lg('Compare failed: '+(e&&e.message||e))})};
  window.lvCopy=function(){var t=LOGS.join('\n');try{navigator.clipboard.writeText(t).then(function(){alert('Log copied')},function(){prompt('Copy this log:',t)})}catch(e){prompt('Copy this log:',t)}};
 
  /* ---------- Google sign-in (token is kept across refresh for its 1 hour) ---------- */
  function loadGsi(){return new Promise(function(res,rej){if(window.google&&google.accounts&&google.accounts.oauth2)return res();var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
- function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(window.acctBlocked&&window.acctBlocked())return Promise.resolve('');if(ls('gdLinked')!=='1'&&ls('sbSwitched')!=='1')return Promise.resolve('');return lockMailOld()}
+ function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(ls('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
 var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
@@ -7933,7 +7910,64 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function findFile(t,f){var q=encodeURIComponent("name='"+FILE+"' and '"+f+"' in parents and trashed=false");
   return api('https://www.googleapis.com/drive/v3/files?q='+q+'&pageSize=10&fields=files(id,name,modifiedTime)',{},t).then(function(r){return r.json()}).then(function(j){return j.files&&j.files[0]||null})}
  function getMeta(t,id){return api('https://www.googleapis.com/drive/v3/files/'+id+'?fields=id,modifiedTime,md5Checksum',{},t).then(function(r){return r.json()})}
+ function readFile(t,id){return api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){var x=JSON.parse(tx);if(!valid(x))throw new Error('The live file in Google Drive is not a valid billing data file.');return x})}
+ function writeFile(t,f,id,body){var b='lv'+Date.now(),meta={name:FILE,mimeType:'application/json'};if(!id)meta.parents=[f];
+  var data='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+body+'\r\n--'+b+'--';
+  return api('https://www.googleapis.com/upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart&fields=id,modifiedTime,md5Checksum',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data},t).then(function(r){return r.json()})}
+
  /* ---------- merge ---------- */
+ function stampLocal(){   /* mark records changed on this device since the last sync; remember records deleted here */
+  var have={};
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=Date.now();stamped[k]=hs(r)}})});
+  var tb=D._del=D._del||{};
+  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Date.now()});
+  /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
+  var mt=D._mt=D._mt||{},cl=colsOf(D);
+  Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
+   var cur=cs(D[k]===undefined?null:D[k]);
+   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
+ function rnd3(n){return Math.round(n*1000)/1000}
+ function mergeAll(L,R){
+  var out={},chL=false,chR=false,i;
+  var cols=colsOf(L,R),T={};
+  [L._del,R._del].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(T[k]>=x[k]))T[k]=x[k]})});
+  Object.keys(T).forEach(function(k){if(Date.now()-T[k]>90*864e5)delete T[k]});
+  cols.forEach(function(c){
+   var la=L[c]||[],ra=R[c]||[],lm={},rm={},ids=[],seen={},res=[];
+   la.forEach(function(r){lm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
+   ra.forEach(function(r){rm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
+   ids.forEach(function(id){
+    var l=lm[id],r=rm[id],k=c+'/'+id,bh=base.h[k],lh=l&&hs(l),rh=r&&hs(r),pick=null;
+    if(l&&r){
+     if(lh===rh)pick=l;
+     else if(lh===bh)pick=r;
+     else if(rh===bh)pick=l;
+     else{pick=((+l._u||0)>(+r._u||0))?l:r;
+      if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
+    }else pick=l||r;
+    if(pick&&T[k]&&(+pick._u||0)<=T[k])pick=null;   /* deleted on a device (and not edited after that) */
+    if(pick){res.push(pick)}
+   });
+   out[c]=res;
+   /* compare as sets (order does not matter) */
+   var om={};res.forEach(function(r){om[r.id]=hs(r)});
+   if(res.length!==la.length||la.some(function(r){return om[r.id]!==hs(r)}))chL=true;
+   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hs(r)}))chR=true;
+  });
+  var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
+  Object.keys(keys).forEach(function(k){
+   var lv=cs(L[k]===undefined?null:L[k]),rv=cs(R[k]===undefined?null:R[k]),bh=base.m[k],v;
+   var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
+   if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
+   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
+   else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
+   else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
+   out[k]=v;if(cs(v===undefined?null:v)!==lv)chL=true;if(cs(v===undefined?null:v)!==rv)chR=true});
+  out._del=T;if(cs(T)!==cs(L._del||{}))chL=true;if(cs(T)!==cs(R._del||{}))chR=true;
+  var MT={};[L._mt,R._mt].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(MT[k]>=x[k]))MT[k]=x[k]})});
+  out._mt=MT;if(cs(MT)!==cs(L._mt||{}))chL=true;if(cs(MT)!==cs(R._mt||{}))chR=true;
+  return {out:out,chL:chL,chR:chR}}
+
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
  function fixNums(o){
   var msg='';
@@ -7946,13 +7980,20 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return msg}
 
  function applyMerged(o){
-  var _ow=D.ps&&D.ps.owner;
   suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
-   if(_ow&&D.ps&&D.ps.owner!==_ow)D.ps.owner=_ow;   /* keep this device's own account label, whatever the shared Drive file says */
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
    Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=cs(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
+ function makeBase(){
+  var b={h:{},q:{},m:{}};
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});
+  Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=cs(D[k]===undefined?null:D[k])});
+  return b}
+ function snapshotBase(){base=makeBase();saveBase()}
+ function pack(){var b=build();return {body:b,snap:makeBase(),id:lastId}}   /* body + the exact state it represents, taken in the same instant */
+ function build(){var x={};Object.keys(D).forEach(function(k){x[k]=D[k]});x._app='Stock & Billing';x._format='ashirwad_billing_live';x._saved=new Date().toISOString();x._dev=dev;lastId=dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);x._id=lastId;x._chain=curChain.concat(curFrom?[curFrom]:[]).slice(-40);return JSON.stringify(x)}
+
  /* ---------- one sync round: read Drive, merge, write only if Drive is missing something ---------- */
  function discoverLiveFile(t){
   /* Several folders with the same backup name can exist after account changes.
@@ -7996,109 +8037,46 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(found.id&&prev&&found.id!==prev){lg('Devices were using different live files. Switched to the oldest one (...'+String(found.id).slice(-5)+') and merging.');lastStamp='';ls('lvDirty','1')}
    return found.id||null});
  }
- /* ===== NEW SYNC (change log): every device writes only its own file of CHANGES. Always on. ===== */
-var NS_PRE='billing-changes-',nsMem=null;
-function nsDB(mode,val){return new Promise(function(ok,no){var q=indexedDB.open('newSync',1);q.onupgradeneeded=function(){q.result.createObjectStore('s')};q.onerror=function(){no(q.error)};
- q.onsuccess=function(){var tx=q.result.transaction('s',mode),st=tx.objectStore('s'),r=mode==='readonly'?st.get('k'):st.put(val,'k');tx.oncomplete=function(){q.result.close();ok(r.result)};tx.onerror=function(){no(tx.error)}}})}
-function nsC(v){if(Array.isArray(v))return '['+v.map(nsC).join()+']';if(v&&typeof v==='object')return '{'+Object.keys(v).filter(function(k){return k!=='_u'&&k!=='pn'&&k!=='pph'&&v[k]!==undefined}).sort().map(function(k){return JSON.stringify(k)+':'+nsC(v[k])}).join()+'}';return JSON.stringify(v===undefined?null:v)}
-function nsCp(v){return v===undefined?v:JSON.parse(JSON.stringify(v))}
-/* split ALL shop data: lists by record id, settings by field, item stock separately */
-function nsFlat(d){var rec={},qty={},kind={};Object.keys(d).forEach(function(k){if(k.charAt(0)==='_'||k==='ui'||d[k]===undefined)return;var v=d[k];
-  if(Array.isArray(v)&&v.every(function(r){return r&&typeof r==='object'&&r.id!=null})){kind[k]='a';v.forEach(function(r){var x=nsCp(r);if(k==='items'&&typeof x.qty==='number'){qty[r.id]=x.qty;delete x.qty}rec[k+'\n'+r.id]=x})}
-  else if(v&&typeof v==='object'&&!Array.isArray(v)){kind[k]='o';Object.keys(v).forEach(function(f){rec[k+'\n'+f]=nsCp(v[f])})}
-  else rec['\n'+k]=nsCp(v)});return {rec:rec,qty:qty,kind:kind}}
-function nsDiff(s,before,after){var a=nsFlat(before),b=nsFlat(after),ops=[];
- function add(o){o.id=s.dev+':'+(++s.n);o.t=s.t=Math.max(Date.now(),s.t+1);ops.push(o)}
- Object.keys(b.rec).forEach(function(k){var was=a.rec[k]===undefined?null:nsC(a.rec[k]);if(was!==nsC(b.rec[k]))add({k:k,v:b.rec[k],was:was,o:b.kind[k.split('\n')[0]]})});
- Object.keys(a.rec).forEach(function(k){if(!(k in b.rec))add({k:k,del:1,was:nsC(a.rec[k])})});
- Object.keys(b.qty).forEach(function(id){var d=Math.round((b.qty[id]-(a.qty[id]||0))*1000)/1000;if(d||a.qty[id]===undefined)add({stock:id,d:d,first:a.qty[id]===undefined?1:0})});return ops}
-function nsReplay(all){var seen={},rec={},qty={},kind={},bad=[],gone={};
- all.slice().sort(function(x,y){return x.t-y.t||(x.id<y.id?-1:1)}).forEach(function(o){if(seen[o.id])return;seen[o.id]=1;
-  if(o.stock){if(o.first&&o.stock in qty)return;qty[o.stock]=Math.round(((qty[o.stock]||0)+o.d)*1000)/1000;return}
-  var cur=rec[o.k],now=cur===undefined?null:nsC(cur),next=o.del?null:nsC(o.v),p=o.k.split('\n');if(o.o)kind[p[0]]=o.o;
-  /* a device that never saw this record cannot replace it */
-  if(o.was===null&&now!==null){if(now!==next)bad.push({id:o.id,key:o.k,other:o.v,kept:cur});return}
-  if(now===null&&o.was!==null&&!o.del){bad.push({id:o.id,key:o.k,other:o.v,kept:null});return}
-  if(now!==o.was&&now!==next){var num=(p[0]==='seq'||p[0]==='numBase');if(num){if(+o.v<+cur)return}else bad.push({id:o.id,key:o.k,other:cur,kept:o.del?null:o.v})}
-  if(o.del){gone[o.k]=cur;delete rec[o.k]}else rec[o.k]=o.v});
- return {rec:rec,qty:qty,kind:kind,bad:bad,gone:gone}}
-/* turn the replayed result back into the app's data shape, keeping anything that is not synced */
-function nsData(st,local){var out={},f=nsFlat(local);
- Object.keys(f.kind).forEach(function(k){out[k]=f.kind[k]==='a'?[]:{}});
- Object.keys(st.kind).forEach(function(k){if(k&&!out[k])out[k]=st.kind[k]==='a'?[]:{}});
- Object.keys(st.rec).forEach(function(key){var p=key.split('\n'),k=p[0],id=p.slice(1).join('\n'),v=nsCp(st.rec[key]);
-  if(!k)out[id]=v;else if(Array.isArray(out[k])){if(k==='items'&&st.qty[v.id]!==undefined)v.qty=st.qty[v.id];out[k].push(v)}else{out[k]=out[k]||{};out[k][id]=v}});
- /* keep this device's list order; newcomers go at the end */
- Object.keys(out).forEach(function(k){if(!Array.isArray(out[k])||!Array.isArray(local[k]))return;var pos={};local[k].forEach(function(r,i){if(r)pos[r.id]=i});
-  out[k].sort(function(x,y){return (x.id in pos?pos[x.id]:1e9)-(y.id in pos?pos[y.id]:1e9)})});return out}
-/* ACCT-FIX B4: a round still running when logout resets the state must not write its old copy back */
-function nsSave(s){return nsMem===s?nsDB('readwrite',s):Promise.resolve()}
-async function nsRound(t){
- var s=nsMem||await nsDB('readonly');if(!s||!s.on)return 'off';nsMem=s;
- if(!folder||Date.now()-lastScan>600000)await ensureFile(t).catch(function(){});var dir=await folderId(t),G='https://www.googleapis.com/';
- var files=(await (await api(G+'drive/v3/files?q='+encodeURIComponent("name contains '"+NS_PRE+"' and trashed=false")+'&pageSize=200&fields=files(id,name,md5Checksum)',{},t)).json()).files||[];
- var mineF={},others=[],news=false;s.cache=s.cache||{};
- for(var f of files){if(f.name.indexOf(NS_PRE+s.dev)===0){mineF[f.name]=f.id;continue}
-  var c=s.cache[f.id];if(!c||!f.md5Checksum||c.m!==f.md5Checksum){var got=await (await api(G+'drive/v3/files/'+f.id+'?alt=media',{},t)).json();c=s.cache[f.id]={m:f.md5Checksum,ops:got};news=true}
-  others=others.concat(c.ops)}
- /* from here to applying there is no waiting, so a bill saved meanwhile cannot be lost */
- others.forEach(function(o){if(o.t>s.t)s.t=o.t});
- var ops=[];
- if(!s.ready){
-  if(others.length){var st0=nsReplay(others),shared=nsData(st0,D),mf=nsFlat(D),uni=nsFlat(shared);
-   var add={};Object.keys(shared).forEach(function(k){add[k]=nsCp(shared[k])});
-   Object.keys(mf.rec).forEach(function(key){if(key in uni.rec||key in st0.gone)return;var p=key.split('\n'),k=p[0];if(!Array.isArray(D[k]))return;var r=D[k].filter(function(x){return String(x.id)===p.slice(1).join('\n')})[0];if(r)(add[k]=add[k]||[]).push(nsCp(r))});
-   ops=nsDiff(s,shared,add)}
-  else{if(!hasData())throw new Error('This device has no data. Sync your main device first.');ops=nsDiff(s,{},D)}
-  s.ready=1}
- else{if(!hasData()&&s.shadow&&hasData(s.shadow))ops=[];else ops=nsDiff(s,s.shadow,D);
-  var dels=ops.filter(function(o){return o.del}).length;if(dels>20&&dels>Object.keys(nsFlat(s.shadow).rec).length*0.3)throw new Error('Sync stopped: '+dels+' records would be deleted. Restore a backup first.')}
- s.mine=s.mine.concat(ops);
- /* starting data goes in a "base" file that is uploaded once; later changes go in a small file */
- if(s.base===undefined)s.base=s.mine.length;
- var changed=false,fixed=false;
- if(ops.length||news||!s.shadow){
-  var st=nsReplay(s.mine.concat(others)),out=nsData(st,D);
-  fixed=fixNums(out);changed=nsC(nsFlat(out))!==nsC(nsFlat(D));
-  s.shadow=nsData(st,D);if(changed)applyMerged(out);
-  s.bad=st.bad.filter(function(c){return s.done.indexOf(c.id)<0});
-  await nsSave(s)}
- async function put(name,list){var id=mineF[name],body='--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(id?{}:{name:name,parents:[dir]})+'\r\n--x\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(list)+'\r\n--x--';
-  await api(G+'upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=x'},body:body},t)}
- if(!s.baseUp){await put(NS_PRE+s.dev+'-base.json',s.mine.slice(0,s.base));s.baseUp=1;await nsSave(s)}
- var later=s.mine.length-s.base;
- if(later>(s.sent||0)){await put(NS_PRE+s.dev+'.json',s.mine.slice(s.base));s.sent=later;await nsSave(s)}
- nsPanel();if(fixed)setTimeout(function(){go('force',1)},1500);
- return changed?'pulled':ops.length?'saved':'same'}
-/* switch + conflict choices, shown on the Backup screen */
-function nsPanel(){var mark=null;[].some.call(document.querySelectorAll('h2,h3,h4,b'),function(e){if(/Copies in this browser/i.test(e.textContent)){mark=e;return true}});
- var old=document.getElementById('nsbox');if(!mark){if(old)old.remove();return}
- var s=nsMem,h='';
- ((s&&s.on&&s.bad)||[]).slice(0,20).forEach(function(c){var show=function(v){return esc(v===null?'deleted':JSON.stringify(v).slice(0,160))};
-  h+='<div style="border:1px solid #c77;border-radius:8px;padding:8px;margin:6px 0">Changed on two devices: '+esc(c.key.replace('\n',' '))+'<br>Now: '+show(c.kept)+'<br>Other: '+show(c.other)+'<br><button type="button" class="s" data-ns="k" data-id="'+esc(c.id)+'">Keep</button> <button type="button" class="s" data-ns="u" data-id="'+esc(c.id)+'">Use other</button></div>'});
- if(!h){if(old)old.remove();return}
- if(old&&old._h===h)return;if(!old){old=document.createElement('div');old.id='nsbox';old.style.margin='10px 0'}mark.parentNode.insertBefore(old,mark);old._h=h;old.innerHTML=h}
-document.addEventListener('click',async function(e){var b=e.target.closest&&e.target.closest('[data-ns]');if(!b)return;var a=b.getAttribute('data-ns'),s=nsMem;
- if(!s)return;
- var id=b.getAttribute('data-id'),c=s.bad.filter(function(x){return x.id===id})[0];if(!c)return;
- if(a==='u'){var p=c.key.split('\n'),k=p[0],r=p.slice(1).join('\n'),v=nsCp(c.other);
-  if(!k)D[r]=v;else if(Array.isArray(D[k])){var i=D[k].findIndex(function(x){return String(x.id)===r});if(v===null){if(i>=0)D[k].splice(i,1)}else{if(k==='items'&&i>=0)v.qty=D[k][i].qty;if(i>=0)D[k][i]=v;else D[k].push(v)}}else if(D[k]){if(v===null)delete D[k][r];else D[k][r]=v}
-  save();render()}
- s.done.push(id);s.bad=s.bad.filter(function(x){return x.id!==id});await nsDB('readwrite',s);nsPanel();go('force')});
-/* The new sync is ALWAYS ON: no switch. A device with no saved state gets a fresh one; an old "off" is turned on. */
-function nsNew(){return {on:1,dev:Math.random().toString(36).slice(2,9),n:0,t:0,mine:[],done:[],bad:[]}}
-var nsReady=nsDB('readonly').then(function(s){return s||null},function(){return null}).then(function(s){
- if(!s)s=nsNew();s.on=1;nsMem=s;return nsDB('readwrite',s).catch(function(){})}).then(function(){nsPanel()});
-var nsT=0;new MutationObserver(function(){if(!nsT)nsT=setTimeout(function(){nsT=0;nsPanel()},200)}).observe(document.body,{childList:true,subtree:true});
-window.__ns={reset:async function(){nsMem=nsNew();await nsDB('readwrite',nsMem)},round:nsRound,start:async function(){nsMem=nsNew();await nsDB('readwrite',nsMem)},bad:function(){return nsMem.bad}};
-function round(why){
-if(!nsMem||!nsMem.on)return nsReady.then(function(){return round(why)});
-if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty',gen!==roundG?'1':null);ls('lvAt',String(Date.now()));return r})}
-}
+ function commit(t,j,res,pk){   /* trust the written state only if Drive still holds OUR version a moment later */
+  lastStamp=j.md5Checksum||j.modifiedTime||'';var wst=lastStamp;
+  return new Promise(function(ok){setTimeout(ok,RACE_WAIT)}).then(function(){return getMeta(t,fileId)}).then(function(m){
+   if((m.md5Checksum||m.modifiedTime||'')===lastStamp){pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
+   var nowSt=m.md5Checksum||m.modifiedTime||'';
+   function realRace(){lg('RACE: Drive file changed after our save (wrote '+String(lastStamp).slice(0,6)+', now '+String(nowSt).slice(0,6)+')');pend=pk?{id:pk.id,snap:pk.snap}:null;lastStamp='';ls('lvDirty','1');return 'race'}
+   /* Fix4: Google can show an old checksum for a while. Look inside the file: if it holds OUR save, it is not a race. */
+   var mine=pk?pk.id:lastId;
+   return api('https://www.googleapis.com/drive/v3/files/'+fileId+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){
+    var x=JSON.parse(tx),ok=!!x&&(x._id===mine||(x._chain||[]).indexOf(mine)>=0);
+    lg('Fix4: file holds '+String(x._id).slice(-6)+', mine '+String(mine).slice(-6)+' -> '+(ok?'ours, OK':'not ours'));
+    if(ok){lastStamp=nowSt;pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
+    return realRace()},function(e){lg('Fix4: could not read file: '+(e&&e.message||e));return realRace()})})}
+ function round(why){
+  roundG=gen;
+  if(!hasData()){base={h:{},q:{},m:{}}}   /* an empty device must never delete anything in Drive */
+  var t=tok;
+  return ensureFile(t).then(function(id){
+   if(!id){   /* first device: create the file */
+    curFrom='';curChain=[];stampLocal();var pk;return folderId(t).then(function(f){pk=pack();return writeFile(t,f,null,pk.body).catch(function(e){if(e&&e.status===404){lg('The saved backup folder cannot be used. Making a new one.');return createFolder(t).then(function(nf){return writeFile(t,nf,null,pk.body)})}throw e})}).then(function(j){fileId=j.id;ls('lvFile',fileId);return commit(t,j,'created',pk)})}
+   return getMeta(t,id).then(function(m){
+    var st=m.md5Checksum||m.modifiedTime||'';
+    var localDirty=ls('lvDirty')==='1';
+    if(why!=='poll'||st!==lastStamp||localDirty)lg('check ('+why+') drive='+st.slice(0,6)+' mine='+String(lastStamp).slice(0,6)+' unsaved='+localDirty);
+    if(st===lastStamp&&!localDirty&&why!=='force')return 'same';
+    return readFile(t,id).then(function(remote){
+     curFrom=remote._id||'';curChain=(remote._chain||[]).slice(-40);
+     if(pend&&curChain.concat(curFrom).indexOf(pend.id)>=0){base=pend.snap;saveBase()}   /* our earlier write IS inside this newer file: it is the common ancestor */
+     pend=null;
+     if(Object.keys(base.h).length)stampLocal();   /* first sync of this device: do not pretend every record was just edited here, or old local data would beat newer Drive data */
+     var r=mergeAll(D,remote),note=fixNums(r.out);lg('merge: this device '+D.bills.length+' bills/'+D.pays.length+' pays, Drive '+(remote.bills||[]).length+'/'+(remote.pays||[]).length+' -> take='+r.chL+' send='+r.chR+(note?' renumbered':''));
+     (remote.items||[]).forEach(function(it){if(it&&typeof it.qty==='number')base.q[it.id]=it.qty});saveBase();   /* stock is merged by ADDING each device's change: from now on only the change not yet in Drive may be added again */
+     if(note){r.chL=true;r.chR=true}
+     if(r.chL)applyMerged(r.out);
+     if(r.chR){var pk2=pack();return writeFile(t,folder,id,pk2.body).then(function(j){return commit(t,j,note||(r.chL?'merged':'saved'),pk2)})}
+     lastStamp=st;snapshotBase();return r.chL?'pulled':'same'})})
+  }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
  var n404=0;
  function go(why,quiet){
   if(!on||busy)return Promise.resolve();
-  if(window.acctGate&&!window.acctGate()){setStatus('Checking which account this device belongs to...');return Promise.resolve()}
   var dAge=Date.now()-devSt.at;
   if(!devSt.ok&&dAge<30000)return Promise.resolve();
   if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false})}
@@ -8139,7 +8117,6 @@ if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty'
  var autoBusy=false;
  function autoOn(){
   if(on||autoBusy||ls('lvOff')==='1'||document.hidden)return;
-  if(window.acctBlocked&&window.acctBlocked())return;
   autoBusy=true;
   lockMail().then(function(lk){
    if(!lk&&!on){setStatus('No Google Drive account chosen on this device. Open Backup > Choose Drive account.');return}
@@ -8210,14 +8187,14 @@ if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty'
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
  function isP(){return window.innerWidth<900}
  function cardM(){return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
-   '<div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Keeps your devices in step through your Google Drive. On every device connect the <b>same Google Drive account</b> (shown under Google Drive Backup). Different from the daily backups.</div>'+
-   '<div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</span></div><div id="lvDg" style="font-size:11.5px;color:var(--k297,#6b7390);padding:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button>'+
+   '<div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Keeps one live file in your Google Drive. On every device connect the <b>same Google Drive account</b> (shown under Google Drive Backup). Different from the daily backups.</div>'+
+   '<div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</span></div><div id="lvDg" style="font-size:11.5px;color:var(--k297,#6b7390);padding:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
    '<button class="b gdfull" style="width:100%;padding:13px;font-size:15px;margin:6px 0" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+
    '<button class="s gdfull" style="width:100%;padding:11px;margin:0 0 6px" onclick="lvDevices()">My devices</button>'+
    (on?'<div class="mr" style="color:var(--k227,#d93025);font-weight:600" onclick="lvStop()"><span>Stop live sync on this device</span></div>':'')+'</div>'}
  function cardD(){return '<div class="card" style="max-width:760px"><b style="font-size:16px">Live sync (several devices)'+' \u00B7 '+devLbl()+'</b>'+
-   '<p class="mu" style="margin:5px 0">Keeps your devices in step through your Google Drive. On every phone or computer connect the <b>same Google Drive account</b> (shown under Google Drive backup). Each device checks about every 12 seconds while the app is open and combines changes, so devices do not overwrite each other. This is separate from the daily backups below.</p>'+
-   '<div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</div><div id="lvDg" class="mu" style="font-size:12px;margin:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button>'+
+   '<p class="mu" style="margin:5px 0">Keeps one live file in your Google Drive ("'+FILE+'"). On every phone or computer connect the <b>same Google Drive account</b> (shown under Google Drive backup). Each device checks about every 6 seconds while the app is open and merges bills and payments, so devices do not overwrite each other. This is separate from the daily backups below.</p>'+
+   '<div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</div><div id="lvDg" class="mu" style="font-size:12px;margin:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
    '<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button class="b" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+(on?'<button class="s" onclick="lvStop()">Stop on this device</button>':'')+'<button class="s" onclick="lvDevices()">My devices</button></div></div>'}
  function diag(){var l=exp?Math.round((exp-Date.now())/60000):null,at=+ls('lvAt')||0;
   return 'Plan: '+((window.PLAN&&PLAN.tier&&PLAN.tier())||'free')+' | Sync: '+(on?'on':'off')+' | Drive: '+(ls('gdWho')||ls('gdAcct')||'none')+' | Google login: '+(!tok?'none':(l>0?l+' min left':'expired'))+' | Last good sync: '+(at?new Date(at).toLocaleTimeString('en-IN'):'never')+' | Live file: '+(fileId?('...'+String(fileId).slice(-5)):'not yet')+' | Client ID: '+(ls('gdCid')?String(ls('gdCid')).slice(0,8)+'...':'built-in')+(navigator.onLine===false?' | OFFLINE':'')}
@@ -8722,7 +8699,7 @@ if(nsMem&&nsMem.on){roundG=gen;return nsRound(tok).then(function(r){ls('lvDirty'
  /* ---------- buttons on the sale screen ---------- */
  function inject(){
   if(!saleOpen())return;
-  if(isM()){var a=$q('.sfad');if(a&&!a.querySelector('.bcm')){var b=document.createElement('button');b.type='button';b.className='bcm';b.innerHTML='<span>📷</span> Scan barcode';var pd=0;b.addEventListener('pointerdown',function(){pd=Date.now()});b.onclick=function(e){if(e.detail&&Date.now()-pd>1500)return;bcScan()};a.appendChild(b)}}
+  if(isM()){var a=$q('.sfad');if(a&&!a.querySelector('.bcm')){var b=document.createElement('button');b.type='button';b.className='bcm';b.innerHTML='<span>📷</span> Scan barcode';b.onclick=function(){bcScan()};a.insertBefore(b,a.firstChild)}}
   else{var f=$q('tfoot .ab');if(f&&!document.getElementById('bcdk')){var s=document.createElement('button');s.type='button';s.id='bcdk';s.className='ab bcdk';s.textContent='SCAN';s.title='Scan with the camera. A barcode gun works without pressing this.';s.onclick=function(){bcScan()};f.parentNode.appendChild(s)}
    var h=$q('#bi');if(h&&!h.getAttribute('data-bc')){h.setAttribute('data-bc','1');h.placeholder='Type item name or scan barcode'}}}
  var _r=render;render=function(){var r=_r.apply(this,arguments);try{inject()}catch(e){}return r};
@@ -9212,7 +9189,7 @@ window.bcNext=function(){var u={},mx=99;
  window.dcExpSave=function(){var a=+$('#exa').value;if(!(a>0))return alert('Enter the amount');var c=curFm(),t=DC.a===DC.b&&DC.a!==ymd(new Date())?new Date(DC.a+'T12:00:00').getTime():Date.now();
   if(DC.a!==DC.b){DC.a=DC.b=ymd(new Date())}
   D.exps=D.exps||[];D.exps.push({id:uid(),date:t,amt:a,note:$('#exn').value.trim(),pt:window.__expPt,fm:c==='all'?'':c});save();closeM();render()};
- window.dcDel=function(id){var x=D.exps.find(function(q){return q.id===id});if(!x)return;snYes('Delete this expense of '+money(x.amt)+'?').then(function(ok){if(!ok)return;var y=D.exps.find(function(q){return q.id===id});if(!y)return;delRec('exps',y);save();render()})};
+ window.dcDel=function(id){var x=D.exps.find(function(q){return q.id===id});if(!x||!confirm('Delete this expense of '+money(x.amt)+'?'))return;delRec('exps',x);save();render()};
  window.dcBill=function(no){leave();pg='si';viewB=no;render();window.scrollTo(0,0)};
  window.dcCsv=function(){var L=showRows(rows());window.RCUR={name:'daily-collection',h:(fmOn()?['Date','Time','Type','Reference','Party','Firm','Mode','Amount']:['Date','Time','Type','Reference','Party','Mode','Amount']),r:L.map(function(r){var a=[dt(r.t),tm(r.t),r.ty,r.ref,r.n,r.m,r.o?-r.amt:r.amt];if(fmOn())a.splice(5,0,r.f?r.f.n:'');return a})};csvCur()};
  window.dcPrint=function(){var R=rows(),S=sums(R),L=showRows(R);
@@ -10679,36 +10656,8 @@ window.bcNext=function(){var u={},mx=99;
  function check(){
   if(later||busy||document.getElementById('gdw')||document.getElementById('lgn')||document.getElementById('fnw')||document.getElementById('acctov'))return;
   if(window.__fnSkip&&Date.now()<window.__fnSkip)return;
-  if(!sess())return;
-  if(window.acctBlocked&&window.acctBlocked())return;
-  if(connected()&&linkMismatch()){
-   /* ACCT-FIX B2: this Drive link was made for a DIFFERENT login (logout skipped, session expired, app closed). Cut it and the new-sync log; never sync this login into it. */
-   try{if(typeof window.gdResetForAccountChange==='function')window.gdResetForAccountChange()}catch(e){}
-   try{if(window.__ns&&window.__ns.reset)window.__ns.reset()}catch(e){}
-   LS('gdSkip',null);window.__gdAccountSwitching=false}
-  if(connected()){remember();return}
-  /* The Drive account was already chosen for this sign-in (kept on this device and in the account itself): use it again, never ask again */
-  var rd=recall();if(rd&&!changing){LS('gdWho',rd);LS('gdEmail',rd);LS('gdAcct',nm(rd));LS('gdLinked','1');LS('gdOn','1');LS('lvOff',null);return}
-  if(LS('gdSkip')==='1')return;
+  if(!sess()||connected()||LS('gdSkip')==='1')return;
   view='start';paintW()}
- /* remember, per sign-in account, which Drive account it uses. Kept outside the data that moves aside on an account switch. */
- function linkMismatch(){try{var em=String(sess().user.email||'').toLowerCase(),link=nm(LS('gdWho')||LS('gdAcct')||''),own=String(LS('gdLoginFor')||'').toLowerCase();if(!em)return false;
-  if(own)return own!==em;   /* marker says which login made this link */
-  var m=JSON.parse(LS('gdByAcct')||'{}');
-  if(m[em])return nm(m[em])!==link;   /* old link with no marker: this login's known Drive account decides */
-  var od=otherDevice();if(od)return nm(od)!==link;
-  return Object.keys(m).some(function(e){return e!==em&&nm(m[e])===link})}catch(e){return false}}
- function remember(){try{var em=String(sess().user.email||'').toLowerCase(),d=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(!em||!d)return;if(LS('gdLoginFor')!==em)LS('gdLoginFor',em);var m=JSON.parse(LS('gdByAcct')||'{}');if(m[em]!==d){m[em]=d;LS('gdByAcct',JSON.stringify(m))}}catch(e){}}
- function recall(){try{var em=String(sess().user.email||'').toLowerCase(),m=JSON.parse(LS('gdByAcct')||'{}');return String(m[em]||'').toLowerCase()||otherDevice()}catch(e){return ''}}
- /* ACCT-FIX B3: if the login session disappears WITHOUT the Log out button (expired, logged out from another device), the Drive link made under that login must not stay behind. Only acts when the link was made under a login (gdLoginFor set), so a device that never used a login keeps its Drive. */
- function loggedOutCleanup(){try{
-  if(!LS('gdLoginFor'))return;
-  for(var i=0;i<localStorage.length;i++){if(/^sb-.*-auth-token$/.test(localStorage.key(i)))return}   /* a login token still exists */
-  if(window.__sbSess)return;
-  if(typeof window.gdResetForAccountChange==='function')window.gdResetForAccountChange();
-  if(window.__ns&&window.__ns.reset)window.__ns.reset();
-  LS('gdSkip',null);window.__gdAccountSwitching=false}catch(e){}}
- setTimeout(function(){setInterval(loggedOutCleanup,4000)},6000);
  setInterval(check,1500);setTimeout(check,800);
 })();
 </script>
@@ -11492,40 +11441,45 @@ window.mItems=mItems=function(t,a){
   wr.then(function(){open(true)},function(){open(false)})};
  window.__sendChat=function(b,p){linkSend(b,p).then(function(ok){if(!ok)__sc0(b,p)})};
 /* ---- Bill picture as a LINK (built for the Supabase FREE plan: 1 GB storage) ----
-   small JPEG (~25 KB), kept 3 days, same bill is never uploaded twice, own old files deleted, stops by itself near 800 MB ---- */
- var BL_DAYS=3,BL_MAX=800*1024*1024,BL_KEY='bl_links_v1';
+   small JPEG, no time limit: kept until storage reaches 800 MB, then the OLDEST pictures are deleted first. Same bill is never uploaded twice ---- */
+ var BL_MAX=800*1024*1024,BL_KEY='bl_links_v1';
  function blGet(){try{return JSON.parse(localStorage.getItem(BL_KEY)||'{}')}catch(e){return {}}}
  function blSet(o){try{localStorage.setItem(BL_KEY,JSON.stringify(o))}catch(e){}}
  function jpgBlob(png){return new Promise(function(res,rej){var u=URL.createObjectURL(png),im=new Image();im.onload=function(){var sc=Math.min(1,720/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej(new Error('jpg'))},'image/jpeg',.65)};im.onerror=function(){rej(new Error('img'))};im.src=u})}
  function sbReady(){try{return typeof SB!=='undefined'&&!!(SB&&SB.storage&&window.__sbSess)}catch(e){return false}}
  /* 1) delete this device's own files older than 3 days (needs no list permission)  2) sweep the folder and check total size */
- async function cleanBills(){try{
+ async function cleanBills(){
+  if(window.__blBusy)return;window.__blBusy=1;
+  try{
   if(!sbReady())return;
-  var m=blGet(),old=[],cut=Date.now()-BL_DAYS*864e5;
-  Object.keys(m).forEach(function(k){if(m[k].t<cut){old.push(m[k].path);delete m[k]}});
-  if(old.length){try{await SB.storage.from('promo').remove(old)}catch(e){}blSet(m)}
-  var tot=0,gone=[];
-  for(var off=0;off<5000;off+=1000){
-   var l=await SB.storage.from('promo').list('bills',{limit:1000,offset:off});
+  var tot=0,gone=[],keep=[];   /* no time limit: pictures stay until storage is full, then the oldest go first */
+  for(var off=0;off<20000;off+=1000){
+   var l=await SB.storage.from('promo').list('bills',{limit:1000,offset:off,sortBy:{column:'created_at',order:'asc'}});
    if(!l||!l.data||!l.data.length)break;
-   l.data.forEach(function(f){var sz=(f.metadata&&f.metadata.size)||0;if(f.created_at&&Date.now()-new Date(f.created_at).getTime()>BL_DAYS*864e5)gone.push('bills/'+f.name);else tot+=sz});
+   l.data.forEach(function(f){var sz=(f.metadata&&f.metadata.size)||0,t=f.created_at?new Date(f.created_at).getTime():Date.now();tot+=sz;keep.push({n:'bills/'+f.name,s:sz,t:t})});
    if(l.data.length<1000)break}
-  if(gone.length)await SB.storage.from('promo').remove(gone.slice(0,500));
-  window.__billFull=tot>BL_MAX
- }catch(e){}}
+  /* STORAGE FULL: delete the OLDEST pictures first (first in, first out) until about 12% is free, so new bills keep getting links */
+  var before=tot;
+  if(tot>BL_MAX){keep.sort(function(a,b){return a.t-b.t});for(var q=0;q<keep.length&&tot>BL_MAX*0.88;q++){gone.push(keep[q].n);tot-=keep[q].s}}
+  var failed=false;
+  for(var g=0;g<gone.length&&g<5000;g+=500){try{var r=await SB.storage.from('promo').remove(gone.slice(g,g+500));if(r&&r.error)failed=true}catch(e){failed=true}}
+  if(gone.length){var m2=blGet(),gs={};gone.forEach(function(p){gs[p]=1});Object.keys(m2).forEach(function(k){if(gs[m2[k].path])delete m2[k]});blSet(m2)}   /* forget links whose file is gone */
+  window.__billFull=failed?before>BL_MAX:tot>BL_MAX
+ }catch(e){}finally{window.__blBusy=0}}
  setTimeout(cleanBills,20000);
  async function linkSend(b,p){
   try{
-   if(!sbReady()||window.__billFull)return false;
+   if(!sbReady())return false;
+   if(window.__billFull){await cleanBills();if(window.__billFull)return false}   /* full: free the oldest pictures now, then carry on */
    var sig=b.no+'|'+b.total+'|'+(typeof paidOn==='function'?paidOn(b):0)+'|'+Math.max(bal(p),0),m=blGet(),url=null;
-   if(m[sig]&&m[sig].url&&Date.now()-m[sig].t<(BL_DAYS-1)*864e5)url=m[sig].url;   /* same bill already uploaded: reuse link, no new storage */
+   if(m[sig]&&m[sig].url){try{var hr=await fetch(m[sig].url,{method:'HEAD',cache:'no-store'});if(hr&&hr.ok)url=m[sig].url}catch(e){}}   /* same bill already uploaded: reuse link, no new storage */
    if(!url){
     var jb=await jpgBlob(await billImg(b,p));
     var nm='bills/b'+b.no+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)+'.jpg';
     var up=await SB.storage.from('promo').upload(nm,jb,{contentType:'image/jpeg'});
     if(!up||up.error)throw new Error(up&&up.error&&up.error.message||'upload failed');
     url=SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
-    m=blGet();m[sig]={url:url,path:up.data.path,t:Date.now()};blSet(m);
+    m=blGet();m[sig]={url:url,path:up.data.path,t:Date.now()};var ks=Object.keys(m);if(ks.length>300){ks.sort(function(a,b){return m[a].t-m[b].t});ks.slice(0,ks.length-300).forEach(function(k){delete m[k]})}blSet(m);
     if(Math.random()<.25)setTimeout(cleanBills,5000)}
    openWA(p,capTxt(b,p)+'\n\nView bill picture: '+url);
    return true
@@ -13543,7 +13497,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
 </script>
 <style id="smooth-dialogs-css">
 /* BATCH 7 - in-app dialogs (replace browser alert / confirm / prompt) */
-#sn-dlg{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,30,.5)}
+#sn-dlg{position:fixed;inset:0;z-index:2147482600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,30,.5)}
 #sn-dlg .sn-box{width:100%;max-width:380px;background:var(--card,#fff);color:var(--tx,#1f2437);border-radius:16px;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(8,12,30,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #sn-dlg .sn-msg{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto}
 #sn-dlg .sn-in{width:100%;margin:12px 0 0;padding:11px 12px;font-size:16px;border:1px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--bg,#fff);color:inherit}
@@ -13574,8 +13528,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   t.textContent=s;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('on')},Math.min(7000,2200+s.length*45))}
  function btn(txt,cls){var b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;return b}
  function openDlg(o){
-  /* a box left over (gone from the page, or a plain notice nobody closed) must never hold back a question the person just asked by tapping Delete etc. */
-  if(open){var stale=!document.body.contains(open.ov);if(stale||(open.kind==='notice'&&o.kind!=='notice')){var _so=open;open=null;try{_so.ov.remove()}catch(e){}}else{queue.push(o);return}}
+  if(open){queue.push(o);return}
   var mob=window.innerWidth<900,ov=document.createElement('div'),box=document.createElement('div'),tx=document.createElement('div'),inp=null,row=document.createElement('div'),fd=0;
   ov.id='sn-dlg';ov.setAttribute('role','alertdialog');ov.setAttribute('aria-modal','true');if(o.kind!=='prompt')ov.className='sheet';
   box.className='sn-box';tx.className='sn-msg';tx.textContent=o.msg;box.appendChild(tx);
@@ -13595,7 +13548,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   if(bc)bc.onclick=function(){close(cv)};
   bo.onclick=function(){close(o.kind==='confirm'?true:o.kind==='prompt'?inp.value:true)};
   ov.addEventListener('click',function(e){if(e.target===ov)close(cv)});
-  open={ov:ov,kind:o.kind,cancel:function(){close(cv)}};
+  open={ov:ov,cancel:function(){close(cv)}};
   document.addEventListener('keydown',kd,true);document.body.appendChild(ov);
   if(ov.animate&&!rm.matches){ov.animate([{opacity:0},{opacity:1}],{duration:150,easing:'ease-out'});
    box.animate(mob&&o.kind!=='prompt'?[{transform:'translate3d(0,40px,0)',opacity:.6},{transform:'none',opacity:1}]:[{transform:'scale(.96)',opacity:0},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'})}
@@ -13611,8 +13564,6 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
   if(e.isTrusted)chain=null;cur={t:t};setTimeout(function(){cur=null},0)},true);
  function replay(){
   var c=chain;if(!c)return;c.replay=true;c.idx=0;c.asked=false;
-  /* the tapped button may have been redrawn while the box was open: the replayed tap then never reaches the page, so the answer was lost. Mark the tap as current ourselves. */
-  cur={t:c.t};setTimeout(function(){cur=null},0);
   try{c.t.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))}catch(e){try{console.error('smooth-dialogs replay',e)}catch(_){}}
   if(chain===c){if(c.asked)c.replay=false;else chain=null}}
  function fallback(k,m,d){return k==='confirm'?pc.call(window,m):pp.call(window,m,d)}
@@ -14108,7 +14059,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  function isM(){return window.innerWidth<900}
  function arm(){requestAnimationFrame(function(){requestAnimationFrame(function(){if(bar)bar.classList.add('sn-pl-ready')})})}
  function run(){
-  if(!bar||(hold&&Date.now()-hold<2500))return;
+  if(!bar||hold)return;
   var on=bar.querySelector('button.on');
   if(!isM()||!on||bar.style.display==='none'||!bar.offsetWidth){bar.classList.remove('sn-pl');bar.style.setProperty('--pl-o','0');last=null;return}
   bar.classList.remove('sn-pl');/* so we read the theme's own capsule, not the hidden one */
@@ -14133,15 +14084,12 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   bar=b;mo=new MutationObserver(function(){try{run()}catch(e){}});
   mo.observe(bar,{childList:true});run();
   window.addEventListener('resize',reset);
-  /* self-heal: if the pill is not under the active tab (a swipe was cut off, app was in background), put it back */
-  function fix(){try{if(document.hidden||!bar||!isM()||(hold&&Date.now()-hold<2500))return;var on=bar.querySelector('button.on');if(!on||last==null)return;var br=bar.getBoundingClientRect(),r=on.getBoundingClientRect();if(r.width>4&&Math.abs(r.left-br.left-bar.clientLeft-last)>2)run()}catch(e){}}
-  setInterval(fix,800);document.addEventListener('visibilitychange',fix);window.addEventListener('pageshow',fix);
   try{new MutationObserver(reset).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
  }
  var fx=0,fw=0,tx=0,tw=0;
  function squash(){bar.classList.remove('sn-pl-go');void bar.offsetWidth;bar.classList.add('sn-pl-go');clearTimeout(goT);goT=setTimeout(function(){if(bar)bar.classList.remove('sn-pl-go')},520)}
  window.__snPillCtl={/* used by the finger-follow swipe (smooth-drag) */
-  begin:function(){if(!bar||last==null||!isM())return false;hold=Date.now();fx=last;fw=lw;return true},
+  begin:function(){if(!bar||last==null||!isM())return false;hold=1;fx=last;fw=lw;return true},
   measure:function(){var on=bar&&bar.querySelector('button.on');if(!on)return false;var br=bar.getBoundingClientRect(),r=on.getBoundingClientRect();tx=r.left-br.left-bar.clientLeft;tw=r.width;return r.width>4},
   at:function(p){if(!bar)return;bar.classList.add('sn-pl-drag');bar.style.setProperty('--pl-x',(fx+(tx-fx)*p)+'px');bar.style.setProperty('--pl-w',(fw+(tw-fw)*p)+'px')},
   release:function(c){if(!bar)return;bar.classList.remove('sn-pl-drag');bar.style.setProperty('--pl-x',(c?tx:fx)+'px');bar.style.setProperty('--pl-w',(c?tw:fw)+'px');if(c)squash();last=c?tx:fx;lw=c?tw:fw},
@@ -14501,29 +14449,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   save();return r};
  /* ---- payment discount (kept as its own small record so every balance and statement stays right) ---- */
  window.pdDisc=function(v){if(pdraft)pdraft.disc=Math.max(+v||0,0)};
-  /* one discount record per payment, linked by lk: add it, change it or remove it when the payment is edited */
-  function setLinkedDisc(rp,amt){
-   var ex=D.pays.find(function(q){return q.lk===rp.id&&q.disc});
-   if(amt>0){
-    if(ex){ex.amt=amt;ex.pid=rp.pid;ex.date=rp.date;if(rp.out)ex.out=1;else delete ex.out;ex.x=rp.x?1:0}
-    else if(P(rp.pid)){var q={id:uid(),pid:rp.pid,date:rp.date,amt:amt,note:'Discount',disc:1,pt:'Discount',lk:rp.id};if(rp.out)q.out=1;if(rp.x)q.x=1;D.pays.push(q)}
-   }else if(ex){try{delRec('pays',ex)}catch(e){var k=D.pays.indexOf(ex);if(k>=0)D.pays.splice(k,1)}}
-   save();try{render()}catch(e){}}
-  /* phone: the Edit button asks Amount and Note, then Discount */
-  var _ep=window.editPay;
-  if(typeof _ep==='function')window.editPay=editPay=function(id){
-   var rp=D.pays.find(function(q){return q.id===id});if(!rp||rp.ret||rp.disc)return _ep.apply(this,arguments);
-   var op=window.prompt,first=true,cancelled=false;
-   window.prompt=function(){var r=op.apply(window,arguments);if(first){first=false;if(r===null)cancelled=true}return r};
-   var r;try{r=_ep.apply(this,arguments)}finally{window.prompt=op}
-   if(cancelled)return r;
-   var ex=D.pays.find(function(q){return q.lk===id&&q.disc}),cur=ex?ex.amt:0;
-   var v=prompt((rp.out?'Discount received':'Discount given')+' (optional, 0 = none)',cur||'');
-   if(v===null)return r;v=+v;if(!(v>=0))return alert('Enter a correct discount');
-   setLinkedDisc(rp,v);return r};
  var _vpi=window.vPayIn;
- if(typeof _vpi==='function')window.vPayIn=vPayIn=function(){var h=_vpi.apply(this,arguments);if(!pdraft)return h;
-   if(pdraft.edit&&pdraft.__di!==pdraft.edit){var q0=D.pays.find(function(q){return q.lk===pdraft.edit&&q.disc&&!q.x});pdraft.disc=q0?q0.amt:0;pdraft.__di=pdraft.edit}
+ if(typeof _vpi==='function')window.vPayIn=vPayIn=function(){var h=_vpi.apply(this,arguments);if(!pdraft||pdraft.edit)return h;
   var o=pdraft.out,lab=o?'Discount received (₹)':'Discount given (₹)',d=+pdraft.disc||0;
   if(isM()){var i=h.lastIndexOf('onclick="savePin()"');if(i<0)return h;i=h.lastIndexOf('<button',i);if(i<0)return h;
    var f='<input id="pdisc" type="number" inputmode="decimal" placeholder="'+lab+' (optional)" value="'+(d||'')+'" oninput="pdDisc(this.value)"><div class="mu" style="margin:-2px 2px 6px">'+(o?'The supplier gave you a discount. It is taken off what you owe.':'You gave the party a discount. It is taken off what the party owes.')+'</div>';
@@ -14532,10 +14459,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   return h.slice(0,k)+'<div>'+dkF(lab,'<input id="pdisc" type="number" inputmode="decimal" value="'+(d||'')+'" oninput="pdDisc(this.value)">')+'</div>'+h.slice(k)};
  var _sp=window.savePin;
  if(typeof _sp==='function')window.savePin=savePin=function(){
-   if(pdraft&&pdraft.edit){var eid=pdraft.edit,ed=Math.max(+pdraft.disc||0,0),er=_sp.apply(this,arguments);
-    if(!pdraft||!pdraft.edit){var rp=D.pays.find(function(q){return q.id===eid});if(rp)setLinkedDisc(rp,ed)}
-    return er}
-   var disc=(pdraft&&!pdraft.edit)?(+pdraft.disc||0):0,nm=pdraft?(pdraft.name||'').trim():'',a=pdraft?+pdraft.amt:0,o=(pdraft&&pdraft.out)?1:0;
+  var disc=(pdraft&&!pdraft.edit)?(+pdraft.disc||0):0,nm=pdraft?(pdraft.name||'').trim():'',a=pdraft?+pdraft.amt:0,o=(pdraft&&pdraft.out)?1:0;
   if(!(disc>0&&a>0&&nm))return _sp.apply(this,arguments);
   var p=findP(nm),n0=D.pays.length,pre=null;
   if(p){pre={id:uid(),pid:p.id,date:Date.now(),amt:disc,note:'Discount',disc:1,pt:'Discount'};if(o)pre.out=1;D.pays.push(pre)}
@@ -14565,23 +14489,19 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   box:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   chk:'<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
-  firm:'<path d="M4 21V5l8-2v18M12 9l8 2v10M8 9h1M8 13h1M8 17h1M16 15h1M16 18h1"/>',
-  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-  wa:'<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.5 2.2 2.3 4 4.5 4.5l1.2-1.2-1.8-1-.8.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.8-1-1.8z"/>'
+  firm:'<path d="M4 21V5l8-2v18M12 9l8 2v10M8 9h1M8 13h1M8 17h1M16 15h1M16 18h1"/>'
  };
  /* page definitions. tab = existing page; cards = extra cards (found by heading) shown on that page */
  var DEF=[
   {k:'gen',t:'General',ic:'gear',tab:null,rest:1},
   {k:'trn',t:'Transaction',ic:'txn',tab:'trn',cards:['Default Terms','More Transactions','Transporter']},
-  {k:'prt',t:'Invoice Print',ic:'print',tab:'prt',cards:['Printing']},
-  {k:'wa',t:'WhatsApp',ic:'wa',tab:null,cards:['WhatsApp after saving','Advertisement on bill picture']},
-  {k:'bill',t:'Bill picture (WhatsApp)',ic:'pic',tab:'bill',hide:1},
+  {k:'prt',t:'Invoice Print',ic:'print',tab:'prt',cards:['Printing','Advertisement']},
+  {k:'bill',t:'Bill picture (WhatsApp)',ic:'pic',tab:'bill'},
   {k:'gst',t:'Taxes & GST',ic:'tax',tab:null,cards:['GST invoice']},
-  {k:'msg',t:'Transaction Message',ic:'msg',tab:'msg',hide:1,alt:1},
+  {k:'msg',t:'Transaction Message',ic:'msg',tab:'msg',cards:['WhatsApp after saving'],alt:1},
   {k:'item',t:'Item',ic:'box',tab:null,cards:['Slab sizes','Barcode labels','Profit estimate']},
   {k:'gd',t:'Godowns',ic:'home',tab:'gd'},
   {k:'chk',t:'Stock check',ic:'chk',tab:'chk'},
-  {k:'sec',t:'Users & Security',ic:'lock',tab:null,cards:['Account & security','People & activity','Legal and account']},
   {k:'firms',t:'Firms',ic:'firm',tab:'firms'},
   {k:'cmp',t:'Manage companies',ic:'firm',tab:'cmp'},
   {k:'all',t:'All settings in one page (old view)',ic:'gear',tab:null}
@@ -14598,20 +14518,6 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  window.sOpen=function(k){var d=DEF.filter(function(x){return x.k===k})[0];if(!d)return;
   if(d.tab){sTab=d.tab;SG=null}else{sTab='gen';SG=k}
   window.__sKeep=1;try{if(pg!=='set')nav('set');else render()}finally{window.__sKeep=0}window.scrollTo(0,0)};
- /* WhatsApp: every WhatsApp feature on ONE page */
- function tabPart(tab,args){var s0=sTab;sTab=tab;var h;try{h=_vs.apply(null,args)}finally{sTab=s0}
-  var r=parse(h);var pl=r.querySelector('.pills');if(pl)pl.remove();var h2=r.querySelector('h2');if(h2)h2.remove();
-  [].forEach.call(r.querySelectorAll('button'),function(b){if(/^(\u2190|\u2190 |&larr;)/.test(b.textContent.trim())&&/sTab=/.test(b.getAttribute('onclick')||''))b.remove()});
-  return r.innerHTML}
- function waPage(){var args=arguments,g=parse(genHtml.apply(this,args)),cs=cardsOf(g);
-  function pick(t){return cs.filter(function(c){return title(c).toLowerCase().indexOf(t.toLowerCase())===0}).map(function(c){return c.outerHTML}).join('')}
-  var sec=function(t,sub){return '<h3 style="margin:18px 0 4px;font-size:16px">'+t+'</h3><div class="mu" style="margin:0 0 8px">'+sub+'</div>'};
-  var h='<style>.wapg .msgtabs{display:grid!important;grid-template-columns:repeat(2,1fr);gap:8px}.wapg .msgtabs button{white-space:normal}</style><div class="wapg">'+head('WhatsApp');
-  h+=sec('1. When a transaction is saved','Choose if WhatsApp opens after saving.')+'<div class="sgrid">'+pick('WhatsApp after saving')+'</div>';
-  h+=sec('2. Message wording','Write a different WhatsApp message for each transaction, and send offers.')+tabPart('msg',args);
-  h+=sec('3. Bill picture','What the bill picture sent on WhatsApp shows, and its design.')+tabPart('bill',args)+'<div class="sgrid">'+pick('Advertisement on bill picture')+'</div>';
-  h+=sec('4. Outbox and automatic sending','Automatic messages and payment reminders are managed in the WhatsApp Outbox.')+'<div class="card" style="max-width:600px"><button class="s" style="background:var(--k60,#1a73e8);color:#fff" onclick="nav(\'out\')">Open WhatsApp Outbox &amp; Auto message \u203a</button></div></div>';
-  return h}
  var inner=function(){
   if(pg!=='set')return _vs.apply(this,arguments);
   var args=arguments;
@@ -14627,8 +14533,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   /* every setting, the old long page, nothing hidden */
   if(SG==='all'){var ha=_vs.apply(this,args),ra=parse(ha),h2a=ra.querySelector('h2');if(h2a&&/^Settings$/.test(h2a.textContent.trim()))h2a.remove();return head('All settings')+ra.innerHTML}
   /* home list */
-  if(SG==='wa')return waPage.apply(this,args);
-   if(!SG){var g0=parse(genHtml.apply(this,args)),have=tabsOf(g0),rows=DEF.filter(function(d){if(d.hide)return false;if(d.rest||!d.tab)return true;if(d.tab==='trn'||d.tab==='prt'||d.tab==='gd')return true;return !!have[d.tab]});
+  if(!SG){var g0=parse(genHtml.apply(this,args)),have=tabsOf(g0),rows=DEF.filter(function(d){if(d.rest||!d.tab)return true;if(d.tab==='trn'||d.tab==='prt'||d.tab==='bill'||d.tab==='gd'||d.tab==='msg')return true;return !!have[d.tab]});
    LASTROWS=rows;
    return '<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="card" style="padding:0;max-width:640px;overflow:hidden">'+rows.map(function(d,i){return rowH(d,i===rows.length-1)}).join('')+'</div>'}
   /* a group made from General cards */
@@ -14637,8 +14542,8 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   cardsOf(g2).forEach(function(c){var o=owner(c),show=d2.rest?(o===null):(o===SG);if(!show)c.style.display='none'});
   return head(d2.t)+g2.innerHTML};
  var LASTROWS=null;
- function rowsNow(){if(LASTROWS)return LASTROWS;return DEF.filter(function(d){return d.k!=='firms'&&!d.hide})}
- function activeKey(){if(SG)return SG;if(sTab==='promo'||sTab==='msg'||sTab==='bill')return 'wa';var d=DEF.filter(function(x){return x.tab&&x.tab===sTab})[0];return d?d.k:'gen'}
+ function rowsNow(){if(LASTROWS)return LASTROWS;return DEF.filter(function(d){return d.k!=='firms'})}
+ function activeKey(){if(SG)return SG;if(sTab==='promo')return 'msg';var d=DEF.filter(function(x){return x.tab&&x.tab===sTab})[0];return d?d.k:'gen'}
  function wrap(body,key){
   var items=rowsNow().filter(function(d){return d.k!=='all'}).map(function(d){
    return '<div class="ssi'+(d.k===key?' on':'')+'" onclick="sOpen(\''+d.k+'\')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+IC[d.ic]+'</svg><span>'+d.t+'</span></div>'}).join('');
@@ -14669,8 +14574,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
  /* a message being edited keeps the left menu on PC */
  var _me=window.msgEdit;
  if(typeof _me==='function')window.msgEdit=msgEdit=function(){_me.apply(this,arguments);
-   try{[].forEach.call(document.querySelectorAll('#v button'),function(b){if(/Back to Messages/.test(b.textContent)&&/sTab='msg'/.test(b.getAttribute('onclick')||'')){b.setAttribute('onclick',"sOpen('wa')");b.textContent='\u2190 Back to WhatsApp'}})}catch(e){}
-  if(isDesk()){var v=document.getElementById('v');if(v&&!v.querySelector('.sset'))v.innerHTML=wrap(v.innerHTML,'wa')}};
+  if(isDesk()){var v=document.getElementById('v');if(v&&!v.querySelector('.sset'))v.innerHTML=wrap(v.innerHTML,'msg')}};
  var _gb=window.goBack;
  window.goBack=goBack=function(){if(pg==='set'&&((SG&&!(isDesk()&&SG==='gen'))||sTab!=='gen')){SG=null;sTab='gen';render();window.scrollTo(0,0);return}return _gb.apply(this,arguments)};
  var _nv=window.nav;
@@ -14830,7 +14734,7 @@ function val(id){var e=document.getElementById(id);return e?e.value:''}
 function empty(t){var d=t.d;return !d.edit&&!d.fromDoc&&!(d.name||'').trim()&&!(d.phone||'').trim()&&!d.amt&&!d.note&&!(d.lines&&d.lines.length)&&!(t.row&&t.row.some(Boolean))}
 /* keep the half typed item row of the tab we are leaving */
 function keep(){var c=cur();if(!c)return;var i=find(c.d);if(i>=0)T[i].row=ROW[c.k].map(val)}
-function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:(d.edit?'Edit ':'')+(d.out?'Payment-Out':'Payment-In'),ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
+function title(t){var d=t.d,n={si:d.edit?'Edit Sale':'Sale',pin:d.out?'Payment-Out':'Payment-In',ret:'Sale Return'}[t.k]||(typeof DT!=='undefined'&&DT[d.t]?DT[d.t].s:'Bill');var p=(d.name||'').trim();return p?n+': '+p:'New '+n}
 function same(t){return !!t.d.edit&&JSON.stringify(t.d)===t.snap}
 function strip(){var c=cur();if(c&&find(c.d)<0){c.snap=JSON.stringify(c.d);T.push(c)}
  T=T.filter(function(t){var d=t.d;return !(d.edit&&((t.k==='si'&&!bl(d.edit))||(t.k==='doc'&&!docById(d.edit))))});
@@ -14880,9 +14784,8 @@ pinInfo=function(){if(isM())return _pi.apply(this,arguments);var e=$('#pi'),p=fi
  if(!p){e.textContent=(pdraft.name||'').trim()?'New party, will be created':'';return}
  var b=Math.round(bal(p)*100)/100;e.innerHTML='<b style="color:'+(b<0?'#d93025':'#0a8f5b')+'">BAL: '+Math.abs(b)+(b<0?' (to pay)':'')+'</b>'};
 var _v=vPayIn;
-vPayIn=function(){if(isM())return _v.apply(this,arguments);
- var o=pdraft.out,tt=o?'Payment-Out':'Payment-In';
- if(pdraft.edit&&pdraft.__di!==pdraft.edit){var q0=D.pays.find(function(q){return q.lk===pdraft.edit&&q.disc&&!q.x});pdraft.disc=q0?q0.amt:0;pdraft.__di=pdraft.edit}if(pdraft.dt===undefined){var z=dkDT(0);pdraft.dt=z.dt;pdraft.tm=z.tm}if(!pdraft.pt)pdraft.pt='Cash';setTimeout(function(){pinInfo();txTot()},0);
+vPayIn=function(){if(isM()||pdraft.edit)return _v.apply(this,arguments);
+ var o=pdraft.out,tt=o?'Payment-Out':'Payment-In';if(pdraft.dt===undefined){var z=dkDT(0);pdraft.dt=z.dt;pdraft.tm=z.tm}if(!pdraft.pt)pdraft.pt='Cash';setTimeout(function(){pinInfo();txTot()},0);
  var num=function(id,val,k){return '<input id="'+id+'" type="number" inputmode="decimal" style="text-align:right;margin:0" value="'+esc(val||'')+'" oninput="pdraft.'+k+'=this.value;txTot()">'};
  return '<div class="dks">'+dkTabs()+dkHd(tt)
  +'<div style="display:flex;justify-content:space-between;gap:40px;padding:16px 24px;max-width:1000px">'
@@ -14977,17 +14880,15 @@ function onSave(name,page){var old=window[name];if(typeof old!=='function')retur
       close(p,'Saved')},360)}
     return r}}
 /* warn when a return is more than the party bought */
-var okRet=null,sr=saveRet;saveRet=function(){
+var sr=saveRet;saveRet=function(){
   if(!isM()&&typeof dkRetFlush==='function'&&!dkRetFlush())return;
   var p=findP(rdraft.name);
   if(p){var key=function(l){var i=(l.iid&&I(l.iid))||findI(l.name);return i?i.id:String(l.name).trim().toLowerCase()},left={},want={},over=[];
     (window.__realBills||D.bills).forEach(function(b){if(b.pid===p.id&&!b.x)b.lines.forEach(function(l){var k=key(l);left[k]=(left[k]||0)+(+l.qty||0)})});
-    D.pays.forEach(function(x){if(x.ret&&!x.x&&x.pid===p.id&&x.id!==rdraft.edit)(x.lines||[]).forEach(function(l){var k=key(l);left[k]=(left[k]||0)-l.qty})});
+    D.pays.forEach(function(x){if(x.ret&&!x.x&&x.pid===p.id)(x.lines||[]).forEach(function(l){var k=key(l);left[k]=(left[k]||0)-l.qty})});
     rdraft.lines.forEach(function(l){var k=key(l),w=want[k]=want[k]||{n:l.name,u:l.unit,q:0};w.q+=+l.qty||0});
     Object.keys(want).forEach(function(k){var w=want[k],have=Math.max(Math.round((left[k]||0)*100)/100,0);if(w.q>have+0.001)over.push(w.n+': returning '+w.q+' '+w.u+', but only '+have+' left to return')});
-    if(over.length&&okRet!==rdraft){var d=rdraft,m='More than '+p.name+' bought.\n'+over.join('\n')+'\nSave this return anyway?';
-      if(window.snAsk){snAsk.confirm(m).then(function(ok){if(!ok||rdraft!==d)return;okRet=d;try{saveRet()}finally{okRet=null}});return}
-      if(!confirm(m))return}}
+    if(over.length&&!confirm('More than '+p.name+' bought.\n'+over.join('\n')+'\nSave this return anyway?'))return}
   return sr.apply(this,arguments)};
 onSave('saveBill2',function(){return 'si'});
 onSave('saveEdit',function(){return 'si'});
@@ -15032,447 +14933,6 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   if(push)save();if(got&&typeof softRender==='function')softRender()}catch(e){}}
  setTimeout(tick,4000);setInterval(tick,3000);
 })();
-</script>
-<script id="edit-pay-like-new">
-/* Editing a Payment-In / Payment-Out opens the SAME screen as making a new one (PC and phone), filled with the saved values. */
-(function(){
- var _epF=window.editPay;
- window.editPay=editPay=function(id){
-  var x=D.pays.find(function(q){return q.id===id});if(!x)return;
-  if(x.disc)return _epF.apply(this,arguments);
-  if(!isM()&&window.openPayRO){openPayRO(id);if(window.dkEdit)dkEdit();return}
-  var p=P(x.pid),z=dkDT(x.date);
-  if(x.ret){
-   if(x.x)return alert('This is cancelled. Press Restore first, then Edit.');
-   window.__pdPg=pg;leave();
-   rdraft={edit:id,name:p?p.name:'',lines:JSON.parse(JSON.stringify(x.lines||[])),dt:z.dt,tm:z.tm};
-   pg='sret';sub='ret';
-   if(window.mxClose)mxClose();
-   render();try{window.scrollTo(0,0)}catch(e){}return}
-  window.__pdPg=pg;leave();
-  pdraft={edit:id,name:p?p.name:'',amt:x.amt,note:x.note||'',out:x.out?1:0,pt:x.pt||'Cash',dt:z.dt,tm:z.tm};
-  pg=x.out?'pout':'pin';sub='pin';
-  if(window.mxClose)mxClose();
-  render();try{window.scrollTo(0,0)}catch(e){}};
- /* phone: the saved-payment sheet's Edit button goes straight to the form and comes back to the sheet afterwards */
- window.mxAct=function(a,id){
-  if(a==='edit'){window.__mxBack=id;editPay(id);return}
-  if(a==='del')delPay(id);else if(a==='tog')togPay(id);
-  setTimeout(function(){if(D.pays.some(function(q){return q.id===id}))window.mxPay(id);else mxClose()},60)};
- window.pdEditBack=function(){
-  var id=pdraft&&pdraft.edit;pdraft={name:'',amt:'',note:'',out:0};sub=null;
-  if(window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
-  render();
-  if(id&&window.__mxBack===id){window.__mxBack=null;if(window.mxPay)mxPay(id)}};
- window.retEditBack=function(){
-  var id=rdraft&&rdraft.edit;rdraft={name:'',lines:[]};sub=null;
-  if(window.__pdPg){pg=window.__pdPg;window.__pdPg=null}
-  render();
-  if(id&&window.__mxBack===id){window.__mxBack=null;if(window.mxPay)mxPay(id)}};
- var _vrE=window.vRet;
- window.vRet=vRet=function(){var h=_vrE.apply(this,arguments);
-  if(!isM()||!rdraft||!rdraft.edit||typeof h!=='string')return h;
-  h=h.replace('<button class="s" onclick="sub=null;render()">','<button class="s" onclick="retEditBack()">');
-  h=h.replace(/(<h2[^>]*>)Sale Return/,'$1Edit Sale Return');
-  h=h.replace('Save return','Save changes');
-  return h};
- /* phone: a saved Sale Return can be edited too (Edit button on its sheet) */
- var _mxP=window.mxPay;
- window.mxPay=function(id){var r=_mxP.apply(this,arguments);
-  var x=D.pays.find(function(q){return q.id===id});
-  if(isM()&&x&&x.ret&&!x.x){var sf=document.querySelector('#mxp .sf');
-   if(sf&&!sf.querySelector('[data-pdedit]')){var b=document.createElement('button');b.className='rd';b.setAttribute('data-pdedit','1');b.textContent='Edit';b.setAttribute('onclick',"mxAct('edit','"+id+"')");sf.appendChild(b)}}
-  return r};
- /* ONE transaction for a payment with a discount: the linked discount record (lk) stays in the books for balances,
-    but lists show a single entry, Total = received + discount */
- function lkDisc(id){var d=0;D.pays.forEach(function(q){if(q.lk===id&&q.disc&&!q.x)d+=+q.amt||0});return Math.round(d*100)/100}
- function merged(fn){
-  var saved=D.pays,ids={};saved.forEach(function(q){ids[q.id]=1});
-  var list=saved.filter(function(q){return !(q.disc&&q.lk&&ids[q.lk])}),orig=[];
-  list.forEach(function(x){if(x.disc||x.ret)return;var d=lkDisc(x.id);if(d>0){orig.push([x,x.amt,x.note]);x.amt=Math.round((x.amt+d)*100)/100;x.note=(x.note?x.note+' · ':'')+'incl. discount '+money(d)}});
-  D.pays=list;
-  try{return fn()}finally{D.pays=saved;orig.forEach(function(o){o[0].amt=o[1];o[0].note=o[2]})}}
- ['vPayList','mTxRows','mhRows','vTx'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;
-  window[n]=function(){var a=arguments,t=this;return merged(function(){return f.apply(t,a)})};
-  try{(new Function(n+'=window.'+n))()}catch(e){}});
- var _mxc=window.mTxCard;
- if(typeof _mxc==='function'){window.mTxCard=function(r){var h=_mxc.apply(this,arguments);
-  try{if(r&&r.k==='pay'){var d=lkDisc(r.id);if(d>0)h=h.replace('<span>Total</span>','<span>Total · incl. discount '+money(d)+'</span>')}}catch(e){}return h};
-  try{(new Function('mTxCard=window.mTxCard'))()}catch(e){}}
- var _mxP2=window.mxPay;
- window.mxPay=function(id){var r=_mxP2.apply(this,arguments);
-  try{var x=D.pays.find(function(q){return q.id===id}),d=x&&!x.ret&&!x.disc?lkDisc(id):0,sv=document.querySelector('#mxp .sv');
-   if(d>0&&sv&&!sv.querySelector('[data-pddisc]')&&typeof svF==='function'){var w=document.createElement('div');w.setAttribute('data-pddisc','1');
-    w.innerHTML=svF(x.out?'Discount Received':'Discount Given','₹ '+d.toFixed(2))+svF('Total','₹ '+((+x.amt)+d).toFixed(2));
-    var anchor=sv.querySelector('.xc');var last=sv.lastElementChild;sv.insertBefore(w,last&&last.nextSibling)}}catch(e){}
-  return r};
- var _vpE=window.vPayIn;
- window.vPayIn=vPayIn=function(){var h=_vpE.apply(this,arguments);
-  if(!isM()||!pdraft||!pdraft.edit||typeof h!=='string')return h;
-  h=h.replace('<button class="s" onclick="sub=null;render()">','<button class="s" onclick="pdEditBack()">');
-  h=h.replace('Save payment','Save changes');
-  h=h.replace(/(<h2[^>]*>)(Payment-(?:In|Out))/,'$1Edit $2');
-  return h};
-})();
-</script>
-<script>
-/* Batch 1: a filled but not yet added item row is added automatically on Save */
-(function(){
- function wrap(save,entry,add,onlyPhone){
-  var orig=window[save];if(typeof orig!=='function')return;
-  window[save]=function(){
-   var e=document.getElementById(entry);
-   if(e&&e.value.trim()&&!(onlyPhone&&!isM())){
-    var d=save==='saveDoc'?ddraft:save==='saveRet'?rdraft:draft,n=d&&d.lines?d.lines.length:0;
-    var skip=['bi','bq','bu','br','bs','bds2','bk','dit','dqt','dut','drt','dlc','dds','dmr','dpd2','rit','rqt','rut','rrt','rds','ruc'],keep={};
-    [].forEach.call(document.querySelectorAll('#v input[id],#v select[id],#v textarea[id]'),function(x){
-     if(skip.indexOf(x.id)<0&&x.type!=='file')keep[x.id]=x.type==='checkbox'?x.checked:x.value});
-    window[add]();
-    if(!d||d.lines.length===n)return;
-    Object.keys(keep).forEach(function(id){var x=document.getElementById(id);if(x){if(x.type==='checkbox')x.checked=keep[id];else x.value=keep[id]}});
-   }
-   return orig.apply(this,arguments)};
- }
- wrap('saveDoc','dit','addDocLine',true);
- wrap('saveBill2','bi','addLine2',false);
- wrap('saveRet','rit','addRet',true);
-})();
-</script>
-<style>
-/* Scan button: phone and PC have their own look */
-body .sfad .bcm{margin:12px 0 2px;padding:12px;border-radius:999px;background:linear-gradient(135deg,#141b34,#2b3560);color:#fff;border:1px solid #c9a45c;font-size:14px;font-weight:600;letter-spacing:.2px;box-shadow:0 6px 16px rgba(20,27,52,.22)}
-body .sfad .bcm:active{transform:scale(.98)}
-body tfoot .ab.bcdk{background:#1b2444!important;color:#fff!important;border:1px solid #c9a45c;border-radius:999px;padding:6px 18px;margin-left:10px}
-</style>
-<script>
-/* Batch 2: party's last price, last 5 prices, on/off switch (Sale, Estimate, Sale Order) */
-(function(){
- var typed=false,lastItem='';
- function g(i){return document.getElementById(i)}
- function isOn(){return (D.ps||{}).pm!==0}
- function is5(){return (D.ps||{}).p5!==0}
- function mig(){try{var q=D.ps;if(q&&q.pm===0&&q.p5===undefined)q.p5=0}catch(e){}}/* old single switch was OFF: keep both OFF */
- function lc(v){return String(v||'').trim().toLowerCase()}
- function lastSale(pn,itn){var p=findP(pn),f=null;if(!p)return null;
-  (D.bills||[]).filter(function(b){return !b.x&&b.pid===p.id}).sort(function(a,b){return b.date-a.date}).some(function(b){var l=(b.lines||[]).find(function(z){return lc(z.name)===lc(itn)});if(l){f=l;return true}});
-  return f}
- function F(){if(g('bi'))return {i:'bi',r:'br',p:'bn'};
-  return g('dit')&&typeof ddraft!=='undefined'&&ddraft&&(ddraft.t==='est'||ddraft.t==='so')?{i:'dit',r:'drt',p:'dn'}:null}
- function setRate(v){var f=F(),e=g(f.r);e.value=v;if(f.i==='bi'){if(typeof rowAmt==='function')try{rowAmt()}catch(x){}}else e.dispatchEvent(new Event('input',{bubbles:true}))}
- function partyLast(it){
-  var f=F(),n=(f&&g(f.p)||{}).value||'';
-  var l=n.trim()?lastSale(n.trim(),it.name):null;
-  return l&&(!l.unit||!it.unit||lc(l.unit)===lc(it.unit))?{l:l,n:n.trim()}:null}
- function last5(name){
-  var out=[];
-  (D.bills||[]).filter(function(b){return !b.x}).sort(function(a,b){return b.date-a.date}).some(function(b){
-   var l=(b.lines||[]).find(function(z){return lc(z.name)===lc(name)});
-   if(l){var p=P(b.pid);out.push({r:l.rate,q:l.qty,u:l.unit||'',n:p?p.name:'?',d:b.date})}
-   return out.length>=5});
-  return out}
- function box(){
-  var f=F();if(!f)return null;
-  var x=g('pmbox');if(x)return x;
-  var bi=g(f.i);x=document.createElement('div');x.id='pmbox';
-  var card=bi.closest('.sfad');
-  if(card){var row=g(f.r).closest('.sfg');card.insertBefore(x,row?row.nextSibling:null)}
-  else{var t=bi.closest('table');if(!t)return null;var m=isM();if(!m)x.className='pc';t.parentNode.parentNode.insertBefore(x,m?t.parentNode.nextSibling:t.parentNode)}
-  return x}
-var cur5=null;
- function tbl(a,inl){return '<div class=\"pmh5\">LAST '+a.length+' SALE PRICE'+(a.length>1?'S':'')+(inl?'. Tap to use.':'')+'</div><table class=\"pm5t\"><thead><tr><th>Date</th><th>Party</th><th>Qty</th><th>Price/Unit</th></tr></thead><tbody>'+a.map(function(o){return '<tr data-r=\"'+(+o.r)+'\"><td>'+dt(o.d)+'</td><td>'+esc(o.n)+'</td><td>'+(o.q==null?'':esc(String(o.q))+(o.u?' '+esc(o.u):''))+'</td><td><b>'+money(o.r)+'</b></td></tr>'}).join('')+'</tbody></table>'}
- function hide5(){var e=g('pm5');if(e)e.remove()}
- function place(){var e=g('pm5'),f=F(),r=f&&g(f.r);if(!e||!r)return;var rc=r.getBoundingClientRect(),w=e.offsetWidth,h=e.offsetHeight;
-  var l=Math.max(8,Math.min(rc.left,innerWidth-w-8)),t=rc.bottom+4;if(t+h>innerHeight-8&&rc.top-h-4>8)t=rc.top-h-4;e.style.left=l+'px';e.style.top=t+'px'}
- function show5(a){hide5();if(!a||!a.length||!F()||!g(F().r))return;var d=document.createElement('div');d.id='pm5';d.innerHTML=tbl(a,0);document.body.appendChild(d);place()}
- function paint(fill){
-  var x=box();if(!x)return;
-  var ids=F(),it=findI(g(ids.i).value.trim()),pmOn=isOn(),p5On=is5(),h='';cur5=null;hide5();
-  if(it&&(pmOn||p5On)){
-   var f=pmOn?partyLast(it):null;
-   if(f){
-    if(fill&&!typed)setRate(f.l.rate);
-    h='<div>Last price to <b>'+esc(f.n)+'</b>: <button type=\"button\" class=\"pmc\" data-r=\"'+(+f.l.rate)+'\">'+money(f.l.rate)+'</button></div>'
-   }else{
-    if(pmOn&&fill&&!typed){var bp=sp?sp(it):it.rate;setRate(+bp!==+it.rate?bp:'')}/* no price from this party: do not use the item's old price (it is just the last sale to anyone). Barcode MRP price is kept. */
-    if(p5On){
-     var a=last5(it.name);
-     if(a.length){cur5=a;if(isM())h=tbl(a,1)}else h='<div class=\"pmh\">This item has not been sold before.</div>'
-    }
-   }
-  }
-  x.innerHTML=h;
-  if(cur5&&!isM()){var rr=g(ids.r);if(rr&&document.activeElement===rr)show5(cur5)}}
- document.addEventListener('input',function(e){
-  var id=e.target&&e.target.id;
-  if((id==='br'||id==='drt')&&e.isTrusted){typed=true;return}
-  if(['bi','bn','dit','dn'].indexOf(id)<0)return;
-  if((id==='bi'||id==='dit')&&e.target.value!==lastItem){lastItem=e.target.value;typed=false}
-  setTimeout(function(){paint(true)},60)},true);
- document.addEventListener('click',function(e){
-  var t=e.target.closest&&e.target.closest('#pmbox button,#pm5 tr[data-r],#pmbox tr[data-r]');if(!t)return;
-  e.preventDefault();
-  setRate(t.getAttribute('data-r'));typed=true;hide5()});
- document.addEventListener('focusin',function(e){var f=F();if(f&&e.target&&e.target.id===f.r&&cur5&&!isM())show5(cur5)},true);
- document.addEventListener('focusout',function(e){if(e.target&&(e.target.id==='br'||e.target.id==='drt'))setTimeout(hide5,150)},true);
- document.addEventListener('keydown',function(e){if(e.key==='Escape')hide5()},true);
- document.addEventListener('mousedown',function(e){if(e.target.closest&&e.target.closest('#pm5'))e.preventDefault()},true);
- window.addEventListener('scroll',place,true);window.addEventListener('resize',place);
- var sp=window.scanPrice;
- window.scanPrice=function(it){var f=isOn()&&it?partyLast(it):null;return f?f.l.rate:(sp?sp(it):it.rate)};
- var r=window.render;
- window.render=render=function(){mig();var v=r.apply(this,arguments);try{typed=false;lastItem='';paint(false)}catch(e){}return v};
-})();
-</script>
-<style>
-#pmbox{margin:8px 0 0;font-size:13px}
-#pmbox .pmt{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;color:inherit;font-weight:600;cursor:pointer}
-#pmbox .pmt i{width:32px;height:18px;border-radius:9px;background:#9aa0b4;position:relative}
-#pmbox .pmt i:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
-#pmbox .pmt.on i{background:#1f8a4c}
-#pmbox .pmt.on i:after{left:16px}
-#pmbox .pmh{opacity:.7;margin:4px 0}
-#pmbox .pmc{border:1px solid #c9a45c;background:rgba(201,164,92,.12);color:inherit;border-radius:10px;padding:6px 10px;font-weight:700;cursor:pointer}
-#pmbox .pmc small{display:block;font-weight:400;opacity:.75}
-body .sfad #pmbox>.pmc{display:flex;justify-content:space-between;align-items:center;width:100%;margin-bottom:6px}
-#pmbox.pc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px}
-#pmbox.pc .pmh{margin:0}
-#pm5{position:fixed;z-index:99999;background:var(--k26,#fff);color:var(--k2,#1f2433);border:1px solid rgba(0,0,0,.14);border-radius:8px;box-shadow:0 10px 28px rgba(20,27,52,.25);padding:10px 14px 8px;font-size:13px;min-width:340px;max-width:92vw}
-.pmh5{font-size:12px;font-weight:700;letter-spacing:.3px;margin:0 0 6px}
-.pm5t{border-collapse:collapse;width:100%}
-.pm5t th{font-size:11px;font-weight:600;text-transform:uppercase;opacity:.65;text-align:left;padding:3px 8px 4px 0}
-.pm5t th:nth-child(n+3),.pm5t td:nth-child(n+3){text-align:right}
-.pm5t td{padding:6px 8px 6px 0;border-top:1px solid rgba(0,0,0,.07);cursor:pointer}
-.pm5t tr:hover td{background:rgba(26,115,232,.08)}
-#pmbox .pm5t{margin-bottom:4px}
-</style>
-<style>
-/* phone item list, same look as the saved parties list */
-body.itl{padding-bottom:60vh}
-.itbox{border-radius:14px!important;box-shadow:0 10px 30px rgba(20,27,52,.18)!important;overflow-y:auto}
-.itbox .ith{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--k26,#fff);border-bottom:1px solid var(--k39,#eef0f5);font-size:14px;font-weight:600}
-.itbox .itn{border:0;background:var(--k355,#e8f1fd);color:var(--k53,#1a73e8);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;width:auto;margin:0}
-.itbox .itr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--k356,#f2f3f8);cursor:pointer}
-.itbox .itr:active{background:var(--k357,#eef4fd)}
-.itbox .itr b{display:block;font-size:14.5px;font-weight:500}
-.itbox .itr>span{flex:none;font-size:13px;color:var(--k173,#8e92b0)}
-</style>
-<script id="party-statement-pdf">
-/* Customer-friendly A4 party statement: date range, real PDF download / share, print. */
-(function(){
- var DAY=86400000,W=1240,H=1754,M=70,NAVY='#1d3a8a';
- function iso(t){var d=new Date(t);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
- function range(){var p=pv('rep'),n=new Date(),y=n.getFullYear(),m=n.getMonth(),d=new Date(y,m,n.getDate()).getTime();
-  switch(p.v){case 'today':return [d,d];case 'week':return [d-6*DAY,d];case 'month':return [new Date(y,m,1).getTime(),d];
-  case 'lmonth':return [new Date(y,m-1,1).getTime(),new Date(y,m,1).getTime()-DAY];case 'year':return [new Date(y,0,1).getTime(),d];
-  case 'custom':return [p.a?ld(p.a):0,p.b?ld(p.b):d];default:return [0,d]}}
- /* opening balance = everything BEFORE the period only (later entries must not count) */
- stmtData=function(p){var run=+p.open||0,bf=run,rows=[],td=0,tc=0,start=range()[0];
-  stmtEntries(p).forEach(function(x){run+=x.dr-x.cr;x.bl=run;if(inPer('rep',x.d)){rows.push(x);td+=x.dr;tc+=x.cr}else if(x.d<start)bf=run});
-  return {rows:rows,bf:bf,td:td,tc:tc,close:rows.length?rows[rows.length-1].bl:bf,open:+p.open||0}};
- window.stmtSet=function(k,v){var q=pv('rep'),r=range();if(q.v!=='custom'){q.a=r[0]?iso(r[0]):'';q.b=iso(r[1]);q.v='custom'}q[k]=v;render()};
- window.stmtFY=function(){var n=new Date(),q=pv('rep');q.v='custom';q.a=(n.getMonth()>=3?n.getFullYear():n.getFullYear()-1)+'-04-01';q.b=iso(n);render()};
- window.stmtUI=function(){var r=range(),st='width:auto;margin:0';
-  return '<span>From <input type="date" style="'+st+'" value="'+(r[0]?iso(r[0]):'')+'" onchange="stmtSet(\'a\',this.value)"> To <input type="date" style="'+st+'" value="'+iso(r[1])+'" onchange="stmtSet(\'b\',this.value)"></span> <button class="s" onclick="stmtFY()">This financial year</button> <button class="b" onclick="stmtPDF()">Download PDF</button> <button class="s" onclick="stmtPDF(1)">Share PDF</button> <button class="s" onclick="printStmt()">Print</button>'};
- function img(src){return new Promise(function(ok){if(!src)return ok(null);var i=new Image();i.onload=function(){ok(i)};i.onerror=function(){ok(null)};i.src=src})}
- var PW=595,PH=842,L=40,R=555,INK='#1a1d2e',GREY='#5f6475',GREEN='#0a7a4b',RED='#b3261e';
- var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
- function day(t){var d=new Date(t);return ('0'+d.getDate()).slice(-2)+' '+MON[d.getMonth()]+' '+d.getFullYear()}
- function amt(v){return '₹'+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
- function bal2(v){return v<-0.009?amt(v)+' Adv':amt(v>0.009?v:0)}
- var meter=document.createElement('canvas').getContext('2d');
- function fnt(sz,b){return (b?'bold ':'')+sz+'px Arial, Helvetica, "Noto Sans Devanagari", sans-serif'}
- function tw(t,sz,b){meter.font=fnt(sz*10,b);return meter.measureText(t).width/10}
- function wrap(t,w,sz,b){var res=[],line='';String(t).split(/\s+/).forEach(function(word){
-   var n=line?line+' '+word:word;if(tw(n,sz,b)<=w){line=n;return}if(line)res.push(line);line=word;
-   while(tw(line,sz,b)>w&&line.length>1){var k=line.length-1;while(k>1&&tw(line.slice(0,k),sz,b)>w)k--;res.push(line.slice(0,k));line=line.slice(k)}});
-  if(line)res.push(line);return res}
- /* "name — qty unit × rate = ₹amount  [piece / salesman]" back into columns */
- function item(l){var m=/^(.*) — (-?[\d.]+) (.*?) ?× (-?[\d.]+) = (₹-?[\d,.]+)(?:\s+\[(.*)\])?$/.exec(l);
-  if(!m)return {n:l};var q=+m[2],rt=+m[4],a=+m[5].replace(/[₹,]/g,'');return {n:m[1],q:m[2]+' '+m[3],rt:rt,a:a,off:Math.round((q*rt-a)*100)/100,x:m[6]}}
- async function layout(p){
-  var s=stmtData(p),ps=PS(),shop=ps.name||D.shop||'My Business',logo=await img(ps.pr_logo!==0&&ps.logo),r=range(),
-   period=(r[0]?day(r[0]):'Beginning')+' to '+day(r[1]),pgs=[],ops,y,repeat=null;
-  function T(t,x,yy,sz,b,col,al){if(t==='')return;if(al)x-=al==='right'?tw(t,sz,b):tw(t,sz,b)/2;ops.push({t:String(t),x:x,y:yy,s:sz,b:!!b,c:col||INK})}
-  function B(x,yy,w,h,col){ops.push({r:1,x:x,y:yy,w:w,h:h,c:col})}
-  function page(){ops=[];pgs.push(ops);y=40}
-  function room(h){if(y+h>PH-50){page();T(shop+'  |  Statement of '+p.name+'  |  '+period,L,y+8,8,0,GREY);y+=18;if(repeat)repeat()}}
-  page();
-  var x=L;if(logo){var k=Math.min(80/logo.width,48/logo.height);ops.push({img:logo,x:L,y:y,w:logo.width*k,h:logo.height*k});x=L+logo.width*k+10}
-  wrap(shop,330-x,18,1).forEach(function(t){y+=18;T(t,x,y,18,1,NAVY)});
-  [ps.tag,ps.addr,ps.phone&&'Phone: '+ps.phone,ps.email].filter(Boolean).forEach(function(v){String(v).split('\n').forEach(function(a){wrap(a,330-x,9).forEach(function(t){y+=12;T(t,x,y,9,0,GREY)})})});
-  T('ACCOUNT STATEMENT',R,56,14,1,NAVY,'right');T(period,R,72,10,1,INK,'right');T('Date of issue: '+day(Date.now()),R,86,8.5,0,GREY,'right');
-  y=Math.max(y,92)+10;B(L,y,R-L,1.5,NAVY);y+=16;
-  T('STATEMENT FOR',L,y,8,1,GREY);wrap(p.name,R-L,14,1).forEach(function(t){y+=17;T(t,L,y,14,1)});
-  if(p.phone){y+=13;T('Phone: '+p.phone,L,y,9.5,0,GREY)}y+=12;
-  var cl=s.close,due=cl>0.009,adv=cl<-0.009,bw=(R-L-18)/4;
-  [['Old balance',bal2(s.bf)],['New bills (+)',amt(s.td)],['Paid / Returned (−)',amt(s.tc)],[due?'You have to pay':adv?'Your advance':'Balance',amt(cl)]].forEach(function(c,i){
-   var bx=L+i*(bw+6),last=i===3;B(bx,y,bw,44,last?(due?RED:GREEN):'#eef2fb');T(c[0],bx+8,y+16,8.5,0,last?'#ffffff':GREY);T(c[1],bx+8,y+34,12,1,last?'#ffffff':INK)});
-  y+=66;
-  function title(t){room(80);T(t,L,y,11.5,1,NAVY);y+=8}
-  title('1. Account summary (date wise)');
-  repeat=function(){B(L,y,R-L,20,NAVY);var h=y+13;T('Date',L+6,h,8.5,1,'#ffffff');T('Details',112,h,8.5,1,'#ffffff');T('Bill (+)',390,h,8.5,1,'#ffffff','right');T('Paid (−)',470,h,8.5,1,'#ffffff','right');T('Balance',R-6,h,8.5,1,'#ffffff','right');y+=20};
-  repeat();
-  function row(date,det,dr,cr,bl,bg){var lines=wrap(det,200,9.5,0),h=8+12*lines.length;room(h);if(bg)B(L,y,R-L,h,bg);
-   T(date,L+6,y+13,9);lines.forEach(function(l,i){T(l,112,y+13+12*i,9.5)});T(dr?amt(dr):'',390,y+13,9.5,0,INK,'right');T(cr?amt(cr):'',470,y+13,9.5,0,GREEN,'right');T(bl,R-6,y+13,9.5,1,INK,'right');
-   y+=h;B(L,y,R-L,0.6,'#d5dbea')}
-  function label(x){return x.ty.replace('Payment received (without bill)','Payment received')}
-  row('','Old balance',0,0,bal2(s.bf),'#f7f8fc');
-  s.rows.forEach(function(x){row(day(x.d),label(x)+(x.ls.length?' ('+x.ls.length+(x.ls.length>1?' items':' item')+')':''),x.dr,x.cr,bal2(x.bl))});
-  if(!s.rows.length)row('','No transactions in this period',0,0,'');
-  room(22);B(L,y,R-L,20,'#e8edf9');T('Total',112,y+13,9.5,1);T(amt(s.td),390,y+13,9.5,1,INK,'right');T(amt(s.tc),470,y+13,9.5,1,INK,'right');T(bal2(cl),R-6,y+13,9.5,1,INK,'right');y+=20;
-  repeat=null;room(40);y+=24;
-  T(due?'Please pay '+amt(cl)+'. Thank you.':adv?'You have '+amt(cl)+' advance with us.':'Your account is clear. No amount is pending.',R,y,13,1,due?RED:GREEN,'right');y+=26;
-  var bills=s.rows.filter(function(x){return x.ls.length});
-  if(bills.length){title('2. Item details');y+=6}
-  bills.forEach(function(x){
-   var name=label(x)+'   |   '+day(x.d),items=x.ls.map(item),total=x.dr||x.cr;
-   function head(more){B(L,y,R-L,20,'#dfe6f8');T(name+(more?'  (continued)':''),L+6,y+13,10,1,NAVY);y+=20;var h=y+11;
-    T('No.',L+6,h,8,1,GREY);T('Item',68,h,8,1,GREY);T('Quantity',370,h,8,1,GREY,'right');T('Rate',450,h,8,1,GREY,'right');T('Amount',R-6,h,8,1,GREY,'right');y+=16;B(L,y,R-L,0.8,'#9aa8d0')}
-   room(items.length<=20?72+items.length*20:72);head();repeat=function(){head(true)};
-   items.forEach(function(it,i){var lines=wrap(it.n,230,9.5,0),note=[it.off>0.5?'Discount '+amt(it.off)+' included':'',it.x||''].filter(Boolean).join('  |  '),
-     sub=note?wrap(note,230,7.5,0):[],h=7+12*lines.length+10*sub.length;room(h);if(i%2)B(L,y,R-L,h,'#f7f8fc');
-    T(i+1,L+6,y+12,9,0,GREY);lines.forEach(function(l,j){T(l,68,y+12+12*j,9.5)});sub.forEach(function(l,j){T(l,68,y+12*lines.length+10+10*j,7.5,0,GREY)});
-    if(it.q!=null){T(it.q,370,y+12,9.5,0,INK,'right');T(amt(it.rt),450,y+12,9.5,0,INK,'right');T(amt(it.a),R-6,y+12,9.5,0,INK,'right')}
-    y+=h;B(L,y,R-L,0.4,'#e1e5f0')});
-   var sum=items.reduce(function(a,it){return a+(it.a||0)},0),diff=Math.round((total-sum)*100)/100;
-   room(36);
-   if(Math.abs(diff)>0.009){T(diff>0?'Other charges':'Bill discount',450,y+12,9,0,GREY,'right');T((diff<0?'−':'')+amt(diff),R-6,y+12,9,0,INK,'right');y+=16}
-   T(x.cr?'Total return':'Bill total',450,y+14,10,1,INK,'right');T(amt(total),R-6,y+14,10,1,INK,'right');y+=34;repeat=null});
-  var foot=[];if(ps.pr_bk&&ps.bank)foot=foot.concat(['Bank details:'],String(ps.bank).split('\n'));
-  if(ps.pr_tm!==0)foot=foot.concat(String(ps.terms||'Thank you for your business!').split('\n'));
-  foot.forEach(function(a){wrap(a,330,9).forEach(function(t){room(14);y+=13;T(t,L,y,9,0,GREY)})});
-  if(!ps.nosign){room(70);y+=14;T('For '+shop,R,y,9.5,1,INK,'right');y+=40;B(R-150,y,150,0.8,GREY);T('Authorised Signatory',R,y+12,8.5,0,GREY,'right')}
-  pgs.forEach(function(pg,i){ops=pg;T('Page '+(i+1)+' of '+pgs.length,PW/2,PH-22,8,0,GREY,'center')});
-  return pgs}
- /* ---- printing: draw the same layout on a picture for the printer ---- */
- function canvasOf(ops){var k=3,c=document.createElement('canvas');c.width=PW*k;c.height=PH*k;var g=c.getContext('2d');g.scale(k,k);g.fillStyle='#fff';g.fillRect(0,0,PW,PH);
-  ops.forEach(function(o){if(o.img)g.drawImage(o.img,o.x,o.y,o.w,o.h);else{g.fillStyle=o.c;if(o.r)g.fillRect(o.x,o.y,o.w,o.h);else{g.font=fnt(o.s,o.b);g.fillText(o.t,o.x,o.y)}}});return c}
- /* ---- the PDF file: real text and lines, not a picture ---- */
- var WIN={'—':'\x97','–':'\x96','’':'\x92','‘':'\x91','“':'\x93','”':'\x94','•':'\x95','…':'\x85','−':'-','€':'\x80'};
- function win(t){var o='';for(var ch of t){var c=ch.charCodeAt(0);if(c>=32&&c<127||c>=160&&c<256)o+=ch;else if(WIN[ch])o+=WIN[ch];else if(/\s/.test(ch))o+=' ';else return null}return o}
- function f2(n){return (Math.round(n*100)/100).toString()}
- function rgb(h){return [1,3,5].map(function(i){return f2(parseInt(h.substr(i,2),16)/255)}).join(' ')}
- function rupee(o,x){var s=o.s,y=PH-o.y;function P(a,b){return f2(x+a*s)+' '+f2(y+b*s)}
-  return 'q '+rgb(o.c)+' RG '+f2(s*(o.b?0.1:0.07))+' w '+P(.05,.71)+' m '+P(.52,.71)+' l S '+P(.05,.55)+' m '+P(.52,.55)+' l S '+P(.05,.71)+' m '+P(.18,.71)+' l '+P(.45,.71)+' '+P(.45,.37)+' '+P(.16,.37)+' c '+P(.05,.37)+' l '+P(.40,0)+' l S Q\n'}
- /* text the built-in PDF fonts cannot write (Hindi names) is stamped as a sharp shape */
- function stamp(o,x){var k=5,w=tw(o.t,o.s,o.b),c=document.createElement('canvas');c.width=Math.ceil(w*k)+4;c.height=Math.ceil(o.s*1.5*k);var g=c.getContext('2d');g.font=fnt(o.s*k,o.b);g.fillText(o.t,0,o.s*1.1*k);
-  var d=g.getImageData(0,0,c.width,c.height).data,rb=Math.ceil(c.width/8),bits=new Uint8Array(rb*c.height).fill(255);
-  for(var j=0;j<c.height;j++)for(var i=0;i<c.width;i++)if(d[(j*c.width+i)*4+3]>110)bits[j*rb+(i>>3)]&=~(128>>(i&7));
-  var bin='';bits.forEach(function(v){bin+=String.fromCharCode(v)});
-  return {w:c.width,h:c.height,bin:bin,draw:function(n){return 'q '+rgb(o.c)+' rg '+f2(c.width/k)+' 0 0 '+f2(c.height/k)+' '+f2(x)+' '+f2(PH-o.y-(c.height/k-o.s*1.1))+' cm /I'+n+' Do Q\n'}}}
- function pdf(pgs){var parts=[],len=0,off=[],objs=[];
-  function add(dict,stream){objs.push([dict,stream]);return objs.length}
-  add('<< /Type /Catalog /Pages 2 0 R >>');add('');
-  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-  var kids=pgs.map(function(ops){var st='',xo=[];
-   function image(dict,bin){var id=add(dict+' /Length '+bin.length+' >>',bin);xo.push('/I'+id+' '+id+' 0 R');return id}
-   ops.forEach(function(o){
-    if(o.img){var c=document.createElement('canvas');c.width=o.img.width;c.height=o.img.height;var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(o.img,0,0);
-     var j=atob(c.toDataURL('image/jpeg',0.92).split(',')[1]),id=image('<< /Type /XObject /Subtype /Image /Width '+c.width+' /Height '+c.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode',j);
-     st+='q '+f2(o.w)+' 0 0 '+f2(o.h)+' '+f2(o.x)+' '+f2(PH-o.y-o.h)+' cm /I'+id+' Do Q\n';return}
-    if(o.r){st+=rgb(o.c)+' rg '+f2(o.x)+' '+f2(PH-o.y-o.h)+' '+f2(o.w)+' '+f2(o.h)+' re f\n';return}
-    var x=o.x;o.t.split(/(₹)/).forEach(function(seg){if(!seg)return;
-     if(seg==='₹'){st+=rupee(o,x);x+=tw('₹',o.s,o.b);return}
-     var w=win(seg);
-     if(w===null){var m=stamp({t:seg,s:o.s,b:o.b,c:o.c,y:o.y},x),n=image('<< /Type /XObject /Subtype /Image /ImageMask true /BitsPerComponent 1 /Width '+m.w+' /Height '+m.h,m.bin);st+=m.draw(n)}
-     else st+='BT '+rgb(o.c)+' rg /F'+(o.b?2:1)+' '+o.s+' Tf '+f2(x)+' '+f2(PH-o.y)+' Td ('+w.replace(/[\\()]/g,'\\$&')+') Tj ET\n';
-     x+=tw(seg,o.s,o.b)})});
-   var content=add('<< /Length '+st.length+' >>',st);
-   return add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << '+xo.join(' ')+' >> >> /Contents '+content+' 0 R >>')});
-  objs[1]=['<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.map(function(k){return k+' 0 R'}).join(' ')+'] >>'];
-  function put(s){var u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i)&255;parts.push(u);len+=u.length}
-  put('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
-  objs.forEach(function(o,i){off[i]=len;put((i+1)+' 0 obj\n'+o[0]+'\n');if(o[1]!=null){put('stream\n');put(o[1]);put('\nendstream\n')}put('endobj\n')});
-  var xr=len,size=objs.length+1;put('xref\n0 '+size+'\n0000000000 65535 f \n');off.forEach(function(v){put(('000000000'+v).slice(-10)+' 00000 n \n')});
-  put('trailer\n<< /Size '+size+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');return new Blob(parts,{type:'application/pdf'})}
- window.stmtPDF=async function(share){var p=stmtParty();if(!p)return;
-  try{var r=range(),blob=pdf(await layout(p)),name=('Statement-'+p.name+'-'+(r[0]?iso(r[0]):'start')+'-to-'+iso(r[1])+'.pdf').replace(/[\\\/:*?"<>|\s]+/g,'-');
-   var ios=/iP(hone|ad|od)/.test(navigator.userAgent);
-   if(share||ios){var f=new File([blob],name,{type:'application/pdf'});
-    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}}
-   saveFile(name,blob);if(share)alert('This device cannot share files directly. The PDF has been downloaded; attach it in WhatsApp.')}
-  catch(e){console.error(e);alert('Could not make the PDF: '+e.message)}};
- printStmt=async function(){var p=stmtParty();if(!p)return;
-  var h=(await layout(p)).map(function(o){return '<img src="'+canvasOf(o).toDataURL('image/jpeg',0.92)+'">'}).join('');
-  window.__printFrame('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Statement</title><style>@page{size:A4;margin:0}html,body{margin:0;padding:0}img{display:block;width:100%;height:auto;break-inside:avoid;page-break-after:always}img:last-child{page-break-after:auto}</style></head><body>'+h+'</body></html>')};
-})();
-</script>
-<script id="party-picker-everywhere">
-/* PHONE: every "pick a party for a transaction / statement" box works like the Sale bill one. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.pkx{flex:0 0 100%;width:100%;box-sizing:border-box;margin:4px 0 8px;background:var(--k26,#fff);border:1px solid var(--k177,#e3e7ee);border-radius:8px;box-shadow:0 6px 18px rgba(20,25,60,.18);overflow:hidden;text-align:left}'+
- '.pkx .h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--k39,#eef0f5);font-size:14px;font-weight:600;color:var(--k354,#2b2f4a)}'+
- '.pkx .h button{border:0;background:var(--k355,#e8f1fd);color:var(--k53,#1a73e8);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;width:auto;margin:0}'+
- '.pkx .l{max-height:min(38vh,320px);overflow-y:auto;-webkit-overflow-scrolling:touch}'+
- '.pkx .r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--k356,#f2f3f8)}.pkx .r:active{background:var(--k357,#eef4fd)}'+
- '.pkx .a{min-width:0}.pkx .a b{display:block;font-size:14.5px;font-weight:500;color:var(--k354,#2b2f4a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pkx .a small{display:block;font-size:12px;color:var(--k173,#8e92b0);margin-top:3px}'+
- '.pkx .m{flex:none;font-size:12.5px;color:var(--k173,#8e92b0);white-space:nowrap}.pkx .m.g{color:var(--k358,#12a05c)}.pkx .m.r2{color:var(--k233,#e5333f)}.pkx .e{padding:16px 14px;color:var(--k173,#8e92b0);font-size:13px}';
- document.head.appendChild(st);
- var cur=null,box=null;
- function close(){if(box)box.remove();box=null;cur=null}
- /* the Sale screen's own box (#bn in the phone sale form) already works: leave it alone */
- function own(e){return e.id==='bn'&&document.body.classList.contains('sfm')}
- /* take the field away from the iPhone's own suggestion popup and from the old list */
- function claim(e){if(!e||e.tagName!=='INPUT'||!isM()||own(e))return false;
-  if(e.dataset.pk)  {if(e.hasAttribute('list'))e.removeAttribute('list');delete e.dataset.dl;return true}
-  var l=e.getAttribute('list')||e.dataset.dl||'';if(!/^pl\d*$/.test(l))return false;
-  e.dataset.pk='1';e.removeAttribute('list');delete e.dataset.dl;
-  e.setAttribute('type','search');e.setAttribute('autocomplete','off');e.setAttribute('autocorrect','off');e.setAttribute('spellcheck','false');e.setAttribute('name','q-find');e.setAttribute('enterkeyhint','search');
-  return true}
- function known(v){v=v.trim().toLowerCase();return D.parties.some(function(p){return String(p.name).trim().toLowerCase()===v})}
- function amt(p){var b=0;try{b=bal(p)}catch(x){}return b>0.009?'<span class="m g">&#8601; '+money(b)+'</span>':b<-0.009?'<span class="m r2">&#8599; '+money(-b)+'</span>':'<span class="m">'+money(0)+'</span>'}
- function build(e){
-  var q=e.value.trim().toLowerCase(),qd=q.replace(/\D/g,'');if(!q){close();return}
-  var ps=D.parties.filter(function(p){var ph=String(p.phone||'').replace(/\D/g,'');return String(p.name).toLowerCase().indexOf(q)>=0||(qd&&ph.indexOf(qd)>=0)})
-   .sort(function(a,b){return String(a.name).localeCompare(String(b.name),undefined,{sensitivity:'base'})});
-  if(cur!==e)close();
-  if(!box){box=document.createElement('div');box.className='pkx';e.insertAdjacentElement('afterend',box)}
-  cur=e;var canNew=e.id!=='ps';
-  box.innerHTML='<div class="h"><span>Showing Saved Parties</span>'+(canNew?'<button type="button" data-new="1">+ New Party</button>':'')+'</div><div class="l">'+
-   (ps.length?ps.map(function(p){return '<div class="r" data-id="'+esc(p.id)+'"><div class="a"><b>'+esc(p.name)+'</b><small>'+esc(p.phone||'No phone')+'</small></div>'+amt(p)+'</div>'}).join(''):'<div class="e">No saved party matches.</div>')+'</div>'}
- function pick(id){var p=P(id),e=cur;if(!p||!e)return;close();e.value=p.name;e.blur();
-  e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));close()}
- document.addEventListener('focusin',function(ev){var e=ev.target;if(claim(e)){if(e.value.trim()&&!known(e.value))build(e)}},true);
- document.addEventListener('input',function(ev){var e=ev.target;if(claim(e)){if(document.activeElement===e)build(e)}},true);
- document.addEventListener('click',function(ev){var t=ev.target;if(!box||!t.closest)return;
-  if(box.contains(t)){if(t.closest('[data-new]')){var e=cur;close();if(e)e.blur();return}var r=t.closest('.r');if(r)pick(r.getAttribute('data-id'));return}
-  if(t!==cur)close()});
- /* keep the keyboard open while a row or button in the list is touched */
- document.addEventListener('mousedown',function(ev){if(box&&box.contains(ev.target))ev.preventDefault()},true);
- /* claim the fields as soon as a screen is drawn, before anyone taps them */
- function sweep(){if(box&&!box.isConnected)close();if(!isM())return;[].forEach.call(document.querySelectorAll('input[list],input[data-dl],input[data-pk]'),claim)}
- var t=0;new MutationObserver(function(){if(!t)t=setTimeout(function(){t=0;sweep()},0)}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['list']});
- sweep();
-})();
-</script>
-<script>
-/* ---------- Settings > General: request a custom feature ---------- */
-var FRQ={n:'',p:'',f:'',m:'',busy:false};
-function frqSet(k,v){FRQ[k]=v}
-function frqMsg(t){FRQ.m=t;var e=document.getElementById('frq_m');if(e)e.textContent=t}
-function frqSend(){
- if(FRQ.busy)return;
- var p=FRQ.p.trim(),f=FRQ.f.trim();
- if(!/^[+0-9 ()-]{7,20}$/.test(p))return frqMsg('Please enter a valid contact number.');
- if(!f)return frqMsg('Please write the features you need.');
- FRQ.busy=true;frqMsg('Sending…');
- fetch('https://lazybilling.in/api/request',{method:'POST',body:new URLSearchParams({name:FRQ.n.trim(),phone:p,features:f,source:'app'})})
- .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error)})})
- .then(function(){FRQ.f='';var e=document.getElementById('frq_f');if(e)e.value='';frqMsg('Thank you! We will contact you soon.')})
- .catch(function(){frqMsg('Could not send. Check your internet and try again.')})
- .then(function(){FRQ.busy=false});
-}
-var _vSfr=vSettings;vSettings=function(){
- var h=_vSfr.apply(this,arguments);if(sTab!=='gen')return h;var k=h.lastIndexOf('</div>');if(k<0)return h;
- var q=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')};
- var sec='<div class="sec"><h3>Request a feature</h3><div class="hint">We offer customised features according to your need. We use these details only to contact you.</div>'
-  +'<input placeholder="Your name (optional)" maxlength="80" value="'+q(FRQ.n)+'" oninput="frqSet(\'n\',this.value)">'
-  +'<input type="tel" placeholder="Contact number" maxlength="20" value="'+q(FRQ.p)+'" oninput="frqSet(\'p\',this.value)">'
-  +'<textarea id="frq_f" rows="4" maxlength="2000" placeholder="Features you need" style="width:100%;box-sizing:border-box" oninput="frqSet(\'f\',this.value)">'+q(FRQ.f)+'</textarea>'
-  +'<button class="b" onclick="frqSend()">Submit request</button><div class="hint" id="frq_m" role="status">'+q(FRQ.m)+'</div></div>';
- return h.slice(0,k)+sec+h.slice(k);
-};
 </script>
 </body>
 </html>
