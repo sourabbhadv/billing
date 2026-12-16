@@ -15446,5 +15446,33 @@ body.itl{padding-bottom:60vh}
  sweep();
 })();
 </script>
+<script>
+/* ---------- Settings > General: request a custom feature ---------- */
+var FRQ={n:'',p:'',f:'',m:'',busy:false};
+function frqSet(k,v){FRQ[k]=v}
+function frqMsg(t){FRQ.m=t;var e=document.getElementById('frq_m');if(e)e.textContent=t}
+function frqSend(){
+ if(FRQ.busy)return;
+ var p=FRQ.p.trim(),f=FRQ.f.trim();
+ if(!/^[+0-9 ()-]{7,20}$/.test(p))return frqMsg('Please enter a valid contact number.');
+ if(!f)return frqMsg('Please write the features you need.');
+ FRQ.busy=true;frqMsg('Sending…');
+ fetch('https://lazybilling.in/api/request',{method:'POST',body:new URLSearchParams({name:FRQ.n.trim(),phone:p,features:f,source:'app'})})
+ .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error)})})
+ .then(function(){FRQ.f='';var e=document.getElementById('frq_f');if(e)e.value='';frqMsg('Thank you! We will contact you soon.')})
+ .catch(function(){frqMsg('Could not send. Check your internet and try again.')})
+ .then(function(){FRQ.busy=false});
+}
+var _vSfr=vSettings;vSettings=function(){
+ var h=_vSfr.apply(this,arguments);if(sTab!=='gen')return h;var k=h.lastIndexOf('</div>');if(k<0)return h;
+ var q=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')};
+ var sec='<div class="sec"><h3>Request a feature</h3><div class="hint">We offer customised features according to your need. We use these details only to contact you.</div>'
+  +'<input placeholder="Your name (optional)" maxlength="80" value="'+q(FRQ.n)+'" oninput="frqSet(\'n\',this.value)">'
+  +'<input type="tel" placeholder="Contact number" maxlength="20" value="'+q(FRQ.p)+'" oninput="frqSet(\'p\',this.value)">'
+  +'<textarea id="frq_f" rows="4" maxlength="2000" placeholder="Features you need" style="width:100%;box-sizing:border-box" oninput="frqSet(\'f\',this.value)">'+q(FRQ.f)+'</textarea>'
+  +'<button class="b" onclick="frqSend()">Submit request</button><div class="hint" id="frq_m" role="status">'+q(FRQ.m)+'</div></div>';
+ return h.slice(0,k)+sec+h.slice(k);
+};
+</script>
 </body>
 </html>
