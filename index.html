@@ -19014,5 +19014,386 @@ function deco(){document.querySelectorAll('#vsheet .vr:not([data-ic]),#msheet bu
 var rows=[].slice.call(document.querySelectorAll('#vsheet .vr'));if(rows.length>4&&!document.querySelector('#vsheet .grp')){var last='';rows.forEach(function(r){var g=grp(r.textContent);if(g&&g!==last){var d=document.createElement('div');d.className='grp';d.textContent=g;r.parentNode.insertBefore(d,r);last=g}})}}
 new MutationObserver(deco).observe(document.body,{childList:true,subtree:true});
 })();</script>
+<script id="delivery-challan-v25">
+/* Delivery Challan v25 — bill-linked, human-simple.
+   Audit: old challan was a separate unlinked document type (newDoc('chal'),
+   stock:0) — retype party/items, no bill link, no dispatch summary, no
+   signature, not in bill options. This replaces that concept for bills:
+   challan is generated from the bill + dispatch data, customer signs on
+   screen, signature is saved on the bill, PDF/WhatsApp/print share it.
+   Old standalone challan docs remain untouched. */
+(function(){
+'use strict';
+var NAVY='#0a1633',NAVY2='#0d2b45',TEAL='#006b6b',TEAL2='#008080',MINT='#d9edea',INK='#17202b',MUT='#5b6b7a',LINE='#d7e3e0',ALT='#f4f9f8';
+function free(){try{return window.__decisionsFree?window.__decisionsFree():false}catch(e){return false}}
+function gate(){if(!free())return true;
+ try{modal(PLAN.lockCard('Delivery Challan',['Free plan is sale billing only','Delivery challan with customer signature opens with Pro or the free trial'],'Delivery Challan')+'<button class="b" style="margin-top:10px" onclick="closeM();nav(\'plan\')">See Pro plan</button> <button class="s" onclick="closeM()">Close</button>')}
+ catch(e){alert('Delivery Challan is a Pro feature. See Plan & Upgrade.')}
+ return false}
+function chal(b){b.chal=b.chal||{};return b.chal}
+function sentQ(l){return typeof dq==='function'?dq(l):(l.dq!=null?+l.dq:(l.sent?+l.qty:0))}
+function pendQ(l){return Math.max(Math.round((l.qty-sentQ(l))*100)/100,0)}
+function fmtQ(n){return (Math.round(n*100)/100).toLocaleString('en-IN')}
+function sums(b){var by={},sent=0,tot=0,pend=0;
+ b.lines.forEach(function(l){var u=l.unit||'';by[u]=by[u]||{s:0,t:0,p:0};by[u].s+=sentQ(l);by[u].t+=+l.qty||0;by[u].p+=pendQ(l);sent+=sentQ(l);tot+=+l.qty||0;pend+=pendQ(l)});
+ return{by:by,sent:sent,tot:tot,pend:pend}}
+function sumTxt(b){var s=sums(b);return Object.keys(s.by).map(function(u){var x=s.by[u];return fmtQ(x.s)+' / '+fmtQ(x.t)+' '+(u||'')+' bheja'+(x.p>0?' · '+fmtQ(x.p)+' baaki':' · sab bheja')}).join('  ·  ')}
+function dcNo(b){return 'DC-'+b.no}
+function dcDate(b){var c=chal(b);return c.date||b.date}
+function escx(s){return typeof esc==='function'?esc(s==null?'':s):String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fileName(b,ext){var p=P(b.pid);return 'delivery-challan-'+b.no+'-'+String(p?p.name:'party').replace(/\W+/g,'-')+'.'+ext}
+function caption(b){var p=P(b.pid);return 'Namaste '+(p?p.name:'')+', delivery challan for bill #'+b.no+' from '+D.shop+' is attached. Kripya maal check karke sign kar dein. Dhanyavaad!'}
+function signedChip(b){var c=b.chal||{};return c.sig?'<span style="display:inline-block;background:'+MINT+';color:'+TEAL+';border:1px solid rgba(0,107,107,.35);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">Signed ✓'+(c.recvName?' · '+escx(c.recvName):'')+'</span>':'<span style="display:inline-block;background:#fff4e0;color:#8a5a00;border:1px solid #e8c87a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">Signature baaki</span>'}
+
+/* ---------- A4 print HTML ---------- */
+function dcHtml(b){
+ var p=P(b.pid)||{name:'?'},c=chal(b),s=sums(b);
+ var css='<style>@page{size:A4;margin:12mm 11mm 14mm}body{font-family:Arial,Helvetica,sans-serif;color:'+INK+';font-size:12.5px;margin:0;padding:0}'
+ +'.hd{background:linear-gradient(90deg,'+NAVY+','+TEAL+');color:#fff;border-radius:10px;padding:16px 18px;margin-bottom:12px}'
+ +'.hd h2{margin:0;font-size:21px}.hd .sub{opacity:.9;margin-top:3px}'
+ +'.meta{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 2px 10px}'
+ +'.sum{display:flex;gap:10px;margin:0 0 14px}.sum div{flex:1;background:'+MINT+';border:1px solid '+LINE+';border-radius:9px;padding:9px 12px}'
+ +'.sum b{display:block;font-size:15px;margin-top:2px}.sum span{color:'+MUT+';font-size:11px;text-transform:uppercase;letter-spacing:.04em}'
+ +'table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}tr{page-break-inside:avoid}'
+ +'th{background:'+NAVY2+';color:#fff;text-align:left;padding:8px 9px;font-size:12px}'
+ +'td{padding:8px 9px;border-bottom:1px solid '+LINE+';vertical-align:top;word-wrap:break-word}'
+ +'tr.alt td{background:'+ALT+'}.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}'
+ +'.decl{margin-top:16px;background:'+ALT+';border:1px solid '+LINE+';border-radius:10px;padding:13px 16px;line-height:1.55}'
+ +'.sigs{display:flex;gap:24px;margin-top:18px}.sig{flex:1}.sig .box{height:86px;border-bottom:2px solid '+NAVY2+';display:flex;align-items:flex-end;justify-content:center}'
+ +'.sig img{max-height:82px;max-width:100%}.sig .lab{color:'+MUT+';font-size:11.5px;margin-top:6px;line-height:1.5}'
+ +'.ft{position:fixed;bottom:-8mm;left:0;right:0;text-align:center;color:'+MUT+';font-size:10.5px}</style>';
+ var h=css+'<div class="hd"><h2>'+escx(D.shop)+'</h2><div class="sub">Delivery Challan · Maal delivery ki raseed</div></div>'
+ +'<div class="meta"><span><b>Challan:</b> '+dcNo(b)+' &nbsp; <b>Bill:</b> #'+b.no+'</span><span><b>Date:</b> '+dt(dcDate(b))+'</span></div>'
+ +'<div class="meta"><span><b>Party:</b> '+escx(p.name)+(p.phone?' · '+escx(p.phone):'')+'</span>'
+ +'<span>'+(c.transporter||b.tn?'<b>Transporter:</b> '+escx(c.transporter||b.tn)+' &nbsp;':'')+(c.vehicle||b.vn?'<b>Vehicle:</b> '+escx(c.vehicle||b.vn):'')+'</span></div>'
+ +'<div class="sum"><div><span>Kul maal · Total</span><b>'+escx(sumTxt(b).split('·')[0]||'')+'</b></div>'
+ +'<div><span>Bheja gaya · Sent</span><b>'+fmtQ(s.sent)+'</b></div>'
+ +'<div><span>Baaki · Pending</span><b>'+fmtQ(s.pend)+'</b></div></div>'
+ +'<table><colgroup><col style="width:7%"><col style="width:43%"><col style="width:17%"><col style="width:17%"><col style="width:16%"></colgroup>'
+ +'<thead><tr><th>#</th><th>Item</th><th class="r">Bheja · Sent</th><th class="r">Kul · Total</th><th class="r">Baaki · Left</th></tr></thead><tbody>'
+ +b.lines.map(function(l,k){return '<tr'+(k%2?' class="alt"':'')+'><td>'+(k+1)+'</td><td><b>'+escx(l.name)+'</b>'+(l.loc?'<div style="color:'+MUT+';font-size:11.5px">Godown: '+escx(l.loc)+'</div>':'')+'</td><td class="r"><b>'+fmtQ(sentQ(l))+' '+escx(l.unit||'')+'</b></td><td class="r">'+fmtQ(l.qty)+' '+escx(l.unit||'')+'</td><td class="r">'+(pendQ(l)>0?fmtQ(pendQ(l))+' '+escx(l.unit||''):'—')+'</td></tr>'}).join('')
+ +'</tbody></table>'
+ +(c.remarks?'<p style="margin-top:12px"><b>Remarks:</b> '+escx(c.remarks)+'</p>':'')
+ +'<div class="decl"><b>Received in good condition.</b> Upar likha maal sahi haalat mein mil gaya hai. Kripya check karke sign karein.</div>'
+ +'<div class="sigs"><div class="sig"><div class="box">'+(c.sig?'<img src="'+c.sig+'">':'')+'</div><div class="lab"><b>Customer signature</b><br>Name: '+escx(c.recvName||'________________')+'<br>Date/time: '+(c.signedAt?new Date(c.signedAt).toLocaleString('en-IN'):'________________')+'</div></div>'
+ +'<div class="sig"><div class="box"></div><div class="lab"><b>For '+escx(D.shop)+'</b><br>Signature / stamp<br><br></div></div></div>'
+ +'<div class="ft">Lazy Billing · Delivery Challan '+dcNo(b)+' · Bill #'+b.no+'</div>';
+ return h;
+}
+
+/* ---------- paginated A4 canvas -> PDF / image ---------- */
+var PW=1240,PH=1754,MG=70,CW=PW-2*MG;
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function wrap(g,text,maxW){var words=String(text).split(/\s+/),lines=[],cur='';
+ words.forEach(function(w){var t=cur?cur+' '+w:w;if(g.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}});
+ if(cur)lines.push(cur);return lines.length?lines:['']}
+function layout(b){
+ var g=document.createElement('canvas').getContext('2d');g.font='600 27px Arial,sans-serif';
+ var rows=b.lines.map(function(l,k){var ls=wrap(g,l.name,470);return{l:l,k:k,ls:ls,h:Math.max(54,ls.length*34+18)}});
+ var pages=[],cur=[],y=430; /* first page header+summary */
+ rows.forEach(function(r){if(y+r.h>PH-190){pages.push(cur);cur=[];y=250}cur.push(r);y+=r.h});
+ /* declaration + signatures need ~430px */
+ if(y+430>PH-120){pages.push(cur);cur=[]}
+ pages.push(cur);
+ return{pages:pages};
+}
+function drawPage(b,L,idx){
+ var p=P(b.pid)||{name:'?'},c=chal(b),s=sums(b),total=L.pages.length;
+ var cv=document.createElement('canvas');cv.width=PW;cv.height=PH;var g=cv.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,PW,PH);
+ var y=MG;
+ if(idx===0){
+  var gr=g.createLinearGradient(MG,0,PW-MG,0);gr.addColorStop(0,NAVY);gr.addColorStop(1,TEAL);
+  g.fillStyle=gr;rr(g,MG,y,CW,118,18);g.fill();
+  g.fillStyle='#fff';g.font='700 40px Arial,sans-serif';g.fillText(String(D.shop||''),MG+28,y+52);
+  g.font='400 25px Arial,sans-serif';g.globalAlpha=.92;g.fillText('Delivery Challan · Maal delivery ki raseed',MG+28,y+92);g.globalAlpha=1;
+  y+=146;
+  g.fillStyle=INK;g.font='400 26px Arial,sans-serif';
+  g.fillText('Challan: '+dcNo(b)+'    Bill: #'+b.no,MG,y);
+  g.textAlign='right';g.fillText('Date: '+dt(dcDate(b)),PW-MG,y);g.textAlign='left';y+=40;
+  g.font='700 28px Arial,sans-serif';g.fillText('Party: '+p.name+(p.phone?' · '+p.phone:''),MG,y);y+=38;
+  var tv=[c.transporter||b.tn?'Transporter: '+(c.transporter||b.tn):'',c.vehicle||b.vn?'Vehicle: '+(c.vehicle||b.vn):''].filter(Boolean).join('    ');
+  if(tv){g.font='400 25px Arial,sans-serif';g.fillStyle=MUT;g.fillText(tv,MG,y);g.fillStyle=INK;y+=36}
+  /* summary boxes */
+  var boxes=[['KUL MAAL · TOTAL',fmtQ(s.tot)],['BHEJA GAYA · SENT',fmtQ(s.sent)],['BAAKI · PENDING',fmtQ(s.pend)]];
+  var bw=(CW-20)/3;
+  boxes.forEach(function(x,i){var bx=MG+i*(bw+10);g.fillStyle=MINT;rr(g,bx,y,bw,86,12);g.fill();
+   g.strokeStyle=LINE;g.stroke();g.fillStyle=MUT;g.font='700 19px Arial,sans-serif';g.fillText(x[0],bx+18,y+32);
+   g.fillStyle=INK;g.font='700 32px Arial,sans-serif';g.fillText(x[1],bx+18,y+70)});
+  y+=112;
+ }else{
+  g.fillStyle=NAVY;g.font='700 30px Arial,sans-serif';
+  g.fillText('Delivery Challan '+dcNo(b)+' · Bill #'+b.no,MG,y+10);y+=56;
+ }
+ /* table header */
+ var cols=[{x:MG,w:64},{x:MG+64,w:486},{x:MG+550,w:190},{x:MG+740,w:190},{x:MG+930,w:170}];
+ g.fillStyle=NAVY2;rr(g,MG,y,CW,52,8);g.fill();g.fillStyle='#fff';g.font='700 23px Arial,sans-serif';
+ g.fillText('#',cols[0].x+14,y+35);g.fillText('Item',cols[1].x+14,y+35);
+ g.textAlign='right';g.fillText('Bheja · Sent',cols[2].x+cols[2].w-14,y+35);
+ g.fillText('Kul · Total',cols[3].x+cols[3].w-14,y+35);g.fillText('Baaki · Left',cols[4].x+cols[4].w-14,y+35);g.textAlign='left';
+ y+=52;
+ L.pages[idx].forEach(function(r,i){
+  if(i%2){g.fillStyle=ALT;g.fillRect(MG,y,CW,r.h)}
+  g.fillStyle=INK;g.font='400 26px Arial,sans-serif';g.fillText(String(r.k+1),cols[0].x+14,y+38);
+  g.font='600 27px Arial,sans-serif';
+  r.ls.forEach(function(ln,j){g.fillText(ln,cols[1].x+14,y+38+j*34)});
+  g.textAlign='right';g.font='700 27px Arial,sans-serif';
+  g.fillText(fmtQ(sentQ(r.l))+' '+(r.l.unit||''),cols[2].x+cols[2].w-14,y+38);
+  g.font='400 26px Arial,sans-serif';
+  g.fillText(fmtQ(r.l.qty)+' '+(r.l.unit||''),cols[3].x+cols[3].w-14,y+38);
+  g.fillText(pendQ(r.l)>0?fmtQ(pendQ(r.l))+' '+(r.l.unit||''):'—',cols[4].x+cols[4].w-14,y+38);
+  g.textAlign='left';
+  g.strokeStyle=LINE;g.beginPath();g.moveTo(MG,y+r.h);g.lineTo(PW-MG,y+r.h);g.stroke();
+  y+=r.h;
+ });
+ if(idx===total-1){
+  y+=22;
+  if(c.remarks){g.fillStyle=INK;g.font='400 25px Arial,sans-serif';
+   wrap(g,'Remarks: '+c.remarks,CW).forEach(function(ln){g.fillText(ln,MG,y+24);y+=34});y+=8}
+  g.fillStyle=ALT;rr(g,MG,y,CW,104,12);g.fill();g.strokeStyle=LINE;g.stroke();
+  g.fillStyle=INK;g.font='700 26px Arial,sans-serif';g.fillText('Received in good condition.',MG+24,y+42);
+  g.font='400 24px Arial,sans-serif';g.fillText('Upar likha maal sahi haalat mein mil gaya hai. Kripya check karke sign karein.',MG+24,y+78);
+  y+=140;
+  var sw=(CW-40)/2;
+  /* customer signature */
+  if(c.sig){var img=new Image();img.src=c.sig;
+   try{g.drawImage(img,MG+20,y,sw-40,110)}catch(e){}}
+  g.strokeStyle=NAVY2;g.lineWidth=2;g.beginPath();g.moveTo(MG,y+118);g.lineTo(MG+sw,y+118);g.stroke();
+  g.fillStyle=INK;g.font='700 24px Arial,sans-serif';g.fillText('Customer signature',MG,y+152);
+  g.font='400 23px Arial,sans-serif';g.fillStyle=MUT;
+  g.fillText('Name: '+(c.recvName||'________________'),MG,y+186);
+  g.fillText('Date/time: '+(c.signedAt?new Date(c.signedAt).toLocaleString('en-IN'):'________________'),MG,y+218);
+  /* shop signature */
+  var x2=MG+sw+40;
+  g.strokeStyle=NAVY2;g.beginPath();g.moveTo(x2,y+118);g.lineTo(x2+sw,y+118);g.stroke();
+  g.fillStyle=INK;g.font='700 24px Arial,sans-serif';g.fillText('For '+String(D.shop||''),x2,y+152);
+  g.font='400 23px Arial,sans-serif';g.fillStyle=MUT;g.fillText('Signature / stamp',x2,y+186);
+ }
+ g.fillStyle=MUT;g.font='400 21px Arial,sans-serif';g.textAlign='center';
+ g.fillText('Lazy Billing · Delivery Challan '+dcNo(b)+' · Bill #'+b.no,PW/2,PH-58);
+ g.textAlign='right';g.fillText('Page '+(idx+1)+' of '+total,PW-MG,PH-58);g.textAlign='left';
+ return cv;
+}
+function canvasBlob(c,type,q){return new Promise(function(res){c.toBlob(res,type,q)})}
+function pageBlobs(b){var L=layout(b),out=[];
+ /* ensure signature image decoded before drawing */
+ var pre=Promise.resolve();
+ if(chal(b).sig){pre=new Promise(function(res){var i=new Image();i.onload=res;i.onerror=res;i.src=chal(b).sig})}
+ return pre.then(function(){return L.pages.reduce(function(chain,_,i){
+  return chain.then(function(){return canvasBlob(drawPage(b,L,i),'image/jpeg',0.88)}).then(function(bl){out.push(bl)});
+ },Promise.resolve())}).then(function(){return out})}
+function blobBytes(bl){return bl.arrayBuffer().then(function(ab){return new Uint8Array(ab)})}
+function makePdf(jpegs){
+ var enc=new TextEncoder(),parts=[],offsets=[],len=0;
+ function push(x){var u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length}
+ function obj(n,body){offsets[n]=len;push(n+' 0 obj\n');push(body);push('\nendobj\n')}
+ push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+ var n=jpegs.length,pageIds=[],imgIds=[],contentIds=[];
+ for(var i=0;i<n;i++){pageIds.push(4+i*3);contentIds.push(5+i*3);imgIds.push(6+i*3)}
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids ['+pageIds.map(function(id){return id+' 0 R'}).join(' ')+'] /Count '+n+' >>');
+ obj(3,'<< /Title (Delivery Challan) /Producer (Lazy Billing) >>');
+ jpegs.forEach(function(jpg,i){
+  obj(pageIds[i],'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im'+i+' '+imgIds[i]+' 0 R >> >> /Contents '+contentIds[i]+' 0 R >>');
+  var stream='q 595.28 0 0 841.89 0 0 cm /Im'+i+' Do Q';
+  obj(contentIds[i],'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+  offsets[imgIds[i]]=len;
+  push(imgIds[i]+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+PW+' /Height '+PH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');
+  push(jpg);push('\nendstream\nendobj\n');
+ });
+ var xref=len,maxId=3+n*3;
+ push('xref\n0 '+(maxId+1)+'\n0000000000 65535 f \n');
+ for(var k=1;k<=maxId;k++)push(String(offsets[k]||0).padStart(10,'0')+' 00000 n \n');
+ push('trailer\n<< /Size '+(maxId+1)+' /Root 1 0 R /Info 3 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});
+}
+function pdfBlob(b){return pageBlobs(b).then(function(blobs){return Promise.all(blobs.map(blobBytes))}).then(makePdf)}
+
+/* ---------- WhatsApp ---------- */
+function isNative(){return !!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')}
+function waCall(m,o){var C=window.Capacitor,P=C&&C.Plugins&&C.Plugins.WhatsAppShare;
+ if(P&&P[m])return P[m](o||{});
+ if(window.ezyWhatsAppShare&&window.ezyWhatsAppShare[m])return window.ezyWhatsAppShare[m](o||{});
+ if(C&&C.nativePromise)return C.nativePromise('WhatsAppShare',m,o||{});
+ return Promise.reject(new Error('WhatsAppShare unavailable'))}
+function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(blob)})}
+function waPick(){return waCall('available').then(function(a){a=a||{};
+ if(!a.whatsapp&&!a.business)throw new Error('WhatsApp is not installed');
+ if(!(a.whatsapp&&a.business))return a.business?'business':'whatsapp';
+ return new Promise(function(ok){var d=document.createElement('div');
+  d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px';
+  var box=document.createElement('div');box.className='card';box.style.cssText='width:100%;max-width:320px;margin:0';
+  box.innerHTML='<b>Send with</b>';
+  [['WhatsApp','whatsapp'],['WhatsApp Business','business'],['Cancel','']].forEach(function(x){
+   var btn=document.createElement('button');btn.className=x[1]?'b':'s';btn.textContent=x[0];
+   btn.style.cssText='width:100%;margin-top:10px;padding:12px';
+   btn.onclick=function(){d.remove();ok(x[1])};box.appendChild(btn)});
+  d.appendChild(box);document.body.appendChild(d)})})}
+function waSendFile(p,blob,name,mime,cap){return waPick().then(function(app){if(!app)return null;
+ return b64(blob).then(function(data){return waCall('share',{data:data,fileName:name,mimeType:mime,phone:String(phone(p)),text:cap,app:app})})})}
+function shareBlob(b,blob,name,mime){
+ var p=P(b.pid),cap=caption(b);
+ if(isNative()&&p&&phone(p)){
+  return waSendFile(p,blob,name,mime,cap).catch(function(e){console.error(e);saveFile(name,blob);
+   alert('Challan file saved. WhatsApp will open this party\'s chat: tap attach and pick the saved file.');openWA(p,cap)});
+ }
+ var f=new File([blob],name,{type:mime});
+ if(navigator.canShare&&navigator.canShare({files:[f]}))
+  return navigator.share({files:[f],text:cap}).catch(function(e){if(!e||e.name!=='AbortError')saveFile(name,blob)});
+ saveFile(name,blob);
+ if(p&&phone(p)){alert('Challan file saved. WhatsApp will open this party\'s chat: tap attach and pick the saved file.');openWA(p,cap)}
+ return Promise.resolve();
+}
+
+/* ---------- challan screen ---------- */
+var curNo=null,padDirty=false;
+function css(){if(document.getElementById('dc-css'))return;var st=document.createElement('style');st.id='dc-css';
+ st.textContent='#dcWrap{position:fixed;inset:0;z-index:60;background:rgba(10,22,51,.55);overflow-y:auto;padding:14px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}'
+ +'#dcBox{max-width:980px;margin:0 auto;background:var(--card,#fff);color:var(--tx,#17202b);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(10,22,51,.35)}'
+ +'.dcHd{background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;border-radius:14px;padding:16px 18px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}'
+ +'.dcHd h3{margin:0;font-size:19px}.dcHd .sub{opacity:.9;font-size:13px;margin-top:3px}'
+ +'.dcX{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:10px;width:38px;height:38px;font-size:18px;flex:none;cursor:pointer}'
+ +'.dcGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}'
+ +'.dcGrid label{font-size:12px;font-weight:700;color:#006b6b;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px}'
+ +'.dcGrid input,.dcGrid textarea{width:100%;box-sizing:border-box}'
+ +'.dcPrev{background:#fff;color:#17202b;border:1px solid #d7e3e0;border-radius:14px;padding:18px;margin:12px 0;overflow-x:auto}'
+ +'.dcPrev table{width:100%;border-collapse:collapse;min-width:520px}'
+ +'.dcPrev th{background:#0d2b45;color:#fff;text-align:left;padding:8px 9px;font-size:12.5px}'
+ +'.dcPrev td{padding:8px 9px;border-bottom:1px solid #d7e3e0;vertical-align:top}'
+ +'.dcPrev .r{text-align:right;white-space:nowrap}'
+ +'.dcBtns{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}'
+ +'.dcBtns button{flex:1 1 150px;padding:13px 10px;font-size:15px}'
+ +'.dcPadWrap{background:#fff;border:2px dashed rgba(0,107,107,.45);border-radius:14px;padding:8px;margin:8px 0}'
+ +'#dcPad{width:100%;height:190px;display:block;touch-action:none;background:#fff;border-radius:10px}'
+ +'.dcNote{font-size:13.5px;line-height:1.55}'
+ +'@media(max-width:640px){#dcWrap{padding:8px}#dcBox{padding:12px}.dcPrev{padding:12px}}';
+ document.head.appendChild(st)}
+function closeDc(){var w=document.getElementById('dcWrap');if(w)w.remove();curNo=null}
+function previewHtml(b){
+ var p=P(b.pid)||{name:'?'},c=chal(b),s=sums(b);
+ return '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b style="font-size:18px">'+escx(D.shop)+'</b><div style="color:'+MUT+'">Delivery Challan · Maal delivery ki raseed</div></div>'
+ +'<div style="text-align:right"><b>'+dcNo(b)+'</b><div style="color:'+MUT+'">Bill #'+b.no+' · '+dt(dcDate(b))+'</div></div></div>'
+ +'<div style="margin:12px 0"><b>Party:</b> '+escx(p.name)+(p.phone?' · '+escx(p.phone):'')
+ +((c.transporter||b.tn)?'<br><b>Transporter:</b> '+escx(c.transporter||b.tn):'')
+ +((c.vehicle||b.vn)?' &nbsp; <b>Vehicle:</b> '+escx(c.vehicle||b.vn):'')+'</div>'
+ +'<div style="background:'+MINT+';border-radius:10px;padding:10px 14px;margin-bottom:12px"><b>'+escx(sumTxt(b))+'</b></div>'
+ +(s.sent<=0?'<div style="background:#fff4e0;border:1px solid #e8c87a;border-radius:10px;padding:10px 14px;margin-bottom:12px">Abhi kuch bheja nahi gaya hai. Pehle Dispatch mein bheja maal save karein, phir challan sign karwayein.</div>':'')
+ +'<table><thead><tr><th>#</th><th>Item</th><th class="r">Bheja · Sent</th><th class="r">Kul · Total</th><th class="r">Baaki · Left</th></tr></thead><tbody>'
+ +b.lines.map(function(l,k){return '<tr><td>'+(k+1)+'</td><td><b>'+escx(l.name)+'</b>'+(l.loc?'<div style="color:'+MUT+';font-size:12px">Godown: '+escx(l.loc)+'</div>':'')+'</td><td class="r"><b>'+fmtQ(sentQ(l))+' '+escx(l.unit||'')+'</b></td><td class="r">'+fmtQ(l.qty)+' '+escx(l.unit||'')+'</td><td class="r">'+(pendQ(l)>0?fmtQ(pendQ(l))+' '+escx(l.unit||''):'—')+'</td></tr>'}).join('')
+ +'</tbody></table>'
+ +(c.remarks?'<p><b>Remarks:</b> '+escx(c.remarks)+'</p>':'')
+ +'<div style="background:'+ALT+';border:1px solid '+LINE+';border-radius:10px;padding:12px 14px;margin-top:14px"><b>Received in good condition.</b> Upar likha maal sahi haalat mein mil gaya hai. Kripya check karke sign karein.</div>'
+ +'<div style="display:flex;gap:24px;margin-top:16px;flex-wrap:wrap"><div style="flex:1;min-width:220px">'
+ +(c.sig?'<img src="'+c.sig+'" style="max-height:82px;max-width:100%;display:block">':'<div style="height:82px"></div>')
+ +'<div style="border-top:2px solid '+NAVY2+';padding-top:6px;color:'+MUT+';font-size:12.5px"><b style="color:'+INK+'">Customer signature</b><br>Name: '+escx(c.recvName||'________________')+'<br>Date/time: '+(c.signedAt?new Date(c.signedAt).toLocaleString('en-IN'):'________________')+'</div></div>'
+ +'<div style="flex:1;min-width:220px"><div style="height:82px"></div><div style="border-top:2px solid '+NAVY2+';padding-top:6px;color:'+MUT+';font-size:12.5px"><b style="color:'+INK+'">For '+escx(D.shop)+'</b><br>Signature / stamp</div></div></div>';
+}
+function openChallan(no){
+ if(!gate())return;
+ var b=bl(no);if(!b)return;
+ css();closeDc();curNo=no;padDirty=false;
+ var c=chal(b),p=P(b.pid);
+ var w=document.createElement('div');w.id='dcWrap';
+ w.innerHTML='<div id="dcBox" role="dialog" aria-label="Delivery Challan">'
+ +'<div class="dcHd"><div><h3>Delivery Challan · Bill #'+b.no+'</h3><div class="sub">'+escx(p?p.name:'?')+' · Maal check karwayein, sign lein, PDF bhej dein</div></div>'
+ +'<button class="dcX" id="dcClose" aria-label="Close">✕</button></div>'
+ +'<div id="dcChip" style="margin-top:12px">'+signedChip(b)+'</div>'
+ +'<div class="dcGrid">'
+ +'<div><label>Transporter</label><input id="dcTrn" value="'+escx(c.transporter||b.tn||'')+'" placeholder="Transporter ka naam"></div>'
+ +'<div><label>Vehicle number</label><input id="dcVeh" value="'+escx(c.vehicle||b.vn||'')+'" placeholder="Gaadi number"></div>'
+ +'<div><label>Remarks</label><input id="dcRem" value="'+escx(c.remarks||'')+'" placeholder="Koi note (optional)"></div>'
+ +'</div>'
+ +'<div class="dcPrev" id="dcPrev">'+previewHtml(b)+'</div>'
+ +'<b style="font-size:16px">Customer signature · Grahak ke sign</b>'
+ +'<p class="dcNote mu">Customer ko maal check karwayein, phir neeche box mein ungli / mouse se sign karwayein.</p>'
+ +'<div class="dcGrid"><div><label>Sign karne wale ka naam</label><input id="dcName" value="'+escx(c.recvName||'')+'" placeholder="Naam likhein"></div></div>'
+ +'<div class="dcPadWrap"><canvas id="dcPad" width="900" height="260"></canvas></div>'
+ +'<div class="dcBtns"><button class="s" id="dcClear">Clear sign</button>'
+ +'<button class="b" id="dcSaveSig">'+(c.sig?'Re-sign save karein':'Signature save karein')+'</button></div>'
+ +'<div class="dcBtns">'
+ +'<button class="b" id="dcPdf">Download PDF</button>'
+ +'<button class="s" id="dcWaPdf">WhatsApp PDF</button>'
+ +'<button class="s" id="dcWaImg">WhatsApp picture</button>'
+ +'<button class="s" id="dcPrint">Print</button>'
+ +'</div>'
+ +'<p class="dcNote mu">PDF mein signature ke saath poora challan jayega. Sign save karne ke baad bill par “Signed ✓” dikhega.</p>'
+ +'</div>';
+ document.body.appendChild(w);
+ w.addEventListener('click',function(e){if(e.target===w)closeDc()});
+ document.getElementById('dcClose').onclick=function(){closeDc();try{render()}catch(e){}};
+ function bindField(id,key){var e=document.getElementById(id);e.addEventListener('input',function(){chal(b)[key]=e.value;save();
+  document.getElementById('dcPrev').innerHTML=previewHtml(b)})}
+ bindField('dcTrn','transporter');bindField('dcVeh','vehicle');bindField('dcRem','remarks');
+ /* signature pad */
+ var pad=document.getElementById('dcPad'),g=pad.getContext('2d');
+ g.lineWidth=3.2;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#17202b';
+ if(c.sig){var img=new Image();img.onload=function(){g.drawImage(img,0,0,pad.width,pad.height)};img.src=c.sig}
+ var drawing=false,last=null;
+ function pos(e){var r=pad.getBoundingClientRect();return{x:(e.clientX-r.left)*pad.width/r.width,y:(e.clientY-r.top)*pad.height/r.height}}
+ pad.addEventListener('pointerdown',function(e){e.preventDefault();pad.setPointerCapture&&pad.setPointerCapture(e.pointerId);drawing=true;last=pos(e);padDirty=true;
+  g.beginPath();g.moveTo(last.x,last.y);g.lineTo(last.x+0.1,last.y+0.1);g.stroke()});
+ pad.addEventListener('pointermove',function(e){if(!drawing)return;e.preventDefault();var q=pos(e);
+  g.beginPath();g.moveTo(last.x,last.y);g.lineTo(q.x,q.y);g.stroke();last=q});
+ ['pointerup','pointercancel','pointerleave'].forEach(function(ev){pad.addEventListener(ev,function(){drawing=false})});
+ document.getElementById('dcClear').onclick=function(){
+  if(chal(b).sig&&!confirm('Saved signature clear karein? Naya sign save karne par purana badal jayega.'))return;
+  g.clearRect(0,0,pad.width,pad.height);padDirty=false};
+ document.getElementById('dcSaveSig').onclick=function(){
+  var name=document.getElementById('dcName').value.trim();
+  if(!name)return alert('Sign karne wale ka naam likhein.');
+  if(!padDirty&&!chal(b).sig)return alert('Pehle box mein sign karwayein.');
+  if(chal(b).sig&&padDirty&&!confirm('Purana signature badal kar naya save karein?'))return;
+  /* trim to content */
+  var out=document.createElement('canvas');out.width=pad.width;out.height=pad.height;
+  out.getContext('2d').drawImage(pad,0,0);
+  chal(b).sig=out.toDataURL('image/png');chal(b).recvName=name;chal(b).signedAt=Date.now();chal(b).date=chal(b).date||Date.now();
+  save();padDirty=false;
+  document.getElementById('dcPrev').innerHTML=previewHtml(b);document.getElementById('dcChip').innerHTML=signedChip(b);
+  alert('Signature save ho gaya ✓ Bill par Signed dikhega.');
+  try{render()}catch(e){}
+ };
+ document.getElementById('dcPdf').onclick=function(){
+  pdfBlob(b).then(function(blob){saveFile(fileName(b,'pdf'),blob)}).catch(function(e){console.error(e);alert('PDF nahi ban paya. Dobara try karein.')})};
+ document.getElementById('dcWaPdf').onclick=function(){
+  pdfBlob(b).then(function(blob){return shareBlob(b,blob,fileName(b,'pdf'),'application/pdf')})
+  .catch(function(e){console.error(e);alert('PDF nahi ban paya. Dobara try karein.')})};
+ document.getElementById('dcWaImg').onclick=function(){
+  pageBlobs(b).then(function(blobs){
+   if(blobs.length===1)return shareBlob(b,blobs[0],fileName(b,'jpg'),'image/jpeg');
+   return pdfBlob(b).then(function(blob){return shareBlob(b,blob,fileName(b,'pdf'),'application/pdf')});
+  }).catch(function(e){console.error(e);alert('Picture nahi ban payi. Dobara try karein.')})};
+ document.getElementById('dcPrint').onclick=function(){printHtml('Delivery Challan '+dcNo(b),dcHtml(b))};
+}
+window.openChallan=openChallan;window.dcHtml=dcHtml;window.__dc={layout:layout,pdfBlob:pdfBlob,pageBlobs:pageBlobs,sums:sums,previewHtml:previewHtml};
+
+/* ---------- bill More Options entry (phone sheet + desktop modal) ---------- */
+var menuNo=null;
+function addEntry(a,no){if(no==null||!Array.isArray(a))return a;
+ if(a.some(function(x){return /openChallan/.test(x[1]||'')}))return a;
+ var b=bl(no),label='Delivery Challan'+(b&&b.chal&&b.chal.sig?' · Signed ✓':'');
+ var out=a.slice(),idx=out.findIndex(function(x){return /openB=|Dispatch/.test((x[1]||'')+(x[0]||''))});
+ var entry=[label,'openChallan('+no+')'];
+ if(idx>=0)out.splice(idx+1,0,entry);else out.push(entry);
+ return out}
+if(typeof window.mItems==='function'){var _mi=window.mItems;window.mItems=function(t,a){if(menuNo!=null)a=addEntry(a,menuNo);return _mi.call(this,t,a)}}
+if(typeof window.vSheet==='function'){var _vs=window.vSheet;window.vSheet=function(t,a){if(menuNo!=null)a=addEntry(a,menuNo);return _vs.call(this,t,a)}}
+if(typeof window.billMenu==='function'){var _bm=window.billMenu;window.billMenu=function(no){menuNo=no;try{return _bm.apply(this,arguments)}finally{menuNo=null}};try{billMenu=window.billMenu}catch(e){}}
+
+/* ---------- transaction screen card ---------- */
+if(typeof window.vBillView==='function'){var _vb=window.vBillView;window.vBillView=function(){
+ var h=_vb.apply(this,arguments);
+ try{var b=bl(viewB);if(b&&typeof h==='string'&&!b.x){
+  h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b>Delivery Challan</b>'+signedChip(b)+'</div>'
+  +'<p class="mu" style="margin:6px 0">Maal delivery ka summary dikhayein aur customer ke sign lein. '+escx(sumTxt(b))+'</p>'
+  +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" onclick="openChallan('+b.no+')">Delivery Challan kholein</button>'
+  +'<button class="s" onclick="openChallan('+b.no+')">Sign / PDF / WhatsApp</button></div></div>';
+ }}catch(e){}
+ return h};try{vBillView=window.vBillView}catch(e){}}
+
+/* Hindi labels */
+try{window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{'Delivery Challan':'डिलीवरी चालान','Download PDF':'PDF डाउनलोड करें','WhatsApp PDF':'WhatsApp PDF','Print':'प्रिंट'})}catch(e){}
+})();
+</script>
+
 </body>
 </html>
