@@ -665,7 +665,7 @@ function initAuth(){
  /* keep the page's idea of 'signed in' true: renewed tokens are picked up, and a sign-out from another tab or an expired login is noticed */
  try{SB.auth.onAuthStateChange(function(ev,ss){
   if((ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED')&&ss){window.__sbSess=ss}
-  else if(ev==='SIGNED_OUT'&&window.__sbSess&&!window.sbOut){window.__sbSess=null;window.sbLive=0;try{render()}catch(e){}}})}catch(e){}
+  else if(ev==='SIGNED_OUT'&&window.__sbSess&&!window.__sbLoggingOut){window.__sbSess=null;window.sbLive=0;try{render()}catch(e){}}})}catch(e){}
 }
 function cancelLogin(){var x=document.getElementById('lgn');if(x)x.remove()}
 function sbReady(ss){
@@ -3671,13 +3671,24 @@ var _navPty=nav;nav=function(k){if(isM()&&k!=='party')selP=null;_navPty(k)};
 
 /* ---------- SAFETY: own-device choice, auto sign-out on shared devices, Log out buttons ---------- */
 var SB_IDLE=30*60*1000,SB_TRUST=30*864e5;
-function sbIsTrusted(){return !!(+localStorage.getItem('sbTrust'))}
+function sbIsTrusted(){var t=+localStorage.getItem('sbTrust');return !!(t&&Date.now()-t<SB_TRUST)}
 function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localStorage.setItem('sbTrust',String(Date.now()));else localStorage.removeItem('sbTrust');sessionStorage.setItem('sbAlive','1');localStorage.setItem('sbLast',String(Date.now()))}catch(e){}}
 function logoutNow(msg,all,note){
+ if(window.__sbLoggingOut)return;window.__sbLoggingOut=1;window.__sbSess=null;window.sbLive=0;
  var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:200;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
  try{flushSaves()}catch(e){}
  if(note){try{sessionStorage.setItem('sbMsg',note)}catch(e){}}
- var done=0,fin=function(){if(done)return;done=1;try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)});sessionStorage.removeItem('sbAlive')}catch(e){}location.reload()};
+ var done=0,fin=function(){if(done)return;done=1;
+  /* clear everything that can make the app look or act signed in after the reload:
+     Supabase session, cached license + trial unlock (both restored on next sign-in),
+     and Google Drive tokens / auto sync (Drive reconnects manually after sign-in).
+     Shop data ('sb'), Drive account choice and backups are NOT touched. */
+  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
+   localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive')}catch(e){}
+  /* reload to a clean URL: auth tokens left in the address bar must not sign the user back in */
+  var u=location.pathname+location.search.replace(/([?&])(code|state)=[^&]*/g,'$1').replace(/[?&]$/,'');
+  if(!/access_token|refresh_token|provider_token|type=(magiclink|recovery|signup|invite)/.test(location.hash))u+=location.hash;
+  try{history.replaceState(null,'',u)}catch(e){}location.reload()};
  setTimeout(function(){try{Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).then(fin,fin)}catch(e){fin()}},900);
  setTimeout(fin,4000)}
 function sbOut(all){
@@ -3704,12 +3715,12 @@ var _lb0=loginBox;loginBox=function(){_lb0();
 var _da0=doAuth;doAuth=function(up){var c=document.getElementById('ltr');sbMark(!!(c&&c.checked));_da0(up)};
 var _sbAct=0;function sbAct(){var n=Date.now();if(n-_sbAct<15000)return;_sbAct=n;try{localStorage.setItem('sbLast',String(n))}catch(e){}}
 ['pointerdown','keydown','touchstart','scroll'].forEach(function(e){document.addEventListener(e,sbAct,true)});
-function sbIdleChk(){if(!window.sbLive||window.sbOut)return;
+function sbIdleChk(){if(!window.sbLive||!window.__sbSess||window.__sbLoggingOut)return;
  var n=Date.now();
  if(sbIsTrusted())return;
  if(!localStorage.getItem('sbDec'))return;
  var last=+localStorage.getItem('sbLast')||n;
- if(n-last>SB_IDLE){window.sbOut=1;logoutNow('Signed out after 30 minutes of no use…',0,'You were signed out after 30 minutes of no use. Please sign in again.')}}
+ if(n-last>SB_IDLE){logoutNow('Signed out after 30 minutes of no use…',0,'You were signed out after 30 minutes of no use. Please sign in again.')}}
 setInterval(sbIdleChk,30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)sbIdleChk()});
 var _vSetAcc=vSettings;vSettings=function(){var h=_vSetAcc();if(sTab!=='gen')return h;var k=h.lastIndexOf('</div>');if(k<0)return h;var t=sbIsTrusted();
  var b='<div class="sec"><h3>Account &amp; security</h3><div class="hint">'+(t?'This device is marked as your own and stays signed in until you log out.':'This device signs out when the browser is closed or after 30 minutes of no use.')+'</div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="b" onclick="sbOut(0)">'+(window.__sbSess?'Log out':'Sign in')+'</button><button class="s" onclick="sbTrustToggle()">'+(t?'Stop keeping me signed in here':'This is my own device')+'</button></div></div>';
