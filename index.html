@@ -15306,7 +15306,7 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
 (function(){
 'use strict';
 var NAVY='#0a1633',NAVY2='#0d2b45',TEAL='#006b6b',TEAL2='#008080',MINT='#d9edea',INK='#17202b',MUT='#5b6b7a',LINE='#d7e3e0',ROWALT='#f4f9f8';
-function closeTxt(s){return s.close>0.009?money(s.close)+' Dr (to receive)':s.close<-0.009?money(-s.close)+' Cr (to pay)':'Nil'}
+function closeTxt(s){return s.close>0.009?money(s.close)+' Dr — party ko dena hai':s.close<-0.009?money(-s.close)+' Cr — party ko lena hai':'Nil — hisaab barabar'}
 function stmtFile(p,ext){return 'statement-'+String(p.name||'party').replace(/\W+/g,'-')+'.'+ext}
 
 /* ---------- print / PDF HTML (A4, repeating header) ---------- */
@@ -18747,6 +18747,253 @@ button.s{background:rgba(217,237,234,.5);border-color:rgba(0,107,107,.35)}
 .szbox,.fb,.gdwc,.aiqb,.aibox{border-radius:18px!important;border:1px solid rgba(0,107,107,.2);box-shadow:0 18px 50px rgba(10,22,51,.30)!important}
 select{border-color:rgba(0,107,107,.35)}
 </style>
+<script id="dispatch-redesign-v24">
+/* Dispatch redesign v24 — human-first: at a glance what is sent, what is
+   left, and the one next action. Logic/stock/edit rules untouched:
+   same saveDisp chain, same dq/rem, same editTrip/delTrip. */
+(function(){
+'use strict';
+var css=document.createElement('style');css.id='dispatch-v24-css';
+css.textContent=
+'.dx2{max-width:1060px;margin:0 auto;padding-bottom:120px}'
++'.dx2 .card{background:var(--card,#fff);color:var(--tx,#17202b);border:1px solid var(--bd,#d7e3e0);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(10,22,51,.06)}'
++'.dx2hero{background:linear-gradient(100deg,#0a1633,#006b6b);color:#fff;border-radius:18px;padding:18px;margin:12px 0}'
++'.dx2hero .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}'
++'.dx2hero h2{margin:4px 0 2px;font-size:24px}.dx2hero .m{opacity:.9;font-size:14px}'
++'.dx2sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}'
++'.dx2sum div{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 12px}'
++'.dx2sum span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.85}'
++'.dx2sum b{font-size:20px}'
++'.dx2bar{height:10px;background:rgba(255,255,255,.25);border-radius:99px;margin-top:14px;overflow:hidden}'
++'.dx2bar i{display:block;height:100%;background:#7ee2c8;border-radius:99px;transition:width .3s}'
++'.dx2pct{font-size:13px;margin-top:6px;opacity:.92}'
++'.dx2grid{display:grid;grid-template-columns:1fr;gap:0}'
++'@media(min-width:980px){.dx2grid{grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}}'
++'.dx2h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}'
++'.dx2h h3{margin:0;font-size:17px}.dx2hint{color:var(--mu,#5b6b7a);font-size:13.5px;margin:4px 0 0}'
++'.dx2item{border:1px solid var(--bd,#d7e3e0);border-radius:14px;padding:14px;margin-top:12px;background:var(--card,#fff)}'
++'.dx2item.done{opacity:.78}'
++'.dx2nm{font-weight:700;font-size:16px}.dx2sub{color:var(--mu,#5b6b7a);font-size:13.5px;margin-top:2px}'
++'.dx2chip{font-size:12.5px;font-weight:700;border-radius:99px;padding:4px 11px;white-space:nowrap}'
++'.dx2chip.left{background:#fdecec;color:#b3261e}.dx2chip.part{background:#fff4d6;color:#8a6100}.dx2chip.sent{background:#dff5ea;color:#0b6e4f}'
++'html[data-theme=neon] .dx2chip.left{background:#3a1620;color:#ff9a9a}html[data-theme=neon] .dx2chip.part{background:#3a2f10;color:#ffd97a}html[data-theme=neon] .dx2chip.sent{background:#0c2e24;color:#5fe3b3}'
++'.dx2pg{height:7px;background:var(--ac2,#e3efec);border-radius:99px;margin:10px 0;overflow:hidden}.dx2pg i{display:block;height:100%;background:linear-gradient(90deg,#0d2b45,#008080)}'
++'.dx2send{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}'
++'.dx2send label{font-weight:700;font-size:14px;margin-right:2px}'
++'.dx2step{display:flex;align-items:stretch;border:1.5px solid var(--bd,#c9d8d4);border-radius:12px;overflow:hidden}'
++'.dx2step button{width:46px;min-height:48px;font-size:22px;border:0;background:#d9edea;color:#0a1633;cursor:pointer;font-weight:700}'
++'html[data-theme=neon] .dx2step button{background:#12324a;color:#bfeaf7}'
++'.dx2step input{width:86px;border:0!important;text-align:center;font-size:18px;font-weight:700;margin:0!important;padding:8px 2px;background:transparent;color:var(--tx,#17202b)}'
++'.dx2unit{color:var(--mu,#5b6b7a);font-weight:700}'
++'.dx2all{border:1.5px solid #008080;color:#006b6b;background:transparent;border-radius:12px;padding:0 16px;min-height:48px;font-weight:700;cursor:pointer}'
++'html[data-theme=neon] .dx2all{color:#5fe3b3;border-color:#1f7a6d}'
++'.dx2loc{color:var(--mu,#5b6b7a);font-size:13.5px;margin-top:8px}'
++'.dx2field{margin-top:12px}.dx2field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:5px}'
++'.dx2field input,.dx2field select{width:100%;min-height:48px;border-radius:12px}'
++'.dx2hist{margin-top:6px}.dx2trip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--bd,#e3ecea);flex-wrap:wrap}'
++'.dx2trip:last-child{border-bottom:0}.dx2trip .w{color:var(--mu,#5b6b7a);font-size:13px}'
++'.dx2lnk{border:0;background:transparent;color:#006b6b;font-weight:700;cursor:pointer;padding:8px 6px;font-size:14px}'
++'html[data-theme=neon] .dx2lnk{color:#5fe3b3}.dx2lnk.del{color:#c62828}'
++'.dx2ok{background:#dff5ea;border:1px solid #9fd8bd;color:#0b4d36;border-radius:16px;padding:16px;margin:12px 0}'
++'html[data-theme=neon] .dx2ok{background:#0c2e24;color:#a7f0d0;border-color:#1f7a6d}'
++'.dx2msg{font-size:14.5px;font-weight:600}.dx2msg.err{color:#c62828}'
++'.dx2bar2{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--card,#fff);border:1px solid var(--bd,#d7e3e0);border-radius:16px;padding:12px;margin-top:14px;box-shadow:0 8px 26px rgba(10,22,51,.16)}'
++'@media(min-width:980px){.dx2bar2{bottom:16px}}'
++'.dx2btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}'
++'.dx2pri{flex:1;min-width:180px;min-height:54px;border:0;border-radius:14px;background:linear-gradient(100deg,#0a1633,#008080);color:#fff;font-size:17px;font-weight:800;cursor:pointer}'
++'.dx2sec{flex:1;min-width:160px;min-height:54px;border:1.5px solid #008080;border-radius:14px;background:transparent;color:#006b6b;font-size:15.5px;font-weight:700;cursor:pointer}'
++'html[data-theme=neon] .dx2sec{color:#5fe3b3}'
++'.dx2 input.dxbad{outline:2px solid #c62828!important;background:#fdecec!important}'
++'.dx2 .dxc{border-radius:16px}'
++'.dx2back{min-height:44px}';
+document.head.appendChild(css);
+
+function fmt(n){return (Math.round(n*100)/100).toLocaleString('en-IN')}
+window.dxStep=function(k,delta,r){
+ var e=document.getElementById('dq'+k);if(!e)return;
+ var v=Math.round(((+e.value||0)+delta)*100)/100;
+ v=Math.max(0,Math.min(r,v));
+ e.value=v||'';
+ if(typeof syncTick==='function')syncTick(k,r);
+ if(typeof dxSum==='function')dxSum();
+};
+/* clearer live summary + validation, same element id the old code used */
+window.dxSum=function(){
+ var el=document.getElementById('dxsum');if(!el||!openB)return;
+ var b=bl(openB);if(!b)return;
+ var n=0,over=null,totalQty=[];
+ b.lines.forEach(function(l,k){
+  var e=document.getElementById('dq'+k);if(!e)return;
+  var v=+e.value||0,bad=v>rem(l)+1e-9;
+  e.classList.toggle('dxbad',bad);
+  if(bad)over={l:l,r:rem(l)};
+  if(v>0){n++;totalQty.push(fmt(v)+' '+l.unit)}
+ });
+ if(over)el.innerHTML='<span class="dx2msg err">⚠ '+esc(over.l.name)+': only '+fmt(over.r)+' '+esc(over.l.unit)+' left — usse zyada nahi bhej sakte.</span>';
+ else if(n)el.innerHTML='<span class="dx2msg">Bhej rahe hain: <b>'+totalQty.join(' · ')+'</b> — phir neeche <b>Save dispatch</b> dabayein.</span>';
+ else el.innerHTML='<span class="dx2msg">Pehle quantity likhein — kitna bhej rahe hain? (type how much you are sending)</span>';
+};
+try{dxSum=window.dxSum}catch(e){}
+
+function historyHtml(b){
+ var trips=[];
+ b.lines.forEach(function(l,k){(l.trips||[]).forEach(function(t,j){trips.push({l:l,k:k,t:t,j:j})})});
+ trips.sort(function(a,b2){return b2.t.d-a.t.d});
+ var h='<div class="card"><div class="dx2h"><h3>Pehle bheja gaya · Dispatch history</h3><span class="dx2hint">'+trips.length+' trip'+(trips.length===1?'':'s')+'</span></div>';
+ if(!trips.length)return h+'<p class="dx2hint">Abhi kuch nahi bheja. Pehla dispatch upar se save karein.</p></div>';
+ h+='<div class="dx2hist">'+trips.map(function(x){
+  return '<div class="dx2trip"><span><b>'+esc(x.l.name)+'</b><br><span class="w">'+dt(x.t.d)+' · '+fmt(x.t.q)+' '+esc(x.l.unit)+' bheja</span></span>'
+   +'<span><button class="dx2lnk" onclick="editTrip('+b.no+','+x.k+','+x.j+')">Edit</button>'
+   +'<button class="dx2lnk del" onclick="delTrip('+b.no+','+x.k+','+x.j+')">Delete</button></span></div>';
+ }).join('')+'</div><p class="dx2hint">Galti ho to Edit/Delete karein. Stock aur balance nahi badlega — stock bill bante hi kat gaya tha.</p></div>';
+ return h;
+}
+
+var _vD=window.vDispatch;
+window.vDispatch=function(){
+ var b=bl(openB);if(!b){openB=null;return vBill2()}
+ var p=P(b.pid)||{name:'?'},ad=(typeof bAddr==='function')?bAddr(b):{},addr=ad.s||ad.a||'';
+ var totQty=0,sentQty=0,leftItems=0,sentItems=0,frac=0;
+ b.lines.forEach(function(l){
+  var s=dq(l),r=rem(l);
+  totQty+=+l.qty||0;sentQty+=s;
+  if(r>0)leftItems++;else sentItems++;
+  frac+=l.qty>0?Math.min(1,s/l.qty):1;
+ });
+ var pct=b.lines.length?Math.round(frac/b.lines.length*100):100;
+ var done=leftItems===0;
+ function byUnit(get){var m={};b.lines.forEach(function(l){m[l.unit]=(m[l.unit]||0)+get(l)});
+  return Object.keys(m).map(function(u){return fmt(Math.round(m[u]*100)/100)+' '+esc(u)}).join(' + ')}
+ var totTxt=byUnit(function(l){return +l.qty||0}),sentTxt=byUnit(function(l){return dq(l)}),leftTxt=byUnit(function(l){return rem(l)});
+ var today=new Date(),iso=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+
+ var h='<button class="s dx2back" onclick="lastDisp=null;openB=null;render()">← Back</button><div class="dx2">';
+ /* summary header */
+ h+='<div class="dx2hero"><div class="k">Dispatch · Bill #'+b.no+' · '+dt(b.date)+'</div>'
+  +'<h2>'+esc(p.name)+'</h2>'
+  +'<div class="m">'+(done?'Sab bhej diya gaya hai ✔ All items dispatched':'Kuch bhejna baaki hai — neeche quantity likh kar Save karein')+'</div>'
+  +((addr||p.phone)?'<div class="m" style="margin-top:6px">'+(addr?esc(addr)+' · ':'')+(p.phone?esc(p.phone):'')+'</div>':'')
+  +'<div class="dx2sum">'
+  + '<div><span>Total · Kul</span><b>'+totTxt+'</b></div>'
+  +'<div><span>Sent · Bheja</span><b>'+sentTxt+'</b></div>'
+  +'<div><span>Left · Baaki</span><b>'+leftTxt+'</b></div>'
+  +'</div><div class="dx2bar"><i style="width:'+pct+'%"></i></div>'
+  +'<div class="dx2pct">'+pct+'% bheja gaya'+(done?'':' · '+leftItems+' item'+(leftItems>1?'s':'')+' baaki')+'</div></div>';
+
+ if(lastDisp&&lastDisp.no===b.no){
+  h+='<div class="dx2ok"><b style="font-size:17px">✔ Dispatch save ho gaya</b>'
+   +lastDisp.items.map(function(x){return '<div style="margin-top:4px">'+esc(x.name)+' — <b>'+fmt(x.q)+' '+esc(x.unit)+'</b></div>'}).join('')
+   +'<div class="dx2btns"><button class="dx2sec" onclick="waRem('+b.no+',1)">WhatsApp par customer ko batayein</button>'
+   +(lastDisp.dspId?'<button class="dx2sec" data-d="'+esc(lastDisp.dspId)+'" onclick="sendTr(this.dataset.d)">Transporter ko phir bhejein</button>':'')
+   +'</div></div>';
+ }
+
+ h+='<div class="dx2grid"><div>';
+ /* items */
+ h+='<div class="card"><div class="dx2h"><h3>'+(done?'Items':'Kitna bhejna hai? · Items to send')+'</h3>'
+  +(done?'':'<button class="dx2all" style="min-height:42px" onclick="tickEvery()">Sab baaki select karein</button>')+'</div>'
+  +(done?'<p class="dx2hint">Is bill ka sab saaman ja chuka hai.</p>':'<p class="dx2hint">Har item ke saamne quantity likhein, ya <b>Sab</b> dabayein agar poora bhej rahe hain.</p>');
+ b.lines.forEach(function(l,k){
+  var r=rem(l),s=dq(l),pc=l.qty>0?Math.min(100,Math.round(s/l.qty*100)):0,loc=(typeof itemLoc==='function')?itemLoc(l):'';
+  var chip=r<=0?'<span class="dx2chip sent">✔ Sab bheja</span>'
+   :s>0?'<span class="dx2chip part">'+fmt(r)+' '+esc(l.unit)+' baaki</span>'
+   :'<span class="dx2chip left">'+fmt(r)+' '+esc(l.unit)+' baaki</span>';
+  h+='<div class="dx2item'+(r<=0?' done':'')+'"><div class="dx2h"><div style="min-width:0"><div class="dx2nm">'+esc(l.name)+'</div>'
+   +'<div class="dx2sub">Bill mein '+fmt(l.qty)+' '+esc(l.unit)+' · Bheja '+fmt(s)+' · Baaki '+fmt(r)+'</div></div>'+chip+'</div>'
+   +'<div class="dx2pg"><i style="width:'+pc+'%"></i></div>'
+   +(loc?'<div class="dx2loc">📍 Godown / Block: <b>'+esc(loc)+'</b></div>':'');
+  if(r>0){
+   h+='<div class="dx2send"><label for="dq'+k+'">Abhi bhejo</label>'
+    +'<span class="dx2step"><button type="button" aria-label="Kam karein" onclick="dxStep('+k+',-1,'+r+')">−</button>'
+    +'<input id="dq'+k+'" type="number" inputmode="decimal" min="0" step="any" placeholder="0" oninput="syncTick('+k+','+r+');dxSum()">'
+    +'<button type="button" aria-label="Badhayein" onclick="dxStep('+k+',1,'+r+')">+</button></span>'
+    +'<span class="dx2unit">'+esc(l.unit)+'</span>'
+    +'<button class="dx2all" onclick="dxAll('+k+','+r+')">Sab '+fmt(r)+'</button>'
+    +'<input type="checkbox" id="ck'+k+'" style="display:none" onchange="tickAll('+k+','+r+',this.checked)">'
+    +'</div><div class="dx2hint">Zyada se zyada '+fmt(r)+' '+esc(l.unit)+' bhej sakte hain.</div>';
+  }else if(!(l.trips||[]).length&&s>0){
+   h+='<button class="dx2lnk" onclick="fixSent('+b.no+','+k+')">Bheji quantity theek karein</button>';
+  }
+  h+='</div>';
+ });
+ h+='</div>'+historyHtml(b)+'</div>';
+
+ /* delivery + save column */
+ h+='<div>';
+ if(!done){
+  h+='<div class="card"><div class="dx2h"><h3>Delivery ki jaankari</h3><span class="dx2chip part">Optional</span></div>'
+   +'<div class="dx2field"><label for="dsp_date">Dispatch date · Kis din bheja</label>'
+   +'<input id="dsp_date" type="date" value="'+iso+'" max="'+iso+'"></div></div>';
+  if(typeof op==='function'&&op('trn')&&typeof trCard==='function')h+=trCard();
+  h+='<div class="dx2bar2"><div id="dxsum"><span class="dx2msg">Pehle quantity likhein — kitna bhej rahe hain?</span></div>'
+   +'<div class="dx2btns"><button class="dx2pri" onclick="saveDisp('+b.no+')">Save dispatch · Bheja save karein</button>'
+   +'<button class="dx2sec" onclick="waRem('+b.no+')">Customer ko update bhejein</button></div></div>';
+ }else{
+  h+='<div class="card"><h3 style="margin:0 0 6px">Sab ho gaya ✔</h3><p class="dx2hint">Customer ko WhatsApp par bata dein ki poora saaman bhej diya gaya hai.</p>'
+   +'<div class="dx2btns"><button class="dx2pri" onclick="waRem('+b.no+')">Customer ko update bhejein</button></div></div>';
+ }
+ h+='</div></div></div>';
+ setTimeout(function(){if(typeof dxSum==='function')dxSum()},0);
+ return h;
+};
+try{vDispatch=window.vDispatch}catch(e){}
+
+/* save wrapper: friendly validation + chosen dispatch date.
+   Inner chain (transporter/vehicle/stock rules) unchanged. */
+var _saveD=window.saveDisp;
+window.saveDisp=function(no){
+ var b=bl(no);if(!b)return _saveD.apply(this,arguments);
+ var any=0,over=null,first=null;
+ b.lines.forEach(function(l,k){
+  var e=document.getElementById('dq'+k);if(!e)return;
+  if(!first)first=e;
+  var v=+e.value||0;
+  if(v>rem(l)+1e-9)over={l:l,r:rem(l),e:e};
+  if(v>0)any++;
+ });
+ var el=document.getElementById('dxsum');
+ if(over){
+  if(el)el.innerHTML='<span class="dx2msg err">⚠ '+esc(over.l.name)+': sirf '+fmt(over.r)+' '+esc(over.l.unit)+' baaki hai. Quantity kam karein.</span>';
+  over.e.focus();over.e.scrollIntoView({block:'center'});return;
+ }
+ if(!any){
+  if(el)el.innerHTML='<span class="dx2msg err">Pehle kisi item ki quantity likhein — kitna bhej rahe hain?</span>';
+  if(first){first.focus();first.scrollIntoView({block:'center'})}
+  return;
+ }
+ var dateEl=document.getElementById('dsp_date'),chosen=null;
+ if(dateEl&&dateEl.value){
+  var parts=dateEl.value.split('-');
+  chosen=new Date(+parts[0],+parts[1]-1,+parts[2],12,0,0).getTime();
+  if(chosen>Date.now()+86400000){
+   if(el)el.innerHTML='<span class="dx2msg err">Dispatch date aane wale din ki nahi ho sakti.</span>';
+   dateEl.focus();return;
+  }
+ }
+ var before=b.lines.map(function(l){return (l.trips||[]).length});
+ var r=_saveD.apply(this,arguments);
+ try{
+  if(chosen&&lastDisp&&lastDisp.no===no){
+   var todayStr=new Date().toDateString(),chosenStr=new Date(chosen).toDateString();
+   if(todayStr!==chosenStr){
+    b.lines.forEach(function(l,k){
+     (l.trips||[]).slice(before[k]).forEach(function(t){t.d=chosen});
+     if(l.sentOn&&Math.abs(l.sentOn-Date.now())<120000)l.sentOn=chosen;
+    });
+    if(lastDisp.dspId&&typeof DSP==='function'){
+     var rec=DSP().find(function(x){return x.id===lastDisp.dspId});
+     if(rec)rec.date=chosen;
+    }
+    save();try{render()}catch(e){}
+   }
+  }
+ }catch(e){console.error('dispatch date',e)}
+ return r;
+};
+try{saveDisp=window.saveDisp}catch(e){}
+})();
+</script>
+
 <script id="sheet-icons">(function(){
 var P={view:'<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/>',
 edit:'<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/>',
