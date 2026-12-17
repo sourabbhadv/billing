@@ -3693,7 +3693,11 @@ function logoutNow(msg,all,note){
  setTimeout(fin,4000)}
 function sbOut(all){
  if(!window.__sbSess){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
- if(!confirm(all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.'))return;
+ var m=all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.';
+ /* use the in-app dialog directly: the confirm() tap-replay can lose the original
+    Log out button when the screen re-renders, so logout never started */
+ if(window.snAsk&&snAsk.confirm){snAsk.confirm(m).then(function(ok){if(ok)logoutNow('Signing out…',all)});return}
+ if(!confirm(m))return;
  logoutNow('Signing out…',all)}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
 function __sbOutDisabled(all){
