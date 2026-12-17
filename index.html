@@ -19686,5 +19686,253 @@ setInterval(fix,1500);
 })();
 </script>
 
+<style id="desktop-final-css">
+/* ===== Desktop final (v26 layer): print preview, sale totals, backup groups, polish ===== */
+#ppv{position:fixed;inset:0;z-index:90;background:rgba(8,18,40,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+#ppv .ppcard{background:#e9ecf3;border-radius:16px;width:min(920px,100%);max-height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+#ppv .pph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#fff;border-bottom:1px solid #dde3ef}
+#ppv .pph b{font-size:16px;color:#16224d;margin-right:auto}
+#ppv .seg{display:inline-flex;background:#eef1f8;border:1px solid #d5dbee;border-radius:999px;padding:3px}
+#ppv .seg button{border:0;background:transparent;padding:8px 16px;border-radius:999px;font-weight:700;font-size:13.5px;color:#46507a;cursor:pointer;min-height:38px}
+#ppv .seg button.on{background:#0a2a5e;color:#fff}
+#ppv .ppbtn{border:0;border-radius:999px;padding:10px 20px;font-weight:700;font-size:14px;cursor:pointer;min-height:42px}
+#ppv .ppprint{background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff}
+#ppv .ppclose{background:#fff;border:1.5px solid #c6cfe4;color:#33406e}
+#ppv .ppbody{flex:1;overflow:auto;padding:16px;display:flex;justify-content:center;align-items:flex-start}
+#ppv .ppwrap{position:relative;flex:none}
+#ppv iframe{border:0;background:#fff;box-shadow:0 6px 24px rgba(10,25,60,.22);display:block;transform-origin:0 0}
+#ppv .ppnote{padding:8px 14px;background:#fff;border-top:1px solid #dde3ef;color:#66708e;font-size:12.5px;text-align:center}
+@media(max-width:899px){#ppv .seg button{padding:8px 10px;font-size:12.5px}#ppv .ppbtn{padding:10px 14px}#ppv{padding:0}#ppv .ppcard{width:100%;height:100dvh;max-height:100dvh;border-radius:0}#ppv .pph b{width:100%;margin:0}#ppv .ppbody{padding:10px}}
+.bksteps{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.bksteps b{font-size:16px;width:100%}
+.bksteps span{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.bksteps .b,.bksteps .s{min-height:40px}#v .bksteps .s,#v .bksteps .b{background:#fff!important;color:#0a2a5e!important;border:0!important;font-weight:700;border-radius:999px!important;padding:0 18px!important;height:40px!important;cursor:pointer}#v .bksteps .b{color:#006b6b!important}
+.bkhead{font-size:13px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#0a6b6b;margin:20px 2px 8px}
+details.bkadv{margin-bottom:12px}
+details.bkadv>summary{cursor:pointer;font-weight:700;color:#33406e;padding:12px 14px;background:#fff;border:1px solid #dde3ef;border-radius:12px;list-style:none}
+details.bkadv>summary::-webkit-details-marker{display:none}
+details.bkadv>summary:after{content:"⌄";float:right;transition:.2s}
+details.bkadv[open]>summary:after{transform:rotate(180deg)}
+details.bkadv>.card{margin-top:8px}
+#saleShowing{font-size:12.5px;color:#66708e;margin-top:4px}
+@media(min-width:900px){
+ button{transition:filter .15s,background .15s,box-shadow .15s}
+ button:hover{filter:brightness(1.05)}
+ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(0,128,128,.45);outline-offset:2px}
+ #v .card{border-radius:14px}
+ #v .vsm{border-left:5px solid #008080}
+ nav button{border-radius:10px}
+ #top #gs{flex:1;min-width:180px}
+ ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#b9c4dd;border-radius:8px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-track{background:transparent}
+ #v .tbl td,#v .vtb td{vertical-align:middle}
+ .bkwrap{max-width:880px}
+}
+</style>
+<script id="desktop-final">
+/* =====================================================================
+   DESKTOP FINAL layer (additive, on top of v25)
+   1) Print preview modal (desktop + phone): A4/Thermal choice, preview
+      first, then Print. Uses the existing prFull/prCtx engine and the
+      per-firm print context; no print layout/logic changes.
+   2) Sale-list totals follow the search box (status/period filters
+      already re-render totals). Clearing search restores full totals.
+   3) Backup screen declutter: simple steps bar + grouped headings +
+      advanced cards collapsed. All existing controls kept as-is.
+   4) Desktop cosmetic polish + Esc closes modals.
+   No data keys, themes or business logic changed.
+   ===================================================================== */
+(function(){
+'use strict';
+function escx(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function moneyX(n){try{return money(n)}catch(e){return '₹'+Math.round(n).toLocaleString('en-IN')}}
+function defType(){try{var t=(PS()||{}).pr_tp;return t==='th'?'th':'reg'}catch(e){return 'reg'}}
+
+/* ---------- 1) Print preview modal ---------- */
+var PP=null; /* {title,getCtx,firm,type} */
+function withFirm(fid,fn){if(fid&&typeof window.fmPrintWithFirm==='function')return window.fmPrintWithFirm(fid,fn);return fn()}
+function ppHtml(type){return withFirm(PP.firm,function(){return window.prFull(PP.getCtx(),type,true)})}
+function ppClose(){var o=document.getElementById('ppv');if(o)o.remove();PP=null;document.body.style.overflow=''}
+window.ppClose=ppClose;
+window.ppSet=function(t){if(!PP)return;PP.type=t;ppPaint()};
+window.ppPrint=function(){
+ if(!PP)return;
+ var type=PP.type,getCtx=PP.getCtx,firm=PP.firm;
+ withFirm(firm,function(){
+  var html=window.prFull(getCtx(),type,false);
+  if(typeof window.__printFrame==='function')window.__printFrame(html);
+  else alert('Printing is not available in this browser. Open the app in Chrome.');
+ });
+};
+function ppPaint(){
+ var o=document.getElementById('ppv');if(!o||!PP)return;
+ o.querySelectorAll('.seg button').forEach(function(b){b.classList.toggle('on',b.dataset.t===PP.type)});
+ var fr=document.getElementById('ppfr'),wrap=document.getElementById('ppwrap'),body=o.querySelector('.ppbody');
+ var th=PP.type==='th',w=th?((PS()||{}).th_w==='58'?219:302):794;
+ fr.style.width=w+'px';fr.style.height=(th?700:1123)+'px';
+ fr.onload=function(){
+  try{var hh=fr.contentDocument.documentElement.scrollHeight;fr.style.height=Math.max(th?200:600,hh)+'px'}catch(e){}
+  var avail=Math.max(260,(body.clientWidth||w)-32),s=Math.min(1,avail/w);
+  fr.style.transform='scale('+s+')';
+  wrap.style.width=(w*s)+'px';wrap.style.height=(fr.offsetHeight*s)+'px';
+ };
+ try{fr.srcdoc=ppHtml(PP.type)}catch(e){fr.srcdoc='<p style="font:14px sans-serif;padding:20px">Could not draw the preview: '+escx(e.message)+'</p>'}
+ var note=document.getElementById('ppnote');
+ if(note)note.textContent=th?'Thermal receipt preview — check items and total, then press Print.':'A4 invoice preview — check items and total, then press Print.';
+}
+function ppOpen(title,getCtx,firm,type){
+ if(typeof window.prFull!=='function')return false;
+ ppClose();
+ PP={title:title,getCtx:getCtx,firm:firm||null,type:(type==='th'||type==='reg')?type:defType()};
+ var o=document.createElement('div');o.id='ppv';o.setAttribute('role','dialog');o.setAttribute('aria-label','Print preview');
+ o.innerHTML='<div class="ppcard"><div class="pph"><b>'+escx(title)+' · Preview</b>'
+  +'<span class="seg" role="group" aria-label="Printer type"><button data-t="reg" onclick="ppSet(\'reg\')">A4 / Regular</button><button data-t="th" onclick="ppSet(\'th\')">Thermal</button></span>'
+  +'<button class="ppbtn ppclose" onclick="ppClose()">Close</button>'
+  +'<button class="ppbtn ppprint" onclick="ppPrint()">🖨 Print</button></div>'
+  +'<div class="ppbody"><div class="ppwrap" id="ppwrap"><iframe id="ppfr" title="Print preview"></iframe></div></div>'
+  +'<div class="ppnote" id="ppnote"></div></div>';
+ o.addEventListener('click',function(e){if(e.target===o)ppClose()});
+ document.body.appendChild(o);document.body.style.overflow='hidden';
+ ppPaint();
+ var pb=o.querySelector('.ppprint');if(pb)pb.focus();
+ return true;
+}
+window.ppOpen=ppOpen;
+/* Wrap the three print entry points. Originals kept for fallback. */
+var _pb=window.printBill,_pd=window.printDoc,_pt=window.prTest;
+if(typeof _pb==='function'&&typeof window.prCtxBillX==='function'){
+ window.printBill=function(no,type){
+  var b=(typeof bl==='function')?bl(+no):null;if(!b)return;
+  var fid=null;try{fid=window.fmBillF?fmBillF(b):(b.fm||null)}catch(e){}
+  if(!ppOpen('Bill #'+no,function(){return window.prCtxBillX(+no)},fid,type))return _pb.apply(this,arguments);
+ };
+ try{printBill=window.printBill}catch(e){}
+}
+if(typeof _pd==='function'&&typeof window.prCtxDocX==='function'){
+ window.printDoc=function(id,type){
+  var d=(typeof docById==='function')?docById(id):null;if(!d)return;
+  var fid=null;try{fid=window.fmDocF?fmDocF(d):(d.fm||null)}catch(e){}
+  var t='Document';try{t=(DT[d.t]&&(DT[d.t].s||DT[d.t].n))+' '+d.no}catch(e){}
+  if(!ppOpen(t,function(){return window.prCtxDocX(id)},fid,type))return _pd.apply(this,arguments);
+ };
+ try{printDoc=window.printDoc}catch(e){}
+}
+if(typeof _pt==='function'&&typeof window.prCtxX==='function'){
+ window.prTest=function(type){
+  if(!ppOpen('Test print',function(){return window.prCtxX()},null,type))return _pt.apply(this,arguments);
+ };
+ try{prTest=window.prTest}catch(e){}
+}
+/* Esc closes preview / generic modal / phone preview */
+document.addEventListener('keydown',function(e){
+ if(e.key!=='Escape')return;
+ if(document.getElementById('ppv')){e.preventDefault();ppClose();return}
+ if(document.getElementById('prov')&&typeof window.prClose==='function'){e.preventDefault();window.prClose();return}
+ if(document.getElementById('mdl')&&typeof closeM==='function'){e.preventDefault();closeM()}
+},true);
+
+/* ---------- 2) Sale totals follow search ---------- */
+function parseAmt(s){var n=parseFloat(String(s||'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n}
+function saleTotalsEl(){return document.querySelector('#v .vsm')||document.querySelector('#v .svc .svk')||document.querySelector('#v .mtot')}
+function tagSaleTotals(){
+ var el=saleTotalsEl();if(!el)return;
+ if(el.dataset.dfOrig==null)el.dataset.dfOrig=el.innerHTML;
+}
+function updateSaleTotals(q){
+ var el=saleTotalsEl();if(!el)return;
+ var head=document.querySelector('#v h2');var isSale=!head||/Sale Invoices/.test(head.textContent)||document.querySelector('#v .mtot');
+ if(!isSale)return;
+ tagSaleTotals();
+ var show=document.getElementById('saleShowing');
+ if(!q){el.innerHTML=el.dataset.dfOrig;if(show)show.remove();return}
+ var ts=0,tb=0,count=0;
+ document.querySelectorAll('#v [data-n]').forEach(function(r){
+  if(r.style.display==='none')return;
+  var txt=r.textContent||'';
+  if(r.tagName==='TR'){
+   var tds=r.querySelectorAll('td');if(tds.length<8)return;
+   if(/Cancelled/.test(tds[7].textContent)){count++;return}
+   ts+=parseAmt(tds[5].textContent);tb+=parseAmt(tds[6].textContent);count++;
+  }else if(r.classList.contains('mc')){
+   var bs=r.querySelectorAll('.mc3 b');if(!bs.length)return;
+   if(/CANCELLED/.test(txt)){count++;return}
+   ts+=parseAmt(bs[0].textContent);tb+=bs[1]?parseAmt(bs[1].textContent):0;count++;
+  }
+ });
+ var rc=Math.max(ts-tb,0);
+ if(el.classList.contains('mtot')){
+  el.innerHTML='<div><span>Total Sale (search)</span><b>'+moneyX(ts)+'</b></div><div><span>Balance Due</span><b class="red">'+moneyX(tb)+'</b></div>';
+ }else if(el.classList.contains('svk')){
+  el.innerHTML='<div class="mu">Total Sales Amount (search)</div><div class="a">'+moneyX(ts)+'</div><div class="mu">Received: <b>'+moneyX(rc)+'</b> &nbsp;|&nbsp; Balance: <b>'+moneyX(tb)+'</b></div>';
+ }else{
+  el.innerHTML='<span>Total Sales Amount (search)</span><b>'+moneyX(ts)+'</b><small>Received: <b>'+moneyX(rc)+'</b> &nbsp;|&nbsp; Balance: <b>'+moneyX(tb)+'</b></small>';
+ }
+ if(!show){show=document.createElement('div');show.id='saleShowing';el.appendChild(show)}
+ show.textContent='Showing '+count+' invoice'+(count===1?'':'s')+' matching “'+q+'” — totals above are for these only. Clear search for full totals.';
+}
+var _flt=window.flt;
+if(typeof _flt==='function'){
+ window.flt=function(v){var r=_flt.apply(this,arguments);var q=String(v||'').trim();setTimeout(function(){try{updateSaleTotals(q)}catch(e){}},230);return r};
+ try{flt=window.flt}catch(e){}
+}
+
+/* ---------- 3) Backup declutter + render hook ---------- */
+function isBackupScreen(){
+ try{if(typeof pg!=='undefined'&&pg==='bk')return true}catch(e){}
+ try{if(typeof tab!=='undefined'&&tab==='bk')return true}catch(e){}
+ return false;
+}
+var ADV=/import from another|bill number blocks|check data|close financial|daily copies|live sync/i;
+var SAVEH=/google drive backup|offline backup|safety|backup$/i;
+var RESTH=/import|restore/i;
+function declutterBackup(){
+ if(!isBackupScreen())return;
+ var v=document.getElementById('v');if(!v||v.querySelector('.bksteps'))return;
+ var cards=[].slice.call(v.querySelectorAll(':scope > .card, :scope > details, :scope > div > .card'));
+ if(cards.length<2)return;
+ v.dataset.dfBk='1';v.classList.add('bkwrap');
+ /* steps bar */
+ var bar=document.createElement('div');bar.className='bksteps';
+ bar.innerHTML='<b>Backup — simple steps</b><span>1 · Save a copy</span><span>2 · Keep it safe (Drive / file)</span><span>3 · Restore only if needed</span>'
+  +'<span style="flex:1;background:none;padding:0"></span>'
+  +(typeof dlBk==='function'?'<button class="b" onclick="dlBk()">Save backup file</button>':'')
+  +(typeof vybPick==='function'?'<button class="s" onclick="vybPick()">Restore from file</button>':'');
+ v.insertBefore(bar,v.firstChild);
+ /* group headings + collapse advanced, by card title */
+ var seenSave=false,seenRest=false,seenAdv=false,advEls=[];
+ cards.forEach(function(card){
+  if(!card.parentNode||card.closest('.bksteps'))return;
+  var titleEl=card.querySelector('b');var title=titleEl?titleEl.textContent.trim():'';
+  var head=null;
+  if(ADV.test(title)&&!/google drive/i.test(title)){
+   if(!seenAdv){head='More tools (advanced)';seenAdv=true}
+   var det=document.createElement('details');det.className='bkadv';
+   var sum=document.createElement('summary');sum.textContent=title||'More options';
+   card.parentNode.insertBefore(det,card);det.appendChild(sum);det.appendChild(card);advEls.push(det);
+  }else if(RESTH.test(title)){
+   if(!seenRest){head='Restore / import';seenRest=true}
+  }else if(SAVEH.test(title)||/backup/i.test(title)){
+   if(!seenSave){head='Save a copy';seenSave=true}
+  }
+  if(head&&!(card.closest&&card.closest('details.bkadv'))){
+   var h=document.createElement('div');h.className='bkhead';h.textContent=head;
+   card.parentNode.insertBefore(h,card);
+  }
+ });
+ if(advEls.length){var ah=document.createElement('div');ah.className='bkhead';ah.textContent='More tools (advanced)';v.appendChild(ah);advEls.forEach(function(d){v.appendChild(d)})}
+}
+var _render=window.render;
+if(typeof _render==='function'){
+ window.render=function(){
+  var r=_render.apply(this,arguments);
+  try{tagSaleTotals()}catch(e){}
+  try{declutterBackup();if(isBackupScreen())[400,1200].forEach(function(ms){setTimeout(function(){try{declutterBackup()}catch(e){}},ms)})}catch(e){}
+  return r;
+ };
+ try{render=window.render}catch(e){}
+}
+try{tagSaleTotals();declutterBackup()}catch(e){}
+[600,1500,3000].forEach(function(ms){setTimeout(function(){try{declutterBackup()}catch(e){}},ms)});
+})();
+</script>
 </body>
 </html>
