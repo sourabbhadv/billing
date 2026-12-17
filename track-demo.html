@@ -1,0 +1,76 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lazy Billing — Delivery Tracking Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#e8f3f1;color:#10233b}
+.wrap{max-width:480px;margin:0 auto;padding:16px 14px 40px}
+.head{background:linear-gradient(135deg,#0a1633,#006b6b);color:#fff;border-radius:20px;padding:20px}
+.head h1{margin:0;font-size:22px}.head p{margin:6px 0 0;opacity:.85;font-size:14px}
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1;padding:12px;border:0;border-radius:14px;font-weight:700;font-size:15px;background:#fff;color:#006b6b}
+.tabs button.on{background:#006b6b;color:#fff}
+.card{background:#fff;border-radius:18px;padding:18px;margin:12px 0;box-shadow:0 4px 18px rgba(10,22,51,.08)}
+.locked{filter:blur(6px);user-select:none;pointer-events:none}
+.big{width:100%;padding:18px;border:0;border-radius:16px;background:#16a34a;color:#fff;font-size:19px;font-weight:800;cursor:pointer}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eef2f2;font-size:15px}
+.row:last-child{border:0}
+.status{display:none;background:#dcfce7;color:#166534;border-radius:14px;padding:14px;font-weight:700;margin:12px 0}
+.btns{display:flex;gap:8px;margin-top:12px}.btns a{flex:1;text-align:center;padding:13px;border-radius:13px;text-decoration:none;font-weight:700;font-size:15px}
+.call{background:#0a1633;color:#fff}.nav{background:#d9edea;color:#006b6b}.done{background:#16a34a;color:#fff;width:100%;padding:16px;border:0;border-radius:15px;font-size:17px;font-weight:800;margin-top:12px}
+.map{height:300px;border-radius:18px;position:relative;overflow:hidden;background:linear-gradient(90deg,#eef6ee 24%,#dbeafe 25%,#dbeafe 27%,#eef6ee 28%),linear-gradient(#eef6ee 60%,#fde68a 61%,#fde68a 64%,#eef6ee 65%);background-size:90px 90px}
+.route{position:absolute;left:12%;top:30%;width:70%;height:42%;border-bottom:5px dashed #006b6b;border-right:5px dashed #006b6b;border-radius:0 0 40px 0}
+.pin{position:absolute;font-size:34px}
+#truck{left:14%;top:60%}#home{right:10%;top:16%}#me{left:45%;top:42%;display:none}
+.note{font-size:13px;color:#64748b;text-align:center;margin-top:14px;line-height:1.5}
+</style></head><body><div class="wrap">
+<div class="head"><h1>🚚 Lazy Billing Delivery</h1><p>Bill banao, relax karo · Demo link</p></div>
+<div class="tabs"><button id="tDriver" class="on" onclick="show('driver')">Driver View</button><button id="tCust" onclick="show('cust')">Customer View</button></div>
+<section id="driver">
+<div class="card"><div class="row"><span>Bill No.</span><b>#11264</b></div><div class="row"><span>Vehicle</span><b>MP-09-XX-1234</b></div><div class="row"><span>Items</span><b>40 BOX Tiles</b></div></div>
+<div class="status" id="shareStatus">🟢 Location sharing chalu hai · <span id="timer">60:00</span> baaki</div>
+<div class="card"><h3 style="margin:0 0 8px">Party Details 🔒</h3>
+<div id="partyBody" class="locked">
+<div class="row"><span>Naam</span><b>Sharma Traders</b></div>
+<div class="row"><span>Mobile</span><b>98XXXXXXXX</b></div>
+<div class="row"><span>Address</span><b>MG Road, Indore</b></div>
+<div class="row"><span>Bill Amount</span><b>₹25,600</b></div>
+<div class="row"><span>Balance</span><b>₹25,600</b></div></div>
+<div class="btns" id="partyBtns" style="display:none"><a class="call" href="tel:+919800000000">📞 Call Karein</a><a class="nav" id="navLink" target="_blank" href="https://www.google.com/maps/search/?api=1&query=MG+Road+Indore">🧭 Rasta Dekhein</a></div>
+<button class="done" id="doneBtn" style="display:none" onclick="delivered()">✓ Delivery Ho Gayi</button></div>
+<button class="big" id="unlockBtn" onclick="unlock()">Party Details Show Karein</button>
+<p class="note" id="geoMsg">Button dabane par phone location permission mangega.</p>
+</section>
+<section id="cust" style="display:none">
+<div class="map"><div class="route"></div><div class="pin" id="truck">🚚</div><div class="pin" id="home">🏠</div><div class="pin" id="me">📍</div></div>
+<div class="card"><h3 style="margin:0">Aapka maal raste mein hai</h3>
+<div class="row"><span>ETA</span><b>~25 minute</b></div>
+<div class="row"><span>Driver / Vehicle</span><b>Ramesh · MP-09-XX-1234</b></div>
+<div class="row"><span>Items</span><b>40 BOX Tiles</b></div>
+<div class="row"><span>Tracking link</span><b>1 ghante mein expire</b></div>
+<div class="btns"><a class="call" href="tel:+919800000000">📞 Shop ko Call Karein</a></div></div>
+<button class="big" onclick="myLoc()">Meri Location Map Par Dikhao</button>
+<p class="note" id="custMsg"></p>
+</section>
+<p class="note">Ye sirf DEMO hai — fictional data. Asli server tracking abhi nahi judi hai.</p>
+</div>
+<script>
+var watchId=null,seconds=3600,tick=null;
+function show(v){document.getElementById('driver').style.display=v=='driver'?'':'none';document.getElementById('cust').style.display=v=='cust'?'':'none';document.getElementById('tDriver').classList.toggle('on',v=='driver');document.getElementById('tCust').classList.toggle('on',v=='cust')}
+function unlock(){
+ var msg=document.getElementById('geoMsg');
+ if(!navigator.geolocation){msg.textContent='Is phone/browser mein location nahi hai.';return}
+ msg.textContent='Location permission allow karein…';
+ navigator.geolocation.getCurrentPosition(function(p){
+  document.getElementById('partyBody').classList.remove('locked');
+  document.getElementById('partyBtns').style.display='flex';
+  document.getElementById('doneBtn').style.display='block';
+  document.getElementById('unlockBtn').style.display='none';
+  document.getElementById('shareStatus').style.display='block';
+  msg.textContent='Location mil gayi — demo mein ye kahin bheji nahi jaati.';
+  document.getElementById('navLink').href='https://www.google.com/maps/dir/?api=1&origin='+p.coords.latitude+','+p.coords.longitude+'&destination=MG+Road+Indore';
+  watchId=navigator.geolocation.watchPosition(function(){},function(){},{enableHighAccuracy:true});
+  tick=setInterval(function(){seconds--;document.getElementById('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');if(seconds<=0)stopShare('Link expire ho gaya.')},1000);
+ },function(){msg.textContent='Location allow nahi hui — party details band rahegi. Dobara try karein.'},{enableHighAccuracy:true,timeout:15000});
+}
+function stopShare(m){if(watchId)navigator.geolocation.clearWatch(watchId);clearInterval(tick);document.getElementById('shareStatus').textContent='⚪ '+m}
+function delivered(){stopShare('Delivery ho gayi · sharing band.');var b=document.getElementById('doneBtn');b.textContent='✓ Delivered';b.disabled=true}
+function myLoc(){if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(){document.getElementById('me').style.display='block';document.getElementById('custMsg').textContent='Aapki location pin map par dikh rahi hai (demo).'},function(){document.getElementById('custMsg').textContent='Location allow nahi hui.'})}
+</script></body></html>
