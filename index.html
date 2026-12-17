@@ -8244,6 +8244,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   DEV:{free:1,pro:2,ultra:0}     /* live-sync device limit per plan (used in Batch 2). 0 = unlimited */
  };
  function LS(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+ /* plans are per device type: 'm' = phone or tablet, 'd' = computer */
+ var DT=(function(){var u=navigator.userAgent||'',t=navigator.maxTouchPoints||0;return /Android|iPhone|iPad|iPod|Mobi/i.test(u)||(t>1&&/Macintosh|Linux (x86|aarch|arm)/.test(u))?'m':'d'})();
+ var DTN=DT==='m'?'Phone':'Desktop';
+ if(DT==='d'){CFG.PRICES.pro={m:110,y:1000,t:2800};CFG.WAS.pro={m:220,y:2000,t:5600}}
  function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
  function b64u(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
  /* the clock cannot be turned back to stretch a plan */
@@ -8252,7 +8256,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* live-sync device limit: Free 1, Pro 2 + extra devices paid for (field x inside the license key), Ultra unlimited */
  /* extra devices still running: new keys carry xd (a list of end times, one per extra device); old keys carry only x (they end with the plan) */
  function xEnds(i){if(!i)return [];if(Array.isArray(i.xd))return i.xd.map(Number).filter(function(e){return e>now()}).sort(function(a,b){return a-b});var c=Math.max(0,Math.floor(+i.x||0)),r=[];for(var k=0;k<c;k++)r.push(+i.e||0);return r}
- function devLim(){var n=CFG.DEV[st.tier];if(n===undefined)n=CFG.DEV.free;if(n===0)return Infinity;if(st.tier==='pro'&&st.info)n+=xEnds(st.info).length;return n}
+ function devLim(){var n=CFG.DEV[st.tier];if(n===undefined)n=CFG.DEV.free;if(n===0)return Infinity;if(st.tier==='pro'&&st.info&&st.info.n2===2&&st.info.dv)n+=CFG.DEV.pro;if(st.tier==='pro'&&st.info)n+=xEnds(st.info).length;return n}
  try{document.body.classList.add('pfree')}catch(e){}
 
  /* ---------- check a license key ---------- */
@@ -8266,11 +8270,13 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    .then(function(ok){if(!ok)return null;var o=JSON.parse(new TextDecoder().decode(pl));if(!(o&&o.p==='pro'&&+o.e>0))return null;
     /* a key made for one email works only when that email is signed in on this device */
     if(o.m&&String(o.m).toLowerCase()!==String(LS('sbEml')||'').toLowerCase())o.mm=1;
-    o.tier=(o.t==='pro')?'pro':'ultra';   /* keys made before the 3 plans have no t: treated as Ultra till they end */
+    o.tier=(o.t==='pro')?'pro':'ultra';
+    /* dv = end date per device type. Old keys have no dv and work on both until they end */
+    o.all=+o.e;o.n2=2;if(o.dv){o.n2=(+o.dv.m>now()?1:0)+(+o.dv.d>now()?1:0);o.e=+o.dv[DT]||0}   /* keys made before the 3 plans have no t: treated as Ultra till they end */
     return o})
    .catch(function(){return null})}
  function apply(o){
-  var was=st.pro,wt=st.tier,wl=devLim();st.info=o;st.pro=!!(o&&o.e>now()&&!o.mm);st.tier=st.pro?(o.tier||'ultra'):'free';if((wt!==st.tier||wl!==devLim())&&window.lvDevReset)try{window.lvDevReset()}catch(e){}st.expired=!!(o&&!o.mm&&!st.pro);st.mism=!!(o&&o.mm);st.ready=true;
+  var was=st.pro,wt=st.tier,wl=devLim();st.info=o;st.pro=!!(o&&o.e>now()&&!o.mm);st.tier=st.pro?(o.tier||'ultra'):'free';if((wt!==st.tier||wl!==devLim())&&window.lvDevReset)try{window.lvDevReset()}catch(e){}st.other=!!(o&&!o.mm&&!st.pro&&o.dv&&o.all>now());st.expired=!!(o&&!o.mm&&!st.pro&&!st.other&&o.e>0);st.mism=!!(o&&o.mm);st.ready=true;
   st.trial=false;if(!st.pro&&trialOn()){st.pro=true;st.trial=true;st.tier='pro';st.info={e:trialEndLocal(),tier:'pro',p:'pro',trial:1};st.expired=false}
   try{document.body.classList.toggle('pfree',!st.pro)}catch(e){}
   var sy=document.getElementById('sy');if(sy&&/^(Free|Pro|Ultra)\b/.test(sy.textContent))sy.textContent=st.pro?(st.trial?('Free trial \u00b7 '+Math.max(Math.ceil((st.info.e-now())/864e5),0)+' days left'):(st.tier==='ultra'?'Ultra Pro plan':'Pro plan')):'Free plan';
@@ -8288,8 +8294,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return Promise.resolve(SB.from('licenses').select('license_key,expires_at').order('expires_at',{ascending:false}).limit(5)).then(function(q){
    var rows=(q&&q.data)||[];
    return Promise.all(rows.map(function(r){var k=String(r.license_key||'').replace(/\s+/g,'');return verify(k).then(function(o){return o?{k:k,o:o}:null})})).then(function(a){
-    a=a.filter(function(z){return z&&!z.o.mm&&z.o.e>now()});
-    a.sort(function(p,q){return (q.o.e-p.o.e)||((q.o.tier==='ultra'?1:0)-(p.o.tier==='ultra'?1:0))||((+q.o.x||0)-(+p.o.x||0))});
+    a=a.filter(function(z){return z&&!z.o.mm&&z.o.all>now()});
+    a.sort(function(p,q){return (q.o.all-p.o.all)||((q.o.tier==='ultra'?1:0)-(p.o.tier==='ultra'?1:0))||((+q.o.x||0)-(+p.o.x||0))});
     if(a.length)LS('sbLic',a[0].k);
     return check()})}).catch(function(){return check()})}
 
@@ -8321,6 +8327,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',d.ends_ms?String(d.ends_ms):'');
    return was!==d.status||wasEnd!==(d.ends_ms?String(d.ends_ms):'')}).catch(function(){return false})}
  function lockMsg(){
+  if(st.other)return 'Your account has a '+(DT==='m'?'Desktop':'Phone')+' plan. It does not work on a '+DTN.toLowerCase()+'. Buy the '+DTN+' plan to use this device.';
   var t='Your Free plan only has the billing screen (create bills). ';
   if(!window.__sbSess)return t+'Sign in with Google to start your 14-day free trial. Everything is unlocked during the trial.';
   var s=LS('trSt');
@@ -8461,9 +8468,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    (ext?'<div class="mu" style="margin-top:4px">Extra devices end on: <b>'+xe.map(function(e){return fmt(e)}).join(', ')+'</b>. Renewing Pro does not remove them.</div>':'')+
    '<div class="mu" style="margin-top:4px">Use the plan on each device by signing in with <b>'+esc(em0)+'</b>.</div>'+
    (CFG.DEVX_ON?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--k302,#e6e9f2)"><b style="font-size:14px">Add another device</b><div class="mu" style="margin:4px 0 8px">Each extra device costs \u20B9'+P.dev.m+' a month, \u20B9'+P.dev.y+' a year or \u20B9'+P.dev.t.toLocaleString('en-IN')+' for 3 years. It is added to this account straight away and stays for the period you pay for, even if you renew Pro.</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+pbtn('dev','m','+1 device<br>Monthly','','b')+pbtn('dev','y','+1 device<br>Yearly','','b')+pbtn('dev','t','+1 device<br>3 years','','b')+'</div></div>':'')+'</div>';
-  var buy='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">'+(st.pro?(st.tier==='pro'?'Renew or extend Pro':'Renew or change plan'):'Choose Pro')+'</b>'+
+  var buy='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">'+(st.pro?(st.tier==='pro'?'Renew or extend Pro':'Renew or change plan'):'Choose Pro')+' ('+DTN+' plan)'+'</b>'+
    (offerOn()?'<div style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.18);font-size:13px;font-weight:600">\uD83D\uDD25 Limited time offer: up to '+Math.max(offPct('pro','m'),offPct('pro','y'),offPct('pro','t'))+'% OFF. Ends '+fmt(offerEnd())+' ('+offerDays()+' days left)</div>':'')+
-    '<div class="mu" style="margin:6px 0 10px">Pay online by UPI, card or net banking. Your plan switches on by itself within a minute. No key to paste.</div>'+
+    '<div class="mu" style="margin:6px 0 10px">This plan works on '+(DT==='m'?'phones and tablets':'computers')+' only. Pay online by UPI, card or net banking. Your plan switches on by itself within a minute. No key to paste.</div>'+
    (em0?'<div class="mu" style="margin-bottom:10px">Plan will be added to <b>'+esc(em0)+'</b></div>':'<div class="mu" style="margin-bottom:10px">Sign in first, so we can add the plan to your account.</div>')+
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+pbtn('pro','m','Monthly','',mc)+pbtn('pro','y','Yearly','Save \u20B9'+sv1,mc)+pbtn('pro','t','3 years','Save \u20B9'+sv3.toLocaleString('en-IN'),mc)+'</div></div>'+
    '<div id="plbm" class="'+(bmsgBad?'red':'grn')+'" style="max-width:600px;margin:8px 4px;font-size:14px">'+(Date.now()-bmsgT<120000?esc(bmsg):'')+'</div>';
@@ -8506,7 +8513,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     key:CFG.RZP_KEY,amount:amt,currency:'INR',
     name:kind==='dev'?'Extra device':'Pro plan',description:kind==='dev'?'Extra device - '+PL[per]+' (ends with your Pro plan)':'Pro plan - '+PL[per],
     prefill:{email:email},
-    notes:kind==='dev'?{kind:'device',email:email,devices:'1',months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')}:{email:email,plan:kind,months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')},
+    notes:kind==='dev'?{kind:'device',email:email,devices:'1',months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')}:{email:email,plan:kind,device_type:DT==='m'?'mobile':'desktop',months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')},
     theme:{color:'#3b4cca'},
     handler:function(r){if(kind==='dev'){bsay('Payment received. Adding your extra device...');waitDev(before,0)}else{bsay('Payment received. Activating your plan...');waitLic(0)}},
     modal:{ondismiss:function(){if((kind==='dev'||!st.pro)&&bmsg.indexOf('received')<0){rzpBusy=0;bsay('')}}}
