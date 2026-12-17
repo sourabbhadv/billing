@@ -659,6 +659,7 @@ function initAuth(){
  DB=null;synced=false;SB=null;
  setMsg('Free plan · this device');
  if(!window.supabase||!SUPA_URL||SUPA_URL.indexOf('PASTE')===0)return;
+ try{if(localStorage.getItem('sbForceOut')){sbWipe();localStorage.removeItem('sbForceOut')}}catch(e){}
  try{SB=supabase.createClient(SUPA_URL,SUPA_KEY)}catch(e){SB=null;return}
  /* Supabase here is ONLY for Pro sign-in, the license lookup and the WhatsApp Outbox. Shop data is never stored in it. */
  SB.auth.getSession().then(function(r){var ss=r&&r.data&&r.data.session;if(ss)sbReady(ss)}).catch(function(){});
@@ -3673,31 +3674,22 @@ var _navPty=nav;nav=function(k){if(isM()&&k!=='party')selP=null;_navPty(k)};
 var SB_IDLE=30*60*1000,SB_TRUST=30*864e5;
 function sbIsTrusted(){var t=+localStorage.getItem('sbTrust');return !!(t&&Date.now()-t<SB_TRUST)}
 function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localStorage.setItem('sbTrust',String(Date.now()));else localStorage.removeItem('sbTrust');sessionStorage.setItem('sbAlive','1');localStorage.setItem('sbLast',String(Date.now()))}catch(e){}}
-function logoutNow(msg,all,note){
- if(window.__sbLoggingOut)return;window.__sbLoggingOut=1;window.__sbSess=null;window.sbLive=0;
- var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:200;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
- try{flushSaves()}catch(e){}
- if(note){try{sessionStorage.setItem('sbMsg',note)}catch(e){}}
- var done=0,fin=function(){if(done)return;done=1;
-  /* clear everything that can make the app look or act signed in after the reload:
-     Supabase session, cached license + trial unlock (both restored on next sign-in),
-     and Google Drive tokens / auto sync (Drive reconnects manually after sign-in).
-     Shop data ('sb'), Drive account choice and backups are NOT touched. */
+/* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
+function sbWipe(){
   try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
    localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive')}catch(e){}
-  /* reload to a clean URL: auth tokens left in the address bar must not sign the user back in */
-  var u=location.pathname+location.search.replace(/([?&])(code|state)=[^&]*/g,'$1').replace(/[?&]$/,'');
-  if(!/access_token|refresh_token|provider_token|type=(magiclink|recovery|signup|invite)/.test(location.hash))u+=location.hash;
-  try{history.replaceState(null,'',u)}catch(e){}location.reload()};
- setTimeout(function(){try{Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).then(fin,fin)}catch(e){fin()}},900);
- setTimeout(fin,4000)}
+}
+function logoutNow(msg,all,note){
+ if(window.__sbLoggingOut)return;window.__sbLoggingOut=1;window.__sbSess=null;window.sbLive=0;
+ var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
+ try{flushSaves()}catch(e){}
+ try{if(note)sessionStorage.setItem('sbMsg',note);localStorage.setItem('sbForceOut','1')}catch(e){}
+ try{SB&&SB.auth.stopAutoRefresh();Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).catch(function(){})}catch(e){}
+ sbWipe();
+ setTimeout(function(){sbWipe();
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  location.reload()},1500)}
 function sbOut(all){
- if(!window.__sbSess){if(window.SB)loginBox();else alert('Sign-in is not available right now. Check your internet and reload the page.');return}
- var m=all?'Log out from EVERY device where you are signed in? Pro features lock until you sign in again. Your shop data stays on each device.':'Log out of this device? Pro features lock until you sign in again. Your shop data stays on this device.';
- /* use the in-app dialog directly: the confirm() tap-replay can lose the original
-    Log out button when the screen re-renders, so logout never started */
- if(window.snAsk&&snAsk.confirm){snAsk.confirm(m).then(function(ok){if(ok)logoutNow('Signing out…',all)});return}
- if(!confirm(m))return;
  logoutNow('Signing out…',all)}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
 function __sbOutDisabled(all){
