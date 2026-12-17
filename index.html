@@ -20481,5 +20481,345 @@ setInterval(function(){
 window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
 })();
 </script>
+<!-- DEVICE-FIX PATCH (appended module): Safari device remove + extra-device payment.
+     Overrides lvDevices/lvDevRemove/planBuy only. Play Billing build still delegates
+     to the previous planBuy. No data keys, prices or Razorpay notes changed. -->
+<script id="device-fix">
+(function(){
+ var RZP_SRC='https://checkout.razorpay.com/v1/checkout.js';
+ var RZP_KEY='rzp_live_U1cLxcjBcDRGig'; /* same public key as CFG.RZP_KEY */
+ var PRICES={dev:{m:60,y:550,t:1500},proM:{m:60,y:550,t:1500},proD:{m:110,y:1000,t:2800}};
+ var MON={m:1,y:12,t:36},PL={m:'1 month',y:'1 year',t:'3 years'};
+
+ function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function curDev(){return ls('lvDev')||''}
+ function lic(){return String(ls('sbLic')||'').replace(/\s+/g,'')}
+ function devName(){var u=navigator.userAgent||'',n=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android phone':/Windows/.test(u)?'Windows PC':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux PC':'Device',b=/Edg\//.test(u)?'Edge':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari/.test(u)?'Safari':'';return n+(b?' \u00B7 '+b:'')}
+ function ago(t){if(!t||isNaN(t))return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
+ function tier(){try{return (window.PLAN&&PLAN.tier&&PLAN.tier())||'free'}catch(e){return 'free'}}
+ function devLimit(){try{return (window.PLAN&&PLAN.devLimit)?PLAN.devLimit():2}catch(e){return 2}}
+
+ /* ---------- signed-in email cache (so checkout can open inside the tap) ---------- */
+ var sessEmail='',sessSeen=0;
+ function cacheSess(ss){if(ss&&ss.user&&ss.user.email){sessEmail=String(ss.user.email).toLowerCase();sessSeen=1;try{window.__sbSess=ss}catch(e){}}}
+ function pollSess(){try{cacheSess(window.__sbSess)}catch(e){}}
+ function fetchSess(){ /* resolves email or '' ; never hangs the buy button */
+  pollSess();if(sessEmail)return Promise.resolve(sessEmail);
+  if(!(window.SB&&SB.auth&&SB.auth.getSession))return Promise.resolve('');
+  return Promise.race([
+   Promise.resolve(SB.auth.getSession()).then(function(r){cacheSess(r&&r.data&&r.data.session);return sessEmail},function(){return ''}),
+   new Promise(function(r){setTimeout(function(){r(sessSeen?sessEmail:'')},8000)})
+  ])}
+ setInterval(pollSess,2000);pollSess();
+
+ /* account candidates for device RPCs: Drive account first (original behaviour),
+    then the signed-in email. lockMail() returned '' when Drive was never linked
+    on this browser (common on Safari), so remove/register silently failed. */
+ function acctCandidates(){
+  var out=[],seen={};
+  [ls('gdWho'),ls('gdAcct'),sessEmail,(window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email),sessSeen?ls('sbEml'):null]
+   .forEach(function(v){v=String(v||'').trim().toLowerCase();if(v&&!seen[v]){seen[v]=1;out.push(v)}});
+  return out}
+
+ /* ---------- Supabase RPC helpers with clear errors ---------- */
+ function rpcErr(e){
+  var m=String((e&&(e.message||e.code))||e||'');
+  if(/PGRST202|register_device|remove_device|schema cache|Could not find the function/i.test(m))
+   return new Error('Device list is not set up on the server yet. Please contact support (owner: run device-fix.sql in Supabase).');
+  if(/permission denied|42501/i.test(m))
+   return new Error('The server refused the device change (permission). Please contact support (owner: run device-fix.sql in Supabase).');
+  if(/fetch|network|load failed/i.test(m))return new Error('No internet connection. Check your connection and try again.');
+  return new Error(m||'Something went wrong. Please try again.')}
+ function rpc(name,args){
+  if(!(window.SB&&SB.rpc))return Promise.reject(new Error('App is still connecting. Wait a few seconds and try again.'));
+  return Promise.resolve(SB.rpc(name,args)).then(function(r){
+   if(r&&r.error)throw rpcErr(r.error);
+   return r?r.data:null},function(e){throw rpcErr(e)})}
+ function register(acct){
+  return rpc('register_device',{p_acct:acct||'',p_device:curDev(),p_name:devName(),p_lic:lic()})}
+ function usable(d){return d&&(d.ok||d.reason==='limit'||(d.devices&&d.devices.length))}
+ function fetchDevices(){ /* register current device; fall back across account candidates */
+  var cands=acctCandidates(),i=0;
+  function next(){
+   if(i>=cands.length){
+    if(!cands.length)return register('').then(function(d){return{info:d||{},acct:''}});
+    return Promise.resolve({info:M.info||{},acct:M.acct||cands[0]})}
+   var acct=cands[i++];
+   return register(acct).then(function(d){
+    if(usable(d)||i>=cands.length)return{info:d||{},acct:acct};
+    return next()})}
+  return next()}
+
+ /* capture device info from the app's own register calls too */
+ var sbWrapped=0;
+ function wrapSB(){
+  if(sbWrapped||!(window.SB&&SB.rpc))return;sbWrapped=1;
+  var orig=SB.rpc;
+  SB.rpc=function(name,args){
+   var p=orig.apply(this,arguments);
+   if(name==='register_device'||name==='remove_device'){
+    Promise.resolve(p).then(function(r){
+     if(r&&!r.error&&r.data&&r.data.devices){M.info=r.data;if(args&&args.p_acct)M.acct=args.p_acct}},function(){})}
+   return p};
+  try{if(SB.auth&&SB.auth.onAuthStateChange)SB.auth.onAuthStateChange(function(ev,ss){cacheSess(ss)})}catch(e){}
+  fetchSess()}
+ var sbPoll=setInterval(function(){wrapSB();if(sbWrapped)clearInterval(sbPoll)},500);
+ setTimeout(function(){clearInterval(sbPoll)},60000);wrapSB();
+
+ /* ---------- devices modal ---------- */
+ var M={info:null,acct:'',busy:'',confirmId:'',msg:'',msgBad:0,loading:0,removedCurrent:0};
+ function limOf(d){var l=d&&d.limit;if(l==null)l=devLimit();return l}
+ function listOf(d){return (d&&d.devices)||[]}
+ function renderModal(){
+  var o=document.getElementById('lvDevBox');
+  if(!o){o=document.createElement('div');o.id='lvDevBox';
+   o.style.cssText='position:fixed;inset:0;background:rgba(15,18,50,.55);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px';
+   document.body.appendChild(o)}
+  var d=M.info||{},list=listOf(d),lim=limOf(d),me=curDev(),tr=tier();
+  var inList=list.some(function(x){return x.id===me});
+  var full=!inList&&lim!==Infinity&&list.length>=lim;
+  var h='<div class="card" role="dialog" aria-label="My devices" style="width:100%;max-width:420px;margin:0;max-height:90vh;overflow:auto">';
+  h+='<b style="font-size:16px">'+(full?'Device limit reached':'My devices')+'</b>';
+  h+='<p class="mu" style="margin:8px 0">'+list.length+' of '+(lim===Infinity?'unlimited':lim)+' device'+(lim===1?'':'s')+' used on your '+(tr==='ultra'?'Ultra Pro':tr==='pro'?'Pro':'Free')+' plan.'+
+     (full?' Remove a device below to use live sync on this device, or buy an extra device.':'')+
+     (M.removedCurrent&&!inList?' This device is removed, so a slot is free.':'')+'</p>';
+  if(M.msg)h+='<div id="dfMsg" aria-live="polite" class="'+(M.msgBad?'red':'grn')+'" style="margin:8px 0;font-size:14px;font-weight:600">'+esc(M.msg)+'</div>';
+  if(M.loading)h+='<p class="mu">Loading your devices...</p>';
+  else if(!list.length)h+='<p class="mu">No devices on this account yet. Tap "Register this device" below.</p>';
+  list.forEach(function(x){
+   var isMe=x.id===me,busy=M.busy===x.id,confirming=M.confirmId===x.id;
+   h+='<div style="padding:8px 0;border-top:1px solid var(--k302,#e6e9f2)">'+
+    '<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(x.name||'Device')+(isMe?' (this device)':'')+'</b><br><span class="mu" style="font-size:12px">Last used '+esc(ago(Date.parse(x.last_seen)))+'</span></div>'+
+    '<button class="s" data-df="remove" data-id="'+esc(x.id)+'" '+(M.busy?'disabled':'')+'>'+(busy?'Removing...':'Remove')+'</button></div>';
+   if(confirming&&!busy)
+    h+='<div style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(217,48,37,.08);font-size:13px">Remove <b>'+esc(x.name||'this device')+'</b>'+(isMe?' (this device)':'')+'? It will stop live sync until it is added again.'+
+     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="b" data-df="confirm" data-id="'+esc(x.id)+'">Yes, remove</button><button class="s" data-df="cancel">Cancel</button></div></div>';
+   h+='</div>'});
+  h+='<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap">';
+  h+='<button class="s" data-df="refresh" '+(M.busy||M.loading?'disabled':'')+'>Refresh</button>';
+  h+='<button class="s" data-df="close">Close</button>';
+  if(tr!=='ultra')h+='<button class="s" data-df="buy">'+(tr==='pro'?'Buy extra device':'Upgrade to Pro')+'</button>';
+  if(!inList&&!full)h+='<button class="b" data-df="register" '+(M.busy||M.loading?'disabled':'')+'>Register this device</button>';
+  else if(inList)h+='<button class="b" data-df="start">Try again</button>';
+  h+='</div></div>';
+  o.innerHTML=h;
+  o.onclick=function(ev){
+   var b=ev.target&&ev.target.closest?ev.target.closest('[data-df]'):null;
+   if(!b||b.disabled)return;
+   var act=b.getAttribute('data-df'),id=b.getAttribute('data-id')||'';
+   if(act==='close')window.lvDevClose();
+   else if(act==='remove'){M.confirmId=id;M.msg='';renderModal()}
+   else if(act==='cancel'){M.confirmId='';renderModal()}
+   else if(act==='confirm')doRemove(id);
+   else if(act==='refresh')loadDevices(1);
+   else if(act==='register')registerCurrent();
+   else if(act==='buy'){window.lvDevClose();try{nav('plan')}catch(e){}}
+   else if(act==='start'){window.lvDevClose();try{if(window.lvStart)lvStart()}catch(e){}}}};
+ function loadDevices(keepMsg){
+  M.loading=1;if(!keepMsg){M.msg=''}M.confirmId='';renderModal();
+  return fetchDevices().then(function(r){
+   M.info=r.info;M.acct=r.acct;M.loading=0;
+   if(r.info&&r.info.ok)M.removedCurrent=0;
+   if(r.info&&r.info.reason==='noacct'&&!M.msg){M.msg='Sign in first, then open My devices again. If you use Drive sync, choose the same Google account in Backup.';M.msgBad=1}
+   renderModal();return r.info
+  },function(e){M.loading=0;M.msg=e.message;M.msgBad=1;renderModal()})}
+ function registerCurrent(){
+  if(M.busy)return;M.busy='__reg';M.msg='Registering this device...';M.msgBad=0;renderModal();
+  fetchDevices().then(function(r){
+   M.busy='';M.info=r.info;M.acct=r.acct;
+   var inList=listOf(r.info).some(function(x){return x.id===curDev()});
+   if(r.info&&r.info.ok&&inList){M.removedCurrent=0;ls('lvLim',null);M.msg='This device is now active. Tap "Try again" to start live sync.';M.msgBad=0}
+   else{M.msg='Still no free slot. Remove a device above or buy an extra device.';M.msgBad=1}
+   renderModal()
+  },function(e){M.busy='';M.msg=e.message;M.msgBad=1;renderModal()})}
+ function doRemove(id){
+  if(M.busy||!id)return;
+  M.busy=id;M.confirmId='';M.msg='Removing device...';M.msgBad=0;renderModal();
+  var cands=acctCandidates();
+  if(M.acct&&cands.indexOf(M.acct)<0)cands.unshift(M.acct);
+  else if(M.acct){cands=cands.filter(function(c){return c!==M.acct});cands.unshift(M.acct)}
+  if(!cands.length)cands=[''];
+  var i=0,lastErr=null;
+  function attempt(){
+   if(i>=cands.length)throw lastErr||new Error('Could not remove the device. Please try again.');
+   var acct=cands[i++];
+   return rpc('remove_device',{p_acct:acct,p_device:curDev(),p_target:id,p_lic:lic()}).then(function(data){
+    if(data&&data.ok===false){
+     lastErr=new Error(data.reason==='noacct'?'Sign in first, then try removing again.':'The server did not remove this device ('+(data.reason||'unknown')+').');
+     return attempt()}
+    return{data:data,acct:acct}})}
+  attempt().then(function(r){
+   M.acct=r.acct;
+   var data=r.data||{};
+   if(id===curDev()){
+    /* Do NOT re-register here: the old code called devCheck(true) right after
+       removing this device, which added it straight back. */
+    M.busy='';M.removedCurrent=1;
+    ls('lvOn',null);ls('lvOff','1');ls('lvDevOk',null);
+    if(data.devices)M.info=data;
+    else if(M.info)M.info={ok:false,reason:'removed',limit:limOf(M.info),devices:listOf(M.info).filter(function(x){return x.id!==id})};
+    M.msg='Removed this device. A slot is now free for another device.';M.msgBad=0;renderModal();return}
+   /* removed another device: claim the freed slot for this device + fresh list */
+   return fetchDevices().then(function(fr){
+    M.busy='';M.info=fr.info;M.acct=fr.acct;
+    var inList=listOf(fr.info).some(function(x){return x.id===curDev()});
+    if(fr.info&&fr.info.ok&&inList){M.removedCurrent=0;ls('lvLim',null);M.msg='Device removed. This device is now active \u2014 tap "Try again" to start live sync.';M.msgBad=0}
+    else{M.msg='Device removed. A slot is free \u2014 tap "Register this device".';M.msgBad=0}
+    renderModal()})
+  }).catch(function(e){
+   M.busy='';M.msg='Could not remove the device: '+e.message;M.msgBad=1;renderModal()})}
+ window.lvDevices=function(){M.msg='';M.msgBad=0;renderModal();loadDevices(1)};
+ window.lvDevRemove=function(id){ /* compat with old inline onclick: two-step in-modal confirm */
+  if(!document.getElementById('lvDevBox')){window.lvDevices()}
+  M.confirmId=String(id||'');renderModal()};
+ var _close=window.lvDevClose;
+ window.lvDevClose=function(){M.confirmId='';if(_close)_close();else{var o=document.getElementById('lvDevBox');if(o)o.remove()}};
+
+ /* ---------- Razorpay: preload + synchronous open (Safari gesture) ---------- */
+ var rzpLoad=null;
+ function loadRzpOnce(){
+  return new Promise(function(res,rej){
+   if(window.Razorpay)return res();
+   var x=document.createElement('script');x.src=RZP_SRC;x.async=true;
+   var done=0,t=setTimeout(function(){if(!done){done=1;try{x.remove()}catch(e){}rej(new Error('timeout'))}},10000);
+   x.onload=function(){if(!done){done=1;clearTimeout(t);window.Razorpay?res():rej(new Error('load'))}};
+   x.onerror=function(){if(!done){done=1;clearTimeout(t);try{x.remove()}catch(e){}rej(new Error('load'))}};
+   document.head.appendChild(x)})}
+ function loadRzp(){ /* retry up to 3 times; a failed script tag never poisons later taps */
+  if(window.Razorpay)return Promise.resolve();
+  if(rzpLoad)return rzpLoad;
+  var n=0;
+  function attempt(){return loadRzpOnce().catch(function(e){if(++n<3)return attempt();throw e})}
+  rzpLoad=attempt().then(function(){rzpLoad=null},function(e){rzpLoad=null;throw e});
+  return rzpLoad}
+ function preload(){try{loadRzp().catch(function(){});fetchSess()}catch(e){}}
+ document.addEventListener('pointerdown',function(ev){
+  try{var b=ev.target&&ev.target.closest?ev.target.closest('[onclick]'):null;
+   var oc=b?b.getAttribute('onclick')||'':'';
+   if(/planBuy|walletTopup/.test(oc))preload()}catch(e){}},true);
+ document.addEventListener('touchstart',function(ev){
+  try{var b=ev.target&&ev.target.closest?ev.target.closest('[onclick]'):null;
+   var oc=b?b.getAttribute('onclick')||'':'';
+   if(/planBuy|walletTopup/.test(oc))preload()}catch(e){}},true);
+
+ /* payment message that survives re-renders (bsay() is private to the plan module) */
+ var payMsg={t:'',bad:0,at:0};
+ function say(t,bad){
+  payMsg={t:t,bad:bad?1:0,at:Date.now()};
+  var e=document.getElementById('plbm');
+  if(e){e.textContent=t;e.className=bad?'red':'grn'}}
+ function applySay(){
+  if(!payMsg.t||Date.now()-payMsg.at>180000)return;
+  var e=document.getElementById('plbm');
+  if(e&&e.textContent!==payMsg.t){e.textContent=payMsg.t;e.className=payMsg.bad?'red':'grn'}}
+
+ var B={busy:0,paid:0,failed:'',kind:'',per:'',before:0};
+ function setBusy(v){
+  B.busy=v?1:0;
+  try{document.body.classList.toggle('dfBusy',!!v)}catch(e){}}
+ function resetBuy(msg,bad){setBusy(0);B.paid=0;B.failed='';if(msg!==undefined)say(msg,bad)}
+ var style=document.createElement('style');
+ style.textContent='body.dfBusy [onclick*="planBuy"]{opacity:.55;pointer-events:none}';
+ document.head.appendChild(style);
+
+ function waitPaid(kind,before,n){
+  n=n||0;
+  var p=(window.PLAN&&PLAN.fetchLicense)?Promise.resolve(PLAN.fetchLicense()).catch(function(){}):Promise.resolve();
+  return p.then(function(){
+   var done=kind==='dev'?devLimit()>before
+     :!!(window.PLAN&&PLAN.pro&&PLAN.pro()&&!(PLAN.info&&PLAN.info()&&PLAN.info().trial));
+   if(done){
+    resetBuy(kind==='dev'?'Payment received. You can now use '+devLimit()+' devices. Open My devices to add this device.':'Payment received. Your Pro plan is ON.');
+    try{render()}catch(e){}applySay();return}
+   if(n>=200){
+    resetBuy('Payment received. '+(kind==='dev'?'The extra device':'Pro')+' is taking longer than usual. Do not pay again \u2014 press "Check my license" in a few minutes. If it does not switch on, contact us with your payment ID.',1);return}
+   say('Payment received. '+(kind==='dev'?'Adding your extra device...':'Activating your Pro plan...')+' this can take up to 15 minutes. You can keep using the app.');
+   return new Promise(function(r){setTimeout(r,n<30?3000:5000)}).then(function(){return waitPaid(kind,before,n+1)})})}
+
+ function openCheckout(kind,per,email){
+  var isDev=kind==='dev';
+  var bt='m';try{bt=sessionStorage.getItem('plType')||bt}catch(e){}
+  if(!sessionStorage.getItem('plType')){
+   var u=navigator.userAgent||'',t=navigator.maxTouchPoints||0;
+   bt=(/Android|iPhone|iPad|iPod|Mobi/i.test(u)||(t>1&&/Macintosh|Linux (x86|aarch|arm)/.test(u)))?'m':'d'}
+  var amt=(isDev?PRICES.dev:(bt==='d'?PRICES.proD:PRICES.proM))[per]*100;
+  var o={
+   key:RZP_KEY,amount:amt,currency:'INR',
+   name:isDev?'Extra device':'Pro plan',
+   description:isDev?'Extra device - '+PL[per]+' (ends with your Pro plan)':'Pro plan - '+PL[per],
+   prefill:{email:email},
+   notes:isDev?{kind:'device',email:email,devices:'1',months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')}
+              :{email:email,plan:kind,device_type:bt==='m'?'mobile':'desktop',months:String(MON[per]),period:per,amount_rs:String(amt/100),shop:String((window.D&&D.shop)||'')},
+   theme:{color:'#3b4cca'},
+   handler:function(){
+    if(B.paid)return;B.paid=1;B.failed='';
+    say('Payment received. '+(isDev?'Adding your extra device...':'Activating your plan...'));
+    waitPaid(kind,B.before,0)},
+   modal:{ondismiss:function(){
+    if(B.paid)return; /* success already handling; waitPaid clears busy */
+    if(B.failed)resetBuy('Payment failed: '+B.failed+'. You were not charged for this attempt. Please try again.',1);
+    else resetBuy('Payment cancelled. You were not charged. Tap the buy button again when you are ready.')}}};
+  var rz;
+  try{
+   rz=new Razorpay(o);
+   rz.on('payment.failed',function(r){
+    /* checkout stays open for retry inside Razorpay; keep busy so a second
+       checkout cannot open behind it. Dismiss clears busy with this message. */
+    B.failed=(r&&r.error&&r.error.description)||'the payment did not go through';
+    say('Payment failed: '+B.failed+'. You can try again in the payment window, or close it and tap buy again.',1)});
+   rz.open();
+  }catch(e){
+   resetBuy('Could not open the payment window. Check your internet and tap buy again.',1);return}
+  say('Payment window is open. Complete the payment there.')}
+ function startBuy(kind,per,email){
+  B.kind=kind;B.per=per;B.paid=0;B.failed='';B.before=devLimit();setBusy(1);
+  openCheckout(kind,per,email)}
+ var prevBuy=window.planBuy;
+ window.planBuy=function(kind,per){
+  if(window.isPlayApp&&isPlayApp()&&prevBuy)return prevBuy.apply(this,arguments);
+  if(typeof kind==='string'&&kind.indexOf(':')>0){var kp=kind.split(':');kind=kp[0];per=kp[1]}
+  if(kind!=='dev')kind='pro';
+  if(!MON[per])per='m';
+  if(B.busy){say('A payment is already open. Finish or close that payment window first \u2014 do not pay twice.',1);return}
+  if(kind==='dev'&&tier()!=='pro'&&window.PLAN&&PLAN.ready&&PLAN.ready()){
+   say('Extra devices can be added to a running Pro plan only. Buy Pro first.',1);return}
+  pollSess();
+  if(sessEmail&&window.Razorpay){startBuy(kind,per,sessEmail);return} /* synchronous, inside the tap: Safari-safe */
+  setBusy(1);B.paid=0;B.failed='';say('Opening payment...');
+  Promise.all([fetchSess(),loadRzp()]).then(function(a){
+   var email=a[0];
+   if(!email){
+    setBusy(0);
+    try{sessionStorage.setItem('plBuy',kind+':'+per+'|'+Date.now())}catch(e){}
+    say('Sign in once. Your payment opens right after you sign in.',1);
+    try{if(!document.getElementById('lgn')&&typeof loginBox==='function')loginBox()}catch(e){}
+    return}
+   if(kind==='dev'&&tier()!=='pro'){resetBuy('Extra devices can be added to a running Pro plan only. Buy Pro first.',1);return}
+   startBuy(kind,per,email)
+  }).catch(function(){
+   resetBuy('Could not open the payment window. Check your internet and tap buy again.',1)})};
+
+ /* plan page: preload checkout, cache session, clear My-devices entry point */
+ function onPlan(){
+  if(window.pg!=='plan')return;
+  preload();applySay();
+  var anchor=document.getElementById('plbm');
+  if(anchor&&!document.getElementById('dfMyDev')){
+   var b=document.createElement('button');
+   b.id='dfMyDev';b.className='s';b.style.cssText='display:block;margin:8px 4px;padding:11px 14px';
+   b.textContent='My devices \u2014 remove a device / check slots';
+   b.onclick=function(){window.lvDevices()};
+   anchor.parentNode.insertBefore(b,anchor.nextSibling)}}
+ var _render=window.render;
+ if(typeof _render==='function')window.render=function(){var r=_render.apply(this,arguments);try{onPlan()}catch(e){}return r};
+ var _nav=window.nav;
+ if(typeof _nav==='function')window.nav=function(x){var r=_nav.apply(this,arguments);if(x==='plan')setTimeout(function(){try{onPlan()}catch(e){}},60);return r};
+ setTimeout(function(){try{onPlan()}catch(e){}},800);
+
+ window.__deviceFix={busy:function(){return B.busy},modal:function(){return M},preload:loadRzp,acctCandidates:acctCandidates};
+})();
+</script>
+
 </body>
 </html>
