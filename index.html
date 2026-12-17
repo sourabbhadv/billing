@@ -7555,10 +7555,16 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString('en-IN')}
 
  /* ---------- Google sign-in (token only lives in memory) ---------- */
- function loadGsi(){return new Promise(function(res,rej){
-  if(window.google&&google.accounts&&google.accounts.oauth2)return res();
-  var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
-  s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
+ var __gsiP=null;
+ function loadGsi(){if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+  if(__gsiP)return __gsiP;
+  __gsiP=new Promise(function(res,rej){
+   var done=false,tm=setTimeout(function(){if(done)return;done=true;__gsiP=null;rej(new Error('Google did not respond. Check the internet and try again.'))},15000);
+   var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+   s.onload=function(){if(done)return;done=true;clearTimeout(tm);res()};
+   s.onerror=function(){if(done)return;done=true;clearTimeout(tm);__gsiP=null;rej(new Error('Cannot reach Google. Check the internet.'))};
+   document.head.appendChild(s)});
+  return __gsiP}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
  function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(LS('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
@@ -7566,7 +7572,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
   var url='https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)&_cb='+Date.now()+'-'+Math.random().toString(36).slice(2);
-  return fetch(url,{method:'GET',cache:'no-store',headers:{Authorization:'Bearer '+t,'Cache-Control':'no-cache','Pragma':'no-cache'}})
+  var _ac=(typeof AbortController!=='undefined')?new AbortController():null,_tm=_ac?setTimeout(function(){try{_ac.abort()}catch(e){}},15000):null;
+  return fetch(url,{method:'GET',cache:'no-store',signal:_ac?_ac.signal:undefined,headers:{Authorization:'Bearer '+t,'Cache-Control':'no-cache','Pragma':'no-cache'}})
+   .then(function(r){if(_tm)clearTimeout(_tm);return r},function(e){if(_tm)clearTimeout(_tm);throw new Error('Google did not respond while verifying the account. Check the internet and try again.')})
    .then(function(r){if(!r.ok)throw new Error('Google could not verify the selected account (HTTP '+r.status+').');return r.json()})
    .then(function(j){var w=String((j&&j.user&&j.user.emailAddress)||'').toLowerCase();if(!w)throw new Error('Google did not return the selected account email. Please try again.');return w})
  }
@@ -7615,7 +7623,15 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    __gdAuthPending=null;
   }
   if(__gdAuthPending)return __gdAuthPending;
-  var p=getTokInternal(ask,chooseAccount,requestedEmail,minLeft);
+  var p0=getTokInternal(ask,chooseAccount,requestedEmail,minLeft);
+  var p=new Promise(function(res,rej){
+   var done=false;
+   var tm=setTimeout(function(){if(done)return;done=true;
+    __gdAuthGeneration++; /* a late Google callback must not connect after we gave up */
+    if(__gdAuthPending===p)__gdAuthPending=null;
+    rej(new Error('Google did not respond. Check the Google tab / allow pop-ups, then try again.'))},90000);
+   p0.then(function(v){if(done)return;done=true;clearTimeout(tm);res(v)},
+           function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})});
   __gdAuthPending=p;
   var clear=function(){if(__gdAuthPending===p)__gdAuthPending=null};
   p.then(clear,clear);
@@ -7654,7 +7670,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   busy=true;lastTry=Date.now();say('gdSt','Backing up to Google Drive...');
   return getTok(ask).then(function(t){return folderId(t).then(function(fid){return listFiles(t,fid).then(function(fl){
     var name=fname(),ex=fl.filter(function(f){return f.name===name})[0];
-    return upload(t,fid,name,build(),ex).then(function(){
+    return new Promise(function(r){setTimeout(r,50)}).then(function(){return upload(t,fid,name,build(),ex)}).then(function(){
      var old=fl.filter(function(f){return f.name!==name}).sort(function(a,b){return a.name<b.name?1:-1}).slice(KEEP-1);
      return Promise.all(old.map(function(o){return api('https://www.googleapis.com/drive/v3/files/'+o.id,{method:'DELETE'},t).catch(function(){})}))})
     .then(function(){return listFiles(t,fid).then(function(l){files=l},function(){files=null})})})})})
@@ -7665,6 +7681,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function ready(){try{return !(typeof DB!=='undefined'&&DB)||!!synced}catch(e){return true}}
  function daily(){
   if(LS('gdOn')!=='1'||LS('gdDay')===today()||busy||!hasData()||!ready())return;
+  if(window.__gdJustConnected&&Date.now()-window.__gdJustConnected<30000)return; /* let the connected screen show before the first heavy backup */
   if(Date.now()-lastTry<30*60*1000)return;
   armTap();run(false).then(paint,function(){showPend();paint()})}
  var armed=false,noTap=false;
@@ -7682,7 +7699,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- actions ---------- */
  window.gdSetCid=function(v){LS('gdCid',(v||'').trim()||null);tok=null;LS('gdFolder',null);paint()};
  window.gdSetEm=function(v){LS('gdEmail',(v||'').trim()||null);tok=null};
- window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);paint();return LS('gdWho')||''})};
+ window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
  window.gdToggle=function(on){
   if(on&&!cid()){alert('First paste your Google Client ID (open One-time setup).');paint();return}
   LS('gdOn',on?'1':'0');if(on)window.gdNow();else paint()};
@@ -7812,7 +7829,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
  var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
- var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200;
+ var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200,pollBack=1;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
@@ -7858,7 +7875,13 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  window.lvCopy=function(){var t=LOGS.join('\n');try{navigator.clipboard.writeText(t).then(function(){alert('Log copied')},function(){prompt('Copy this log:',t)})}catch(e){prompt('Copy this log:',t)}};
 
  /* ---------- Google sign-in (token is kept across refresh for its 1 hour) ---------- */
- function loadGsi(){return new Promise(function(res,rej){if(window.google&&google.accounts&&google.accounts.oauth2)return res();var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=function(){res()};s.onerror=function(){rej(new Error('Cannot reach Google. Check the internet.'))};document.head.appendChild(s)})}
+ var __gsiP=null;
+ function loadGsi(){if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();if(__gsiP)return __gsiP;
+  __gsiP=new Promise(function(res,rej){var done=false,tm=setTimeout(function(){if(done)return;done=true;__gsiP=null;rej(new Error('Google did not respond. Check the internet and try again.'))},15000);
+   var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+   s.onload=function(){if(done)return;done=true;clearTimeout(tm);res()};
+   s.onerror=function(){if(done)return;done=true;clearTimeout(tm);__gsiP=null;rej(new Error('Cannot reach Google. Check the internet.'))};
+   document.head.appendChild(s)});return __gsiP}
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
  function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(ls('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
@@ -7866,7 +7889,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
   var url='https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)&_cb='+Date.now()+'-'+Math.random().toString(36).slice(2);
-  return fetch(url,{method:'GET',cache:'no-store',headers:{Authorization:'Bearer '+t,'Cache-Control':'no-cache','Pragma':'no-cache'}})
+  var _ac=(typeof AbortController!=='undefined')?new AbortController():null,_tm=_ac?setTimeout(function(){try{_ac.abort()}catch(e){}},15000):null;
+  return fetch(url,{method:'GET',cache:'no-store',signal:_ac?_ac.signal:undefined,headers:{Authorization:'Bearer '+t,'Cache-Control':'no-cache','Pragma':'no-cache'}})
+   .then(function(r){if(_tm)clearTimeout(_tm);return r},function(e){if(_tm)clearTimeout(_tm);throw new Error('Google did not respond while verifying the account. Check the internet and try again.')})
    .then(function(r){if(!r.ok)throw new Error('Google could not verify the selected account (HTTP '+r.status+').');return r.json()})
    .then(function(j){var w=String((j&&j.user&&j.user.emailAddress)||'').toLowerCase();if(!w)throw new Error('Google did not return the selected account email. Please try again.');return w})
  }
@@ -8091,14 +8116,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false})}
   if(!tokOk()){if(!needTap)getTok(false).then(function(){lastErr='';go(why)},function(e){armTapE(e)});else armTap();return Promise.resolve()}
   busy=true;if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
-  return round(why).then(function(res){busy=false;n404=0;
+  return round(why).then(function(res){busy=false;n404=0;pollBack=1;
    if(res==='race'){if(++races>6){races=0;setStatus('Another device is saving at the same time. Will retry in a moment.');return}setStatus('Another device saved at the same moment, merging...');setTimeout(function(){go('force',1)},600+Math.random()*2400);return}
    races=0;
    if(res==='created')rescan=2;   /* two devices may have created a live file at the same moment: look again, and all settle on the oldest one */
    if(rescan>0){rescan--;ls('lvFolderScanV2',null);setTimeout(function(){go('force',1)},rescan?3000:9000)}
    setStatus((res==='pulled'||res==='merged'?'Updated from another device ':'Synced ')+stamp()+(res&&res.length>12?' \u2022 '+res:''));paint();
    if(gen!==roundG&&!timer)setTimeout(function(){go('save',1)},500)},   /* something was saved while this round ran: push it now, not at some later poll */
-   function(e){busy=false;lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
+   function(e){busy=false;pollBack=Math.min(20,pollBack*2);lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
     if(e&&e.status===401){armTap()}
     else if(e&&e.status===404){
      /* a saved file or folder id that this Google account cannot see (removed, or from another account): forget BOTH so they are found or made again. Stop after 3 tries instead of looping. */
@@ -8115,7 +8140,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function poll(){
   clearTimeout(pollT);
   pollT=setTimeout(function(){
-   if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false)go('poll').then(poll,poll);else poll()},POLL)}
+   if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false)go('poll').then(poll,poll);else poll()},POLL*pollBack)}
  function wake(){if(on&&!document.hidden)go('wake')}
  document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);window.addEventListener('online',wake);
  window.addEventListener('beforeunload',function(){/* nothing to flush: every change is already saved on this device and marked dirty */});
@@ -10740,15 +10765,21 @@ window.bcNext=function(){var u={},mx=99;
   if(typed&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)){busy=false;if(b)b.disabled=false;return say('That email does not look right. Check it and try again.')}
   want=typed;if(typed)LS('gdEmail',typed);
   var h=otherDevice();if(h&&!LS('gdEmail'))LS('gdEmail',h);
-  window.gdConnect(typed).then(function(w){
+  var _conn=window.gdConnect(typed);
+  var _timed=new Promise(function(res,rej){var done=false;
+   var tm=setTimeout(function(){if(done)return;done=true;rej(new Error('Google did not respond. Check the Google tab / allow pop-ups, then try again.'))},90000);
+   _conn.then(function(w){if(done)return;done=true;clearTimeout(tm);res(w)},
+              function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})});
+  _timed.then(function(w){
    busy=false;doneMail=w||LS('gdWho')||'';
-   if(want&&nm(doneMail)!==nm(want)){view='diff';paintW();return}
-   if(changing&&prevMail&&nm(doneMail)===nm(prevMail)){view='same';paintW();return}
+   if(want&&nm(doneMail)!==nm(want)){window.__gdAccountSwitching=false;view='diff';paintW();return}
+   if(changing&&prevMail&&nm(doneMail)===nm(prevMail)){window.__gdAccountSwitching=false;view='same';paintW();return}
    changing=false;prevMail='';window.__gdAccountSwitching=false;
-   try{if(window.SB&&SB.auth&&SB.auth.updateUser&&doneMail)SB.auth.updateUser({data:{drive_email:doneMail}})}catch(e){}   /* so the next device can suggest the same account */
-   if(pro()&&typeof window.lvStart==='function'){try{window.lvStart()}catch(e){}}
-   view='done';paintW()},
-  function(e){busy=false;var b2=document.getElementById('gdwGo');if(b2)b2.disabled=false;say(String(e&&e.message||e))})};
+   view='done';paintW();   /* show connected first; heavy sync work starts after a breath */
+   setTimeout(function(){
+    try{if(window.SB&&SB.auth&&SB.auth.updateUser&&doneMail)SB.auth.updateUser({data:{drive_email:doneMail}})}catch(e){}
+    if(pro()&&typeof window.lvStart==='function'){try{window.lvStart()}catch(e){}}},2000)},
+  function(e){busy=false;window.__gdAccountSwitching=false;var b2=document.getElementById('gdwGo');if(b2)b2.disabled=false;say(String(e&&e.message||e))})};
  /* show it once after sign-in, until the customer has chosen a Drive account ("Set up later" returns on the next app open) */
  function check(){
   if(later||busy||document.getElementById('gdw')||document.getElementById('lgn')||document.getElementById('fnw')||document.getElementById('acctov'))return;
@@ -15041,13 +15072,59 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
 })();
 </script>
 <script id="apk-whatsapp">
-/* ANDROID APK ONLY: attach the bill / statement picture and open that number's WhatsApp chat. Other devices are unchanged. */
+/* ANDROID APK ONLY: attach the bill / statement picture and open that number's WhatsApp chat. Other devices are unchanged.
+   The picture is downscaled to JPEG before crossing the Capacitor bridge: the full-size
+   2000px PNG is several MB as base64 and the bridge call fails at that size. */
 (function(){
  var C=window.Capacitor;
  if(!C||!C.getPlatform||C.getPlatform()!=='android')return;
- function call(m,o){var P=C.Plugins&&C.Plugins.WhatsAppShare;return P&&P[m]?P[m](o||{}):C.nativePromise('WhatsAppShare',m,o||{})}
- function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(blob)})}
+ function call(m,o){
+  var P=C.Plugins&&C.Plugins.WhatsAppShare;
+  if(P&&P[m])return P[m](o||{});
+  if(window.ezyWhatsAppShare&&window.ezyWhatsAppShare[m])return window.ezyWhatsAppShare[m](o||{});
+  if(C.nativePromise)return C.nativePromise('WhatsAppShare',m,o||{});
+  return Promise.reject(new Error('WhatsAppShare plugin not available in this app version'));
+ }
+ function errText(e){
+  if(!e)return 'unknown error';
+  var code=e.code||e.errorCode||'',msg=e.message||e.errorMessage||String(e);
+  return (code?code+': ':'')+msg;
+ }
+ function toBlob(v){
+  if(!v)return Promise.reject(new Error('Picture could not be made'));
+  if(typeof Blob!=='undefined'&&v instanceof Blob)return Promise.resolve(v);
+  if(typeof v==='string'){
+   if(v.indexOf('data:')===0)return fetch(v).then(function(r){return r.blob()});
+   return Promise.reject(new Error('Picture format not recognised'));
+  }
+  if(v&&typeof v.toBlob==='function')return new Promise(function(ok,no){try{v.toBlob(function(b){b?ok(b):no(new Error('Picture could not be made'))},'image/png')}catch(e){no(e)}});
+  if(v&&typeof v.toDataURL==='function')return toBlob(v.toDataURL('image/png'));
+  return Promise.reject(new Error('Picture format not recognised'));
+ }
+ function loadImg(url){return new Promise(function(ok,no){var i=new Image();i.onload=function(){ok(i)};i.onerror=function(){no(new Error('Picture could not be read'))};i.src=url})}
+ /* Downscale to max 1280px wide JPEG (~100-300KB) so the base64 bridge call stays small. */
+ function compress(blob,maxW,quality){
+  var url=URL.createObjectURL(blob);
+  return loadImg(url).then(function(img){
+   URL.revokeObjectURL(url);
+   var scale=Math.min(1,maxW/(img.naturalWidth||img.width||maxW));
+   var w=Math.max(1,Math.round((img.naturalWidth||img.width)*scale));
+   var h=Math.max(1,Math.round((img.naturalHeight||img.height)*scale));
+   var c=document.createElement('canvas');c.width=w;c.height=h;
+   var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+   return new Promise(function(ok,no){
+    if(c.toBlob)c.toBlob(function(b){b?ok(b):no(new Error('Picture could not be compressed'))},'image/jpeg',quality);
+    else{try{ok(null)}catch(e){no(e)}}
+   }).then(function(b){
+    if(b)return b;
+    return fetch(c.toDataURL('image/jpeg',quality)).then(function(r){return r.blob()});
+   });
+  }).catch(function(e){try{URL.revokeObjectURL(url)}catch(_){}throw e});
+ }
+ function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=function(){no(new Error('Picture could not be read'))};r.readAsDataURL(blob)})}
  function pick(){return call('available').then(function(a){
+  a=a||{};
+  if(!a.whatsapp&&!a.business){var e=new Error('WhatsApp is not installed');e.code='MISSING';throw e}
   if(!(a.whatsapp&&a.business))return a.business?'business':'whatsapp';
   return new Promise(function(ok){
    var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px';
@@ -15058,10 +15135,27 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
  function send(p,make,name,text,fallback){
   if(!phone(p)){alert('Add a phone number for this party first');return}
   if(busy)return;busy=1;
+  var jpgName=name.replace(/\.png$/i,'.jpg');
+  function attempt(maxW,quality){
+   return Promise.resolve(make()).then(toBlob).then(function(blob){return compress(blob,maxW,quality)}).then(b64)
+    .then(function(data){return {data:data}});
+  }
   return pick().then(function(app){
-   if(!app)return;
-   return Promise.resolve(make()).then(b64).then(function(data){return call('share',{data:data,fileName:name,mimeType:'image/png',phone:String(phone(p)),text:text,app:app})})
-  }).then(function(){busy=0},function(e){busy=0;console.error(e);alert('Could not attach the picture. Sending the usual way.');return fallback()})}
+   if(!app)return null;
+   return attempt(1280,0.88).then(function(o){
+    return call('share',{data:o.data,fileName:jpgName,mimeType:'image/jpeg',phone:String(phone(p)),text:text,app:app});
+   }).catch(function(e){
+    /* One retry, smaller, in case the bridge still chokes on the payload. */
+    if(e&&(e.code==='MISSING'||e.code==='CHOOSE'))throw e;
+    return attempt(960,0.8).then(function(o){
+     return call('share',{data:o.data,fileName:jpgName,mimeType:'image/jpeg',phone:String(phone(p)),text:text,app:app});
+    });
+   });
+  }).then(function(){busy=0},function(e){
+   busy=0;console.error(e);
+   alert('Could not attach the picture ('+errText(e)+'). Sending the usual way.');
+   return fallback();
+  })}
  function bill(orig){return function(no){
   var b,p,a=arguments,t=this;try{b=bl(no);p=b&&P(b.pid)}catch(e){}
   if(!b||!p||PS().autoWA)return orig.apply(t,a);
