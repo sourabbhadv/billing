@@ -416,7 +416,7 @@ function vHome(){
  D.parties.forEach(function(p){var b=bal(p);if(b>0){tr+=b;np++}});
  D.items.forEach(function(x){sv+=Math.max(+x.qty||0,0)*(+x.rate||0)});
  D.bills.forEach(function(b){if(b.x)return;if(b.date>=ms)ts+=b.total;var k=new Date(b.date).toDateString();day[k]=(day[k]||0)+b.total});
- D.pays.forEach(function(x){if(!x.x&&!x.ret&&x.date>=ms)rc+=x.amt});
+ D.pays.forEach(function(x){if(!x.x&&!x.ret&&!x.out&&x.date>=ms)rc+=(+x.amt||0)-(+x.pdisc||0)});
  var days=[],mx=1;for(i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var v=day[d.toDateString()]||0;mx=Math.max(mx,v);days.push([d.getDate()+'/'+(d.getMonth()+1),v])}
  h+='<div class="row" style="margin-bottom:10px"><h2 style="font-size:20px;margin:0">Home</h2><button class="b addb" onclick="go(\'bill\')">+ Add Sale</button></div><div class="stats"><div class="stat"><span class="mu">Total Receivable</span><b>'+money(tr)+'</b><span class="mu">From '+np+' parties</span></div><div class="stat"><span class="mu">Sale this month</span><b>'+money(ts)+'</b></div><div class="stat"><span class="mu">Received this month</span><b>'+money(rc)+'</b></div><div class="stat"><span class="mu">Stock value (at sale rate)</span><b>'+money(sv)+'</b></div></div>';
  h+='<div class="card"><b>Sale, last 7 days</b><div class="bars">'+days.map(function(x){return '<div><i style="height:'+Math.round(x[1]/mx*90)+'px"></i>'+x[0]+'<br>'+(x[1]?money(x[1]):'')+'</div>'}).join('')+'</div></div>';
@@ -1028,7 +1028,7 @@ vHome=function(){
  D.parties.forEach(function(p){var b=bal(p);if(b>0.009){tr+=b;np++}else if(b<-0.009){tp-=b;nq++}});
  D.items.forEach(function(x){sv+=Math.max(+x.qty||0,0)*((+x.buy>0)?+x.buy:(+x.rate||0))});
  D.bills.forEach(function(b){if(b.x)return;if(b.date>=ms)ts+=b.total;var k=new Date(b.date).toDateString();day[k]=(day[k]||0)+b.total});
- D.pays.forEach(function(x){if(x.x)return;if(x.ret){if(x.date>=ms)ts-=x.amt;var k=new Date(x.date).toDateString();day[k]=(day[k]||0)-x.amt}else if(!x.out&&x.date>=ms)rc+=x.amt});
+ D.pays.forEach(function(x){if(x.x)return;if(x.ret){if(x.date>=ms)ts-=x.amt;var k=new Date(x.date).toDateString();day[k]=(day[k]||0)-x.amt}else if(!x.out&&x.date>=ms)rc+=(+x.amt||0)-(+x.pdisc||0)});
  D.docs.forEach(function(d){if(d.x||d.date<ms)return;if(d.t==='pur')pu+=d.total;if(d.t==='pret')pu-=d.total});
  var days=[],mx=1;for(i=6;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var v=Math.max(day[d.toDateString()]||0,0);mx=Math.max(mx,v);days.push([d.getDate()+'/'+(d.getMonth()+1),v])}
  var low=D.items.filter(function(x){return x.qty<0||(x.low>0&&x.qty<=x.low)});
@@ -1063,11 +1063,11 @@ vSI=function(){
 function vPayList(k){
  var T={pin:['Payment-In','+ Add Payment-In','newPay(0)'],pout:['Payment-Out','+ Add Payment-Out','newPay(1)'],sret:['Sale Return / Credit Note','+ Add Sale Return','newRet()']}[k];
  var list=D.pays.filter(function(x){if(!inPer(k,x.date))return false;if(k==='sret')return !!x.ret;if(x.ret)return false;if(k==='pout')return !!x.out&&!/^With purchase/.test(x.note||'');return !x.out&&!/^With bill/.test(x.note||'')}).sort(function(a,b){return b.date-a.date}),tot=0;
- list.forEach(function(x){if(!x.x&&!x.disc)tot+=x.amt});
+ list.forEach(function(x){if(!x.x&&!x.disc)tot+=x.amt});var totDisc=0;list.forEach(function(x){if(!x.x)totDisc+=(+x.pdisc||0)});
  var head=['Date','Party',k==='sret'?'Items':'Note','Amount','Status'];
- var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),k:"mxPay('"+x.id+"')",c:[dt(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc(x.note||''),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
+ var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),k:"mxPay('"+x.id+"')",c:[dt(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc((x.note||'')+(window.payBreakTxt&&payBreakTxt(x)?((x.note?' · ':'')+payBreakTxt(x)):'' )),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
  RCUR={name:T[0].replace(/\W+/g,'-').toLowerCase(),h:head,r:rows.map(function(r){return r.c})};
- return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">'+T[0]+'</h2><button class="b addb" onclick="'+T[2]+'">'+T[1]+'</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+perUI(k)+'<input placeholder="Search party" oninput="flt(this.value)" style="width:200px;margin:0"></div><div class="card"><div class="mu">Total</div><b style="font-size:22px">'+money(tot)+'</b></div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'}
+ return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">'+T[0]+'</h2><button class="b addb" onclick="'+T[2]+'">'+T[1]+'</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+perUI(k)+'<input placeholder="Search party" oninput="flt(this.value)" style="width:200px;margin:0"></div><div class="card"><div class="mu">Total balance cleared</div><b style="font-size:22px">'+money(tot)+'</b>'+(totDisc?'<div class="mu" style="margin-top:4px">Actual '+(k==='pout'?'paid':'received')+' '+money(tot-totDisc)+' + Discount '+money(totDisc)+'</div>':'')+'</div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'}
 vPayIn=function(){setTimeout(pinInfo,0);var o=pdraft.out;
  return '<button class="s" onclick="sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(o?'Payment-Out':'Payment-In')+'</h2><div class="card" style="max-width:480px">'+partyList('pl2')+'<input id="pn2" list="pl2" placeholder="Party name *" autocomplete="off" value="'+esc(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()"><div id="pi" class="mu"></div><input id="pa" type="number" inputmode="decimal" placeholder="Amount '+(o?'paid':'received')+' *" value="'+esc(pdraft.amt)+'" oninput="pdraft.amt=this.value"><input id="pnote" placeholder="Note (optional)" value="'+esc(pdraft.note)+'" oninput="pdraft.note=this.value"><button class="b" style="width:100%;margin-top:6px" onclick="savePin()">Save payment</button></div>'};
 pinInfo=function(){var e=$('#pi'),p=findP(pdraft.name);if(e)e.innerHTML=p?'Existing party · '+balTxt(bal(p)):((pdraft.name||'').trim()?'New party, will be created':'')};
@@ -1127,7 +1127,7 @@ function convertDoc(id){var d=docById(id),p=P(d.pid);leave();draft={pid:p.id,nam
 /* ---- PARTIES ---- */
 function ledgerRows(p){var r=[];
  D.bills.forEach(function(b){if(b.pid===p.id)r.push({d:b.date,ty:'Sale',no:'#'+b.no,tot:b.total,e:b.x?0:b.total,st:saleStatus(b),k:"viewB="+b.no+";render()",a:'<button class="s" onclick="billMenu('+b.no+')">⋮</button>'})});
- D.pays.forEach(function(x){if(x.pid!==p.id)return;var ty=x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In',e=x.ret?-x.amt:x.out?x.amt:-x.amt;r.push({d:x.date,ty:ty,no:esc(x.note||''),tot:x.amt,e:x.x?0:e,st:x.x?'Cancelled':(x.ret?'Returned':x.out?'Paid':'Received'),a:'<button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'})});
+ D.pays.forEach(function(x){if(x.pid!==p.id)return;var ty=x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In',e=x.ret?-x.amt:x.out?x.amt:-x.amt;r.push({d:x.date,ty:ty,no:esc((x.note||'')+(window.payBreakTxt&&payBreakTxt(x)?((x.note?' · ':'')+payBreakTxt(x)):'' )),tot:x.amt,e:x.x?0:e,st:x.x?'Cancelled':(x.ret?'Returned':x.out?'Paid':'Received'),a:'<button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'})});
  D.docs.forEach(function(d){if(d.pid!==p.id||(d.t!=='pur'&&d.t!=='pret'))return;r.push({d:d.date,ty:DT[d.t].s,no:'#'+d.no,tot:d.total,e:d.x?0:(d.t==='pur'?-d.total:d.total),st:docStatus(d),k:"viewD='"+d.id+"';render()",a:'<button class="s" onclick="docMenu(\''+d.id+'\')">⋮</button>'})});
  r.sort(function(a,b){return a.d-b.d});var run=+p.open||0;r.forEach(function(x){run+=x.e;x.bl=run});return r}
 function payFor(id,out){var p=P(id);newPay(out,p?p.name:'')}
@@ -1187,7 +1187,7 @@ function stmtEntries(p){var r=[];
   else if(m){ty='Received with bill #'+m[1];cr=x.amt;o=1}
   else if(x.bn){ty='Received later against bill #'+x.bn;cr=x.amt}
   else{ty='Payment received (without bill)'+(x.note?' — '+x.note:'');cr=x.amt}
-  r.push({d:x.date,o:o,ty:ty,ls:ls,dr:dr,cr:cr})});
+  if(window.payBreakTxt&&payBreakTxt(x))ls=ls.concat([payBreakTxt(x)+' = Balance cleared '+money(x.amt)]);r.push({d:x.date,o:o,ty:ty,ls:ls,dr:dr,cr:cr})});
  D.docs.forEach(function(d){if(d.pid!==p.id||d.x||(d.t!=='pur'&&d.t!=='pret'))return;r.push({d:d.date,o:0,ty:d.t==='pur'?'Purchase #'+d.no+' (we bought from this party)':'Purchase return #'+d.no,ls:d.lines.map(function(l){return l.name+' — '+l.qty+' '+l.unit+' × '+l.rate+' = '+money(l.amt)}),dr:d.t==='pret'?d.total:0,cr:d.t==='pur'?d.total:0})});
  r.sort(function(a,b){return a.d-b.d||a.o-b.o});return r}
 function stmtData(p){var all=stmtEntries(p),run=+p.open||0,bf=run,rows=[],td=0,tc=0;
@@ -1251,7 +1251,7 @@ function rep(k){var f=function(ts){return inPer('rep',ts)};
  if(k==='purr'){var t2=0,p2=0,r2=D.docs.filter(function(d){return d.t==='pur'&&!d.x&&f(d.date)}).sort(function(a,b){return b.no-a.no}).map(function(d){var p=P(d.pid),pd=Math.min(paidDoc(d),d.total);t2+=d.total;p2+=pd;return {c:[dt(d.date),d.no,esc(p?p.name:'?'),money(d.total),money(pd),money(d.total-pd)]}});return {per:1,h:['Date','No','Party','Amount','Paid','Balance'],r:r2,foot:'Total purchase '+money(t2)+' · Paid '+money(p2)+' · Balance '+money(t2-p2)}}
  if(k==='day'||k==='alltx'){var e=[];
   D.bills.forEach(function(b){var p=P(b.pid);e.push({d:b.date,ty:'Sale',f:'sale',no:b.no,n:p?p.name:'?',a:b.total,x:b.x,k:"viewB="+b.no+";render()"})});
-  D.pays.forEach(function(x){if(k==='day'&&/^With (bill|purchase)/.test(x.note||''))return;var p=P(x.pid);e.push({d:x.date,ty:x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In',f:x.ret?'sret':x.out?'pout':'pin',no:'',n:p?p.name:'?',a:x.amt,x:x.x,k:"openP='"+x.pid+"';render()"})});
+  D.pays.forEach(function(x){if(k==='day'&&/^With (bill|purchase)/.test(x.note||''))return;var p=P(x.pid);e.push({d:x.date,ty:(x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In')+(window.payBreakTxt&&payBreakTxt(x)?' ('+payBreakTxt(x)+')':''),f:x.ret?'sret':x.out?'pout':'pin',no:'',n:p?p.name:'?',a:x.amt,x:x.x,k:"openP='"+x.pid+"';render()"})});
   D.docs.forEach(function(d){var p=P(d.pid);e.push({d:d.date,ty:DT[d.t].s,f:d.t,no:d.no,n:p?p.name:'?',a:d.total,x:d.x,k:"viewD='"+d.id+"';render()"})});
   var F=[['all','All'],['sale','Sale'],['pin','Payment-In'],['sret','Sale Return'],['pur','Purchase'],['pout','Payment-Out'],['pret','Purchase Return'],['est','Estimate'],['so','Sale Order'],['chal','Challan']];
   var q=(txq||'').toLowerCase(),r3=e.filter(function(x){return f(x.d)&&(k==='day'||txk==='all'||x.f===txk)&&(k==='day'||!q||(x.n.toLowerCase().indexOf(q)>=0||String(x.no)===q))}).sort(function(a,b){return b.d-a.d});
@@ -2242,7 +2242,7 @@ function mhCards(q){q=String(q||'').toLowerCase().trim();var rows=mhRows();
  if(q)rows=rows.filter(function(r){return r.n.toLowerCase().indexOf(q)>=0||String(r.no).indexOf(q)>=0});
  var more=!q&&rows.length>MN;if(!q)rows=rows.slice(0,MN);
  return rows.map(function(r){var cl=r.st==='CANCELLED'?'x':(r.st==='PAID'||r.st==='RECEIVED')?'g':'';
-  return '<div class="mc" onclick="'+r.go+';render()"><div class="t"><b>'+esc(r.n)+'</b><span>'+(r.no?'#'+r.no+'<br>':'')+mDate(r.d)+'</span></div><span class="chip '+cl+'">'+(r.st==='CANCELLED'?'CANCELLED':r.ty+' : '+r.st)+'</span><div class="mc3"><div><span>Total</span><b>'+money(r.amt)+'</b></div>'+(r.bal===''?'':'<div><span>Balance</span><b>'+money(r.bal)+'</b></div>')+'</div></div>'}).join('')
+  return '<div class="mc" onclick="'+r.go+';render()"><div class="t"><b>'+esc(r.n)+'</b><span>'+(r.no?'#'+r.no+'<br>':'')+mDate(r.d)+'</span></div><span class="chip '+cl+'">'+(r.st==='CANCELLED'?'CANCELLED':r.ty+' : '+r.st)+'</span><div class="mc3"><div><span>'+(r.sub?'Balance cleared':'Total')+'</span><b>'+money(r.amt)+'</b>'+(r.sub?'<div class="mu" style="font-size:12px;margin-top:2px">'+esc(r.sub)+'</div>':'')+'</div>'+(r.bal===''?'':'<div><span>Balance</span><b>'+money(r.bal)+'</b></div>')+'</div></div>'}).join('')
   +(rows.length?'':'<div class="mc mu">No transactions found</div>')
   +(more?'<button class="s" style="width:100%;margin:6px 0" onclick="MN+=60;mhSearch(MQ)">Show older transactions</button>':'')}
 function mhSearch(q){MQ=q;var e=document.getElementById('mhl');if(e)e.innerHTML=mhCards(q)}
@@ -3326,7 +3326,7 @@ function vMParties(){var last=pLast(),ps=D.parties.slice().sort(partyCmp);
 /* transaction rows, with id and party (bills + payments) */
 function mTxRows(pid){var rows=[];
  D.bills.forEach(function(b){if(pid&&b.pid!==pid)return;var p=P(b.pid),pd=paidOn(b);rows.push({d:b.date,ty:'SALE',k:'bill',id:b.no,no:b.no,n:p?p.name:'?',amt:b.total,bal:b.x?'':Math.max(b.total-pd,0),balLabel:'Balance',st:b.x?'CANCELLED':(b.total-pd<=0.009?'PAID':pd>0?'PARTLY PAID':'UNPAID')})});
- D.pays.forEach(function(x){if(/^With bill #/.test(x.note||''))return;if(pid&&x.pid!==pid)return;var p=P(x.pid);rows.push({d:x.date,ty:x.ret?'SALE RETURN':x.out?'PAYMENT-OUT':'PAYMENT-IN',k:'pay',id:x.id,no:'',n:p?p.name:'?',amt:x.amt,bal:'',st:x.x?'CANCELLED':x.ret?'RETURNED':x.out?'PAID':'RECEIVED',pid:x.pid})});
+ D.pays.forEach(function(x){if(/^With bill #/.test(x.note||''))return;if(pid&&x.pid!==pid)return;var p=P(x.pid);rows.push({d:x.date,ty:x.ret?'SALE RETURN':x.out?'PAYMENT-OUT':'PAYMENT-IN',k:'pay',id:x.id,no:'',n:p?p.name:'?',amt:x.amt,sub:(window.payBreakTxt?payBreakTxt(x):''),bal:'',st:x.x?'CANCELLED':x.ret?'RETURNED':x.out?'PAID':'RECEIVED',pid:x.pid})});
  return rows.sort(function(a,b){return b.d-a.d})}
 function mTxCard(r,showParty){
  var cl=r.st==='CANCELLED'?'x':(r.st==='PAID'||r.st==='RECEIVED')?'g':'',
@@ -3914,8 +3914,8 @@ function rpPerUI(){var p=pv('rep'),r=rpRange(),o=[['all','All Time'],['today','T
  return '<select class="pp" onchange="PER.rep.v=this.value;render()">'+o.map(function(x){return '<option value="'+x[0]+'"'+(p.v===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select><span style="display:inline-flex"><span class="bt">Between</span><span class="dr"><input type="date" value="'+(r[0]?ymd(r[0]):'')+'" onchange="rpSet(\'a\',this.value)"> To <input type="date" value="'+(r[1]?ymd(r[1]):'')+'" onchange="rpSet(\'b\',this.value)"></span></span>'}
 function rpRows(){var e=[],f=function(t){return inPer('rep',t)};
  D.bills.forEach(function(b){if(!f(b.date))return;var p=P(b.pid),pd=Math.min(paidOn(b),b.total),s=saleStatus(b);e.push({f:'sale',d:b.date,no:b.no,n:p?p.name:'?',ty:'Sale',tot:b.total,rec:pd,bal:Math.max(b.total-pd,0),st:s==='Partly paid'?'Partial':s,pt:b.pt||'',k:'viewB='+b.no+';render()',pr:'printBill('+b.no+')',sh:'wa('+b.no+')',mo:'billMenu('+b.no+')'})});
- D.pays.forEach(function(x){if(!f(x.date)||/^With (bill|purchase)/.test(x.note||''))return;var p=P(x.pid),ty=x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In';
-  e.push({f:x.ret?'sret':x.out?'pout':'pin',d:x.date,no:x.no||'',n:p?p.name:'?',ty:ty,tot:x.amt,rec:x.ret?0:x.amt,bal:x.ret?x.amt:0,st:x.x?'Cancelled':x.ret?'Returned':'Unused',pt:x.pt||'',payId:x.id,pid:x.pid,k:"openP='"+x.pid+"';render()",pr:"rpPrintPay('"+x.id+"')",sh:"rpSharePay('"+x.id+"')",mo:"payMenu('"+x.id+"')"})});
+ D.pays.forEach(function(x){if(!f(x.date)||/^With (bill|purchase)/.test(x.note||''))return;var p=P(x.pid),ty=(x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In')+(window.payBreakTxt&&payBreakTxt(x)?' ('+payBreakTxt(x)+')':'');
+  e.push({f:x.ret?'sret':x.out?'pout':'pin',d:x.date,no:x.no||'',n:p?p.name:'?',ty:ty,tot:x.amt,rec:x.ret?0:(+x.amt||0)-(+x.pdisc||0),bal:x.ret?x.amt:0,st:x.x?'Cancelled':x.ret?'Returned':'Unused',pt:x.pt||'',payId:x.id,pid:x.pid,k:"openP='"+x.pid+"';render()",pr:"rpPrintPay('"+x.id+"')",sh:"rpSharePay('"+x.id+"')",mo:"payMenu('"+x.id+"')"})});
  D.docs.forEach(function(d){if(!f(d.date))return;var p=P(d.pid),s=docStatus(d),pd=d.t==='pur'?Math.min(paidDoc(d),d.total):0;
   e.push({f:d.t,d:d.date,no:d.no,n:p?p.name:'?',ty:DT[d.t].s,tot:d.total,rec:pd,bal:(d.t==='pur'||d.t==='pret')?Math.max(d.total-pd,0):0,st:s==='Partly paid'?'Partial':s,pt:d.pt||'',k:"viewD='"+d.id+"';render()",pr:"printDoc('"+d.id+"')",sh:"docWA('"+d.id+"')",mo:"docMenu('"+d.id+"')"})});
  return e}
@@ -9342,9 +9342,9 @@ window.bcNext=function(){
   var a=new Date(DC.a+'T00:00:00').getTime(),z=new Date(DC.b+'T23:59:59.999').getTime(),out=[];
   (D.bills||[]).forEach(function(b){var m=+b.paid||0;if(b.x||m<=0||b.date<a||b.date>z)return;var p=P(b.pid);
    out.push({t:b.date,ty:'Sale',ref:'Bill #'+b.no,no:b.no,n:b.pid==='__cash'?'Cash Sale':(p?p.name:'?'),amt:m,m:mode(b.pt),f:fmI(b.fm)})});
-  (D.pays||[]).forEach(function(x){var am=+x.amt||0;if(x.x||x.ret||x.out||x.disc||am<=0||/^With bill #/.test(x.note||'')||x.date<a||x.date>z)return;var p=P(x.pid);
+  (D.pays||[]).forEach(function(x){var am=(+x.amt||0)-(+x.pdisc||0);if(x.x||x.ret||x.out||x.disc||am<=0||/^With bill #/.test(x.note||'')||x.date<a||x.date>z)return;var p=P(x.pid);
    out.push({t:x.date,ty:'Payment-In',ref:x.note||'',no:null,n:p?p.name:'?',amt:am,m:mode(x.pt),f:fmI(x.fm)})});
-  (D.pays||[]).forEach(function(x){var am=+x.amt||0;if(x.x||!x.out||x.disc||x.ret||am<=0||x.date<a||x.date>z)return;var p=P(x.pid);
+  (D.pays||[]).forEach(function(x){var am=(+x.amt||0)-(+x.pdisc||0);if(x.x||!x.out||x.disc||x.ret||am<=0||x.date<a||x.date>z)return;var p=P(x.pid);
    out.push({t:x.date,ty:'Payment-Out',ref:x.note||'',no:null,n:p?p.name:'?',amt:am,m:mode(x.pt),f:fmI(x.fm),o:1,id:x.id})});
   var c=curFm();(D.exps||[]).forEach(function(x){var am=+x.amt||0;if(am<=0||x.date<a||x.date>z||(c!=='all'&&(x.fm||legacyFm())!==c))return;
    out.push({t:x.date,ty:'Expense',ref:'',no:null,n:x.note||'Expense',amt:am,m:mode(x.pt),f:fmI(x.fm),o:1,id:x.id,e:1})});
@@ -19932,6 +19932,319 @@ if(typeof _render==='function'){
 }
 try{tagSaleTotals();declutterBackup()}catch(e){}
 [600,1500,3000].forEach(function(ms){setTimeout(function(){try{declutterBackup()}catch(e){}},ms)});
+})();
+</script>
+<script id="payment-discount-single">
+/* =====================================================================
+   PAYMENT DISCOUNT = ONE TRANSACTION (v27)
+   Model: x.amt = total balance cleared (actual + discount)
+          x.pdisc = discount part. Actual cash/bank = amt - pdisc.
+   Party balance uses amt (full cleared). Daily collection / cash /
+   received-this-month use actual only (patched at source).
+   Discount is NOT counted in Profit & Loss (profitOf zeroed below).
+   Old split pairs (main + disc record with lk) migrate into one
+   record with a localStorage backup + totals guard/rollback.
+   ===================================================================== */
+(function(){
+'use strict';
+function r2(v){return Math.round((+v||0)*100)/100}
+function pd(x){return Math.max(r2(x&&x.pdisc),0)}
+function actual(x){return r2((+x.amt||0)-pd(x))}
+window.payDiscAmt=pd;window.payActualAmt=actual;
+window.payBreakTxt=function(x){
+ var d=pd(x);if(!(d>0)||x.ret)return '';
+ return (x.out?'Paid ':'Received ')+money(actual(x))+' + Discount '+money(d);
+};
+function escx(s){return typeof esc==='function'?esc(s==null?'':s):String(s==null?'':s)}
+
+/* ---------- migration of old split pairs ---------- */
+var migBusy=false;
+function totals(pays){
+ var t={};
+ pays.forEach(function(x){var k=x.pid+'|'+(x.out?1:0)+'|'+(x.x?1:0)+'|'+(x.ret?1:0);t[k]=r2((t[k]||0)+(+x.amt||0))});
+ return t;
+}
+window.migratePayDisc=function(){
+ if(migBusy||typeof D==='undefined'||!Array.isArray(D.pays))return 0;
+ var discs=D.pays.filter(function(x){return x.disc&&!x.ret});
+ if(!discs.length)return 0;
+ migBusy=true;
+ try{
+  var before=totals(D.pays),backup=JSON.stringify(D.pays),changed=0,remove=[];
+  discs.forEach(function(q){
+   var main=q.lk?D.pays.find(function(z){return z.id===q.lk&&!z.disc&&!z.ret}):null;
+   if(main){
+    if(!!main.x!==!!q.x||main.pid!==q.pid||!!main.out!==!!q.out)return; /* unsafe: leave */
+    main.amt=r2((+main.amt||0)+(+q.amt||0));
+    main.pdisc=r2(pd(main)+(+q.amt||0));
+    if(!main.fm&&q.fm)main.fm=q.fm;
+    remove.push(q);changed++;
+   }else if(!q.lk){
+    /* standalone discount -> one payment, actual 0, discount = amt */
+    q.pdisc=r2(+q.amt||0);delete q.disc;delete q.lk;
+    if(q.pt==='Discount')q.pt='Cash';
+    if((q.note||'')==='Discount')q.note='';
+    changed++;
+   }
+  });
+  if(!changed)return 0;
+  remove.forEach(function(q){
+   if(typeof delRec==='function'){try{delRec('pays',q);return}catch(e){}}
+   var i=D.pays.indexOf(q);if(i>=0)D.pays.splice(i,1);
+  });
+  var after=totals(D.pays),ok=Object.keys(before).length===Object.keys(after).length&&
+   Object.keys(before).every(function(k){return Math.abs((before[k]||0)-(after[k]||0))<0.005});
+  if(!ok){D.pays=JSON.parse(backup);try{BC=null}catch(e){}return 0}
+  try{
+   var bk='payDiscMigBackupV27';
+   if(!localStorage.getItem(bk))localStorage.setItem(bk,JSON.stringify({at:Date.now(),pays:JSON.parse(backup)}));
+  }catch(e){}
+  try{BC=null}catch(e){}
+  return changed;
+ }finally{migBusy=false}
+};
+/* migrate before render/save so synced/imported split pairs merge too */
+var _render=window.render;
+if(typeof _render==='function'){
+ var wr=function(){
+  try{if(window.migratePayDisc()){try{save()}catch(e){}}}catch(e){}
+  return _render.apply(this,arguments);
+ };
+ window.render=wr;try{render=wr}catch(e){}
+}
+var _save=window.save;
+if(typeof _save==='function'){
+ var ws=function(){
+  try{window.migratePayDisc()}catch(e){}
+  return _save.apply(this,arguments);
+ };
+ window.save=ws;try{save=ws}catch(e){}
+}
+try{if(window.migratePayDisc())save()}catch(e){}
+
+/* ---------- P&L: payment discount never counts ---------- */
+if(typeof window.profitOf==='function'){
+ var _po=window.profitOf;
+ var wp=function(){var A=_po.apply(this,arguments);if(A){A.pid=0;A.pod=0}return A};
+ window.profitOf=wp;try{profitOf=wp}catch(e){}
+}
+
+/* ---------- unified create / edit form ---------- */
+function firms(){try{return window.firmList?firmList():[]}catch(e){return[]}}
+function curFirm(){try{return window.fmCur?fmCur():'all'}catch(e){return 'all'}}
+function initDraft(){
+ if(typeof pdraft==='undefined'||!pdraft)pdraft={name:'',amt:'',note:'',out:0};
+ if(pdraft.dt===undefined){
+  var z=null;try{z=typeof dkDT==='function'?dkDT(pdraft.edit?(D.pays.find(function(q){return q.id===pdraft.edit})||{}).date||Date.now():Date.now()):null}catch(e){}
+  if(z){pdraft.dt=z.dt;pdraft.tm=z.tm}
+  else{var d=new Date();pdraft.dt=d.toISOString().slice(0,10);pdraft.tm=d.toTimeString().slice(0,5)}
+ }
+ if(!pdraft.pt)pdraft.pt='Cash';
+ if(pdraft.disc===undefined)pdraft.disc='';
+ if(pdraft.fm===undefined)pdraft.fm=curFirm();
+}
+window.pdTot=function(){
+ var a=Math.max(+pdraft.amt||0,0),d=Math.max(+pdraft.disc||0,0),e=document.getElementById('pdtot');
+ if(e)e.textContent=money(r2(a+d));
+ var e2=document.getElementById('pdtotlab');
+ if(e2)e2.textContent=(pdraft.out?'Paid ':'Received ')+money(a)+' + Discount '+money(d)+' = Balance cleared';
+};
+var _vpi=window.vPayIn;
+window.vPayIn=function(){
+ initDraft();
+ var o=pdraft.out,tt=(pdraft.edit?'Edit ':'')+(o?'Payment-Out':'Payment-In'),F=firms();
+ setTimeout(function(){try{pinInfo()}catch(e){}pdTot()},0);
+ var modes=['Cash','UPI','Bank Transfer','Cheque'];
+ var firmSel=F.length>=2?'<label class="pdf-l">Firm</label><select id="pdfirm" onchange="pdraft.fm=this.value">'
+   +'<option value="all"'+(pdraft.fm==='all'?' selected':'')+'>All firms (share by pending)</option>'
+   +F.map(function(f){return '<option value="'+escx(f.id)+'"'+(pdraft.fm===f.id?' selected':'')+'>'+escx(f.name)+'</option>'}).join('')+'</select>':'';
+ return '<style>.pdfw{max-width:760px;margin:0 auto;padding-bottom:120px}.pdfc{background:var(--card,#fff);border:1px solid var(--bd,#e3e7ee);border-radius:16px;padding:18px}'
+  +'.pdfg{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}@media(max-width:640px){.pdfg{grid-template-columns:1fr}}'
+  +'.pdf-l{display:block;font-size:13px;font-weight:600;margin:10px 0 5px;color:var(--mu,#667)}'
+  +'.pdfw input,.pdfw select{width:100%;box-sizing:border-box;margin:0}'
+  +'.pdsum{margin-top:16px;background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;border-radius:14px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}'
+  +'.pdsum b{font-size:24px}.pdmodes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:640px){.pdmodes{grid-template-columns:1fr 1fr}}'
+  +'.pdmodes button{min-height:44px;border:1.5px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--card,#fff);font-weight:600;cursor:pointer}'
+  +'.pdmodes button.on{background:#006b6b;border-color:#006b6b;color:#fff}</style>'
+  +'<div class="pdfw"><button class="s" onclick="sub=null;render()">← Back</button>'
+  +'<h2 style="font-size:22px;margin:10px 0">'+tt+'</h2><div class="pdfc">'
+  +'<label class="pdf-l">Party *</label>'+partyList('pl2')
+  +'<input id="pn2" list="pl2" placeholder="Party name *" autocomplete="off" value="'+escx(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()">'
+  +'<div id="pi" class="mu" style="margin-top:6px"></div>'
+  +firmSel
+  +'<div class="pdfg"><div><label class="pdf-l">Date</label><input type="date" value="'+escx(pdraft.dt)+'" onchange="pdraft.dt=this.value"></div>'
+  +'<div><label class="pdf-l">Time</label><input type="time" value="'+escx(pdraft.tm)+'" onchange="pdraft.tm=this.value"></div></div>'
+  +'<label class="pdf-l">'+(o?'Paid by':'Received by')+'</label><div class="pdmodes">'
+  +modes.map(function(m){return '<button type="button" class="'+(pdraft.pt===m?'on':'')+'" onclick="pdraft.pt=\''+m+'\';render()">'+m+'</button>'}).join('')+'</div>'
+  +'<div class="pdfg"><div><label class="pdf-l">'+(o?'Amount paid (₹)':'Amount received (₹)')+'</label>'
+  +'<input id="pa" type="number" inputmode="decimal" min="0" placeholder="0" value="'+escx(pdraft.amt)+'" oninput="pdraft.amt=this.value;pdTot()"></div>'
+  +'<div><label class="pdf-l">'+(o?'Discount received (₹)':'Discount given (₹)')+'</label>'
+  +'<input id="pdisc" type="number" inputmode="decimal" min="0" placeholder="0 (optional)" value="'+escx(pdraft.disc)+'" oninput="pdraft.disc=this.value;pdTot()"></div></div>'
+  +'<div class="mu" style="margin-top:6px;font-size:13px">Discount clears party balance with the payment. It is not cash and does not change Profit &amp; Loss.</div>'
+  +'<label class="pdf-l">Note (optional)</label><input id="pnote" value="'+escx(pdraft.note||'')+'" oninput="pdraft.note=this.value">'
+  +'<div class="pdsum"><span id="pdtotlab"></span><b id="pdtot"></b></div>'
+  +'<button class="b" style="width:100%;margin-top:16px;min-height:50px;font-size:16px" onclick="savePin()">'+(pdraft.edit?'Save changes':'Save payment')+'</button>'
+  +'</div></div>';
+};
+try{vPayIn=window.vPayIn}catch(e){}
+
+/* ---------- save create / edit as ONE record ---------- */
+function proBlocked(){
+ try{
+  if(typeof free==='function'&&free()){
+   if(window.PLAN&&PLAN.lock)PLAN.lock('Payments');else alert('Payments is a Pro feature.');
+   return true;
+  }
+ }catch(e){}
+ return false;
+}
+function draftTs(){
+ try{if(typeof dkTs==='function'){var t=dkTs(pdraft);if(t)return t}}catch(e){}
+ var t=pdraft.dt?new Date(pdraft.dt+'T'+(pdraft.tm||'12:00')).getTime():Date.now();
+ return isNaN(t)?Date.now():t;
+}
+window.savePin=function(){
+ if(proBlocked())return;
+ initDraft();
+ var nm=(pdraft.name||'').trim(),a=r2(Math.max(+pdraft.amt||0,0)),d=r2(Math.max(+pdraft.disc||0,0));
+ if(!nm)return alert('Enter party name');
+ if(!(a>0)&&!(d>0))return alert('Enter the amount received or discount');
+ var p=findP(nm);
+ if(!p){
+  if(!confirm('"'+nm+'" is not in your parties. Create new party?'))return;
+  p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p);
+ }
+ var editId=pdraft.edit||null,x=editId?D.pays.find(function(q){return q.id===editId}):null;
+ if(editId&&!x)return alert('This payment no longer exists.');
+ var isNew=!x;
+ if(isNew){x={id:uid()};D.pays.push(x)}
+ x.pid=p.id;x.date=draftTs();x.amt=r2(a+d);
+ if(d>0)x.pdisc=d;else delete x.pdisc;
+ delete x.disc;delete x.lk;
+ x.note=(pdraft.note||'').trim();x.pt=pdraft.pt||'Cash';
+ if(pdraft.out)x.out=1;else delete x.out;
+ var chosenFirm=pdraft.fm;
+ if(chosenFirm&&chosenFirm!=='all')x.fm=chosenFirm;
+ else if(isNew)delete x.fm; /* firm allocator may share by pending */
+ var beforeIds={};D.pays.forEach(function(q){beforeIds[q.id]=1});
+ save();
+ /* firm allocator may have split a new payment: keep ONE visible record
+    unless user explicitly chose All firms sharing. */
+ var splits=D.pays.filter(function(q){return q!==x&&!beforeIds[q.id]&&q.pid===x.pid&&q.date===x.date&&!q.ret});
+ if(isNew&&splits.length&&chosenFirm&&chosenFirm!=='all'){
+  splits.forEach(function(q){x.amt=r2(x.amt+(+q.amt||0));if(typeof delRec==='function')delRec('pays',q);else D.pays.splice(D.pays.indexOf(q),1)});
+  x.fm=chosenFirm;save();
+ }else if(isNew&&splits.length){
+  /* All-firms sharing: distribute discount across firm shares, sum preserved */
+  var all=[x].concat(splits),tot=all.reduce(function(s,q){return s+(+q.amt||0)},0),left=d;
+  all.forEach(function(q,i){
+   var share=i===all.length-1?left:(tot>0?r2(d*(+q.amt||0)/tot):0);
+   share=Math.min(share,left);left=r2(left-share);
+   if(share>0)q.pdisc=share;else delete q.pdisc;
+  });
+  save();
+ }
+ var id=x.id,out=x.out;
+ pdraft={name:'',amt:'',note:'',out:0};sub=null;
+ try{BC=null}catch(e){}
+ if(isNew&&p.phone&&confirm('Payment saved. Send message on WhatsApp?')){try{payWA(id)}catch(e){}}
+ render();
+};
+try{savePin=window.savePin}catch(e){}
+
+/* ---------- edit opens same form, prefilled ---------- */
+window.editPay=function(id){
+ if(proBlocked())return;
+ var x=D.pays.find(function(q){return q.id===id});if(!x)return;
+ if(x.ret)return alert('To change a sale return, delete it and add it again.');
+ var p=P(x.pid),z=null;
+ try{z=typeof dkDT==='function'?dkDT(x.date):null}catch(e){}
+ pdraft={edit:id,name:p?p.name:'',amt:actual(x)||'',disc:pd(x)||'',note:x.note||'',
+  out:x.out?1:0,pt:x.pt||'Cash',fm:x.fm||curFirm(),
+  dt:z?z.dt:new Date(x.date).toISOString().slice(0,10),
+  tm:z?z.tm:new Date(x.date).toTimeString().slice(0,5)};
+ pg=x.out?'pout':'pin';sub='pin';
+ if(typeof leave==='function'){/* keep context simple */}
+ render();
+};
+try{editPay=window.editPay}catch(e){}
+/* desktop locked view: prefill actual/discount/firm too */
+if(typeof window.openPayRO==='function'){
+ var _oro=window.openPayRO;
+ window.openPayRO=function(id){
+  var r=_oro.apply(this,arguments),x=D.pays.find(function(q){return q.id===id});
+  if(x&&!x.ret&&typeof pdraft!=='undefined'&&pdraft&&pdraft.edit===id){
+   pdraft.amt=actual(x)||'';pdraft.disc=pd(x)||'';pdraft.fm=x.fm||curFirm();render();
+  }
+  return r;
+ };
+}
+
+/* ---------- WhatsApp / receipt breakdown ---------- */
+window.payWA=function(id){
+ var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);if(!p)return;
+ var t='Namaste '+p.name+',\n';
+ if(x.ret)t+='Sale return of '+money(x.amt)+' has been credited to your account.\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n';
+ else if(pd(x)>0)t+=(x.out?'We have paid ':'Received ')+money(actual(x))+(x.out?' to you':' with thanks')+'.\nDiscount '+(x.out?'received':'given')+': '+money(pd(x))+'\nBalance cleared: '+money(x.amt)+'\n';
+ else if(x.out)t+='We have paid '+money(x.amt)+' to you.\n';
+ else t+='Received '+money(x.amt)+' with thanks.\n';
+ var b=bal(p);
+ openWA(p,t+(b>=0?'Pending balance: '+money(b):'Advance with us: '+money(-b))+'\n- '+D.shop);
+};
+try{payWA=window.payWA}catch(e){}
+window.rpSharePay=function(id){
+ var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);if(!p)return;
+ var msg=pd(x)>0
+  ?(x.out?'payment made':'payment received')+' '+money(actual(x))+' + discount '+money(pd(x))+' = balance cleared '+money(x.amt)
+  :(x.ret?'sale return':x.out?'payment made to you':'payment received')+' of '+money(x.amt);
+ openWA(p,'Namaste '+p.name+', '+msg+' on '+dt(x.date)+' - '+D.shop);
+};
+try{rpSharePay=window.rpSharePay}catch(e){}
+var _rpPrint=window.rpPrintPay;
+window.rpPrintPay=function(id){
+ var x=D.pays.find(function(q){return q.id===id});
+ if(!x||!(pd(x)>0))return _rpPrint?_rpPrint.apply(this,arguments):undefined;
+ var p=P(x.pid)||{name:'?'};
+ var c={title:x.out?'Payment-Out':'Payment-In',noLb:'Receipt No.',no:'',date:x.date,disc:0,
+  total:x.amt,paid:0,hasPay:false,tn:'',vn:'',x:!!x.x,cb:null,
+  party:{name:p.name,phone:p.phone||'',addr:p.addr||'',ship:''},
+  lines:[
+   {name:(x.out?'Paid':'Received')+' ('+(x.pt||'Cash')+')',unit:'',qty:1,rate:actual(x),amt:actual(x)},
+   {name:'Discount '+(x.out?'received':'given'),unit:'',qty:1,rate:pd(x),amt:pd(x)}
+  ],__pay:1,note:(x.note?x.note+' · ':'')+'Balance cleared '+money(x.amt)};
+ if(typeof window.ppOpen==='function'&&typeof window.prFull==='function'){
+  if(ppOpen(c.title+' receipt',function(){return c},x.fm||null))return;
+ }
+ if(window.innerWidth<900&&typeof window.prMobileOpen==='function'){
+  return (window.prMobilePrint||window.prMobileOpen)(c,'reg');
+ }
+ printHtml('Payment','<h2>'+escx(D.shop)+'</h2><p><b>'+c.title+'</b> · '+dt(x.date)+'<br><b>'+escx(p.name)+'</b></p>'
+  +'<table><tr><td>'+(x.out?'Paid':'Received')+' ('+escx(x.pt||'Cash')+')</td><td class="r">'+money(actual(x))+'</td></tr>'
+  +'<tr><td>Discount '+(x.out?'received':'given')+'</td><td class="r">'+money(pd(x))+'</td></tr>'
+  +'<tr><td><b>Balance cleared</b></td><td class="r"><b>'+money(x.amt)+'</b></td></tr></table>'
+  +(x.note?'<p>'+escx(x.note)+'</p>':''));
+};
+try{rpPrintPay=window.rpPrintPay}catch(e){}
+
+/* phone payment detail: breakdown rows */
+if(typeof window.mxPay==='function'){
+ var _mx=window.mxPay;
+ window.mxPay=function(id){
+  var r=_mx.apply(this,arguments),x=D.pays.find(function(q){return q.id===id});
+  if(x&&pd(x)>0){
+   var el=document.getElementById('mxp');
+   if(el&&!el.querySelector('.pdbrk')){
+    var d=document.createElement('div');d.className='pdbrk';
+    d.style.cssText='margin:10px 16px;padding:14px;border-radius:14px;background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;line-height:1.7';
+    d.innerHTML='<div>'+(x.out?'Paid':'Received')+': <b>'+money(actual(x))+'</b></div>'
+     +'<div>Discount: <b>'+money(pd(x))+'</b></div>'
+     +'<div style="font-size:18px">Balance cleared: <b>'+money(x.amt)+'</b></div>';
+    var sv=el.querySelector('.sv');if(sv)sv.appendChild(d);
+   }
+  }
+  return r;
+ };
+}
 })();
 </script>
 </body>
