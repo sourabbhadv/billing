@@ -16251,6 +16251,2029 @@ try{
  setInterval(tick,4000);setTimeout(tick,3000);
 })();
 </script>
+<style id="desktop-qa-v20-css">
+/* ===== DESKTOP QA FIXES v20 (appended patch layer) ===== */
+@media(min-width:900px){
+ /* tagline never clipped */
+ #brandTx{min-width:0;overflow:visible}
+ #brandTx i{letter-spacing:.13em!important;font-size:9px!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.35}
+ /* Hindi button must not cover nav bottom */
+ nav{padding-bottom:76px!important}
+ /* Voice pill readable in Free too */
+ #top .aitop{color:var(--tx,#1f2437)!important}
+ #top .aitop span{color:inherit!important;opacity:1!important}
+ /* taller desktop list scrollers: fewer nested-scroll traps */
+ .scl{height:min(64vh,calc(100vh - 238px))!important;max-height:calc(100vh - 238px)!important}
+ /* Reports: skip off-screen section rendering */
+ html.v20-rep #v .card,html.v20-rep #v .rpm>*{content-visibility:auto;contain-intrinsic-size:auto 190px}
+ /* Glass: lighter blur, no saturate, cards more opaque */
+ html[data-theme=glass] body :is(.card,.stat,.mq,.mcard,.mc,.mg,.pdc,.dkc,.dkb,.dkg,.sec){
+  -webkit-backdrop-filter:blur(11px)!important;backdrop-filter:blur(11px)!important}
+ html[data-theme=glass] body :is(#mtop,#top){-webkit-backdrop-filter:blur(12px)!important;backdrop-filter:blur(12px)!important}
+ /* sticky top bar: cheaper blur in every theme */
+ #top{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+ /* scroll-state kill switch: no blur/shadow repaint while scrolling */
+ html.is-scrolling *,html.is-scrolling *::before,html.is-scrolling *::after{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+ html.is-scrolling .card,html.is-scrolling .stat,html.is-scrolling #top,html.is-scrolling .mc,html.is-scrolling .dkb,html.is-scrolling .dkg{
+  box-shadow:none!important}
+ /* top search dropdown */
+ #v20-gs{position:fixed;z-index:400;background:var(--card,#fff);color:var(--tx,#1f2437);
+  border:1px solid var(--bd,#d5d9e4);border-radius:12px;box-shadow:0 14px 40px rgba(10,16,40,.25);
+  max-height:60vh;overflow:auto;padding:6px}
+ #v20-gs .gh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu,#6b7390);padding:8px 10px 3px}
+ #v20-gs .gr{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:14px}
+ #v20-gs .gr.on,#v20-gs .gr:hover{background:var(--ac2,#e8eefc)}
+ #v20-gs .gr small{color:var(--mu,#6b7390)}
+ #v20-gs .gn{padding:14px 10px;color:var(--mu,#6b7390);font-size:14px}
+ .v20-nomatch{padding:14px;color:var(--mu,#6b7390);font-size:14px}
+ .v20-dim{opacity:.35!important;pointer-events:none!important;filter:grayscale(.4)}
+ .v20-more{display:block;width:100%;margin:8px 0;padding:10px}
+}
+</style>
+<script id="desktop-qa-v20">
+/* ===== DESKTOP QA FIXES v20 =====
+   Appended patch layer (same architecture as v16/einvoice layers):
+   wraps globals + DOM enhancement, core code untouched. Dispatch
+   edit-fix block stays last. Contracts kept: WhatsAppShare, Drive,
+   force-logout, Free=billing / Pro locks, barcode short codes,
+   Lazy branding, phone view (most behaviour desktop-scoped or
+   strictly safer on phone too). */
+(function(){
+'use strict';
+if(window.__v20)return;window.__v20=1;
+function desk(){return window.innerWidth>=900}
+function $(s,r){return (r||document).querySelector(s)}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
+function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function toast(m){try{if(window.snToast)snToast(m)}catch(e){}}
+function isFree(){try{return !!(window.__decisionsFree&&__decisionsFree())}catch(e){try{return !(window.PLAN&&(PLAN.pro()||PLAN.owner()))}catch(x){return false}}}
+function money2(n){try{return money(n)}catch(e){return '₹'+Math.round(+n||0).toLocaleString('en-IN')}}
+function wrap(name,fn){var o=window[name];if(typeof o!=='function')return null;var w=fn(o);window[name]=w;try{eval(name+'=w')}catch(e){}return w}
+
+/* ---------- in-app modal helper (single, Esc via manager) ---------- */
+function v20Modal(html){
+  closeOverlays(['mdl']);
+  var m=document.createElement('div');m.id='mdl';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:120;display:flex;align-items:center;justify-content:center;padding:16px';
+  m.innerHTML='<div class="card" style="width:100%;max-width:400px;margin:0;max-height:88vh;overflow:auto">'+html+'</div>';
+  m.addEventListener('click',function(e){if(e.target===m)m.remove()});
+  document.body.appendChild(m);
+  var f=m.querySelector('input,select,textarea');if(f)setTimeout(function(){try{f.focus();if(f.select)f.select()}catch(e){}},30);
+  return m;
+}
+function confirmModal(title,body,okLabel,onOk,danger){
+  var m=v20Modal('<b style="font-size:16px">'+escH(title)+'</b><div class="mu" style="margin:8px 0 14px;line-height:1.55">'+body+'</div>'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="s" id="v20No">Cancel</button>'
+    +'<button class="b" id="v20Yes"'+(danger?' style="background:#c62828"':'')+'>'+escH(okLabel)+'</button></div>');
+  m.querySelector('#v20No').onclick=function(){m.remove()};
+  m.querySelector('#v20Yes').onclick=function(){m.remove();onOk()};
+}
+window.__v20Modal=v20Modal;
+
+/* ---------- 1. No auto-WhatsApp on Save (opt-in, default OFF) ---------- */
+try{
+  if(!localStorage.getItem('v20WaDefaultOff')){
+    if(window.D&&D.ps&&D.ps.wa_auto===undefined){D.ps.wa_auto=0;try{save()}catch(e){}}
+    localStorage.setItem('v20WaDefaultOff','1');
+  }
+}catch(e){}
+/* Payment-save WhatsApp question: never auto-answer, never interrupt.
+   Sharing stays on explicit Share/WhatsApp buttons. If the user has
+   explicitly turned ON "Open WhatsApp after saving", keep old flow. */
+(function(){
+  var oc=window.confirm;
+  window.confirm=function(msg){
+    var s=String(msg||'');
+    if(/labels to print for this purchase/i.test(s)){
+      setTimeout(function(){
+        confirmModal('Print labels?',escH(s),'Open labels',function(){
+          if(window.bcLabels)bcLabels();
+        });
+      },50);
+      return false;
+    }
+    if(/^(Saved\.|Payment saved\.) Send .*WhatsApp\?$/.test(s)){
+      var optIn=false;try{optIn=!!(window.PS&&PS().wa_auto===1)}catch(e){}
+      if(!optIn){toast('Saved');return false}
+    }
+    return oc.apply(window,arguments);
+  };
+})();
+/* Saved toast on document saves (share/print stay explicit buttons) */
+['dkSave','saveDoc','saveRet'].forEach(function(name){
+  wrap(name,function(o){return function(){
+    var n0=(D.bills.length+D.docs.length+D.pays.length),r=o.apply(this,arguments);
+    if(D.bills.length+D.docs.length+D.pays.length>n0)toast('Saved');
+    return r;
+  }});
+});
+
+/* ---------- 2. Modal manager: Esc topmost, no stacking, nav dismisses ---------- */
+var OVERLAYS=[
+  ['sn-dlg',function(){return window.snDlgCancel&&snDlgCancel()}],
+  ['sn-keys',function(e){e.remove();return 1}],
+  ['bclm',function(){if(window.bcClose)bcClose();return 1}],
+  ['einvWrap',function(e){e.remove();return 1}],
+  ['aiq',function(e){cancelPicker(e);return 1}],
+  ['pgov',function(e){e.remove();return 1}],
+  ['actov',function(e){if(window.actClose)actClose();else e.remove();return 1}],
+  ['plk',function(e){e.remove();return 1}],
+  ['lgn',function(e){if(window.cancelLogin)cancelLogin();else e.remove();return 1}],
+  ['bwpov',function(e){if(window.bwpClose)bwpClose();else e.remove();return 1}],
+  ['wam',function(e){if(window.closeWA)closeWA();else e.remove();return 1}],
+  ['szov',function(e){e.remove();return 1}],
+  ['bcnf',function(e){e.remove();return 1}],
+  ['fnw',function(e){e.remove();return 1}],
+  ['gstov',function(e){e.remove();return 1}],
+  ['lne',function(e){e.remove();return 1}],
+  ['mdl',function(e){if(window.closeM)closeM();else e.remove();return 1}]
+];
+function cancelPicker(e){
+  var b=e&&$$('button',e).filter(function(x){return /cancel|close|बंद/i.test(x.textContent)})[0];
+  if(b){b.click();return}
+  if(e)e.remove();
+  try{if(window.AI){AI.busy=false;if(window.aiDraw)aiDraw()}}catch(x){}
+}
+function openOverlays(){
+  var out=[];
+  OVERLAYS.forEach(function(o){var e=document.getElementById(o[0]);if(e)out.push({id:o[0],el:e,close:o[1],
+    z:parseInt(getComputedStyle(e).zIndex,10)||0})});
+  ['msheet','vsheet'].forEach(function(id){var e=document.getElementById(id);
+    if(e&&e.classList.contains('open'))out.push({id:id,el:e,z:90,close:function(x){x.classList.remove('open');return 1}})});
+  out.sort(function(a,b){return a.z-b.z});
+  return out;
+}
+function closeOverlays(except){
+  openOverlays().forEach(function(o){
+    if(except&&except.indexOf(o.id)>=0)return;
+    if(o.id==='sn-dlg')return; /* in-app confirm/prompt may sit over a modal */
+    try{o.close(o.el)}catch(e){try{o.el.remove()}catch(x){}}
+  });
+}
+window.addEventListener('keydown',function(e){
+  if(e.key!=='Escape')return;
+  var ov=openOverlays();
+  if(ov.length){
+    var top=ov[ov.length-1];
+    /* these already have their own Esc handler that runs after us on
+       document; closing here too would double-close a second layer */
+    e.preventDefault();e.stopImmediatePropagation();
+    try{top.close(top.el)}catch(x){try{top.el.remove()}catch(y){}}
+    return;
+  }
+  /* dispatch / bill view screens: Esc goes back */
+  try{
+    if(typeof openB!=='undefined'&&openB!=null){e.preventDefault();openB=null;render();return}
+    if(typeof viewB!=='undefined'&&viewB!=null&&desk()){e.preventDefault();viewB=null;render()}
+  }catch(x){}
+},true);
+/* no stacking: a newly opened overlay replaces the previous one */
+try{
+  new MutationObserver(function(ms){
+    ms.forEach(function(m){
+      Array.prototype.forEach.call(m.addedNodes,function(n){
+        if(!n||n.nodeType!==1||!n.id)return;
+        var known=OVERLAYS.some(function(o){return o[0]===n.id});
+        if(known&&n.id!=='sn-dlg')closeOverlays([n.id]);
+      });
+    });
+  }).observe(document.body,{childList:true});
+}catch(e){}
+/* navigation dismisses modals */
+wrap('nav',function(o){return function(){closeOverlays();return o.apply(this,arguments)}});
+
+/* ---------- 3. Keyboard shortcuts: dedupe ? and digits 1-7 ---------- */
+function keysSheet(){
+  var old=document.getElementById('sn-keys');if(old){old.remove();return}
+  var R=[['/ or Ctrl+K','Search'],['N','New sale'],['P','New purchase'],
+   ['1 - 7','Home, Sale, Parties, Items, Transactions, Reports, Backup'],
+   ['Alt+S','Sale Invoice'],['Alt+I','Payment-In'],['Alt+R','Sale Return'],
+   ['Alt+F','Sale Order'],['Alt+M','Estimate / Quotation'],['Alt+D','Delivery Challan'],
+   ['Alt+P','Purchase Bill'],['Alt+O','Payment-Out'],['Alt+L','Purchase Return'],
+   ['Alt+V','Voice'],['Ctrl+Enter','Create new menu'],['?','This list'],['Esc','Close this list']];
+  var d=document.createElement('div');d.id='sn-keys';d.setAttribute('role','dialog');d.setAttribute('aria-label','Keyboard shortcuts');
+  d.innerHTML='<div class="sn-kb"><h3>Keyboard shortcuts</h3>'+R.map(function(){return '<div class="sn-kr"><span></span><kbd></kbd></div>'}).join('')
+    +'<div class="sn-kf">Shortcuts pause while you are typing or a form is open.</div></div>';
+  var rows=d.querySelectorAll('.sn-kr');
+  R.forEach(function(r,i){rows[i].children[0].textContent=r[1];rows[i].children[1].textContent=r[0]});
+  d.addEventListener('click',function(e){if(e.target===d)d.remove()});
+  document.body.appendChild(d);
+}
+window.addEventListener('keydown',function(e){
+  if(!desk()||e.defaultPrevented||e.isComposing)return;
+  var t=e.target,typing=t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable);
+  if(e.ctrlKey||e.metaKey||e.altKey||typing)return;
+  if(e.code==='Slash'&&e.shiftKey){
+    e.preventDefault();e.stopImmediatePropagation();keysSheet();return;
+  }
+  if(e.shiftKey)return;
+  var m=/^(Digit|Numpad)([1-7])$/.exec(e.code||'');
+  if(m){
+    if(openOverlays().length)return;
+    try{if(typeof form!=='undefined'&&form)return;if(typeof iform!=='undefined'&&iform)return;
+        if(typeof pform!=='undefined'&&pform)return}catch(x){}
+    e.preventDefault();e.stopImmediatePropagation();
+    var k=['home','si','party','items','tx','rep','bk'][+m[2]-1];
+    if(k==='tx'){try{rsel='alltx'}catch(x){}nav('rep')}else nav(k);
+  }
+},true);
+
+/* ---------- 4. Autocomplete Enter, barcode, focus flow, lean Tab ---------- */
+var PARTY_IN=['bn','dn','rn','pn2'],ITEM_IN=['bi','dit','rit'];
+function sugRows(){var s=document.getElementById('sug');
+  if(!s||s.style.display==='none')return[];
+  return $$('.dkr[data-v],.sugr[data-v],[data-v]',s).filter(function(r){return r.getAttribute('data-v')})}
+function focusQty(itemId){
+  var qid=itemId==='bi'?'bq':itemId==='dit'?'dqt':'rqt';
+  var q=document.getElementById(qid);if(!q)return;
+  if(!q.value)q.value='1';
+  q.focus();try{q.select()}catch(e){}
+}
+function focusItem(partyId){
+  var iid=partyId==='bn'?'bi':'dit';
+  var i=document.getElementById(iid);if(i){i.focus();try{i.select()}catch(e){}}
+}
+function pickRow(row,input){
+  setInput(input,row.getAttribute('data-v'));
+  var sug=document.getElementById('sug');if(sug)sug.style.display='none';
+  try{if(window.sugHide)sugHide()}catch(e){}
+  setTimeout(function(){
+    if(ITEM_IN.indexOf(input.id)>=0)focusQty(input.id);
+    else if(PARTY_IN.indexOf(input.id)>=0)focusItem(input.id);
+  },60);
+}
+function itemByCode(code){
+  code=String(code||'').trim().toLowerCase();if(!code)return null;
+  return (D.items||[]).filter(function(i){
+    return [i.bc,i.pcode,i.code].some(function(c){return c&&String(c).trim().toLowerCase()===code})})[0]||null;
+}
+function setInput(input,val){
+  input.value=val;
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+document.addEventListener('keydown',function(e){
+  var t=e.target;if(!t||!t.id)return;
+  if(e.key==='Tab'&&!e.shiftKey&&desk()){
+    var map={bn:'bi',bi:'bq',bq:'br',dn:'dit',dit:'dqt',dqt:'drt',rn:'rit',rit:'rqt'};
+    if(map[t.id]){var n=document.getElementById(map[t.id]);
+      if(n){e.preventDefault();n.focus();if(n.select)try{n.select()}catch(x){}return}}
+    if(t.id==='br'){var bp=document.getElementById('bp');if(bp){e.preventDefault();bp.focus();bp.select&&bp.select();return}}
+    if(t.id==='drt'){var dp=document.getElementById('dpd');if(dp){e.preventDefault();dp.focus();dp.select&&dp.select();return}}
+    return;
+  }
+  if(e.key!=='Enter'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return;
+  /* Enter on Rate / Sent-now commits the line */
+  if(t.id==='br'||t.id==='bs'){
+    var bi=document.getElementById('bi'),bq=document.getElementById('bq'),br=document.getElementById('br');
+    if(bi&&bi.value.trim()&&bq&&+bq.value>0&&br&&br.value!==''){
+      e.preventDefault();e.stopPropagation();if(window.addLine2)addLine2();return}
+  }
+  if(t.id==='drt'){
+    var dit=document.getElementById('dit'),dqt=document.getElementById('dqt');
+    if(dit&&dit.value.trim()&&dqt&&+dqt.value>0&&t.value!==''){
+      e.preventDefault();e.stopPropagation();if(window.addDocLine)addDocLine();return}
+  }
+  var isParty=PARTY_IN.indexOf(t.id)>=0,isItem=ITEM_IN.indexOf(t.id)>=0;
+  if(!isParty&&!isItem)return;
+  var val=t.value.trim();if(!val)return;
+  var rows=sugRows();
+  if(rows.length){
+    var hl=rows.filter(function(r){return /214, 233, 249|d6e9f9/i.test(r.getAttribute('style')||'')||r.classList.contains('on')})[0];
+    e.preventDefault();e.stopPropagation();
+    pickRow(hl||rows[0],t);return;
+  }
+  if(isItem){
+    var byCode=itemByCode(val);
+    if(byCode){e.preventDefault();e.stopPropagation();setInput(t,byCode.name);
+      try{if(t.id==='bi'&&window.fillI)fillI(byCode.name);
+          if(t.id==='dit'&&window.docFill)docFill(byCode.name)}catch(x){}
+      focusQty(t.id);return}
+    var im=(D.items||[]).filter(function(i){return i.name.toLowerCase().indexOf(val.toLowerCase())>=0});
+    if(im.length===1){e.preventDefault();e.stopPropagation();setInput(t,im[0].name);
+      try{if(t.id==='bi'&&window.fillI)fillI(im[0].name);
+          if(t.id==='dit'&&window.docFill)docFill(im[0].name)}catch(x){}
+      focusQty(t.id);return}
+  }
+  if(isParty){
+    var pm=(D.parties||[]).filter(function(p){return p.name.toLowerCase().indexOf(val.toLowerCase())>=0});
+    if(pm.length===1){e.preventDefault();e.stopPropagation();setInput(t,pm[0].name);focusItem(t.id);return}
+  }
+},true);
+/* mouse pick from suggestions also advances focus */
+document.addEventListener('mousedown',function(e){
+  var row=e.target.closest&&e.target.closest('#sug [data-v]');if(!row)return;
+  var active=document.activeElement;
+  setTimeout(function(){
+    if(!active||!active.id)return;
+    if(ITEM_IN.indexOf(active.id)>=0)focusQty(active.id);
+    else if(PARTY_IN.indexOf(active.id)>=0)focusItem(active.id);
+  },80);
+},true);
+
+/* ---------- 5. Top search: live party / invoice / item results ---------- */
+var gsSel=-1,gsItems=[];
+function gsClose(){var d=document.getElementById('v20-gs');if(d)d.remove();gsSel=-1;gsItems=[]}
+function gsGo(it){
+  gsClose();
+  var gs=document.getElementById('gs');if(gs)gs.value='';
+  try{
+    if(it.k==='party'){selP=it.id;nav('party')}
+    else if(it.k==='bill'){viewB=it.no;try{pg='si'}catch(e){}render()}
+    else if(it.k==='item'){selI=it.id;nav('items')}
+  }catch(e){}
+}
+function gsShow(q){
+  var gs=document.getElementById('gs');if(!gs||!desk())return;
+  q=String(q||'').trim();
+  gsClose();if(!q)return;
+  var ql=q.toLowerCase(),groups=[];
+  var parties=(D.parties||[]).filter(function(p){
+    return p.name.toLowerCase().indexOf(ql)>=0||String(p.phone||'').indexOf(q)>=0}).slice(0,6);
+  var bills=(D.bills||[]).filter(function(b){
+    var p=window.P&&P(b.pid);
+    return String(b.no)===q||String(b.no).indexOf(q)===0||(p&&p.name.toLowerCase().indexOf(ql)>=0)}).slice(0,6);
+  var items=(D.items||[]).filter(function(i){
+    return i.name.toLowerCase().indexOf(ql)>=0||[i.bc,i.pcode].some(function(c){return c&&String(c).toLowerCase()===ql})}).slice(0,6);
+  if(parties.length)groups.push(['Parties',parties.map(function(p){
+    return{k:'party',id:p.id,label:p.name,sub:(p.phone||'')+' · '+money2(Math.abs(bal(p)))+(bal(p)>=0?' to receive':' to pay')}})]);
+  if(bills.length)groups.push(['Invoices',bills.map(function(b){
+    var p=window.P&&P(b.pid);return{k:'bill',no:b.no,label:'Bill #'+b.no,sub:(p?p.name:'')+' · '+money2(b.total)+(b.x?' · Cancelled':'')}})]);
+  if(items.length)groups.push(['Items',items.map(function(i){
+    return{k:'item',id:i.id,label:i.name,sub:'Stock '+i.qty+' '+(i.unit||'')+' · '+money2(i.rate)}})]);
+  var d=document.createElement('div');d.id='v20-gs';
+  var r=gs.getBoundingClientRect();
+  d.style.left=r.left+'px';d.style.top=(r.bottom+6)+'px';d.style.width=Math.max(r.width,340)+'px';
+  if(!groups.length){
+    d.innerHTML='<div class="gn">No match for &ldquo;'+escH(q)+'&rdquo;. Try a party name, invoice number or item.</div>';
+  }else{
+    gsItems=[];
+    d.innerHTML=groups.map(function(g){
+      return '<div class="gh">'+g[0]+'</div>'+g[1].map(function(it){
+        var idx=gsItems.length;gsItems.push(it);
+        return '<div class="gr" data-i="'+idx+'"><span>'+escH(it.label)+'</span><small>'+escH(it.sub)+'</small></div>'}).join('');
+    }).join('');
+    $$('.gr',d).forEach(function(row){
+      row.addEventListener('mousedown',function(ev){ev.preventDefault();gsGo(gsItems[+row.getAttribute('data-i')])});
+    });
+  }
+  document.body.appendChild(d);
+}
+document.addEventListener('input',function(e){
+  if(e.target&&e.target.id==='gs')gsShow(e.target.value);
+},true);
+document.addEventListener('focusin',function(e){
+  if(e.target&&e.target.id==='gs'&&e.target.value)gsShow(e.target.value);
+});
+document.addEventListener('mousedown',function(e){
+  if(!e.target.closest||(!e.target.closest('#v20-gs')&&e.target.id!=='gs'))gsClose();
+},true);
+document.addEventListener('keydown',function(e){
+  var t=e.target;if(!t||t.id!=='gs')return;
+  var d=document.getElementById('v20-gs');
+  if(e.key==='Escape'){gsClose();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    if(!d)gsShow(t.value);
+    e.preventDefault();
+    gsSel=e.key==='ArrowDown'?Math.min(gsSel+1,gsItems.length-1):Math.max(gsSel-1,0);
+    $$('#v20-gs .gr').forEach(function(r,i){r.classList.toggle('on',i===gsSel)});
+    return;
+  }
+  if(e.key==='Enter'){
+    e.preventDefault();e.stopPropagation();
+    if(!d)gsShow(t.value);
+    if(gsSel>=0&&gsItems[gsSel])gsGo(gsItems[gsSel]);
+    else if(gsItems.length)gsGo(gsItems[0]);
+    /* no match: stay, dropdown already says so (no generic report) */
+  }
+},true);
+/* old gsearch() fallback (programmatic calls) -> same results */
+window.gsearch=function(v){var gs=document.getElementById('gs');
+  if(gs){gs.value=v;gs.focus();gsShow(v)}};
+
+/* ---------- 6. Purchase Paid honoured in Credit mode ---------- */
+wrap('saveDoc',function(o){return function(){
+  var paidEl=document.getElementById('dpd');
+  var paid=paidEl?+paidEl.value||0:0;
+  var kind=null;try{kind=ddraft&&ddraft.t}catch(e){}
+  var n0=D.docs.length,r=o.apply(this,arguments);
+  try{
+    if(kind==='pur'&&paid>0&&D.docs.length>n0){
+      var doc=D.docs[D.docs.length-1];
+      var has=D.pays.some(function(x){return x.dn===doc.id&&!x.x&&/^With purchase/.test(x.note||'')});
+      if(!has){
+        paid=Math.min(paid,doc.total);
+        D.pays.push({id:uid(),pid:doc.pid,date:doc.date,amt:paid,out:1,
+          note:'With purchase #'+doc.no,dn:doc.id});
+        doc.paid=paid;save();render();
+      }
+    }
+  }catch(e){}
+  return r;
+}});
+
+/* ---------- 7. Receive payment: in-app dialog, not native prompt ---------- */
+function payDialog(opts){
+  var m=v20Modal('<b style="font-size:16px">'+escH(opts.title)+'</b>'
+    +'<div class="mu" style="margin:6px 0 10px">'+escH(opts.sub)+'</div>'
+    +'<label class="mu">Amount</label><input id="v20Amt" type="number" inputmode="decimal" value="'+opts.due+'" style="width:100%;margin:4px 0 10px">'
+    +'<label class="mu">Paid by</label><select id="v20Mode" style="width:100%;margin:4px 0 10px">'
+    +['Cash','UPI','Bank Transfer','Cheque'].map(function(x){return '<option>'+x+'</option>'}).join('')+'</select>'
+    +(opts.wa?'<label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="v20Wa" style="width:18px;height:18px;margin:0"> Send receipt on WhatsApp</label>':'')
+    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="s" id="v20No">Cancel</button>'
+    +'<button class="b" id="v20Yes">Save payment</button></div>');
+  m.querySelector('#v20No').onclick=function(){m.remove()};
+  function go(){
+    var a=+m.querySelector('#v20Amt').value;
+    if(!(a>0)){toast('Enter the amount');return}
+    var mode=m.querySelector('#v20Mode').value;
+    var wa=m.querySelector('#v20Wa')&&m.querySelector('#v20Wa').checked;
+    m.remove();opts.onSave(a,mode,wa);
+  }
+  m.querySelector('#v20Yes').onclick=go;
+  m.querySelector('#v20Amt').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+}
+if(!isFree()||true){
+  window.recvBill=function(no){
+    if(isFree()){try{PLAN.lock('Payment-In')}catch(e){}return}
+    var b=(D.bills||[]).filter(function(x){return x.no===no})[0];if(!b)return;
+    var p=P(b.pid),due=Math.max(b.total-(window.paidOn?paidOn(b):b.paid||0),0);
+    payDialog({title:'Receive payment · Bill #'+no,
+      sub:(p?p.name:'')+' · Due '+money2(due),due:due,wa:!!(p&&p.phone),
+      onSave:function(a,mode,wa){
+        D.pays.push({id:uid(),pid:b.pid,date:Date.now(),amt:a,pt:mode,
+          note:'Against bill #'+no,bn:no});
+        save();toast('Payment saved');render();
+        if(wa&&p&&window.openWA)openWA(p,'Namaste '+p.name+',\nReceived '+money2(a)
+          +' against bill #'+no+'.\nPending on this bill: '+money2(Math.max(due-a,0))
+          +'\nTotal pending balance: '+money2(Math.max(bal(p),0))+'\n- '+D.shop);
+      }});
+  };
+  try{recvBill=window.recvBill}catch(e){}
+  window.payDoc=function(id){
+    if(isFree()){try{PLAN.lock('Payments')}catch(e){}return}
+    var d=(D.docs||[]).filter(function(x){return x.id===id})[0];if(!d)return;
+    var p=P(d.pid),due=Math.max(d.total-(window.paidDoc?paidDoc(d):0),0);
+    payDialog({title:'Pay for purchase #'+d.no,sub:(p?p.name:'')+' · Balance '+money2(due),due:due,
+      onSave:function(a,mode){
+        D.pays.push({id:uid(),pid:d.pid,date:Date.now(),amt:a,out:1,pt:mode,
+          note:'Against purchase #'+d.no,dn:id});
+        save();toast('Payment saved');render();
+      }});
+  };
+  try{payDoc=window.payDoc}catch(e){}
+}
+
+/* ---------- 8. E-invoice / e-way: buyer (+seller) address in modal ---------- */
+['einvExport','ewayExport'].forEach(function(name){
+  wrap(name,function(o){return function(no){
+    var b=(D.bills||[]).filter(function(x){return x.no===no})[0];
+    if(b&&b.addr!=null&&!String(b.addr).trim())delete b.addr; /* fall back to party address */
+    var r=o.apply(this,arguments);
+    setTimeout(function(){injectEinvAddr(name,no,b)},30);
+    return r;
+  }});
+});
+function injectEinvAddr(name,no,b){
+  var grid=$('#einvWrap .einvGrid');if(!grid||document.getElementById('eiBa'))return;
+  var p=b&&P(b.pid),ps={};try{ps=PS()||{}}catch(e){}
+  var sellerAddr=ps.addr||'';
+  var buyerAddr=(b&&b.addr)||(p&&p.addr)||'';
+  var div=document.createElement('div');
+  div.innerHTML='<div><label class="mu" for="eiSa">Your address</label>'
+    +'<input id="eiSa" value="'+escH(sellerAddr)+'" placeholder="Shop address, city, PIN" autocomplete="off"></div>'
+    +'<div><label class="mu" for="eiBa">Buyer billing address</label>'
+    +'<input id="eiBa" value="'+escH(buyerAddr)+'" placeholder="Buyer address, city, PIN" autocomplete="off"></div>';
+  while(div.firstChild)grid.appendChild(div.firstChild);
+  ['eiDl','eiCp'].forEach(function(id){
+    var btn=document.getElementById(id);if(!btn)return;
+    btn.addEventListener('click',function(ev){
+      var sa=document.getElementById('eiSa').value.trim();
+      var ba=document.getElementById('eiBa').value.trim();
+      var msg=document.getElementById('einvMsg');
+      if(name==='ewayExport'&&!ba){
+        ev.preventDefault();ev.stopImmediatePropagation();
+        if(msg){msg.className='red';msg.textContent='Please fix first:\n• Buyer address (needed for e-way toAddr)'}
+        document.getElementById('eiBa').focus();return;
+      }
+      var changed=(sa!==sellerAddr||ba!==buyerAddr);
+      if(!changed)return;
+      ev.preventDefault();ev.stopImmediatePropagation();
+      try{
+        var ps2=PS();if(sa)ps2.addr=sa;
+        if(p&&ba)p.addr=ba;
+        if(b&&ba)b.addr=ba;
+        /* fill PIN/city from address when blank */
+        var pin=(ba.match(/\b(\d{6})\b/)||[])[1];
+        if(p&&pin&&!p.einvPin)p.einvPin=pin;
+        save();
+      }catch(e){}
+      var w=document.getElementById('einvWrap');if(w)w.remove();
+      window[name](no);
+      setTimeout(function(){var b2=document.getElementById(id);if(b2)b2.click()},120);
+    },true);
+  });
+}
+
+/* ---------- 9. Print: GSTIN / HSN / tax summary / IRN / e-way ---------- */
+function gstBlockHtml(b){
+  if(!b)return '';
+  var p=P(b.pid)||{},ps={};try{ps=PS()||{}}catch(e){}
+  var sellerGst=String((D.gst&&D.gst.gstin)||ps.gstin||'').toUpperCase();
+  var buyerGst=String(p.gstin||'').toUpperCase();
+  var rows=[],taxByRate={},hasTax=false;
+  (b.lines||[]).forEach(function(l){
+    var it=(l.iid&&window.I&&I(l.iid))||(D.items||[]).filter(function(i){
+      return i.name.toLowerCase()===String(l.name).toLowerCase()})[0]||{};
+    var rate=(it.gst!=null&&it.gst!=='')?+it.gst:((D.gst&&D.gst.def!=null)?+D.gst.def:0);
+    var gross=+l.amt||0,taxable=rate>0?gross/(1+rate/100):gross,tax=gross-taxable;
+    if(rate>0||it.hsn)hasTax=true;
+    if(it.hsn)rows.push('<tr><td>'+escH(l.name)+'</td><td>'+escH(it.hsn)+'</td><td style="text-align:right">'+rate+'%</td></tr>');
+    if(rate>0){var k=rate;taxByRate[k]=taxByRate[k]||{taxable:0,tax:0};
+      taxByRate[k].taxable+=taxable;taxByRate[k].tax+=tax}
+  });
+  if(!sellerGst&&!buyerGst&&!hasTax&&!b.irn&&!b.ewbNo)return '';
+  var h='<div style="margin-top:10px;font-size:12px;line-height:1.6;border-top:1px solid #ccc;padding-top:8px">';
+  if(sellerGst)h+='<div><b>Our GSTIN:</b> '+escH(sellerGst)+'</div>';
+  if(buyerGst)h+='<div><b>Buyer GSTIN:</b> '+escH(buyerGst)+'</div>';
+  if(rows.length)h+='<table style="width:100%;border-collapse:collapse;margin:6px 0"><tr><th style="text-align:left">Item</th><th style="text-align:left">HSN</th><th style="text-align:right">GST</th></tr>'+rows.join('')+'</table>';
+  Object.keys(taxByRate).forEach(function(k){
+    var t=taxByRate[k],half=t.tax/2;
+    h+='<div>Tax summary @ '+k+'%: Taxable '+money2(Math.round(t.taxable*100)/100)
+      +' · CGST '+money2(Math.round(half*100)/100)+' · SGST '+money2(Math.round((t.tax-half)*100)/100)
+      +' · Total tax '+money2(Math.round(t.tax*100)/100)+'</div>';
+  });
+  if(b.irn)h+='<div><b>IRN:</b> <span style="word-break:break-all">'+escH(b.irn)+'</span>'
+    +(b.irnAck?' · Ack: '+escH(b.irnAck):'')+'</div>';
+  if(b.ewbNo)h+='<div><b>E-way bill no.:</b> '+escH(b.ewbNo)+'</div>';
+  return h+'</div>';
+}
+function injectPrint(html){
+  if(typeof html!=='string')return html;
+  var m=html.match(/(?:Sale Invoice|Bill #|Invoice No:?)\s*#?(\d+)/i);
+  if(!m)return html;
+  var b=(D.bills||[]).filter(function(x){return x.no===+m[1]})[0];
+  var blk=gstBlockHtml(b);
+  if(!blk||html.indexOf('Our GSTIN')>=0)return html;
+  if(/<\/body>/i.test(html))return html.replace(/<\/body>/i,blk+'</body>');
+  return html+blk;
+}
+wrap('__printFrame',function(o){return function(html){return o.call(this,injectPrint(html))}});
+wrap('billHtml',function(o){return function(b){
+  var h=o.apply(this,arguments);
+  try{var blk=gstBlockHtml(b);
+    if(blk&&typeof h==='string'&&h.indexOf('Our GSTIN')<0&&h.indexOf('Tax summary')<0)h+=blk}catch(e){}
+  return h;
+}});
+
+/* ---------- 10. Desktop bill menu parity: Duplicate / Return / History ---------- */
+wrap('billMenu',function(o){return function(no){
+  var r=o.apply(this,arguments);
+  setTimeout(function(){
+    var mdl=document.getElementById('mdl');if(!mdl)return;
+    var card=mdl.firstElementChild;if(!card||card.querySelector('[data-v20-dup]'))return;
+    var anchor=$$('button',card).filter(function(x){return /cancel bill/i.test(x.textContent)})[0];
+    [['Duplicate bill','dupBill('+no+')','dup'],['Sale return','retBill('+no+')','ret'],
+     ['Payment history','payHist('+no+')','hist']].forEach(function(it){
+      var btn=document.createElement('button');
+      btn.className='s';btn.setAttribute('data-v20-'+it[2],'1');
+      btn.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:10px';
+      btn.textContent=it[0];
+      btn.onclick=function(){closeOverlays();try{eval(it[1])}catch(e){}};
+      if(anchor)card.insertBefore(btn,anchor);else card.appendChild(btn);
+    });
+  },30);
+  return r;
+}});
+
+/* ---------- 11. Stock adjust / rate: single in-app dialog ---------- */
+function numDialog(title,label,def,onOk){
+  var m=v20Modal('<b style="font-size:16px">'+escH(title)+'</b>'
+    +'<label class="mu" style="display:block;margin:10px 0 4px">'+escH(label)+'</label>'
+    +'<input id="v20Num" type="number" inputmode="decimal" step="any" value="'+(def==null?'':def)+'" style="width:100%;margin:0 0 12px">'
+    +'<div style="display:flex;gap:8px;justify-content:flex-end"><button class="s" id="v20No">Cancel</button>'
+    +'<button class="b" id="v20Yes">Save</button></div>');
+  m.querySelector('#v20No').onclick=function(){m.remove()};
+  function go(){var v=m.querySelector('#v20Num').value;
+    if(v===''||isNaN(+v)){toast('Enter a number');return}
+    m.remove();onOk(+v)}
+  m.querySelector('#v20Yes').onclick=go;
+  m.querySelector('#v20Num').addEventListener('keydown',function(e){if(e.key==='Enter')go()});
+}
+window.buy=function(id){
+  if(isFree()){try{PLAN.lock('Stock')}catch(e){}return}
+  var i=I(id);if(!i)return;
+  numDialog('Add stock · '+i.name,'Quantity to add to stock (now '+i.qty+' '+(i.unit||'')+')','',function(q){
+    if(!(q>0)){toast('Enter quantity more than 0');return}
+    i.qty=Math.round((i.qty+q)*100)/100;
+    try{if(window.logI)logI(i,'Stock added',q)}catch(e){}
+    save();toast('Stock updated: '+i.qty+' '+(i.unit||''));render();
+  });
+};
+try{buy=window.buy}catch(e){}
+window.fixQty=function(id){
+  if(isFree()){try{PLAN.lock('Stock')}catch(e){}return}
+  var i=I(id);if(!i)return;
+  numDialog('Set correct stock · '+i.name,'Correct stock quantity ('+(i.unit||'')+')',i.qty,function(q){
+    var d=Math.round((q-i.qty)*100)/100;i.qty=q;
+    try{if(d&&window.logI)logI(i,'Stock fix',d)}catch(e){}
+    save();toast('Stock updated: '+i.qty+' '+(i.unit||''));render();
+  });
+};
+try{fixQty=window.fixQty}catch(e){}
+window.setRate=function(id){
+  if(isFree()){try{PLAN.lock('Items')}catch(e){}return}
+  var i=I(id);if(!i)return;
+  numDialog('New rate · '+i.name,'New default rate',i.rate,function(r){
+    i.rate=r;save();toast('Rate updated');render();
+  });
+};
+try{setRate=window.setRate}catch(e){}
+
+/* ---------- 12. Delete party / item with guards ---------- */
+window.__v20DelParty=function(id){
+  var p=P(id);if(!p)return;
+  var bills=(D.bills||[]).filter(function(b){return b.pid===id}).length;
+  var docs=(D.docs||[]).filter(function(d){return d.pid===id}).length;
+  var pays=(D.pays||[]).filter(function(x){return x.pid===id}).length;
+  var b=bal(p);
+  if(bills||docs||pays){
+    v20Modal('<b style="font-size:16px">Cannot delete '+escH(p.name)+'</b>'
+      +'<div class="mu" style="margin:8px 0 14px;line-height:1.55">This party has '
+      +bills+' bill(s), '+docs+' document(s) and '+pays+' payment(s), balance '
+      +money2(Math.abs(b))+(b>=0?' to receive':' to pay')
+      +'. Deleting would break those records. Cancel the bills first, or edit the party name instead.</div>'
+      +'<div style="text-align:right"><button class="b" onclick="closeM()">OK</button></div>');
+    return;
+  }
+  confirmModal('Delete party?','Delete <b>'+escH(p.name)+'</b>? This cannot be undone.','Delete',function(){
+    D.parties=D.parties.filter(function(x){return x.id!==id});
+    try{selP=null}catch(e){}
+    save();toast('Party deleted');render();
+  },true);
+};
+window.__v20DelItem=function(id){
+  var i=I(id);if(!i)return;
+  var used=0;
+  (D.bills||[]).concat(D.docs||[]).forEach(function(d){
+    (d.lines||[]).forEach(function(l){if(l.iid===id||String(l.name).toLowerCase()===i.name.toLowerCase())used++})});
+  if(used){
+    v20Modal('<b style="font-size:16px">Cannot delete '+escH(i.name)+'</b>'
+      +'<div class="mu" style="margin:8px 0 14px;line-height:1.55">This item is used in '+used
+      +' bill/document line(s). Deleting would break those records. Edit the item instead, or set its stock to 0.</div>'
+      +'<div style="text-align:right"><button class="b" onclick="closeM()">OK</button></div>');
+    return;
+  }
+  confirmModal('Delete item?','Delete <b>'+escH(i.name)+'</b>'
+    +(+i.qty?' (stock '+i.qty+' '+(i.unit||'')+')':'')+'? This cannot be undone.','Delete',function(){
+    D.items=D.items.filter(function(x){return x.id!==id});
+    try{selI=null}catch(e){}
+    save();toast('Item deleted');render();
+  },true);
+};
+wrap('itemMenu',function(o){return function(id){
+  var r=o.apply(this,arguments);
+  setTimeout(function(){
+    var mdl=document.getElementById('mdl');if(!mdl)return;
+    var card=mdl.firstElementChild;if(!card||card.querySelector('[data-v20-del]'))return;
+    var btn=document.createElement('button');
+    btn.className='s';btn.setAttribute('data-v20-del','1');
+    btn.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:10px;color:#c62828';
+    btn.textContent='Delete item';
+    btn.onclick=function(){closeOverlays();window.__v20DelItem(id)};
+    var close=$$('button',card).filter(function(x){return x.textContent.trim()==='Close'})[0];
+    if(close)card.insertBefore(btn,close);else card.appendChild(btn);
+  },30);
+  return r;
+}});
+
+/* ---------- 13. Party phone validation + opening balance sign ---------- */
+wrap('saveParty',function(o){return function(){
+  var ph=document.getElementById('pp'),po=document.getElementById('po'),pt=document.getElementById('pt');
+  if(ph&&ph.value.trim()){
+    var d=ph.value.replace(/\D/g,'');
+    if(d.length===12&&d.indexOf('91')===0)d=d.slice(2);
+    if(d.length!==10){
+      toast('Enter a 10 digit phone number');
+      ph.focus();ph.select&&ph.select();
+      return;
+    }
+    ph.value=d;
+  }
+  if(po&&pt&&+po.value<0){
+    po.value=Math.abs(+po.value);
+    pt.value='p';
+    toast('Opening balance set as To pay');
+  }
+  return o.apply(this,arguments);
+}});
+
+/* ---------- 14. Insights agree with Analytics / ledger ---------- */
+function insightLists(){
+  var now=Date.now(),d30=now-30*864e5,d90=now-90*864e5;
+  var sold30={},sold90={},lastSale={};
+  (D.bills||[]).filter(function(b){return !b.x}).forEach(function(b){
+    (b.lines||[]).forEach(function(l){
+      var it=(l.iid&&window.I&&I(l.iid))||(D.items||[]).filter(function(i){
+        return i.name.toLowerCase()===String(l.name).toLowerCase()})[0];
+      if(!it)return;
+      if(b.date>=d30)sold30[it.id]=(sold30[it.id]||0)+(+l.qty||0);
+      if(b.date>=d90)sold90[it.id]=(sold90[it.id]||0)+(+l.qty||0);
+      if(!lastSale[it.id]||b.date>lastSale[it.id])lastSale[it.id]=b.date;
+    });
+  });
+  var ro=[],dd=[];
+  (D.items||[]).forEach(function(i){
+    if(i.pass)return;
+    var q=+i.qty||0,s=sold30[i.id]||0,low=+i.low||0;
+    var daysLeft=s>0?(q<=0?0:q/(s/30)):null;
+    if((low>0&&q<=low)||(daysLeft!==null&&daysLeft<15)||(q<=0&&(sold90[i.id]||0)>0))
+      ro.push({i:i,q:q,s:s,dl:daysLeft,low:low});
+    if(q>0&&(!lastSale[i.id]||lastSale[i.id]<d90))
+      dd.push({i:i,q:q,v:q*(+i.buy||+i.rate||0),last:lastSale[i.id]||0});
+  });
+  ro.sort(function(a,b){return (a.dl==null?99:a.dl)-(b.dl==null?99:b.dl)});
+  dd.sort(function(a,b){return b.v-a.v});
+  var fu=[];
+  (D.parties||[]).forEach(function(p){
+    var b=bal(p);if(!(b>=1))return;
+    var oldest=null;
+    (D.bills||[]).filter(function(x){return x.pid===p.id&&!x.x}).forEach(function(x){
+      var due=x.total-(window.paidOn?paidOn(x):x.paid||0);
+      if(due>0.009&&(!oldest||x.date<oldest))oldest=x.date;
+    });
+    var lastPay=0;
+    (D.pays||[]).forEach(function(x){if(x.pid===p.id&&!x.x&&!x.out&&x.date>lastPay)lastPay=x.date});
+    var ref=oldest||lastPay;
+    if(ref&&now-ref>=30*864e5)fu.push({p:p,b:b,days:Math.floor((now-ref)/864e5)});
+    else if(!ref&&b>=1)fu.push({p:p,b:b,days:null});
+  });
+  fu.sort(function(a,b){return b.b-a.b});
+  return{ro:ro,fu:fu,dd:dd};
+}
+wrap('vIns',function(o){return function(){
+  var h=o.apply(this,arguments);
+  try{
+    if(typeof h!=='string')return h;
+    var L=insightLists(),tab=(window.INS&&INS.tab)||'ro';
+    function count(label,n){
+      var re=new RegExp(label+'(\\s*<b[^>]*>\\(\\d+\\)</b>)?');
+      return h.replace(re,label+(n?' <b style="color:var(--k90,#e8213a)">('+n+')</b>':''));
+    }
+    if(L.ro.length)h=count('REORDER',L.ro.length);
+    if(L.fu.length)h=count('FOLLOW-UP',L.fu.length);
+    if(L.dd.length)h=count('DEAD STOCK',L.dd.length);
+    var emptyCard=/<div class="[^"]*card[^"]*"[^>]*>(?:All good|Nobody|No party|No dead)[\s\S]*?<\/div>/;
+    if(tab==='ro'&&L.ro.length&&/All good/.test(h)){
+      var rows=L.ro.map(function(r){
+        return '<tr><td>'+escH(r.i.name)+'</td><td>'+r.q+' '+escH(r.i.unit||'')+'</td><td>'
+          +(r.low?'Alert at '+r.low:'')+(r.dl!==null?' · lasts ~'+Math.max(0,Math.round(r.dl))+' days':'')
+          +'</td><td><b style="color:#c62828">Order now</b></td></tr>'}).join('');
+      h=h.replace(emptyCard,'<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Item</th><th>Stock</th><th>Why</th><th></th></tr>'+rows+'</table></div>');
+    }
+    if(tab==='fu'&&L.fu.length&&/Nobody|No party|all clear/i.test(h)){
+      var rows2=L.fu.map(function(r){
+        return '<tr><td>'+escH(r.p.name)+'</td><td>'+money2(r.b)+' to receive</td><td>'
+          +(r.days!==null?'Oldest pending '+r.days+' days':'Pending balance')+'</td></tr>'}).join('');
+      h=h.replace(emptyCard,'<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Party</th><th>Balance</th><th>Why</th></tr>'+rows2+'</table></div>');
+    }
+    if(tab==='dd'&&L.dd.length&&/sold in|No dead|All good/i.test(h)){
+      var rows3=L.dd.map(function(r){
+        return '<tr><td>'+escH(r.i.name)+'</td><td>'+r.q+' '+escH(r.i.unit||'')+'</td><td>'+money2(r.v)+'</td><td>'
+          +(r.last?'Last sold '+new Date(r.last).toLocaleDateString('en-IN'):'Not sold in 90 days')+'</td></tr>'}).join('');
+      h=h.replace(emptyCard,'<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Item</th><th>Stock</th><th>Value</th><th></th></tr>'+rows3+'</table></div>');
+    }
+  }catch(e){}
+  return h;
+}});
+
+/* ---------- 15. Ledger cancel payment needs confirmation ---------- */
+wrap('togPay',function(o){return function(id){
+  if(isFree())return o.apply(this,arguments);
+  var x=(D.pays||[]).filter(function(q){return q.id===id})[0];
+  if(!x||x.x)return o.apply(this,arguments); /* restore: no confirm */
+  var self=this,args=arguments;
+  confirmModal('Cancel this payment?',
+    'Cancel payment of <b>'+money2(x.amt)+'</b>'+(x.note?' ('+escH(x.note)+')':'')
+    +'? The party balance will change. You can restore it later.',
+    'Cancel payment',function(){o.apply(self,args)},true);
+}});
+
+/* ---------- 16. Barcode labels: left count + only-left + code warning ---------- */
+wrap('bcLabels',function(o){return function(){
+  var changed=false;
+  (D.items||[]).forEach(function(i){
+    if(i.bn==null){i.bn=(+i.bp||0)+Math.ceil(Math.max(+i.qty||0,0));changed=true}
+  });
+  if(changed)try{save()}catch(e){}
+  var r=o.apply(this,arguments);
+  setTimeout(function(){
+    $$('#bclm input[placeholder="Start no."]').forEach(function(e){e.style.width='96px'});
+    var m=document.getElementById('bclm');
+    if(m&&!m.querySelector('[data-v20-lblnote]')){
+      var note=document.createElement('div');
+      note.setAttribute('data-v20-lblnote','1');note.className='mu';
+      note.style.cssText='font-size:12px;margin:4px 0';
+      note.textContent='Items without a shop code are not auto-coded. Add a code in Edit item first.';
+      var list=document.getElementById('bcll');
+      if(list&&list.parentNode)list.parentNode.insertBefore(note,list);
+    }
+  },30);
+  return r;
+}});
+wrap('bcAll',function(o){return function(on){
+  var r=o.apply(this,arguments);
+  if(on)setTimeout(function(){
+    var skipped=0;
+    $$('#bclm label').forEach(function(lab){
+      if(/no shop code yet/.test(lab.textContent)){
+        var cb=lab.querySelector('input[type=checkbox]');
+        if(cb&&cb.checked){cb.checked=false;
+          cb.dispatchEvent(new Event('change',{bubbles:true}));skipped++}
+      }
+    });
+    if(skipped)toast(skipped+' item(s) without shop code skipped');
+  },30);
+  return r;
+}});
+
+/* ---------- 17. Daily Collection: UPI/Bank not Cash, unknown separate ---------- */
+function canonMode(x){
+  var v=String((x&&(x.pt||x.mode))||'').toLowerCase().trim();
+  if(/upi|gpay|google ?pay|phone ?pe|paytm|bhim/.test(v))return 'UPI';
+  if(/cheque|chq|check/.test(v))return 'Cheque';
+  if(/bank|neft|rtgs|imps|transfer/.test(v))return 'Bank Transfer';
+  if(/cash|nakad|nagad/.test(v))return 'Cash';
+  var n=String((x&&x.note)||'').toLowerCase();
+  if(/\bupi\b|gpay|phonepe|paytm/.test(n))return 'UPI';
+  if(/\bbank\b|neft|rtgs|imps/.test(n))return 'Bank Transfer';
+  if(/\bcheque\b/.test(n))return 'Cheque';
+  return '';
+}
+function normalizeModes(){
+  var changed=false;
+  ['pays','bills','docs'].forEach(function(c){
+    (D[c]||[]).forEach(function(x){
+      var m=canonMode(x);
+      if(m&&x.pt!==m){x.pt=m;changed=true}
+    });
+  });
+  (D.exps||[]).forEach(function(x){var m=canonMode(x);if(m&&x.pt!==m){x.pt=m;changed=true}});
+  if(changed)try{save()}catch(e){}
+}
+normalizeModes();
+
+/* ---------- 18. All Transactions: cancelled / status / category ---------- */
+wrap('rpRows',function(o){return function(){
+  var rows=o.apply(this,arguments)||[];
+  rows.forEach(function(x){
+    if(x.st==='Cancelled'){x.bal=0;x.rec=0}
+    if(x.st==='Unused')x.st=(x.f==='pout')?'Paid':'Received';
+    if(x.f==='pret'||x.f==='sret')x.bal=0;
+    if(!x.firmLabel){
+      x.firmLabel=x.f==='sale'?'Sale':x.f==='pur'?'Purchase':
+        (x.f==='pin'||x.f==='pout')?'Payment':
+        (x.f==='sret'||x.f==='pret')?'Return':'Document';
+    }
+  });
+  return rows;
+}});
+
+/* ---------- 19. Sales Graph period label ---------- */
+wrap('vSGraph',function(o){return function(){
+  var h=o.apply(this,arguments);
+  try{
+    if(typeof h==='string'&&typeof SG!=='undefined'){
+      var label='Showing: '+SG.a+' to '+SG.b;
+      if(h.indexOf('Showing:')<0)
+        h=h.replace('Sales Graph</h2>','Sales Graph</h2><div class="mu" style="margin:-4px 0 8px">'+label+'</div>');
+    }
+  }catch(e){}
+  return h;
+}});
+
+/* ---------- 20. Payment save returns to the party ---------- */
+wrap('savePin',function(o){return function(){
+  var name='';try{name=(pdraft&&pdraft.name)||''}catch(e){}
+  var n0=D.pays.length,r=o.apply(this,arguments);
+  try{
+    if(D.pays.length>n0&&name){
+      var p=(D.parties||[]).filter(function(x){
+        return x.name.toLowerCase()===name.trim().toLowerCase()})[0];
+      if(p&&desk()&&!isFree()){
+        setTimeout(function(){try{selP=p.id;nav('party');
+          toast('Payment saved · Balance '+money2(Math.abs(bal(p)))
+            +(bal(p)>=0?' to receive':' to pay'))}catch(e){}},60);
+      }
+    }
+  }catch(e){}
+  return r;
+}});
+
+/* ---------- 21. Settings: lock modal in place, Saved feedback, emoji/Hindi ---------- */
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button,a,span,div');
+  if(!b)return;
+  var txt=(b.textContent||'').trim();
+  /* Free Transaction Message: lock modal over Settings, keep context */
+  if(isFree()&&/^(Transaction Message|💬 Messages|Messages)$/.test(txt)
+     &&b.closest('#v')&&/Settings/.test(document.getElementById('v').textContent.slice(0,200))){
+    e.preventDefault();e.stopPropagation();
+    try{PLAN.lock('Transaction Message')}catch(x){}
+    return;
+  }
+  /* Outbox opens Outbox */
+  if(/^Outbox/.test(txt)&&b.closest('nav')){
+    e.preventDefault();e.stopPropagation();
+    if(isFree()){try{PLAN.lock('Outbox')}catch(x){}return}
+    closeOverlays();
+    try{pg='outbox'}catch(x){}
+    try{tab='outbox'}catch(x){}
+    var v=document.getElementById('v');
+    if(v&&window.vOutbox)v.innerHTML=vOutbox();
+    window.scrollTo(0,0);
+  }
+},true);
+var savedT=null;
+document.addEventListener('change',function(e){
+  var t=e.target;if(!t||!t.closest||!t.closest('#v'))return;
+  var inSettings=false;
+  try{inSettings=(typeof pg!=='undefined'&&pg==='set')||/Settings/.test((document.querySelector('#v h2')||{}).textContent||'')}catch(x){}
+  if(!inSettings)return;
+  /* GST toggle in Free: lock modal appears, switch must not stay ON */
+  var lbl=(t.closest('label')||{}).textContent||'';
+  if(isFree()&&t.type==='checkbox'&&/GST/i.test(lbl)){
+    setTimeout(function(){t.checked=false},30);
+  }
+  clearTimeout(savedT);
+  savedT=setTimeout(function(){try{save()}catch(x){}toast('Saved ✓')},250);
+},true);
+try{
+  window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{
+    'Outbox':'आउटबॉक्स','Drive backup':'ड्राइव बैकअप',
+    'Invoice Print':'बिल प्रिंट','Bill picture (WhatsApp)':'बिल फोटो (WhatsApp)',
+    'Taxes & GST':'टैक्स और GST','Transaction Message':'लेनदेन संदेश',
+    'All settings in one page':'सारी सेटिंग एक पेज पर',
+    'All settings in one page (old view)':'सारी सेटिंग एक पेज पर',
+    'Party grouping':'पार्टी ग्रुप','Title':'शीर्षक',
+    'ADD DESCRIPTION':'विवरण जोड़ें','Choose person':'व्यक्ति चुनें',
+    'Open WhatsApp after saving':'सेव के बाद WhatsApp खोलें',
+    'Keyboard shortcuts':'कीबोर्ड शॉर्टकट','Search':'खोजें',
+    'Delete item':'आइटम हटाएँ','Delete party':'पार्टी हटाएँ',
+    'Receive payment':'पेमेंट लें','Payment history':'पेमेंट हिस्ट्री',
+    'Duplicate bill':'बिल की कॉपी','Sale return':'बिक्री वापसी'
+  });
+}catch(e){}
+
+/* ---------- 22. Ask AI: stock parse, saved-rate bill, picker never blocks ---------- */
+function aiAnswer(q,ans){
+  try{
+    AI.msgs.push({r:'user',t:q});AI.msgs.push({r:'a',t:ans});AI.busy=false;
+    var inp=document.getElementById('aiQ');if(inp)inp.value='';
+    if(window.aiDraw)aiDraw();
+  }catch(e){toast(ans)}
+}
+function stockQuestion(q){
+  var s=' '+q.toLowerCase()+' ';
+  if(/bill banao|bill bana|invoice|sale kar|bech|खरीद|बिल बनाओ/.test(s))return null;
+  if(!/stock|kitna bacha|kitna hai|inventory|माल कितना|स्टॉक|कितना बचा|remaining|left/.test(s))return null;
+  var items=(D.items||[]).slice().sort(function(a,b){return b.name.length-a.name.length});
+  for(var i=0;i<items.length;i++){
+    if(s.indexOf(items[i].name.toLowerCase())>=0)return items[i];
+  }
+  var cleaned=s.replace(/stock|kitna|bacha|hai|ka|ki|ke|mein|me|inventory|remaining|left|please|batao|माल|स्टॉक|कितना|बचा|है/g,' ')
+    .replace(/[?.,!]/g,' ').replace(/\s+/g,' ').trim();
+  if(!cleaned)return null;
+  var toks=cleaned.split(' ').filter(function(w){return w.length>1});
+  var best=null,bestScore=0;
+  items.forEach(function(it){
+    var n=it.name.toLowerCase(),score=0;
+    toks.forEach(function(w){if(n.indexOf(w)>=0)score++});
+    if(score>bestScore){bestScore=score;best=it}
+  });
+  return bestScore>=Math.min(2,toks.length)?best:null;
+}
+wrap('aiAsk',function(o){return function(q){
+  var inp=document.getElementById('aiQ');
+  q=(q||(inp&&inp.value)||'').trim();
+  if(!q)return o.apply(this,arguments);
+  /* a picker left open must not block the next command */
+  var picker=document.getElementById('aiq');
+  if(picker){cancelPicker(picker);
+    try{AI.busy=false}catch(e){}}
+  var it=stockQuestion(q);
+  if(it){
+    aiAnswer(q,it.name+': '+it.qty+' '+(it.unit||'')+' in stock. Sale price '+money2(it.rate)+'.');
+    return;
+  }
+  return o.apply(this,arguments);
+}});
+/* bill creation: auto-use saved/last rate instead of price modal;
+   any picker gets Esc (manager) and a visible Cancel */
+try{
+  new MutationObserver(function(){
+    var picker=document.getElementById('aiq');if(!picker||picker.__v20)return;
+    picker.__v20=1;
+    var txt=picker.textContent||'';
+    if(/What is the price of|का रेट कितना/.test(txt)){
+      var opts=$$('.aiqo',picker);
+      var pick=opts.filter(function(b){return /Last rate|saved price|सेव रेट|पिछला रेट/i.test(b.textContent)})[0];
+      if(pick){setTimeout(function(){pick.click()},60);return}
+    }
+    if(!picker.querySelector('[data-v20-cancel]')){
+      var box=picker.firstElementChild;
+      if(box){
+        var c=document.createElement('button');
+        c.className='s';c.setAttribute('data-v20-cancel','1');
+        c.style.cssText='display:block;width:100%;margin-top:10px;padding:10px';
+        c.textContent='Cancel';
+        c.onclick=function(){cancelPicker(picker);toast('Cancelled. Type your next command.')};
+        box.appendChild(c);
+      }
+    }
+    /* stuck Thinking guard: if picker closes, busy clears */
+    var iv=setInterval(function(){
+      if(!document.getElementById('aiq')){
+        clearInterval(iv);
+        setTimeout(function(){
+          try{if(window.AI&&AI.busy&&!document.getElementById('aiq')){
+            var log=document.getElementById('aiLog');
+            if(log&&/Thinking/.test(log.textContent)){AI.busy=false;if(window.aiDraw)aiDraw()}
+          }}catch(e){}
+        },4000);
+      }
+    },500);
+  }).observe(document.body,{childList:true});
+}catch(e){}
+
+/* ---------- 23. GSI script single-flight ---------- */
+try{
+  var headAppend=document.head.appendChild.bind(document.head);
+  document.head.appendChild=function(node){
+    try{
+      if(node&&node.tagName==='SCRIPT'&&/accounts\.google\.com\/gsi\/client/.test(node.src||'')){
+        var existing=document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+        if(existing&&existing!==node){
+          setTimeout(function(){
+            if(window.google&&google.accounts&&google.accounts.oauth2){
+              if(node.onload)node.onload();
+            }else{
+              existing.addEventListener('load',function(){if(node.onload)node.onload()});
+              existing.addEventListener('error',function(){if(node.onerror)node.onerror()});
+            }
+          },0);
+          return node;
+        }
+      }
+    }catch(e){}
+    return headAppend(node);
+  };
+}catch(e){}
+
+/* ---------- 24. Scroll perf: is-scrolling class ---------- */
+(function(){
+  var t=null;
+  function onScroll(){
+    if(!desk())return;
+    document.documentElement.classList.add('is-scrolling');
+    clearTimeout(t);
+    t=setTimeout(function(){document.documentElement.classList.remove('is-scrolling')},140);
+  }
+  window.addEventListener('scroll',onScroll,{passive:true,capture:true});
+  document.addEventListener('scroll',onScroll,{passive:true,capture:true});
+})();
+
+/* ---------- 25. DOM enhancement after every render ---------- */
+var EMOJI=/[\u{1F512}\u{1F465}\u{1F464}\u{2601}\u{FE0F}\u{1F381}\u{1F525}\u{1F9FE}\u{1F4B0}\u{1F4B8}\u{1F514}\u{21A9}\u{1F6D2}\u{1F69A}\u{1F69B}\u{1F4D0}\u{1F4A1}\u{1F3A4}\u{26A0}]/gu;
+function stripEmoji(root){
+  if(!root)return;
+  var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  var nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+  nodes.forEach(function(n){
+    if(EMOJI.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(EMOJI,'').replace(/\s{2,}/g,' ');
+    EMOJI.lastIndex=0;
+  });
+}
+var capState={};
+function capRows(){
+  if(!desk())return;
+  var pgNow='';try{pgNow=pg}catch(e){}
+  if(pgNow!=='party'&&pgNow!=='items')return;
+  var scl=$('#v .scl');if(!scl)return;
+  var rows=$$('[onclick]',scl).filter(function(r){
+    return /selP=|selI=/.test(r.getAttribute('onclick')||'')});
+  if(rows.length<=150)rows=$$('table tr',scl).filter(function(r){return r.querySelector('td')});
+  if(rows.length<=150)return;
+  var key=pgNow,shown=capState[key]||150;
+  rows.forEach(function(r,i){r.style.display=i<shown?'':'none'});
+  if(shown<rows.length&&!scl.parentNode.querySelector('[data-v20-showmore]')){
+    var btn=document.createElement('button');
+    btn.className='s v20-more';btn.setAttribute('data-v20-showmore','1');
+    btn.textContent='Show more ('+(rows.length-shown)+' more)';
+    btn.onclick=function(){capState[key]=shown+150;enhance()};
+    scl.parentNode.insertBefore(btn,scl.nextSibling);
+  }
+}
+var lastSearchQ='';
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t&&/search/i.test(t.placeholder||'')){
+    lastSearchQ=t.value.trim();
+    setTimeout(enhance,280);
+  }
+},true);
+function noMatch(){
+  var v=document.getElementById('v');if(!v)return;
+  var search=$$('input',v).filter(function(i){
+    return /search/i.test(i.placeholder||'')})[0];
+  if(!search)return;
+  var q=search.value.trim()||lastSearchQ;
+  if(!q)return;
+  search={value:q,parentNode:search.parentNode};
+  var scl=$('.scl',v);
+  var pgNow='';try{pgNow=pg}catch(e){}
+  var listRows;
+  if(pgNow==='party'||pgNow==='items'){
+    listRows=$$('[onclick]',v).filter(function(e){
+      return /selP=|selI=/.test(e.getAttribute('onclick')||'')
+        &&e.style.display!=='none'&&e.offsetParent!==null});
+    /* rows may use data attributes instead of onclick */
+    if(!listRows.length&&scl)listRows=$$('table tr',scl).filter(function(r){
+      return r.querySelector('td')&&!/TYPE|NUMBER|DATE/.test(r.textContent)});
+  }else{
+    listRows=scl?$$('table tr',scl).filter(function(r){return r.querySelector('td')}):[];
+  }
+  if(listRows.length)return;
+  if(!v.querySelector('.v20-nomatch')){
+    var d=document.createElement('div');d.className='v20-nomatch';
+    d.textContent='No match for "'+search.value.trim()+'".';
+    if(scl&&scl.parentNode)scl.parentNode.insertBefore(d,scl);
+    else search.parentNode.insertBefore(d,search.nextSibling);
+  }
+  /* stale detail pane must not stay actionable */
+  $$('button',v).forEach(function(b){
+    if(/Receive payment|ADJUST ITEM|WhatsApp reminder|Party Statement/.test(b.textContent)){
+      var card=b.closest('.card')||b.parentNode;
+      if(card)card.classList.add('v20-dim');
+    }
+  });
+}
+function dailyUnknown(){
+  var v=document.getElementById('v');if(!v||!/Daily Collection/.test(v.textContent.slice(0,120)))return;
+  if(v.querySelector('[data-v20-nomode]'))return;
+  /* period from date inputs if present, else today */
+  var dates=$$('input[type=date]',v).map(function(i){return i.value}).filter(Boolean);
+  var a=dates[0]?new Date(dates[0]+'T00:00:00').getTime():new Date().setHours(0,0,0,0);
+  var z=dates[1]?new Date(dates[1]+'T23:59:59').getTime():a+864e5-1;
+  var unknown=0,count=0,unkIn=0,unkOut=0;
+  (D.pays||[]).forEach(function(x){
+    if(x.x||x.disc||x.ret||x.date<a||x.date>z)return;
+    if(/^With bill #/.test(x.note||'')&&!x.out)return;
+    if(!canonMode(x)){unknown+=x.out?-x.amt:x.amt;count++;
+      if(x.out)unkOut+=+x.amt;else unkIn+=+x.amt}
+  });
+  (D.bills||[]).forEach(function(b){
+    if(b.x||!(+b.paid>0)||b.date<a||b.date>z)return;
+    if(!canonMode(b)){unknown+=+b.paid;count++;unkIn+=+b.paid}
+  });
+  if(!count)return;
+  var note=document.createElement('div');
+  note.setAttribute('data-v20-nomode','1');note.className='card mu';
+  note.style.cssText='padding:12px 14px;margin:10px 0';
+  note.innerHTML='<b>No mode recorded:</b> '+money2(Math.abs(unknown))
+    +' ('+count+' entr'+(count===1?'y':'ies')+') not counted as Cash. '
+    +'Set the mode on each entry below to include it in Cash/UPI/Bank tally.';
+  /* exclude unknown from Cash tile + tally numbers */
+  try{
+    var parseAmt=function(t){var m=String(t).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?+m[0]:0};
+    $$('*',v).forEach(function(e){
+      if(e.children.length||e.textContent.trim()!=='Cash')return;
+      var tile=e.parentNode;if(!tile||tile.__v20cash)return;tile.__v20cash=1;
+      var txt=tile.textContent;
+      var inM=txt.match(/In\s*₹?([\d,]+)/),outM=txt.match(/Out\s*₹?([\d,]+)/);
+      var cin=inM?parseAmt(inM[1]):0,cout=outM?parseAmt(outM[1]):0;
+      var walker=document.createTreeWalker(tile,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode()){
+        var n=walker.currentNode;
+        if(/In .*Out/.test(n.nodeValue))
+          n.nodeValue='In '+money2(Math.max(cin-unkIn,0))+' · Out '+money2(Math.max(cout-unkOut,0));
+        else if(/^\s*[−-]?₹[\d,]+\s*$/.test(n.nodeValue))
+          n.nodeValue=money2((cin-unkIn)-(cout-unkOut)).replace('₹-','−₹');
+      }
+    });
+    $$('.dcln',v).forEach(function(row){
+      var label=row.textContent;
+      var b=row.querySelector('b');if(!b)return;
+      var val=parseAmt(b.textContent.replace('−','-'));
+      if(/Cash received/.test(label))b.textContent=money2(Math.max(val-unkIn,0));
+      else if(/Cash payment-out/.test(label))b.textContent=money2(Math.max(val-unkOut,0));
+      else if(/Cash should be/.test(label))b.textContent=money2(val-unknown).replace('₹-','−₹');
+    });
+  }catch(e){}
+  var tally=$$('*',v).filter(function(e){return e.children.length===0&&e.textContent.trim()==='Cash tally'})[0];
+  if(tally&&tally.closest('.card,div'))tally.closest('div').parentNode.insertBefore(note,tally.closest('div'));
+  else v.insertBefore(note,v.children[1]||null);
+}
+function activityCleanup(){
+  var v=document.getElementById('v');if(!v||!/Activity History/.test(v.textContent.slice(0,200)))return;
+  $$('.acr',v).forEach(function(card){
+    var t=card.textContent;
+    if(/Edited Bill/.test(t)&&/Unknown/.test(t)&&!/details/.test(t))card.remove();
+    else if(/Settings changed/.test(t)&&/firms changed/.test(t)&&!/→/.test(t))card.remove();
+  });
+  var sel=$$('select',v).filter(function(s){return s.value==='pays'})[0];
+  if(sel&&/No activity found/.test(v.textContent)&&(D.pays||[]).length){
+    var list=(D.pays||[]).filter(function(x){return !x.x}).slice(-20).reverse();
+    var html='<div class="card" data-v20-actpay><b>Payments (from your records)</b>'
+      +list.map(function(x){var p=P(x.pid);
+        return '<div style="padding:7px 0;border-top:1px solid var(--bd)">'
+        +new Date(x.date).toLocaleDateString('en-IN')+' · '+(p?escH(p.name):'')
+        +' · '+(x.out?'Paid ':'Received ')+money2(x.amt)
+        +(x.note?' · '+escH(x.note):'')+'</div>'}).join('')+'</div>';
+    var empty=$$('.card',v).filter(function(c){return /No activity found/.test(c.textContent)})[0];
+    if(empty)empty.outerHTML=html;
+  }
+}
+var lastFormSig='';
+function autofocus(){
+  if(document.activeElement&&document.activeElement!==document.body)return;
+  var sig='';
+  try{sig=JSON.stringify([typeof pform!=='undefined'&&pform,typeof iform!=='undefined'&&iform,
+    typeof sub!=='undefined'&&sub,typeof pg!=='undefined'&&pg])}catch(e){}
+  if(sig===lastFormSig)return;
+  lastFormSig=sig;
+  var formOpen=false;
+  try{formOpen=!!((typeof pform!=='undefined'&&pform)||(typeof iform!=='undefined'&&iform)
+    ||(typeof sub!=='undefined'&&sub))}catch(e){}
+  if(!formOpen)return;
+  var target=document.getElementById('pn')
+    ||$$('#v input').filter(function(i){
+      return /item name|party name|amount/i.test(i.placeholder||'')&&i.offsetParent!==null})[0];
+  if(target)setTimeout(function(){try{target.focus()}catch(e){}},40);
+}
+function enhance(){
+  try{
+    var pgNow='';try{pgNow=pg}catch(e){}
+    document.documentElement.classList.toggle('v20-rep',pgNow==='rep');
+    stripEmoji(document.querySelector('nav'));
+    stripEmoji(document.getElementById('top'));
+    /* Hindi gaps: nav/top/settings labels the dictionary misses */
+    try{
+      var langBtn=document.getElementById('langBtn');
+      var hindi=document.documentElement.classList.contains('hi')||document.documentElement.lang==='hi'||(langBtn&&/English/.test(langBtn.textContent));
+      if(hindi){
+        var HI={'Outbox':'आउटबॉक्स','Drive backup':'ड्राइव बैकअप',
+          'Invoice Print':'बिल प्रिंट','Bill picture (WhatsApp)':'बिल फोटो (WhatsApp)',
+          'Taxes & GST':'टैक्स और GST','Transaction Message':'लेनदेन संदेश',
+          'All settings in one page':'सारी सेटिंग एक पेज पर',
+          'Party grouping':'पार्टी ग्रुप','Choose person':'व्यक्ति चुनें'};
+        [document.querySelector('nav'),document.getElementById('top'),
+         document.getElementById('v')].forEach(function(root){
+          if(!root)return;
+          var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+          while(walker.nextNode()){
+            var n=walker.currentNode,t=n.nodeValue.trim();
+            if(HI[t])n.nodeValue=n.nodeValue.replace(t,HI[t]);
+          }
+        });
+      }
+    }catch(e){}
+    if(pgNow==='set'||pgNow==='plan')stripEmoji(document.getElementById('v'));
+    /* delete buttons in detail panes */
+    if(desk()&&pgNow==='party'&&typeof selP!=='undefined'&&selP){
+      var editBtn=$$('#v button').filter(function(b){return /Edit/.test(b.textContent)&&/pform/.test(b.getAttribute('onclick')||'')})[0];
+      if(editBtn&&!document.querySelector('[data-v20-delparty]')){
+        var db=document.createElement('button');
+        db.className='s';db.setAttribute('data-v20-delparty','1');
+        db.style.cssText='color:#c62828;margin-left:8px';db.textContent='Delete party';
+        db.onclick=function(){window.__v20DelParty(selP)};
+        editBtn.parentNode.insertBefore(db,editBtn.nextSibling);
+      }
+    }
+    if(desk()&&pgNow==='items'&&typeof selI!=='undefined'&&selI){
+      var adj=$$('#v button').filter(function(b){return /ADJUST ITEM/.test(b.textContent)})[0];
+      if(adj&&!document.querySelector('[data-v20-delitem]')){
+        var db2=document.createElement('button');
+        db2.className='s';db2.setAttribute('data-v20-delitem','1');
+        db2.style.cssText='color:#c62828;margin-left:8px';db2.textContent='Delete item';
+        db2.onclick=function(){window.__v20DelItem(selI)};
+        adj.parentNode.insertBefore(db2,adj.nextSibling);
+      }
+    }
+    /* duplicate statement Print buttons: keep one */
+    var prints=$$('#v button').filter(function(b){
+      return b.textContent.trim()==='Print'&&/printRep|printStmt/.test(b.getAttribute('onclick')||'')});
+    if(prints.length>1)prints.slice(1).forEach(function(b){b.remove()});
+    /* paid bill edit label: show real pending, not full amount */
+    var v=document.getElementById('v');
+    if(v&&/will stay pending/.test(v.textContent)){
+      try{
+        var no=(typeof draft!=='undefined'&&draft&&draft.edit)||(typeof viewB!=='undefined'&&viewB);
+        var b=no&&(D.bills||[]).filter(function(x){return x.no===no})[0];
+        if(b){
+          var due=Math.max(b.total-(window.paidOn?paidOn(b):b.paid||0),0);
+          var walker=document.createTreeWalker(v,NodeFilter.SHOW_TEXT);
+          while(walker.nextNode()){
+            var n=walker.currentNode;
+            if(/Full amount .* will stay pending/.test(n.nodeValue))
+              n.nodeValue=n.nodeValue.replace(/Full amount .* will stay pending/,
+                due>0?money2(due)+' will stay pending':'Fully paid, nothing pending');
+          }
+        }
+      }catch(e){}
+    }
+    normalizeModes();capRows();noMatch();dailyUnknown();activityCleanup();autofocus();
+  }catch(e){}
+}
+wrap('render',function(o){return function(){
+  var r=o.apply(this,arguments);
+  setTimeout(enhance,0);
+  return r;
+}});
+setTimeout(enhance,600);
+document.addEventListener('click',function(e){
+  if(e.target&&e.target.id==='langBtn')setTimeout(enhance,350);
+},true);
+document.addEventListener('keydown',function(e){
+  if(e.key!=='Enter')return;
+  var t=e.target;if(!t||!t.id)return;
+  if(['pn','pp','po'].indexOf(t.id)>=0&&window.saveParty){
+    e.preventDefault();saveParty();
+  }
+},true);
+})();
+</script>
+<script id="dispatch-edit-fix">
+/* ===== DISPATCH EDIT FIX =====
+   Problem: (1) In Sale edit, a fully-dispatched line showed only "all sent"
+   and a partly-dispatched line could only add more sent qty - the sent
+   quantity itself was not editable. Reducing sale qty below sent qty
+   silently truncated dispatch trips; renaming/deleting a dispatched line
+   silently orphaned its dispatch records. (2) In the Dispatch box, earlier
+   trips could only be prompt-edited for qty/date, with no transporter /
+   vehicle edit and no sync of the transporter dispatch record (D.dsp);
+   Dispatch History edit had no vehicle, no confirmation/reason, and matched
+   record items by name only (wrong with duplicate item names).
+   Stock model (unchanged): stock is deducted for the full sale qty when the
+   bill is saved/edited (saveEdit reverses old lines, deducts new lines).
+   Dispatch trips (line.trips / line.dq / line.sent) never move stock, and
+   dispatch edits never change bill total or party balance. So dispatch
+   edit/delete must NOT touch stock - it only corrects sent qty/date/
+   transporter/vehicle and keeps D.dsp in sync (no duplicate movement).
+   Sale-line edits go through the existing saveEdit stock reversal, guarded
+   here with confirmation + a reason (saved to Activity History) whenever
+   dispatched qty is reduced/removed or a dispatched item is changed. */
+(function(){
+ if(window.__dispEditFix)return;window.__dispEditFix=1;
+ function r2(n){return Math.round((+n||0)*100)/100}
+ function sentOf(l){try{return dq(l)}catch(e){return +l.dq||0}}
+ function dspOn(){return (D.ps||{}).f_dsp!==0}
+ function act(c,s,ch){
+  D.acts=D.acts||[];var u='Unknown';
+  try{u=localStorage.getItem('actUser')||u}catch(e){}
+  D.acts.push({id:'a'+uid(),t:Date.now(),u:u,a:'edit',c:c,s:String(s).slice(0,160),ch:(ch&&ch.length)?ch.slice(0,10):undefined});
+ }
+ function askReason(msg){
+  var r=prompt(msg+'\n\nWrite the reason for this change (saved in Activity History):','');
+  if(r===null)return null;r=String(r).trim();
+  if(!r){alert('Please write a reason, so the change can be traced later.');return null}
+  return r;
+ }
+ function dayStr(d){var x=new Date(d),p=function(n){return (n<10?'0':'')+n};return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate())}
+ function parseDay(s){var a=String(s||'').split('-');if(a.length!==3)return NaN;return new Date(+a[0],+a[1]-1,+a[2],12).getTime()}
+
+ /* ---- set a line's total sent qty to target: reduce latest trips first,
+         add one trip (now) for an increase. Returns deltas for D.dsp sync. */
+ function setSentTotal(l,target){
+  target=r2(Math.max(0,target));
+  if(!(l.trips&&l.trips.length)&&sentOf(l)>0)
+   l.trips=[{d:l.sentOn||Date.now(),q:r2(sentOf(l)),id:uid()}];
+  l.trips=l.trips||[];
+  var cur=r2(l.trips.reduce(function(a,t){return a+(+t.q||0)},0)),deltas=[];
+  if(target<cur-1e-9){
+   var excess=r2(cur-target);
+   for(var i=l.trips.length-1;i>=0&&excess>1e-9;i--){
+    var t=l.trips[i],oldQ=+t.q||0,cut=Math.min(oldQ,excess);
+    t.q=r2(oldQ-cut);excess=r2(excess-cut);
+    deltas.push({name:l.name,d:t.d,dspId:t.dspId||'',tripId:t.id||'',oldQ:oldQ,newQ:t.q});
+    if(t.q<=0)l.trips.splice(i,1);
+   }
+  }else if(target>cur+1e-9){
+   l.trips.push({d:Date.now(),q:r2(target-cur),id:uid()});
+  }
+  reTrips(l);
+  return deltas;
+ }
+ function recItemIdx(rec,name,tripId){
+  var i=-1;
+  if(tripId)i=rec.items.findIndex(function(r){return r.tripId&&r.tripId===tripId});
+  if(i<0)i=rec.items.findIndex(function(r){return r.name===name});
+  return i;
+ }
+ /* rebuild a D.dsp record's items from the trips stamped with its id.
+    Only safe when every record item is trip-stamped; otherwise delta-adjust. */
+ function syncRec(rec,b){
+  if(!rec)return;
+  if(rec.items.every(function(r){return r.tripId})){
+   var items=[];
+   b.lines.forEach(function(l,k){(l.trips||[]).forEach(function(t){
+    if(t.dspId===rec.id)items.push({name:l.name,unit:l.unit,q:t.q,loc:itemLoc(l),k:k,tripId:t.id||''});
+   })});
+   rec.items=items;
+  }
+  if(!rec.items.length)delRec('dsp',rec);
+ }
+ function syncDeltas(b,deltas){
+  var recIds={};
+  (deltas||[]).forEach(function(d){
+   if(d.dspId){recIds[d.dspId]=1;return}
+   /* legacy trip (no dspId): find its transporter record by bill + time */
+   var rec=DSP().find(function(r){return r.no===b.no&&Math.abs((+r.date||0)-(+d.d||0))<15000&&recItemIdx(r,d.name,d.tripId)>=0});
+   if(!rec)return;
+   var i=recItemIdx(rec,d.name,d.tripId);if(i<0)return;
+   if(d.renameOnly){if(d.newName)rec.items[i].name=d.newName;return}
+   rec.items[i].q=r2((+rec.items[i].q||0)-((+d.oldQ||0)-(+d.newQ||0)));
+   if(d.newName)rec.items[i].name=d.newName;
+   if(rec.items[i].q<=0)rec.items.splice(i,1);
+   if(!rec.items.length)delRec('dsp',rec);
+  });
+  Object.keys(recIds).forEach(function(id){
+   var rec=DSP().find(function(r){return r.id===id});
+   if(rec)syncRec(rec,b);
+  });
+ }
+ function cleanLines(){
+  (D.bills||[]).forEach(function(b){(b.lines||[]).forEach(function(l){
+   if(l.__dispDeltas)delete l.__dispDeltas;
+   if(l.sentEdit!=null)delete l.sentEdit;
+  })});
+ }
+
+ /* ---- applySend: honour an edited sent total (l.sentEdit) ---- */
+ if(typeof applySend==='function'){
+  applySend=window.applySend=function(l){
+   var target=null;
+   if(l.sentEdit!=null&&l.sentEdit!=='')
+    target=Math.max(0,Math.min(+l.sentEdit||0,+l.qty||0));
+   delete l.sentEdit;
+   var v=+l.nowq||0;delete l.nowq;
+   if(target!=null){l.__dispDeltas=setSentTotal(l,target);return}
+   if(v>0){v=Math.min(v,rem(l));if(v>0){l.trips=l.trips||[];l.trips.push({d:Date.now(),q:r2(v),id:uid()})}}
+   if(l.trips&&l.trips.length){
+    if(sentOf(l)>(+l.qty||0)+1e-9)l.__dispDeltas=setSentTotal(l,+l.qty||0);
+    else reTrips(l);
+   }
+  };
+ }
+
+ /* ---- Sale form: dispatched line gets an editable "sent total" ---- */
+ window.skTick2=function(k,v){
+  var l=draft.lines[k];if(!l)return;
+  l.sentEdit=v?(+l.qty||0):0;delete l.nowq;
+  var e=document.getElementById('sq'+k);if(e)e.value=l.sentEdit;
+ };
+ window.skType2=function(k,v){
+  var l=draft.lines[k];if(!l)return;
+  l.sentEdit=(v==='')?sentOf(l):Math.max(0,Math.min(+v||0,+l.qty||0));
+  delete l.nowq;
+  var c=document.getElementById('sk'+k);
+  if(c)c.checked=l.sentEdit>0&&l.sentEdit>=(+l.qty||0);
+ };
+ if(typeof sentCell==='function'){
+  var _sentCell=sentCell;
+  sentCell=window.sentCell=function(l,k){
+   var had=sentOf(l);
+   if(!(had>0)||!dspOn())return _sentCell.apply(this,arguments);
+   var orig=_sentCell.apply(this,arguments),sm='';
+   if(orig.indexOf('<div class="smw"')===0){
+    var ix=orig.indexOf('</div>');if(ix>=0)sm=orig.slice(0,ix+6);
+   }
+   var cur=(l.sentEdit!=null?l.sentEdit:had);
+   return sm+'<span style="white-space:nowrap">'
+    +'<input type="checkbox" id="sk'+k+'" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" '
+    +(cur>0&&cur>=(+l.qty||0)?'checked ':'')+'onchange="skTick2('+k+',this.checked)">'
+    +'<input id="sq'+k+'" type="number" inputmode="decimal" min="0" max="'+(+l.qty||0)+'" placeholder="Sent total" value="'+cur+'" style="width:84px;margin:0" oninput="skType2('+k+',this.value)"></span>'
+    +'<div class="mu">sent total · already sent '+had+' of '+(+l.qty||0)+' — edit &amp; Save</div>';
+  };
+ }
+ /* keep sent total within qty when qty is edited in the sale form */
+ if(typeof editLn==='function'){
+  var _editLn=editLn;
+  editLn=window.editLn=function(k,f,v){
+   var r=_editLn.apply(this,arguments),l=draft.lines[k];
+   if(l&&f==='qty'&&l.sentEdit!=null&&l.sentEdit>(+l.qty||0))l.sentEdit=+l.qty||0;
+   return r;
+  };
+ }
+ /* phone line editor: show/edit sent total for a dispatched line */
+ if(typeof window.lnEdit==='function'){
+  var _lnEdit=window.lnEdit;
+  window.lnEdit=function(c,k){
+   var r=_lnEdit.apply(this,arguments);
+   try{
+    var o=document.getElementById('lne'),l=(c==='b'&&draft.lines)?draft.lines[k]:null;
+    if(o&&l&&sentOf(l)>0&&dspOn()&&!document.getElementById('lne_sent')){
+     var cur=(l.sentEdit!=null?l.sentEdit:sentOf(l)),d=document.createElement('div');
+     d.innerHTML='<label>Sent total (already sent '+sentOf(l)+' of '+(+l.qty||0)+')</label>'
+      +'<input id="lne_sent" type="number" inputmode="decimal" min="0" max="'+(+l.qty||0)+'" value="'+cur+'">';
+     var t=o.querySelector('.lnt');
+     if(t)t.parentNode.insertBefore(d,t);else o.querySelector('.lnb').appendChild(d);
+    }
+   }catch(e){}
+   return r;
+  };
+  var _lneSave=window.lneSave;
+  window.lneSave=function(){
+   var o=document.getElementById('lne'),se=document.getElementById('lne_sent'),l=null;
+   if(o&&se&&o.dataset.c==='b')l=draft.lines[+o.dataset.k];
+   if(l)l.sentEdit=Math.max(0,+se.value||0);
+   var r=_lneSave.apply(this,arguments);
+   if(l&&l.sentEdit!=null&&l.sentEdit>(+l.qty||0)){l.sentEdit=+l.qty||0;try{render()}catch(e){}}
+   return r;
+  };
+ }
+
+ /* ---- Sale save: guard dispatched-line changes, sync D.dsp, audit ---- */
+ if(typeof saveEdit==='function'){
+  var _saveEdit=saveEdit;
+  saveEdit=window.saveEdit=function(){
+   var no=draft&&draft.edit;
+   if(no==null)return _saveEdit.apply(this,arguments);
+   var b=bl(no);if(!b)return _saveEdit.apply(this,arguments);
+   /* let the normal validation alerts fire first, without our confirm */
+   if(!draft.lines.length||(!(draft.name||'').trim()&&draft.mode!=='cash'))
+    return _saveEdit.apply(this,arguments);
+   var changes=[],needReason=false,deltasPre=[],used={};
+   b.lines.forEach(function(ol,oi){
+    var oh=sentOf(ol);if(!(oh>0))return;
+    var di=-1;
+    draft.lines.forEach(function(nl,j){
+     if(di>=0||used[j])return;
+     if(JSON.stringify(nl.trips||[])===JSON.stringify(ol.trips||[])&&(nl.iid||'')===(ol.iid||''))di=j;
+    });
+    if(di<0&&draft.lines[oi]&&!used[oi]&&sentOf(draft.lines[oi])>0
+     &&(draft.lines[oi].name===ol.name||(draft.lines[oi].iid&&draft.lines[oi].iid===ol.iid)))di=oi;
+    if(di<0){
+     changes.push('Remove dispatched item '+ol.name+' (sent '+oh+' '+ol.unit+') from this bill');
+     needReason=true;
+     (ol.trips&&ol.trips.length?ol.trips:[{d:ol.sentOn||b.date,q:oh}]).forEach(function(t){
+      deltasPre.push({name:ol.name,d:t.d,dspId:t.dspId||'',tripId:t.id||'',oldQ:t.q,newQ:0});
+     });
+     return;
+    }
+    used[di]=1;
+    var nl=draft.lines[di];
+    var target=(nl.sentEdit!=null)
+     ?Math.max(0,Math.min(+nl.sentEdit||0,+nl.qty||0))
+     :Math.min(oh,+nl.qty||0);
+    if(nl.name!==ol.name){
+     changes.push('Change dispatched item '+ol.name+' to '+nl.name+' (sent '+oh+' '+ol.unit+')');
+     needReason=true;
+     var ft=(ol.trips&&ol.trips[0])||{};
+     deltasPre.push({name:ol.name,newName:nl.name,d:ft.d||ol.sentOn||b.date,
+      dspId:ft.dspId||'',tripId:ft.id||'',oldQ:oh,newQ:target,renameOnly:true});
+    }
+    if((+nl.qty||0)!==(+ol.qty||0))
+     changes.push('Change qty of dispatched item '+nl.name+': '+ol.qty+' to '+nl.qty+' '+nl.unit+' (sent '+oh+')');
+    if(target<oh-1e-9){
+     changes.push('Reduce sent qty of '+nl.name+': '+oh+' to '+target+' '+nl.unit);
+     needReason=true;
+    }else if(target>oh+1e-9){
+     changes.push('Increase sent qty of '+nl.name+': '+oh+' to '+target+' '+nl.unit);
+    }
+   });
+   draft.lines.forEach(function(nl,j){
+    if(!used[j]&&sentOf(nl)<=0&&(+nl.nowq||0)>0)
+     changes.push('Mark '+Math.min(+nl.nowq,+nl.qty||0)+' '+nl.unit+' of '+nl.name+' as sent');
+   });
+   var reason='';
+   if(changes.length){
+    if(!confirm('This bill has dispatched items. Save these dispatch changes?\n\n- '
+      +changes.join('\n- ')
+      +'\n\nStock and balance will be recalculated from the edited bill, and dispatch records will be updated to match.'))return;
+    if(needReason){
+     reason=askReason('Reducing or removing dispatched quantity, or changing a dispatched item, needs a reason.');
+     if(reason===null)return;
+    }
+   }
+   var r=_saveEdit.apply(this,arguments);
+   if(draft&&draft.edit!=null)return r; /* validation failed inside */
+   var nb=bl(no);if(!nb){cleanLines();return r}
+   var deltas=deltasPre.slice();
+   nb.lines.forEach(function(l){
+    (l.__dispDeltas||[]).forEach(function(d){if(!d.name)d.name=l.name;deltas.push(d)});
+   });
+   /* rename first so legacy qty deltas match the new name in D.dsp */
+   deltas.sort(function(a,b2){return (b2.renameOnly?1:0)-(a.renameOnly?1:0)});
+   syncDeltas(nb,deltas);
+   cleanLines();
+   if(changes.length){
+    act('bills','Edited dispatch on Bill #'+no,
+     changes.concat(reason?['Reason: '+reason]:[]));
+    save();try{render()}catch(e){}
+   }
+   return r;
+  };
+ }
+ if(typeof saveBill2==='function'){
+  var _saveBill2=saveBill2;
+  saveBill2=window.saveBill2=function(){
+   var r=_saveBill2.apply(this,arguments);cleanLines();return r;
+  };
+ }
+
+ /* ---- Dispatch box: note + vehicle for a new dispatch ---- */
+ if(typeof vDispatch==='function'){
+  var _vDispatch=vDispatch;
+  vDispatch=window.vDispatch=function(){
+   var h=_vDispatch.apply(this,arguments);
+   if(typeof h!=='string')return h;
+   var note='<div class="dxc dxm">Earlier trips can be edited or deleted below '
+    +'(quantity, date, transporter, vehicle). Editing a dispatch does not change '
+    +'stock or balance - stock was already deducted when the bill was saved.</div>';
+   if(h.indexOf('dxlh')>=0)h=h.replace('<div class="dxlh">',note+'<div class="dxlh">');
+   if(h.indexOf('id="trs_sel"')>=0&&h.indexOf('id="dsp_veh"')<0)
+    h=h.replace('</select>','</select><label class="dxl">Vehicle number for this dispatch (optional)</label>'
+     +'<input id="dsp_veh" placeholder="Vehicle number" autocomplete="off">');
+   return h;
+  };
+ }
+ if(typeof saveDisp==='function'){
+  var _saveDisp=saveDisp;
+  saveDisp=window.saveDisp=function(no){
+   var vehEl=document.getElementById('dsp_veh'),veh=vehEl?vehEl.value.trim():'';
+   var selEl=document.getElementById('trs_sel'),tr=null,oldVeh='';
+   if(selEl&&selEl.value&&selEl.value!=='__new'){
+    tr=TRS().find(function(x){return x.id===selEl.value});
+    if(tr){oldVeh=tr.veh||'';if(veh)tr.veh=veh} /* so the WhatsApp loading list shows this vehicle */
+   }
+   var r=_saveDisp.apply(this,arguments);
+   if(tr)tr.veh=oldVeh;
+   try{
+    if(lastDisp&&lastDisp.no===no){
+     var b=bl(no),rec=lastDisp.dspId?DSP().find(function(x){return x.id===lastDisp.dspId}):null;
+     if(!rec&&veh){
+      var p=P(b.pid)||{},ad=bAddr(b);
+      rec={id:uid(),no:no,tid:'',date:Date.now(),cust:p.name||'',cph:p.phone||'',
+       addr:ad.s||ad.a||'',items:lastDisp.items.map(function(x){
+        return {name:x.name,unit:x.unit,q:x.q,loc:''}})};
+      DSP().push(rec);lastDisp.dspId=rec.id;
+     }
+     if(rec){
+      if(veh)rec.veh=veh;else if(oldVeh&&!rec.veh)rec.veh=oldVeh;
+      /* stamp the trips just created so later edits sync this record exactly */
+      var usedT={};
+      lastDisp.items.forEach(function(x){
+       b.lines.forEach(function(l,k){
+        if(l.name!==x.name)return;
+        (l.trips||[]).forEach(function(t){
+         if(usedT[t.id]||t.dspId||+t.q!==+x.q||Math.abs((+t.d||0)-(+rec.date||0))>60000)return;
+         if(!t.id)t.id=uid();
+         t.dspId=rec.id;usedT[t.id]=1;
+         var ri=rec.items.find(function(z){return z.name===x.name&&!z.tripId});
+         if(ri){ri.tripId=t.id;ri.k=k;ri.loc=itemLoc(l)}
+        });
+       });
+      });
+      save();try{render()}catch(e){}
+     }
+    }
+   }catch(e){try{console.error('dispatch vehicle',e)}catch(_){}}
+   return r;
+  };
+ }
+
+ /* ---- Dispatch box: edit / delete one earlier trip (modal) ---- */
+ function tripRec(b,l,t){
+  if(t&&t.dspId){
+   var r=DSP().find(function(x){return x.id===t.dspId});if(r)return r;
+  }
+  if(!t)return null;
+  return DSP().find(function(r){
+   return r.no===b.no&&Math.abs((+r.date||0)-(+t.d||0))<15000&&recItemIdx(r,l.name,t.id)>=0;
+  })||null;
+ }
+ function closeDispEd(){var o=document.getElementById('dspEd');if(o)o.remove();window.__dspEdCtx=null}
+ window.dispEdClose=closeDispEd;
+ function openTripEditor(no,k,j){
+  var b=bl(no);if(!b)return;
+  var l=b.lines[k];if(!l)return;
+  var legacy=(j<0),t=legacy?{d:l.sentOn||b.date,q:sentOf(l)}:(l.trips||[])[j];
+  if(!t)return;
+  var rec=legacy?null:tripRec(b,l,t);
+  var tr=rec?TRS().find(function(x){return x.id===rec.tid}):null;
+  var mx=legacy?(+l.qty||0):r2(rem(l)+(+t.q||0));
+  window.__dspEdCtx={no:no,k:k,j:j,legacy:legacy,mx:mx,oldQ:+t.q||0,oldD:+t.d||b.date};
+  closeDispEd0();
+  function closeDispEd0(){var o=document.getElementById('dspEd');if(o)o.remove()}
+  var o=document.createElement('div');o.id='dspEd';
+  o.style.cssText='position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+  o.onclick=function(e){if(e.target===o)closeDispEd()};
+  var opts='<option value="">No transporter (customer pickup)</option>'
+   +TRS().slice().sort(trByName).map(function(x){
+     return '<option value="'+esc(x.id)+'"'+(rec&&rec.tid===x.id?' selected':'')+'>'
+      +esc(x.name)+' · '+esc(x.phone||'')+'</option>'}).join('');
+  o.innerHTML='<div style="background:var(--k26,#fff);color:var(--k131,#2d3350);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:16px 18px calc(16px + env(safe-area-inset-bottom,0px))">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">Edit dispatch · Bill #'+no+'</b>'
+   +'<span style="font-size:28px;line-height:1;cursor:pointer;padding:0 6px" onclick="dispEdClose()">&times;</span></div>'
+   +'<div class="mu" style="margin:4px 0 8px">'+esc(l.name)+' · sold '+(+l.qty||0)+' '+esc(l.unit)
+   +' · sent in total '+sentOf(l)+'. Editing this dispatch does not change stock or balance.</div>'
+   +'<label class="dxl">Quantity sent in this trip (max '+mx+')</label>'
+   +'<input id="dsp_q" type="number" inputmode="decimal" min="0" step="any" value="'+(+t.q||0)+'">'
+   +'<label class="dxl">Dispatch date</label>'
+   +'<input id="dsp_d" type="date" value="'+dayStr(t.d)+'" min="'+dayStr(b.date)+'" max="'+dayStr(Math.max(Date.now(),+t.d||0))+'">'
+   +(typeof op==='function'&&op('trn')
+     ?'<label class="dxl">Transporter / Rider</label><select id="dsp_tr">'+opts+'</select>':'')
+   +'<label class="dxl">Vehicle number</label>'
+   +'<input id="dsp_veh2" placeholder="Optional" autocomplete="off" value="'+esc((rec&&rec.veh)||(tr&&tr.veh)||'')+'">'
+   +'<label class="dxl">Reason (needed if quantity is reduced or dispatch is deleted)</label>'
+   +'<input id="dsp_reason" placeholder="Reason for change" autocomplete="off">'
+   +'<div style="display:flex;gap:10px;margin-top:14px">'
+   +'<button class="s" style="flex:1;color:var(--k90,#e8213a)" onclick="dispEdDel()">Delete dispatch</button>'
+   +'<button class="s" style="flex:1" onclick="dispEdClose()">Cancel</button>'
+   +'<button class="b" style="flex:2" onclick="dispEdSave()">Save changes</button></div></div>';
+  document.body.appendChild(o);
+ }
+ window.dispEdSave=function(){
+  var ctx=window.__dspEdCtx;if(!ctx)return;
+  var b=bl(ctx.no);if(!b)return closeDispEd();
+  var l=b.lines[ctx.k];if(!l)return closeDispEd();
+  var qEl=document.getElementById('dsp_q'),v=qEl?+qEl.value:NaN;
+  if(!(v>0))return alert('Quantity must be more than 0. To remove this dispatch, press Delete dispatch.');
+  if(v>ctx.mx+1e-9)return alert('Quantity cannot be more than '+ctx.mx+' '+l.unit+' for '+l.name+'.');
+  var dEl=document.getElementById('dsp_d'),nd=ctx.oldD;
+  if(dEl&&dEl.value&&dEl.value!==dayStr(ctx.oldD)){
+   nd=parseDay(dEl.value);
+   if(isNaN(nd))return alert('Pick a valid date');
+   if(dEl.value<dayStr(b.date))return alert('Dispatch date cannot be before the bill date ('+dt(b.date)+')');
+   if(dEl.value>dayStr(Date.now()))return alert('Dispatch date cannot be in the future');
+  }
+  var trEl=document.getElementById('dsp_tr'),tv=trEl?trEl.value:null;
+  var vehEl=document.getElementById('dsp_veh2'),veh=vehEl?vehEl.value.trim():'';
+  var rsEl=document.getElementById('dsp_reason'),reason=rsEl?rsEl.value.trim():'';
+  var t=ctx.legacy?null:(l.trips||[])[ctx.j];
+  var rec=t?tripRec(b,l,t):null;
+  var changes=[];
+  if(r2(v)!==r2(ctx.oldQ))changes.push('Quantity of '+l.name+': '+ctx.oldQ+' to '+r2(v)+' '+l.unit);
+  if(nd!==ctx.oldD)changes.push('Date: '+dt(ctx.oldD)+' to '+dt(nd));
+  if(tv!==null&&tv!==((rec&&rec.tid)||'')){
+   var tn=tv?(TRS().find(function(x){return x.id===tv})||{}).name:'No transporter';
+   changes.push('Transporter: '+tn);
+  }
+  var oldVeh=(rec&&rec.veh)||'';
+  if(veh!==oldVeh)changes.push('Vehicle: '+(veh||'(none)'));
+  if(!changes.length)return closeDispEd();
+  if(v<ctx.oldQ-1e-9&&!reason)
+   return alert('Please write a reason for reducing the dispatched quantity.');
+  if(!confirm('Save these dispatch changes for Bill #'+ctx.no+'?\n\n- '+changes.join('\n- ')
+    +'\n\nStock and balance will not change.'))return;
+  if(ctx.legacy){
+   l.trips=[{d:nd,q:r2(v),id:uid()}];t=l.trips[0];
+  }else{
+   if(!t)return closeDispEd();
+   t.q=r2(v);t.d=nd;if(!t.id)t.id=uid();
+  }
+  reTrips(l);
+  /* transporter / vehicle record (D.dsp) */
+  var wantRec=!!(tv||veh);
+  if(rec&&nd!==ctx.oldD&&rec.items.length>1&&Math.abs((+rec.date||0)-nd)>=15000){
+   /* this trip moved to another day: split it out of the old record */
+   var i=recItemIdx(rec,l.name,t.id);
+   if(i>=0)rec.items.splice(i,1);
+   if(!rec.items.length)delRec('dsp',rec);
+   rec=null;
+  }
+  if(rec&&!wantRec){
+   var i2=recItemIdx(rec,l.name,t.id);
+   if(i2>=0)rec.items.splice(i2,1);
+   delete t.dspId;
+   if(!rec.items.length)delRec('dsp',rec);
+  }else if(rec){
+   if(tv!==null)rec.tid=tv;
+   rec.veh=veh;
+   if(rec.items.length<=1)rec.date=nd;
+   t.dspId=rec.id;
+   var i3=recItemIdx(rec,l.name,t.id);
+   if(i3>=0){rec.items[i3].q=r2(v);rec.items[i3].tripId=t.id;rec.items[i3].k=ctx.k}
+   else rec.items.push({name:l.name,unit:l.unit,q:r2(v),loc:itemLoc(l),k:ctx.k,tripId:t.id});
+   syncRec(rec,b);
+  }else if(wantRec){
+   var p=P(b.pid)||{},ad=bAddr(b);
+   rec={id:uid(),no:ctx.no,tid:tv||'',date:nd,cust:p.name||'',cph:p.phone||'',
+    addr:ad.s||ad.a||'',veh:veh,
+    items:[{name:l.name,unit:l.unit,q:r2(v),loc:itemLoc(l),k:ctx.k,tripId:t.id}]};
+   DSP().push(rec);t.dspId=rec.id;
+  }
+  act('dsp','Edited dispatch · Bill #'+ctx.no+' · '+((P(b.pid)||{}).name||''),
+   changes.concat(reason?['Reason: '+reason]:[]));
+  closeDispEd();lastDisp=null;save();render();
+ };
+ window.dispEdDel=function(){
+  var ctx=window.__dspEdCtx;if(!ctx)return;
+  var rsEl=document.getElementById('dsp_reason'),reason=rsEl?rsEl.value.trim():'';
+  if(!reason)return alert('Please write a reason for deleting this dispatch.');
+  closeDispEd();
+  deleteTrip(ctx.no,ctx.k,ctx.j,reason);
+ };
+ function deleteTrip(no,k,j,reason){
+  var b=bl(no);if(!b)return;
+  var l=b.lines[k];if(!l)return;
+  var legacy=(j<0),t=legacy?{d:l.sentOn||b.date,q:sentOf(l)}:(l.trips||[])[j];
+  if(!t)return;
+  if(!confirm('Delete this dispatch of '+t.q+' '+l.unit+' ('+l.name+', Bill #'+no+')?\n\n'
+    +'It will go back to "Remaining dispatch". Stock and balance will not change.'))return;
+  if(!reason){
+   reason=askReason('Deleting a dispatch needs a reason.');
+   if(reason===null)return;
+  }
+  var rec=legacy?null:tripRec(b,l,t),deltas=[];
+  if(legacy){l.trips=[];deltas.push({name:l.name,d:t.d,oldQ:t.q,newQ:0})}
+  else{
+   deltas.push({name:l.name,d:t.d,dspId:t.dspId||'',tripId:t.id||'',oldQ:t.q,newQ:0});
+   l.trips.splice(j,1);
+  }
+  reTrips(l);
+  if(rec&&!t.dspId){
+   var i=recItemIdx(rec,l.name,t.id);
+   if(i>=0)rec.items.splice(i,1);
+   if(!rec.items.length)delRec('dsp',rec);
+   deltas=[];
+  }
+  syncDeltas(b,deltas);
+  act('dsp','Deleted dispatch · Bill #'+no+' · '+((P(b.pid)||{}).name||''),
+   [l.name+' '+t.q+' '+l.unit+' ('+dt(t.d)+')','Reason: '+reason]);
+  lastDisp=null;save();render();
+ }
+ editTrip=window.editTrip=function(no,k,j){openTripEditor(no,k,j)};
+ delTrip=window.delTrip=function(no,k,j){deleteTrip(no,k,j,'')};
+ fixSent=window.fixSent=function(no,k){openTripEditor(no,k,-1)};
+
+ /* ---- Dispatch History: vehicle + reason in the edit form ---- */
+ if(typeof dhForm==='function'){
+  var _dhForm=dhForm;
+  dhForm=window.dhForm=function(e){
+   var h=_dhForm.apply(this,arguments);
+   if(typeof h!=='string')return h;
+   var rec=null,tr=null;
+   try{rec=dhRec(e);tr=rec?TRS().find(function(x){return x.id===rec.tid}):null}catch(err){}
+   var veh=(rec&&rec.veh)||(tr&&tr.veh)||'';
+   var fields='<label class="dxl">Vehicle number</label>'
+    +'<input id="dhveh" placeholder="Optional" autocomplete="off" value="'+esc(veh)+'">'
+    +'<label class="dxl">Reason (needed if a quantity is reduced or an item is removed)</label>'
+    +'<input id="dhreason" placeholder="Reason for change" autocomplete="off">'
+    +'<div class="dxm" style="margin-top:8px">Editing a dispatch does not change stock or balance - stock was already deducted when the bill was saved.</div>';
+   if(h.indexOf('id="dhtr"')>=0)h=h.replace('</select>','</select>'+fields);
+   else h=h.replace(/(<input id="dhd"[^>]*>)/,'$1'+fields);
+   return h;
+  };
+ }
+ if(typeof dhView==='function'){
+  var _dhView=dhView;
+  dhView=window.dhView=function(e){
+   var h=_dhView.apply(this,arguments);
+   try{
+    var rec=dhRec(e);
+    if(rec&&rec.veh&&typeof h==='string'&&h.indexOf(esc(rec.veh))<0)
+     h=h.replace('<div class="dxlh"><b>Items sent</b>',
+      '<div class="dxc dxm">Vehicle: <b>'+esc(rec.veh)+'</b></div><div class="dxlh"><b>Items sent</b>');
+   }catch(err){}
+   return h;
+  };
+ }
+ if(typeof trMsg==='function'){
+  var _trMsg=trMsg;
+  trMsg=window.trMsg=function(d){
+   var m=_trMsg.apply(this,arguments);
+   if(d&&d.veh&&typeof m==='string'){
+    if(/Vehicle: [^\n]*/.test(m))m=m.replace(/Vehicle: [^\n]*/,'Vehicle: '+d.veh);
+    else m=m.replace(/(Bill #\d+ · [^\n]*)/,'$1\nVehicle: '+d.veh);
+   }
+   return m;
+  };
+ }
+ /* Dispatch History save/delete: confirmation + reason, vehicle,
+    exact record-item matching (duplicate names), trip stamping, audit. */
+ if(typeof dhSave==='function'){
+  dhSave=window.dhSave=function(){
+   var e=dhFind(dhSel||dhAuto);if(!e)return;
+   var b=e.b,ds=($('#dhd')||{}).value||'',nd=e.d;
+   if(ds&&ds!==dayStr(e.d)){
+    nd=parseDay(ds);
+    if(isNaN(nd))return alert('Pick a valid date');
+    if(ds<dayStr(b.date))return alert('Dispatch date cannot be before the bill date ('+dt(b.date)+')');
+    if(ds>dayStr(Date.now()))return alert('Dispatch date cannot be in the future');
+   }
+   var keep=[],gone=[],bad='',changes=[],needReason=false;
+   e.items.forEach(function(x,i){
+    var el=document.getElementById('dhq'+i),v=el?+el.value:x.q;
+    if(el&&el.value==='')v=0;
+    if(!(v>0)){
+     gone.push(x);needReason=true;
+     changes.push('Remove '+x.name+' ('+x.q+' '+x.unit+') from this dispatch');
+     return;
+    }
+    var m=r2(rem(x.l)+x.q);
+    if(v>m+1e-9){bad=x.name+' (most you can enter is '+m+')';return}
+    keep.push({x:x,v:r2(v)});
+    if(r2(v)!==r2(x.q)){
+     changes.push('Quantity of '+x.name+': '+x.q+' to '+r2(v)+' '+x.unit);
+     if(v<x.q-1e-9)needReason=true;
+    }
+   });
+   if(bad)return alert('Quantity is too high for '+bad);
+   if(!keep.length)return dhDel();
+   var rec=dhRec(e),tsel=document.getElementById('dhtr'),tv=tsel?tsel.value:null;
+   var vehEl=document.getElementById('dhveh'),veh=vehEl?vehEl.value.trim():'';
+   var rsEl=document.getElementById('dhreason'),reason=rsEl?rsEl.value.trim():'';
+   if(nd!==e.d)changes.push('Date: '+dt(e.d)+' to '+dt(nd));
+   if(tv!==null&&tv!==((rec&&rec.tid)||''))
+    changes.push('Transporter: '+(tv?(TRS().find(function(x){return x.id===tv})||{}).name:'No transporter'));
+   if(veh!==((rec&&rec.veh)||''))changes.push('Vehicle: '+(veh||'(none)'));
+   if(changes.length){
+    if(needReason&&!reason)
+     return alert('Please write a reason for reducing or removing dispatched quantity.');
+    if(!confirm('Save these dispatch changes for Bill #'+b.no+'?\n\n- '+changes.join('\n- ')
+      +'\n\nStock and balance will not change.'))return;
+   }
+   var touched=[];
+   keep.forEach(function(c){
+    var x=c.x,l=x.l;
+    if(x.leg){l.trips=[{d:nd,q:c.v,id:uid()}];x.t=l.trips[0]}
+    else{x.t.q=c.v;x.t.d=nd;if(!x.t.id)x.t.id=uid()}
+    touched.push(l);
+   });
+   gone.forEach(function(x){
+    var l=x.l;
+    if(x.leg)l.trips=[];
+    else{var i=(l.trips||[]).indexOf(x.t);if(i>=0)l.trips.splice(i,1)}
+    touched.push(l);
+   });
+   dhFix(touched);
+   var wantRec=!!(tv||veh);
+   if(rec&&!wantRec){
+    delRec('dsp',rec);
+    keep.forEach(function(c){if(c.x.t)delete c.x.t.dspId});
+    rec=null;
+   }else if(rec){
+    /* preserve record items that are not part of this dispatch group */
+    var extras=rec.items.slice();
+    e.items.forEach(function(x){
+     var i=recItemIdx({items:extras},x.name,x.t&&x.t.id);
+     if(i>=0)extras.splice(i,1);
+    });
+    rec.items=keep.map(function(c){
+     return {name:c.x.name,unit:c.x.unit,q:c.v,loc:itemLoc(c.x.l),k:c.x.k,
+      tripId:(c.x.t&&c.x.t.id)||''};
+    }).concat(extras);
+    rec.date=nd;
+    if(tv!==null)rec.tid=tv;
+    rec.veh=veh;
+    keep.forEach(function(c){if(c.x.t)c.x.t.dspId=rec.id});
+   }else if(wantRec){
+    var p=P(b.pid)||{},ad=bAddr(b);
+    rec={id:uid(),no:b.no,tid:tv||'',date:nd,cust:p.name||'',cph:p.phone||'',
+     addr:ad.s||ad.a||'',veh:veh,
+     items:keep.map(function(c){
+      return {name:c.x.name,unit:c.x.unit,q:c.v,loc:itemLoc(c.x.l),k:c.x.k,
+       tripId:(c.x.t&&c.x.t.id)||''};
+     })};
+    DSP().push(rec);
+    keep.forEach(function(c){if(c.x.t)c.x.t.dspId=rec.id});
+   }
+   if(changes.length)
+    act('dsp','Edited dispatch · Bill #'+b.no+' · '+((P(b.pid)||{}).name||''),
+     changes.concat(reason?['Reason: '+reason]:[]));
+   save();dhSel=b.no+'|'+nd;dhEd=false;lastDisp=null;render();window.scrollTo(0,0);
+  };
+ }
+ if(typeof dhDel==='function'){
+  dhDel=window.dhDel=function(){
+   var e=dhFind(dhSel||dhAuto);if(!e)return;
+   var b=e.b;
+   if(!confirm('Delete this dispatch of Bill #'+e.no+'?\n\nThe '+e.items.length+' item'
+     +(e.items.length===1?'':'s')+' will go back to "Remaining dispatch".\n\nStock and balance will not change.'))return;
+   var rsEl=document.getElementById('dhreason'),reason=rsEl?rsEl.value.trim():'';
+   if(!reason){
+    reason=askReason('Deleting a dispatch needs a reason.');
+    if(reason===null)return;
+   }
+   var rec=dhRec(e),touched=[];
+   e.items.forEach(function(x){
+    var l=x.l;
+    if(x.leg)l.trips=[];
+    else{var i=(l.trips||[]).indexOf(x.t);if(i>=0)l.trips.splice(i,1)}
+    touched.push(l);
+   });
+   dhFix(touched);
+   if(rec)delRec('dsp',rec);
+   act('dsp','Deleted dispatch · Bill #'+e.no+' · '+((P(b.pid)||{}).name||''),
+    e.items.map(function(x){return x.name+' '+x.q+' '+x.unit}).concat(['Reason: '+reason]));
+   save();dhSel=null;dhEd=false;lastDisp=null;render();window.scrollTo(0,0);
+  };
+ }
+})();
+</script>
 <!-- Lazy Billing (formerly ezy Billing) -->
 </body>
 </html>
