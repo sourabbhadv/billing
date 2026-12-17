@@ -1267,7 +1267,7 @@ function rep(k){var f=function(ts){return inPer('rep',ts)};
   D.pays.forEach(function(x){if(x.x||!x.ret||!f(x.date))return;(x.lines||[]).forEach(function(l){var key=l.iid||l.name,o=M2[key]||(M2[key]={n:l.name,u:l.unit,q:0,s:0,c:0});o.q-=l.qty;o.s-=l.amt;o.c-=l.qty*itemBuy(l)})});
   var tg3=0,r6=Object.keys(M2).map(function(id){var o=M2[id];o.g=o.s-o.c;return o}).sort(function(a,b){return b.g-a.g});r6.forEach(function(x){tg3+=x.g});
   return {per:1,h:['Item','Net qty sold','Net sale','Cost','Profit / (Loss)'],r:r6.map(function(x){return {c:[esc(x.n),rnd(x.q)+' '+esc(x.u),money(x.s),money(x.c),'<span class="'+(x.g>=0?'grn':'red')+'">'+money(x.g)+'</span>']}}),foot:'Total profit '+money(tg3)+missNote(mi)}}
- if(k==='pst'){var p=findP(pst),ex='<input id="ps" list="pl5" placeholder="Type or pick party name *" value="'+esc(pst)+'" style="width:230px;margin:0" onchange="pst=this.value;render()">'+partyList('pl5')+(p?' <button class="b" onclick="printStmt()">Print</button> <button class="s" onclick="stmtWA()">WhatsApp text</button> <button class="s" onclick="stmtShare()">Statement picture</button>':'');
+ if(k==='pst'){var p=findP(pst),ex='<input id="ps" list="pl5" placeholder="Type or pick party name *" value="'+esc(pst)+'" style="width:230px;margin:0" onchange="pst=this.value;render()">'+partyList('pl5')+(p?' <button class="b" onclick="stmtPdf()">Download PDF</button> <button class="s" onclick="stmtPdfShare()">WhatsApp PDF</button> <button class="s" onclick="printStmt()">Print</button> <button class="s" onclick="stmtShare()">Statement picture</button> <button class="s" onclick="stmtWA()">WhatsApp text</button>':'');
   if(!p)return {per:1,x:ex,h:[],r:[],foot:'<p class="mu">Pick a party above to see every transaction date by date: bills with items, payments with the bill, payments made later, payments without a bill, sale returns and purchases.</p>',plain:1};
   var s=stmtData(p),rows=[{c:['','<i>Balance brought forward</i>','','',balShort(s.bf)]}].concat(s.rows.map(function(x){return {c:[dt(x.d),'<b>'+esc(x.ty)+'</b>'+x.ls.map(function(l){return '<div class="mu">'+esc(l)+'</div>'}).join(''),x.dr?money(x.dr):'',x.cr?money(x.cr):'',balShort(x.bl)]}}));
   return {per:1,x:ex,h:['Date','Particulars','Debit (bill / given)','Credit (received / returned)','Balance'],r:rows,csvName:'statement-'+p.name.replace(/\W+/g,'-'),foot:'<b>Total: Debit '+money(s.td)+' · Credit '+money(s.tc)+'</b><br><b>Closing balance: '+balTxt(s.close)+'</b><div class="mu" style="margin-top:6px">Dr = party owes you · Cr = you owe the party</div>'}}
@@ -15295,6 +15295,348 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
 })();
 </script>
 
+<script id="statement-pdf-v24">
+/* Party statement redesign v24: clean multi-page A4 statement.
+   - Canvas pages (1240x1754) with proper column widths: Credit/Balance can
+     never overlap; long statements paginate instead of shrinking.
+   - Real downloadable PDF built client-side (JPEG pages embedded, no lib).
+   - WhatsApp PDF via WhatsAppShare plugin on Android; multi-image share on web.
+   - Print uses A4 @page layout with repeating table header.
+   Arithmetic untouched: same stmtData() totals/closing as before. */
+(function(){
+'use strict';
+var NAVY='#0a1633',NAVY2='#0d2b45',TEAL='#006b6b',TEAL2='#008080',MINT='#d9edea',INK='#17202b',MUT='#5b6b7a',LINE='#d7e3e0',ROWALT='#f4f9f8';
+function closeTxt(s){return s.close>0.009?money(s.close)+' Dr (to receive)':s.close<-0.009?money(-s.close)+' Cr (to pay)':'Nil'}
+function stmtFile(p,ext){return 'statement-'+String(p.name||'party').replace(/\W+/g,'-')+'.'+ext}
+
+/* ---------- print / PDF HTML (A4, repeating header) ---------- */
+function stmtHtmlNew(p){
+ var s=stmtData(p);
+ var css='<style>@page{size:A4;margin:12mm 11mm 14mm}'
+  +'body{font-family:Arial,Helvetica,sans-serif;color:'+INK+';font-size:12.5px;padding:0;margin:0}'
+  +'.hd{background:linear-gradient(90deg,'+NAVY+','+TEAL+');color:#fff;border-radius:10px;padding:16px 18px;margin-bottom:12px}'
+  +'.hd h2{margin:0;font-size:21px}.hd .sub{opacity:.88;margin-top:3px;font-size:12.5px}'
+  +'.meta{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 2px 10px;font-size:12.5px}'
+  +'.sum{display:flex;gap:10px;margin:0 0 14px}.sum div{flex:1;background:'+MINT+';border:1px solid '+LINE+';border-radius:9px;padding:9px 12px}'
+  +'.sum b{display:block;font-size:15px;margin-top:2px}.sum span{color:'+MUT+';font-size:11px;text-transform:uppercase;letter-spacing:.04em}'
+  +'table{width:100%;border-collapse:collapse;table-layout:fixed}'
+  +'thead{display:table-header-group}tr{page-break-inside:avoid}'
+  +'th{background:'+NAVY2+';color:#fff;text-align:left;padding:8px 9px;font-size:12px}'
+  +'th small{display:block;font-weight:400;opacity:.8;font-size:10px}'
+  +'td{padding:8px 9px;border-bottom:1px solid '+LINE+';vertical-align:top;word-wrap:break-word}'
+  +'tr.alt td{background:'+ROWALT+'}'
+  +'.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}'
+  +'.it{color:'+MUT+';font-size:11.5px;margin-top:3px;padding-left:12px}'
+  +'.tot td{font-weight:700;border-top:2px solid '+TEAL+';background:'+MINT+'}'
+  +'.close{margin-top:14px;background:linear-gradient(90deg,'+NAVY+','+TEAL+');color:#fff;border-radius:10px;padding:14px 18px;font-size:16px;font-weight:700;display:flex;justify-content:space-between}'
+  +'.ft{position:fixed;bottom:-8mm;left:0;right:0;text-align:center;color:'+MUT+';font-size:10.5px}'
+  +'.note{color:'+MUT+';font-size:11.5px;margin-top:10px}</style>';
+ var h=css+'<div class="hd"><h2>'+esc(D.shop)+'</h2><div class="sub">Party Statement &middot; '+esc(p.name)+(p.phone?' &middot; '+esc(p.phone):'')+'</div></div>'
+  +'<div class="meta"><span><b>Period:</b> '+esc(perTxt('rep'))+'</span><span><b>Printed:</b> '+new Date().toLocaleDateString('en-IN')+'</span><span>Dr = party owes us &middot; Cr = we owe party</span></div>'
+  +'<div class="sum"><div><span>Opening balance</span><b>'+balShort(s.bf)+'</b></div><div><span>Total debit</span><b>'+money(s.td)+'</b></div><div><span>Total credit</span><b>'+money(s.tc)+'</b></div><div><span>Closing balance</span><b>'+closeTxt(s)+'</b></div></div>'
+  +'<table><colgroup><col style="width:13%"><col style="width:42%"><col style="width:15%"><col style="width:15%"><col style="width:15%"></colgroup>'
+  +'<thead><tr><th>Date</th><th>Particulars</th><th class="r">Debit<small>bills / given</small></th><th class="r">Credit<small>received / returns</small></th><th class="r">Balance</th></tr></thead><tbody>'
+  +'<tr><td></td><td><i>Balance brought forward</i></td><td></td><td></td><td class="r"><b>'+balShort(s.bf)+'</b></td></tr>';
+ s.rows.forEach(function(x,i){
+  h+='<tr'+(i%2?' class="alt"':'')+'><td>'+dt(x.d)+'</td><td><b>'+esc(x.ty)+'</b>'
+   +x.ls.map(function(l){return '<div class="it">'+esc(l)+'</div>'}).join('')
+   +'</td><td class="r">'+(x.dr?money(x.dr):'')+'</td><td class="r">'+(x.cr?money(x.cr):'')+'</td><td class="r"><b>'+balShort(x.bl)+'</b></td></tr>'});
+ h+='<tr class="tot"><td></td><td>Total</td><td class="r">'+money(s.td)+'</td><td class="r">'+money(s.tc)+'</td><td></td></tr></tbody></table>'
+  +'<div class="close"><span>Closing balance</span><span>'+closeTxt(s)+'</span></div>'
+  +'<p class="note">Please check the statement and let us know if anything looks wrong. Thank you.</p>'
+  +'<div class="ft">Lazy Billing &middot; Party Statement &middot; '+esc(D.shop)+'</div>';
+ return h;
+}
+
+/* ---------- paginated A4 canvas pages ---------- */
+var PW=1240,PH=1754,MG=70,CW=PW-2*MG;
+var COL=[{x:MG,w:142},{x:MG+142,w:470},{x:MG+612,w:150},{x:MG+762,w:160},{x:MG+922,w:178}]; /* date, particulars, debit, credit, balance(right edges for money) */
+function wrap(g,text,maxW){
+ var words=String(text).split(/\s+/),lines=[],cur='';
+ words.forEach(function(w){
+  var t=cur?cur+' '+w:w;
+  if(g.measureText(t).width<=maxW||!cur)cur=t;
+  else{lines.push(cur);cur=w}
+ });
+ if(cur)lines.push(cur);
+ return lines.length?lines:[''];
+}
+/* Build visual lines then paginate. Each entry: main line(s) + item lines. */
+function layout(p){
+ var s=stmtData(p),g=document.createElement('canvas').getContext('2d'),units=[];
+ function entry(x,alt){
+  g.font='700 26px Arial,sans-serif';
+  var tl=wrap(g,x.ty,COL[1].w-16);
+  g.font='400 23px Arial,sans-serif';
+  var items=[];
+  x.ls.forEach(function(l){wrap(g,l,COL[1].w-34).forEach(function(t){items.push(t)})});
+  var mainH=Math.max(40,tl.length*32+10);
+  units.push({kind:'main',x:x,tl:tl,alt:alt,h:mainH});
+  items.forEach(function(t){units.push({kind:'item',t:t,alt:alt,h:30})});
+  units.push({kind:'gap',alt:alt,h:10});
+ }
+ units.push({kind:'bf',h:44});
+ s.rows.forEach(function(x,i){entry(x,i%2===1)});
+ units.push({kind:'totals',h:52});
+ units.push({kind:'closing',h:96});
+ /* paginate: page1 has summary box, later pages shorter header */
+ var pages=[],cur=[],y=0,first=true;
+ function top(){return first?430:300}
+ function limit(){return PH-110}
+ y=top();
+ units.forEach(function(u,idx){
+  var need=u.h;
+  /* keep a main line with at least its first item line */
+  if(u.kind==='main'&&units[idx+1]&&units[idx+1].kind==='item')need+=units[idx+1].h;
+  if(y+need>limit()&&cur.length){pages.push(cur);cur=[];first=false;y=top()}
+  cur.push(u);y+=u.h;
+ });
+ if(cur.length)pages.push(cur);
+ if(!pages.length)pages=[[]];
+ return {s:s,pages:pages};
+}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function drawPage(p,L,pageIdx){
+ var s=L.s,total=L.pages.length,first=pageIdx===0;
+ var c=document.createElement('canvas');c.width=PW;c.height=PH;
+ var g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,PW,PH);
+ /* header band */
+ var grad=g.createLinearGradient(MG,0,PW-MG,0);grad.addColorStop(0,NAVY);grad.addColorStop(1,TEAL);
+ g.fillStyle=grad;rr(g,MG,54,CW,first?150:104,18);g.fill();
+ g.fillStyle='#fff';g.textAlign='left';
+ g.font='700 44px Arial,sans-serif';g.fillText(String(D.shop||'My Business'),MG+30,first?116:104);
+ g.font='400 27px Arial,sans-serif';g.globalAlpha=.92;
+ g.fillText('Party Statement  ·  '+p.name+(p.phone?'  ·  '+p.phone:''),MG+30,first?162:142);
+ g.globalAlpha=1;
+ var y=first?232:186;
+ g.fillStyle=MUT;g.font='400 24px Arial,sans-serif';
+ g.fillText('Period: '+perTxt('rep'),MG,y);
+ g.textAlign='right';g.fillText('Printed '+new Date().toLocaleDateString('en-IN'),PW-MG,y);g.textAlign='left';
+ y+=16;
+ if(first){
+  /* summary boxes */
+  var boxes=[['OPENING BALANCE',balShort(s.bf)],['TOTAL DEBIT',money(s.td)],['TOTAL CREDIT',money(s.tc)],['CLOSING BALANCE',balShort(s.close)]];
+  var bw=(CW-30)/4;
+  boxes.forEach(function(b,i){
+   var x=MG+i*(bw+10);
+   g.fillStyle=MINT;rr(g,x,y,bw,92,12);g.fill();
+   g.strokeStyle=LINE;g.lineWidth=1.5;rr(g,x,y,bw,92,12);g.stroke();
+   g.fillStyle=MUT;g.font='700 19px Arial,sans-serif';g.fillText(b[0],x+16,y+32);
+   g.fillStyle=INK;g.font='700 27px Arial,sans-serif';
+   var t=b[1];while(g.measureText(t).width>bw-28&&t.length>4)t=t.slice(0,-2);
+   g.fillText(t,x+16,y+70);
+  });
+  y+=92+26;
+  g.fillStyle=MUT;g.font='400 22px Arial,sans-serif';
+  g.fillText('Dr = party owes us   ·   Cr = we owe party',MG,y);y+=14;
+ }
+ /* table header */
+ y=first?430:300;
+ g.fillStyle=NAVY2;rr(g,MG,y-44,CW,74,10);g.fill();
+ g.fillStyle='#fff';g.font='700 25px Arial,sans-serif';
+ g.fillText('Date',COL[0].x+12,y);
+ g.fillText('Particulars',COL[1].x+12,y);
+ g.textAlign='right';
+ g.fillText('Debit',COL[2].x+COL[2].w-12,y);
+ g.fillText('Credit',COL[3].x+COL[3].w-12,y);
+ g.fillText('Balance',COL[4].x+COL[4].w-12,y);
+ g.textAlign='left';
+ g.font='400 19px Arial,sans-serif';g.globalAlpha=.85;
+ g.textAlign='right';
+ g.fillText('bills / given',COL[2].x+COL[2].w-12,y+25);
+ g.fillText('received / returns',COL[3].x+COL[3].w-12,y+24);
+ g.globalAlpha=1;g.textAlign='left';
+ y+=34;
+ function moneyR(txt,col,bold,color){
+  g.fillStyle=color||INK;g.font=(bold?'700 ':'400 ')+'26px Arial,sans-serif';g.textAlign='right';
+  g.fillText(txt,COL[col].x+COL[col].w-12,y+30);g.textAlign='left';
+ }
+ L.pages[pageIdx].forEach(function(u){
+  if(u.alt){g.fillStyle=ROWALT;g.fillRect(MG,y,CW,u.h)}
+  if(u.kind==='bf'){
+   g.fillStyle=INK;g.font='italic 400 25px Arial,sans-serif';
+   g.fillText('Balance brought forward',COL[1].x+12,y+30);
+   moneyR(balShort(s.bf),4,true);
+  }else if(u.kind==='main'){
+   var x=u.x;
+   g.fillStyle=INK;g.font='400 25px Arial,sans-serif';
+   g.fillText(dt(x.d),COL[0].x+12,y+30);
+   g.font='700 26px Arial,sans-serif';
+   u.tl.forEach(function(t,i){g.fillText(t,COL[1].x+12,y+30+i*32)});
+   if(x.dr)moneyR(money(x.dr),2,false);
+   if(x.cr)moneyR(money(x.cr),3,false);
+   moneyR(balShort(x.bl),4,true,NAVY2);
+  }else if(u.kind==='item'){
+   g.fillStyle=MUT;g.font='400 23px Arial,sans-serif';
+   g.fillText('·  '+u.t,COL[1].x+28,y+24);
+  }else if(u.kind==='totals'){
+   g.fillStyle=MINT;g.fillRect(MG,y,CW,u.h);
+   g.fillStyle=TEAL;g.fillRect(MG,y,CW,3);
+   g.fillStyle=INK;g.font='700 27px Arial,sans-serif';
+   g.fillText('Total',COL[1].x+12,y+36);
+   moneyR(money(s.td),2,true);moneyR(money(s.tc),3,true);
+   /* moneyR baseline is y+30; nudge totals text already aligned enough */
+  }else if(u.kind==='closing'){
+   var gr=g.createLinearGradient(MG,0,PW-MG,0);gr.addColorStop(0,NAVY);gr.addColorStop(1,TEAL);
+   g.fillStyle=gr;rr(g,MG,y+10,CW,72,14);g.fill();
+   g.fillStyle='#fff';g.font='700 30px Arial,sans-serif';
+   g.fillText('Closing balance',MG+26,y+57);
+   g.textAlign='right';g.fillText(closeTxt(s),PW-MG-26,y+57);g.textAlign='left';
+  }
+  if(u.kind==='gap'||u.kind==='bf'||u.kind==='totals'){g.strokeStyle=LINE;g.lineWidth=1;g.beginPath();g.moveTo(MG,y+u.h);g.lineTo(PW-MG,y+u.h);g.stroke()}
+  y+=u.h;
+ });
+ /* footer */
+ g.fillStyle=MUT;g.font='400 21px Arial,sans-serif';g.textAlign='center';
+ g.fillText('Lazy Billing · Party Statement · '+String(D.shop||''),PW/2,PH-58);
+ g.textAlign='right';g.fillText('Page '+(pageIdx+1)+' of '+total,PW-MG,PH-58);g.textAlign='left';
+ return c;
+}
+function canvasBlob(c,type,q){return new Promise(function(res){c.toBlob(res,type,q)})}
+function stmtPageBlobs(p){
+ var L=layout(p),out=[];
+ return L.pages.reduce(function(chain,_,i){
+  return chain.then(function(){return canvasBlob(drawPage(p,L,i),'image/jpeg',0.85)}).then(function(b){out.push(b)});
+ },Promise.resolve()).then(function(){return out});
+}
+/* ---------- real PDF from page JPEGs (no library) ---------- */
+function blobBytes(b){return b.arrayBuffer().then(function(ab){return new Uint8Array(ab)})}
+function makePdf(jpegs){
+ var enc=new TextEncoder(),parts=[],offsets=[],len=0;
+ function push(x){var u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length}
+ function obj(n,body){offsets[n]=len;push(n+' 0 obj\n');push(body);push('\nendobj\n')}
+ push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+ var n=jpegs.length,pageIds=[],imgIds=[],contentIds=[];
+ for(var i=0;i<n;i++){pageIds.push(4+i*3);contentIds.push(5+i*3);imgIds.push(6+i*3)}
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids ['+pageIds.map(function(id){return id+' 0 R'}).join(' ')+'] /Count '+n+' >>');
+ obj(3,'<< /Title (Party Statement) /Producer (Lazy Billing) >>');
+ jpegs.forEach(function(jpg,i){
+  obj(pageIds[i],'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im'+i+' '+imgIds[i]+' 0 R >> >> /Contents '+contentIds[i]+' 0 R >>');
+  var stream='q 595.28 0 0 841.89 0 0 cm /Im'+i+' Do Q';
+  obj(contentIds[i],'<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream');
+  offsets[imgIds[i]]=len;
+  push(imgIds[i]+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+PW+' /Height '+PH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');
+  push(jpg);push('\nendstream\nendobj\n');
+ });
+ var xref=len,maxId=3+n*3;
+ push('xref\n0 '+(maxId+1)+'\n0000000000 65535 f \n');
+ for(var k=1;k<=maxId;k++)push(String(offsets[k]||0).padStart(10,'0')+' 00000 n \n');
+ push('trailer\n<< /Size '+(maxId+1)+' /Root 1 0 R /Info 3 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});
+}
+function stmtPdfBlob(p){
+ return stmtPageBlobs(p).then(function(blobs){
+  return Promise.all(blobs.map(blobBytes));
+ }).then(makePdf);
+}
+/* ---------- native WhatsApp (PDF or picture) ---------- */
+function isNative(){return !!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android')}
+function waCall(m,o){
+ var C=window.Capacitor,P=C&&C.Plugins&&C.Plugins.WhatsAppShare;
+ if(P&&P[m])return P[m](o||{});
+ if(window.ezyWhatsAppShare&&window.ezyWhatsAppShare[m])return window.ezyWhatsAppShare[m](o||{});
+ if(C&&C.nativePromise)return C.nativePromise('WhatsAppShare',m,o||{});
+ return Promise.reject(new Error('WhatsAppShare unavailable'));
+}
+function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(blob)})}
+function waPick(){
+ return waCall('available').then(function(a){
+  a=a||{};
+  if(!a.whatsapp&&!a.business)throw new Error('WhatsApp is not installed');
+  if(!(a.whatsapp&&a.business))return a.business?'business':'whatsapp';
+  return new Promise(function(ok){
+   var d=document.createElement('div');
+   d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px';
+   var box=document.createElement('div');box.className='card';box.style.cssText='width:100%;max-width:320px;margin:0';
+   box.innerHTML='<b>Send with</b>';
+   [['WhatsApp','whatsapp'],['WhatsApp Business','business'],['Cancel','']].forEach(function(x){
+    var b=document.createElement('button');b.className=x[1]?'b':'s';b.textContent=x[0];
+    b.style.cssText='width:100%;margin-top:10px;padding:12px';
+    b.onclick=function(){d.remove();ok(x[1])};box.appendChild(b)});
+   d.appendChild(box);document.body.appendChild(d)});
+ });
+}
+function waSendFile(p,blob,name,mime,caption){
+ return waPick().then(function(app){
+  if(!app)return null;
+  return b64(blob).then(function(data){
+   return waCall('share',{data:data,fileName:name,mimeType:mime,phone:String(phone(p)),text:caption,app:app});
+  });
+ });
+}
+function caption(p){return 'Namaste '+p.name+', your account statement from '+D.shop+' is attached.'}
+
+/* ---------- public actions (gated later by decisions-gates) ---------- */
+window.stmtHtml=stmtHtmlNew;try{stmtHtml=stmtHtmlNew}catch(e){}
+function printStmtNew(){var p=stmtParty();if(p)printHtml('Statement '+p.name,stmtHtmlNew(p))}
+window.printStmt=printStmtNew;try{printStmt=printStmtNew}catch(e){}
+function stmtImgNew(p){var L=layout(p);return canvasBlob(drawPage(p,L,0),'image/jpeg',0.85)}
+window.stmtImg=stmtImgNew;try{stmtImg=stmtImgNew}catch(e){}
+window.__stmtLayout=layout;window.__stmtPdfBlob=stmtPdfBlob;window.__stmtPageBlobs=stmtPageBlobs;
+
+window.stmtPdf=function(){
+ var p=stmtParty();if(!p)return;
+ stmtPdfBlob(p).then(function(blob){saveFile(stmtFile(p,'pdf'),blob)})
+ .catch(function(e){console.error(e);alert('Could not make the PDF statement')});
+};
+window.stmtPdfShare=function(){
+ var p=stmtParty();if(!p)return;
+ stmtPdfBlob(p).then(function(blob){
+  var name=stmtFile(p,'pdf');
+  if(isNative()&&phone(p)){
+   return waSendFile(p,blob,name,'application/pdf',caption(p)).catch(function(e){
+    console.error(e);saveFile(name,blob);
+    alert('Statement PDF saved. WhatsApp will open this party\'s chat: tap attach and pick the saved PDF.');
+    openWA(p,caption(p));
+   });
+  }
+  var f=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))
+   return navigator.share({files:[f],text:caption(p)}).catch(function(e){if(!e||e.name!=='AbortError')saveFile(name,blob)});
+  saveFile(name,blob);
+  if(phone(p)){alert('Statement PDF saved. WhatsApp will open this party\'s chat: tap attach and pick the saved PDF.');openWA(p,caption(p))}
+ }).catch(function(e){console.error(e);alert('Could not make the PDF statement')});
+};
+function stmtShareNew(){
+ var p=stmtParty();if(!p)return;
+ stmtPageBlobs(p).then(function(blobs){
+  if(isNative()&&phone(p)){
+   if(blobs.length===1)
+    return waSendFile(p,blobs[0],stmtFile(p,'jpg'),'image/jpeg',caption(p));
+   /* multi-page: one clean PDF on WhatsApp beats many pictures */
+   return stmtPdfBlob(p).then(function(pdf){
+    return waSendFile(p,pdf,stmtFile(p,'pdf'),'application/pdf',caption(p));
+   });
+  }
+  var files=blobs.map(function(b,i){return new File([b],'statement-'+String(p.name||'party').replace(/\W+/g,'-')+(blobs.length>1?'-page-'+(i+1):'')+'.jpg',{type:'image/jpeg'})});
+  if(navigator.canShare&&navigator.canShare({files:files}))
+   return navigator.share({files:files,text:'Statement from '+D.shop}).catch(function(e){if(!e||e.name!=='AbortError')files.forEach(function(f){saveFile(f.name,f)})});
+  files.forEach(function(f){saveFile(f.name,f)});
+  if(phone(p)){alert('Statement picture'+(files.length>1?'s':'')+' saved. WhatsApp will open this party\'s chat: tap attach and pick the saved picture'+(files.length>1?'s':'')+'.');openWA(p,caption(p))}
+ }).catch(function(e){console.error(e);alert('Could not make the statement picture')});
+}
+window.stmtShare=stmtShareNew;try{stmtShare=stmtShareNew}catch(e){}
+
+/* on-screen statement table: fixed columns so money never overlaps */
+var st=document.createElement('style');st.id='stmt-tbl-css';
+st.textContent='table.stmt-tbl{table-layout:fixed;width:100%}'
+ +'table.stmt-tbl th:nth-child(1),table.stmt-tbl td:nth-child(1){width:12%}'
+ +'table.stmt-tbl th:nth-child(2),table.stmt-tbl td:nth-child(2){width:40%}'
+ +'table.stmt-tbl th:nth-child(3),table.stmt-tbl td:nth-child(3),table.stmt-tbl th:nth-child(4),table.stmt-tbl td:nth-child(4),table.stmt-tbl th:nth-child(5),table.stmt-tbl td:nth-child(5){width:16%;text-align:right;white-space:nowrap}'
+ +'table.stmt-tbl td{vertical-align:top;overflow-wrap:break-word}';
+document.head.appendChild(st);
+function tagStmtTable(){
+ if(!document.querySelector('[onclick*="stmtPdf"]'))return;
+ document.querySelectorAll('#v table').forEach(function(t){
+  if(/Particulars/.test(t.textContent)&&/Balance/.test(t.textContent))t.classList.add('stmt-tbl');
+ });
+}
+new MutationObserver(tagStmtTable).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+
 <script id="qa-fixes">
 /* QA fixes 2026-12-17: persistence flush/errors, backup validation, modal/toast
    dismissal on navigation, camera stop on nav/background, item-form undefined,
@@ -15574,6 +15916,8 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
  gate('printStmt','Party Statement');
  gate('stmtWA','Party Statement');
  gate('stmtShare','Party Statement');
+ gate('stmtPdf','Party Statement');
+ gate('stmtPdfShare','Party Statement');
  gate('buy','Stock');
  gate('fixQty','Stock');
  gate('setRate','Items & stock');
