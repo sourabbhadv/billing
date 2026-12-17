@@ -8137,6 +8137,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* server not reachable: a device that was accepted in the last 7 days keeps working offline */
  function devOffline(why){if(devSt.srv&&Date.now()-devSt.srv<DEV_GRACE){devSt.ok=true;devSt.at=Date.now();return true}devSt.ok=false;devSt.at=Date.now();setStatus(why||'Connect to the internet once to register this device for live sync.');return false}
  function devCheck(force){
+  if(window.PLAN&&PLAN.trial&&PLAN.trial())return Promise.resolve(true);   /* trial: each device has its own 14 days */
   if(!force&&devSt.ok&&Date.now()-devSt.at<DEV_RECHECK)return Promise.resolve(true);
   if(devSt.p)return devSt.p;
   devSt.p=lockMail().then(function(acct){
@@ -8233,6 +8234,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   WA:'',             /* YOUR WhatsApp number with country code, customer sends payment proof here */
   RZP_KEY:'rzp_live_U1cLxcjBcDRGig',   /* Razorpay Key ID (public). LIVE key. */
   PRO:60, ULTRA:0,
+  /* LIMITED-TIME OFFER (display only). WAS = the crossed-out normal price. OFFER_END = last day of the offer (YYYY-MM-DD).
+     After that date the crossed-out price and the offer banner disappear by themselves. What is charged always comes from PRICES below. */
+  WAS:{pro:{m:120,y:1100,t:3000},dev:{m:120,y:1100,t:3000}},OFFER_END:'2027-01-31',
   PRICES:{pro:{m:60,y:550,t:1500},dev:{m:60,y:550,t:1500}},   /* Rs: m = 1 month, y = 12 months, t = 36 months. Ultra is removed. */
   OWNER:'chandwanisourabh@gmail.com',   /* only this signed-in email sees and uses automatic WhatsApp (Outbox, campaigns, sender) */
   DEVX:60, DEVX_ON:true,   /* extra device on Pro: Rs per month, ends with the Pro plan. Needs the webhook that handles kind 'device' */
@@ -8267,17 +8271,18 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    .catch(function(){return null})}
  function apply(o){
   var was=st.pro,wt=st.tier,wl=devLim();st.info=o;st.pro=!!(o&&o.e>now()&&!o.mm);st.tier=st.pro?(o.tier||'ultra'):'free';if((wt!==st.tier||wl!==devLim())&&window.lvDevReset)try{window.lvDevReset()}catch(e){}st.expired=!!(o&&!o.mm&&!st.pro);st.mism=!!(o&&o.mm);st.ready=true;
+  st.trial=false;if(!st.pro&&trialOn()){st.pro=true;st.trial=true;st.tier='pro';st.info={e:trialEndLocal(),tier:'pro',p:'pro',trial:1};st.expired=false}
   try{document.body.classList.toggle('pfree',!st.pro)}catch(e){}
-  var sy=document.getElementById('sy');if(sy&&/^(Free|Pro|Ultra)\b/.test(sy.textContent))sy.textContent=st.pro?(st.tier==='ultra'?'Ultra Pro plan':'Pro plan'):'Free plan';
+  var sy=document.getElementById('sy');if(sy&&/^(Free|Pro|Ultra)\b/.test(sy.textContent))sy.textContent=st.pro?(st.trial?('Free trial \u00b7 '+Math.max(Math.ceil((st.info.e-now())/864e5),0)+' days left'):(st.tier==='ultra'?'Ultra Pro plan':'Pro plan')):'Free plan';
   if(st.pro&&!was){/* Pro just switched on: restart live sync if this device had it on */
    try{if(LS('lvOn')==='1'&&window.lvSyncNow)setTimeout(window.lvSyncNow,300)}catch(e){}}
   if(st.pro!==was){try{render()}catch(e){}}
-  if(st.pro){var left=Math.ceil((st.info.e-now())/864e5);if(left<=7&&LS('sbWarn')!==today()){LS('sbWarn',today());try{obToast(''+(st.tier==='ultra'?'Ultra Pro':'Pro')+' plan ends in '+Math.max(left,0)+' day(s). Renew from More > Plan & Upgrade.')}catch(e){}}}
+  if(st.pro){var left=Math.ceil((st.info.e-now())/864e5);if((left<=7||st.trial)&&LS('sbWarn')!==today()){LS('sbWarn',today());try{obToast(st.trial?('Free trial: '+Math.max(left,0)+' day(s) left. Everything is unlocked. Choose a plan from More > Plan & Upgrade.'):(''+(st.tier==='ultra'?'Ultra Pro':'Pro')+' plan ends in '+Math.max(left,0)+' day(s). Renew from More > Plan & Upgrade.'))}catch(e){}}}
  }
  function check(){return verify(LS('sbLic')).then(function(o){apply(o);return st.pro})}
  function fmt(ms){return new Date(ms).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
  /* after sign-in: fetch this email's license from Supabase (table licenses, row-security shows only the own row) and switch Pro on by itself */
- function fetchLic(){
+ function fetchLic0(){
   if(!window.SB||!SB.from||!window.__sbSess)return check();
   var em=String((window.__sbSess.user&&window.__sbSess.user.email)||'').toLowerCase();LS('sbEml',em);
   return Promise.resolve(SB.from('licenses').select('license_key,expires_at').order('expires_at',{ascending:false}).limit(5)).then(function(q){
@@ -8287,15 +8292,54 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     a.sort(function(p,q){return (q.o.e-p.o.e)||((q.o.tier==='ultra'?1:0)-(p.o.tier==='ultra'?1:0))||((+q.o.x||0)-(+p.o.x||0))});
     if(a.length)LS('sbLic',a[0].k);
     return check()})}).catch(function(){return check()})}
+
+ /* ---------- 14-DAY FREE TRIAL, ONCE PER DEVICE ----------
+    The server (Supabase function start_trial) remembers each device and counts the 14 days with ITS clock.
+    A new Gmail on the same device does not give a new trial, because the device id (kept in 3 places) and a
+    hashed "phone profile" are what the server remembers. Run trial.sql in Supabase once. */
+ var TRIAL_FP_NOTE='fingerprint is a one-way hash; no personal data';
+ function trRead(){var a=LS('trDev');if(a)return a;try{var m=document.cookie.match(/(?:^|; )trDev=([^;]+)/);return m?m[1]:''}catch(e){return ''}}
+ function trIdbGet(){return new Promise(function(res){try{var r=indexedDB.open('trDB',1);r.onupgradeneeded=function(){try{r.result.createObjectStore('k')}catch(e){}};r.onsuccess=function(){try{var q=r.result.transaction('k').objectStore('k').get('dev');q.onsuccess=function(){res(q.result||'')};q.onerror=function(){res('')}}catch(e){res('')}};r.onerror=function(){res('')}}catch(e){res('')}})}
+ function trIdbSet(v){try{var r=indexedDB.open('trDB',1);r.onupgradeneeded=function(){try{r.result.createObjectStore('k')}catch(e){}};r.onsuccess=function(){try{r.result.transaction('k','readwrite').objectStore('k').put(v,'dev')}catch(e){}}}catch(e){}}
+ function trWrite(v){LS('trDev',v);try{document.cookie='trDev='+v+'; max-age=315360000; path=/; SameSite=Lax'}catch(e){}trIdbSet(v)}
+ function trDevId(){var a=trRead();return (a?Promise.resolve(a):trIdbGet()).then(function(v){if(!v){var u=new Uint8Array(12);crypto.getRandomValues(u);v='t'+Array.prototype.map.call(u,function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}trWrite(v);return v})}
+ function trFp(){try{var gp='';try{var c=document.createElement('canvas'),g=c.getContext('webgl')||c.getContext('experimental-webgl');if(g){var e=g.getExtension('WEBGL_debug_renderer_info');if(e)gp=g.getParameter(e.UNMASKED_VENDOR_WEBGL)+'|'+g.getParameter(e.UNMASKED_RENDERER_WEBGL)}}catch(x){}
+  var sw=Math.max(screen.width,screen.height),sh=Math.min(screen.width,screen.height),
+   s=[sw,sh,window.devicePixelRatio||1,screen.colorDepth||'',navigator.hardwareConcurrency||'',navigator.deviceMemory||'',navigator.platform||'',(navigator.languages||[navigator.language]).join(','),(Intl.DateTimeFormat().resolvedOptions().timeZone)||'',navigator.maxTouchPoints||0,gp].join('~');
+  return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}catch(e){return Promise.resolve('')}}
+ function trialEndLocal(){return (+LS('trEnd')||0)-(+LS('trOff')||0)}
+ function trialOn(){return LS('trSt')==='active'&&trialEndLocal()>now()}
+ function trialSync(){
+  if(!window.SB||!SB.rpc||!window.__sbSess)return Promise.resolve(false);
+  var s0=LS('trSt'),at=+LS('trAt')||0;
+  if(s0==='expired'||s0==='denied'){if(Date.now()-at<864e5)return Promise.resolve(false)}
+  else if(s0==='active'&&Date.now()-at<6*36e5)return Promise.resolve(false);
+  return Promise.all([trDevId(),trFp()]).then(function(a){return SB.rpc('start_trial',{p_dev:a[0],p_fp:a[1]})}).then(function(r){
+   if(!r||r.error){try{console.warn('trial',r&&r.error&&r.error.message)}catch(e){}return false}
+   var d=r.data||{};if(!d.status||d.status==='signin'||d.status==='bad_device')return false;
+   var off=(+d.now_ms||Date.now())-Date.now(),was=LS('trSt'),wasEnd=LS('trEnd');
+   LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',d.ends_ms?String(d.ends_ms):'');
+   return was!==d.status||wasEnd!==(d.ends_ms?String(d.ends_ms):'')}).catch(function(){return false})}
+ function lockMsg(){
+  var t='Your Free plan only has the billing screen (create bills). ';
+  if(!window.__sbSess)return t+'Sign in with Google to start your 14-day free trial. Everything is unlocked during the trial.';
+  var s=LS('trSt');
+  if(s==='expired'||s==='denied')return t+'Your 14-day free trial on this device has ended. Choose a plan to unlock everything again. Your data is safe on this device.';
+  return t+'Starting your 14-day free trial... connect to the internet and wait a few seconds.'}
+
+ function fetchLicT(){return fetchLic0().then(function(r){return trialSync().then(function(ch){return ch?check():r})})}
  function signCard(cl){
   if(!window.SB)return '';
   var em=window.__sbSess&&window.__sbSess.user?window.__sbSess.user.email:'';
   return '<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">Pro account</b>'+(em?'<div class="mu" style="margin:6px 0 10px">Signed in as <b>'+esc(em)+'</b></div><button class="s" onclick="planRefresh()">Check my license</button><button class="s" style="margin-left:8px" onclick="sbOut(0)">Log out</button><span id="plr" class="mu" style="margin-left:8px"></span>':'<div class="mu" style="margin:6px 0 10px">Already bought a plan? Sign in with the email you paid with. Your plan switches on by itself.</div><button class="b" onclick="loginBox()">Sign in</button>')+'</div>'}
- window.planRefresh=function(){var e=document.getElementById('plr');if(e)e.textContent='Checking...';fetchLic().then(function(){try{render()}catch(x){}})};
+ window.planRefresh=function(){var e=document.getElementById('plr');if(e)e.textContent='Checking...';fetchLicT().then(function(){try{render()}catch(x){}})};
 
  /* ---------- public helpers ---------- */
  var PLAN=window.PLAN={
-  pro:function(){return st.pro},   /* true for Pro AND Ultra (any paid plan) */
+  pro:function(){return st.pro},   /* true for Pro AND Ultra (any paid plan) AND the 14-day trial */
+  trial:function(){return !!st.trial},
+  ready:function(){return !!st.ready},
+  lockMsg:lockMsg,
   tier:function(){return st.tier},   /* 'free' | 'pro' | 'ultra' */
   ultra:function(){return st.tier==='ultra'},
   devLimit:devLim,
@@ -8305,8 +8349,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   lock:function(feature){
    var o=document.getElementById('plk');if(o)o.remove();
    o=document.createElement('div');o.id='plk';o.style.cssText='position:fixed;inset:0;background:rgba(15,18,50,.55);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px';
-   o.innerHTML='<div class="card" style="width:100%;max-width:380px;margin:0"><b style="font-size:16px">\uD83D\uDD12 '+esc(feature)+' is a Pro feature</b><p class="mu" style="margin:8px 0 12px">Your Free plan keeps your billing, payments, returns, parties, items, stock and basic reports on 1 device. Pro adds GST invoice, profit reports, analytics, daily Drive backup, live sync, Ask AI and more people.</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="s" onclick="document.getElementById(\'plk\').remove()">Not now</button><button class="b" onclick="document.getElementById(\'plk\').remove();nav(\'plan\')">See Pro plan</button></div></div>';
-   document.body.appendChild(o);return false},
+   o.innerHTML='<div class="card" style="width:100%;max-width:380px;margin:0"><b style="font-size:16px">\uD83D\uDD12 '+esc(feature)+' is a Pro feature</b><p class="mu" style="margin:8px 0 12px">'+lockMsg()+'</p><div class="row" style="justify-content:flex-end;gap:8px"><button class="s" onclick="document.getElementById(\'plk\').remove()">Not now</button><button class="b" onclick="document.getElementById(\'plk\').remove();nav(\'plan\')">See Pro plan</button></div></div>';
+   document.body.appendChild(o);try{if(!window.__sbSess&&typeof loginBox==='function'){var rw=o.querySelector('.row');if(rw){var sb=document.createElement('button');sb.className='b';sb.textContent='Sign in for free trial';sb.onclick=function(){o.remove();loginBox()};rw.insertBefore(sb,rw.firstChild)}}}catch(e){}return false},
   /* full-page lock shown instead of a Pro page */
   lockCard:function(feature,points,heading){
    var m=isM(),cl=m?'mc':'card';
@@ -8314,7 +8358,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     '<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">\uD83D\uDD12 '+esc(feature)+' is a Pro feature</b>'+
     '<ul style="margin:10px 0 12px;padding-left:20px;line-height:1.5">'+(points||[]).map(function(x){return '<li class="mu" style="display:list-item;font-size:14px">'+esc(x)+'</li>'}).join('')+'</ul>'+
     '<button class="b" onclick="nav(\'plan\')">See Pro plan</button></div>'},
-  check:check,fetchLicense:fetchLic
+  check:check,fetchLicense:fetchLicT
  };
 
  /* ---------- the Plan & Upgrade page ---------- */
@@ -8372,6 +8416,11 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(W.tx&&W.tx.length)h+='<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;font-size:14px">Recent activity</summary>'+W.tx.map(function(t){var neg=t.amount_paise<0;return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:13px"><span>'+esc(new Date(t.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'}))+' \u00B7 '+esc(t.note||(t.kind==='topup'?'Recharge':t.kind))+'</span><b class="'+(neg?'red':'grn')+'">'+(neg?'-':'+')+rs(Math.abs(t.amount_paise))+'</b></div>'}).join('')+'</details>';
   return h+'</div>'}
  function tnm(t){return t==='ultra'?'Ultra Pro':t==='pro'?'Pro':'Free'}
+ function offerEnd(){var d=CFG.OFFER_END?new Date(CFG.OFFER_END+'T23:59:59'):null;return d&&!isNaN(d.getTime())?d.getTime():0}
+ function offerOn(){return !!(CFG.WAS&&offerEnd()>now())}
+ function offerDays(){return Math.max(Math.ceil((offerEnd()-now())/864e5),0)}
+ function wasP(k,p){return offerOn()&&CFG.WAS[k]&&CFG.WAS[k][p]>CFG.PRICES[k][p]?CFG.WAS[k][p]:0}
+ function offPct(k,p){var w=wasP(k,p);return w?Math.round((1-CFG.PRICES[k][p]/w)*100):0}
  function rowT(a,f,p,u){function c(v){return v===1?tick(1):v===0?tick(0):'<span style="font-size:11px;line-height:1.2;display:block">'+v+'</span>'}
   return '<div style="display:grid;grid-template-columns:1fr 54px 54px 54px;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:14px"><div>'+a+'</div><div style="text-align:center">'+c(f)+'</div><div style="text-align:center">'+c(p)+'</div><div style="text-align:center">'+c(u)+'</div></div>'}
  function rowP(a,f,p){function c(v){return v===1?tick(1):v===0?tick(0):'<span style="font-size:11px;line-height:1.2;display:block">'+v+'</span>'}
@@ -8381,28 +8430,29 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!m)h+='<h2 style="font-size:20px;margin:6px 0">Plan &amp; Upgrade</h2>';
   /* status */
   if(st.pro){var left=Math.ceil((st.info.e-now())/864e5);
-   h+='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">\u2B50 '+tnm(st.tier)+' plan is ON</b><div class="mu" style="margin-top:6px">Licensed to <b>'+esc(st.info.n||'')+'</b><br>Valid till <b>'+fmt(st.info.e)+'</b> ('+left+' days left)</div></div>'}
+   h+=st.trial?('<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">\uD83C\uDF81 Free trial is ON</b><div class="mu" style="margin-top:6px">Every feature is unlocked on this device.<br>Trial ends on <b>'+fmt(st.info.e)+'</b> ('+left+' days left). Choose a plan below to keep everything after that.</div></div>'):('<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">\u2B50 '+tnm(st.tier)+' plan is ON</b><div class="mu" style="margin-top:6px">Licensed to <b>'+esc(st.info.n||'')+'</b><br>Valid till <b>'+fmt(st.info.e)+'</b> ('+left+' days left)</div></div>')}
   else if(st.mism){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">This license is for '+esc(st.info.n||'another account')+'</b><div class="mu" style="margin-top:6px">Sign in with the email it was made for ('+esc(st.info.m||'')+') to use your plan on this device.</div></div>'}
   else if(st.expired){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">Your plan ended on '+fmt(st.info.e)+'</b><div class="mu" style="margin-top:6px">Nothing is deleted. All your data is still on this device. Paid features are locked until you renew.</div></div>'}
-  else h+='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">You are on the Free plan</b><div class="mu" style="margin-top:6px">Billing, payments, returns, parties, items, stock and basic reports are free on this one device. GST invoice, profit reports, analytics, Ask AI, live sync and more need Pro.</div></div>';
+  else h+='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">You are on the Free plan</b><div class="mu" style="margin-top:6px">'+lockMsg()+'</div></div>';
   /* comparison */
   var P=CFG.PRICES;
-  var cmp='<div class="'+cl+'" style="max-width:600px"><div style="display:grid;grid-template-columns:1fr 64px 64px;gap:4px;font-weight:600;font-size:12px;padding-bottom:4px"><div>What you get</div><div style="text-align:center">Free<br><span class="mu" style="font-size:11px">\u20B90</span></div><div style="text-align:center">Pro<br><span class="mu" style="font-size:11px">from \u20B9'+P.pro.m+'/mo</span></div></div>'+
-   rowP('Sale invoices, estimates, orders, challans, returns, payments in and out',1,1)+
-   rowP('Parties, items, stock, day book, party statement, stock reports',1,1)+
-   rowP('Print, WhatsApp share button, manual backup and restore',1,1)+
+  var cmp='<div class="'+cl+'" style="max-width:600px"><div style="display:grid;grid-template-columns:1fr 64px 64px;gap:4px;font-weight:600;font-size:12px;padding-bottom:4px"><div>What you get</div><div style="text-align:center">Free<br><span class="mu" style="font-size:11px">\u20B90</span></div><div style="text-align:center">Pro<br><span class="mu" style="font-size:11px">from '+(wasP('pro','m')?'<s>\u20B9'+wasP('pro','m')+'</s> ':'')+'\u20B9'+P.pro.m+'/mo</span></div></div>'+
+   rowP('<b>Create sale bills</b> (unlimited), print and WhatsApp share',1,1)+
+   rowP('Estimates, orders, challans, returns, payments in and out',0,1)+
+   rowP('Parties, items, stock, day book, party statement, stock reports',0,1)+
+   rowP('Manual backup and restore',0,1)+
    rowP('<b>GST invoice</b>',0,1)+
    rowP('<b>Profit reports</b> (Profit and Loss, Bill, Party, Item wise)',0,1)+
    rowP('<b>Analytics, Insights, Daily Collection</b>',0,1)+
    rowP('<b>Salesmen, Transporters, Activity History</b>',0,1)+
-   rowP('<b>Staff names and PINs</b>','1 person','More')+
+   rowP('<b>Staff names and PINs</b>',0,'More')+
    rowP('<b>Daily Drive backup and live sync</b>',0,1)+
    rowP('<b>Ask AI</b>: questions, voice billing, bill photo scan',0,1)+
    rowP('<b>Devices</b>',CFG.DEV.free+(CFG.DEV.free===1?' device':' devices'),CFG.DEV.pro+' devices'+(CFG.DEVX_ON?' + \u20B9'+P.dev.m+'/mo each extra':''))+'</div>';
   var sgn=signCard(cl);
   /* ---------- Buy with Razorpay (automatic) ---------- */
   var em0=window.__sbSess&&window.__sbSess.user?window.__sbSess.user.email:'';
-  function pbtn(kind,per,lbl,note,cls){var q=P[kind][per];return '<button class="'+cls+'" style="'+BS+'" onclick="planBuy(\''+kind+'\',\''+per+'\')"><span style="font-size:13px;opacity:.9">'+lbl+'</span><br><b style="font-size:20px">\u20B9'+q.toLocaleString('en-IN')+'</b>'+(note?'<br><span style="font-size:11px;opacity:.85">'+note+'</span>':'')+'</button>'}
+  function pbtn(kind,per,lbl,note,cls){var q=P[kind][per];return '<button class="'+cls+'" style="'+BS+'" onclick="planBuy(\''+kind+'\',\''+per+'\')"><span style="font-size:13px;opacity:.9">'+lbl+'</span><br>'+(wasP(kind,per)?'<s style="font-size:14px;opacity:.75">\u20B9'+wasP(kind,per).toLocaleString('en-IN')+'</s> ':'')+'<b style="font-size:20px">\u20B9'+q.toLocaleString('en-IN')+'</b>'+(wasP(kind,per)?'<br><span style="font-size:11px;font-weight:700;background:rgba(255,255,255,.28);padding:1px 7px;border-radius:8px">'+offPct(kind,per)+'% OFF</span>':'')+(note?'<br><span style="font-size:11px;opacity:.85">'+note+'</span>':'')+'</button>'}
   var sv1=P.pro.m*12-P.pro.y,sv3=P.pro.m*36-P.pro.t,mc=(st.tier==='pro'?'s':'b');
   /* devices card: how many devices this account has, and where to add more */
   var dev='',xe=xEnds(st.info),ext=xe.length,incl=CFG.DEV[st.tier],tot=devLim(),CB='<div class="'+cl+'" style="max-width:600px">',DB='<b style="font-size:16px">Devices on this account</b>';
@@ -8412,7 +8462,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    '<div class="mu" style="margin-top:4px">Use the plan on each device by signing in with <b>'+esc(em0)+'</b>.</div>'+
    (CFG.DEVX_ON?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--k302,#e6e9f2)"><b style="font-size:14px">Add another device</b><div class="mu" style="margin:4px 0 8px">Each extra device costs \u20B9'+P.dev.m+' a month, \u20B9'+P.dev.y+' a year or \u20B9'+P.dev.t.toLocaleString('en-IN')+' for 3 years. It is added to this account straight away and stays for the period you pay for, even if you renew Pro.</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+pbtn('dev','m','+1 device<br>Monthly','','b')+pbtn('dev','y','+1 device<br>Yearly','','b')+pbtn('dev','t','+1 device<br>3 years','','b')+'</div></div>':'')+'</div>';
   var buy='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">'+(st.pro?(st.tier==='pro'?'Renew or extend Pro':'Renew or change plan'):'Choose Pro')+'</b>'+
-   '<div class="mu" style="margin:6px 0 10px">Pay online by UPI, card or net banking. Your plan switches on by itself within a minute. No key to paste.</div>'+
+   (offerOn()?'<div style="margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.18);font-size:13px;font-weight:600">\uD83D\uDD25 Limited time offer: up to '+Math.max(offPct('pro','m'),offPct('pro','y'),offPct('pro','t'))+'% OFF. Ends '+fmt(offerEnd())+' ('+offerDays()+' days left)</div>':'')+
+    '<div class="mu" style="margin:6px 0 10px">Pay online by UPI, card or net banking. Your plan switches on by itself within a minute. No key to paste.</div>'+
    (em0?'<div class="mu" style="margin-bottom:10px">Plan will be added to <b>'+esc(em0)+'</b></div>':'<div class="mu" style="margin-bottom:10px">Sign in first, so we can add the plan to your account.</div>')+
       '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+pbtn('pro','m','Monthly','',mc)+pbtn('pro','y','Yearly','Save \u20B9'+sv1,mc)+pbtn('pro','t','3 years','Save \u20B9'+sv3.toLocaleString('en-IN'),mc)+'</div></div>'+
    '<div id="plbm" class="'+(bmsgBad?'red':'grn')+'" style="max-width:600px;margin:8px 4px;font-size:14px">'+(Date.now()-bmsgT<120000?esc(bmsg):'')+'</div>';
@@ -8426,14 +8477,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* after payment: the webhook makes the license; check Supabase every 3 seconds (up to ~90 s) until Pro switches on */
  function waitLic(n){
   n=n||0;
-  return fetchLic().then(function(){
+  return fetchLicT().then(function(){
    if(st.pro){rzpBusy=0;bsay('Payment received. '+tnm(st.tier)+' plan is ON.');try{render()}catch(e){}return}
    if(n>=200){rzpBusy=0;bsay('Payment received. Pro is taking longer than usual. Press "Check my license" above in a few minutes. If it does not switch on, contact us with your payment ID.',1);return}
    bsay('Payment received. Activating your Pro plan... this can take up to 15 minutes. You can keep using the app.');
    return new Promise(function(r){setTimeout(r,n<30?3000:5000)}).then(function(){return waitLic(n+1)})})}
  function waitDev(before,n){
   n=n||0;
-  return fetchLic().then(function(){
+  return fetchLicT().then(function(){
    if(devLim()>before){rzpBusy=0;bsay('Payment received. You can now use '+devLim()+' devices.');try{render()}catch(e){}return}
    if(n>=200){rzpBusy=0;bsay('Payment received. The extra device is taking longer than usual. Press "Check my license" above in a few minutes. If it does not switch on, contact us with your payment ID.',1);return}
    bsay('Payment received. Adding your extra device... this can take up to 15 minutes. You can keep using the app.');
@@ -8522,9 +8573,33 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   'body.pfree .mr[onclick*="\'ai\'"] span:first-child::after,body.pfree .mr[onclick*="\'out\'"] span:first-child::after{content:" \\1F512"}';
  document.head.appendChild(css);
  check().then(function(){if(!st.ready)apply(null)});
- if(window.__sbSess)fetchLic().then(function(){try{render()}catch(e){}});
+ if(window.__sbSess)fetchLicT().then(function(){try{render()}catch(e){}});
 })();
 </script>
+<script id="free-gate">
+/* ===== FREE PLAN = BILLING SCREEN ONLY =====
+   Without a Pro plan or the 14-day trial, the app only opens the "new sale bill" screen (and the Plan page).
+   Everything else shows a short lock message and brings the person back to billing. No data is deleted: it is
+   all still on the device and opens again after the trial or a plan starts. The shop owner account is never locked. */
+(function(){
+ var _r=render,busy=0,QUIET={home:1,si:1,est:1,so:1,chal:1,sret:1,pin:1,sale:1};
+ var NAME={party:'Parties',items:'Items',gd:'Godowns',pur:'Purchase',pou:'Purchase',pret:'Purchase',rep:'Reports',bk:'Backup & sync',set:'Settings',more:'This page',ana:'Analytics',ins:'Insights',ai:'Ask AI',out:'WhatsApp Outbox',dash:'Dashboard',act:'Activity history',sls:'Salesmen',trn:'Transporters',dcol:'Collection'};
+ function locked(){try{return !!(window.PLAN&&PLAN.ready&&PLAN.ready()&&!PLAN.pro()&&!PLAN.owner())}catch(e){return false}}
+ function ok(){try{return (pg==='si'&&(form||last||viewB||openB))||pg==='plan'}catch(e){return true}}
+ window.freeLocked=locked;
+ render=function(){
+  if(!busy&&locked()&&!ok()){
+   var was=pg;busy=1;
+   try{newSale()}finally{busy=0}
+   if(!QUIET[was]){try{PLAN.lock(NAME[was]||'This feature')}catch(e){}}
+   return;
+  }
+  return _r.apply(this,arguments)};
+ /* when the plan state changes (trial starts / ends, plan bought) show the right screen at once */
+ var _ap=0;setInterval(function(){try{var l=locked();if(l!==_ap){_ap=l;render()}}catch(e){}},1500);
+})();
+</script>
+
 <script id="fy-close">
 /* CLOSE FINANCIAL YEAR (1 April to 31 March). Two choices:
    1) Keep everything: only saves a named year-end backup file and notes the year as closed.
