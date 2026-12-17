@@ -15040,5 +15040,40 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
 
 })();
 </script>
+<script id="apk-whatsapp">
+/* ANDROID APK ONLY: attach the bill / statement picture and open that number's WhatsApp chat. Other devices are unchanged. */
+(function(){
+ var C=window.Capacitor;
+ if(!C||!C.getPlatform||C.getPlatform()!=='android')return;
+ function call(m,o){var P=C.Plugins&&C.Plugins.WhatsAppShare;return P&&P[m]?P[m](o||{}):C.nativePromise('WhatsAppShare',m,o||{})}
+ function b64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=no;r.readAsDataURL(blob)})}
+ function pick(){return call('available').then(function(a){
+  if(!(a.whatsapp&&a.business))return a.business?'business':'whatsapp';
+  return new Promise(function(ok){
+   var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px';
+   var box=document.createElement('div');box.className='card';box.style.cssText='width:100%;max-width:320px;margin:0';box.innerHTML='<b>Send with</b>';
+   [['WhatsApp','whatsapp'],['WhatsApp Business','business'],['Cancel','']].forEach(function(x){var b=document.createElement('button');b.className=x[1]?'b':'s';b.textContent=x[0];b.style.cssText='width:100%;margin-top:10px;padding:12px';b.onclick=function(e){e.stopPropagation();d.remove();ok(x[1])};box.appendChild(b)});
+   d.appendChild(box);document.body.appendChild(d)})})}
+ var busy=0;
+ function send(p,make,name,text,fallback){
+  if(!phone(p)){alert('Add a phone number for this party first');return}
+  if(busy)return;busy=1;
+  return pick().then(function(app){
+   if(!app)return;
+   return Promise.resolve(make()).then(b64).then(function(data){return call('share',{data:data,fileName:name,mimeType:'image/png',phone:String(phone(p)),text:text,app:app})})
+  }).then(function(){busy=0},function(e){busy=0;console.error(e);alert('Could not attach the picture. Sending the usual way.');return fallback()})}
+ function bill(orig){return function(no){
+  var b,p,a=arguments,t=this;try{b=bl(no);p=b&&P(b.pid)}catch(e){}
+  if(!b||!p||PS().autoWA)return orig.apply(t,a);
+  return send(p,function(){return billImg(b,p)},'bill-'+no+'.png','Namaste '+p.name+', bill #'+no+' of '+money(b.total)+' from '+D.shop,function(){return orig.apply(t,a)})}}
+ if(typeof shareBill==='function')window.shareBill=shareBill=bill(shareBill);
+ if(typeof wa==='function')window.wa=wa=bill(wa);
+ var sc=window.__sendChat;   /* "open WhatsApp after saving" */
+ if(sc)window.__sendChat=function(b,p){return send(p,function(){return billImg(b,p)},'bill-'+b.no+'.png','Namaste '+p.name+', bill #'+b.no+' of '+money(b.total)+' from '+D.shop,function(){return sc(b,p)})};
+ if(typeof stmtShare==='function'){var os=stmtShare;window.stmtShare=stmtShare=function(){
+  var p=stmtParty(),a=arguments,t=this;if(!p)return os.apply(t,a);
+  return send(p,function(){return stmtImg(p)},'statement.png','Statement from '+D.shop,function(){return os.apply(t,a)})}}
+})();
+</script>
 </body>
 </html>
