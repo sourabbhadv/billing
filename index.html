@@ -20247,5 +20247,239 @@ if(typeof window.mxPay==='function'){
 }
 })();
 </script>
+<script id="live-tracking">
+/* ================= LIVE DELIVERY TRACKING (Pro) =================
+   Dispatch save -> WhatsApp link to transporter FIRST (party details locked)
+   -> driver taps "Party Details Show Karein" + allows location
+   -> party details unlock for driver AND live tracking link goes to party.
+   Backend: track.lazybilling.in (Cloudflare Worker + D1). Link expires 1 hour
+   after location is allowed, or on delivery confirmation. */
+(function(){
+var TRK_API='https://track.lazybilling.in';
+var TRK_PAGE='https://app.lazybilling.in/track.html';
+function trkPro(){try{return !!(window.PLAN&&(PLAN.pro()||PLAN.owner()))}catch(e){return false}}
+function TRK(){D.trk=D.trk||{};return D.trk}
+function trkList(){return Object.keys(TRK()).map(function(k){return TRK()[k]}).sort(function(a,b){return b.createdAt-a.createdAt})}
+function trkForBill(no){return trkList().filter(function(s){return String(s.billNo)===String(no)})[0]||null}
+function trkDriverLink(s){return TRK_PAGE+'?r=driver&t='+encodeURIComponent(s.driverToken)}
+function trkCustLink(s){return TRK_PAGE+'?r=customer&t='+encodeURIComponent(s.customerToken)}
+function trkApi(path,method,body){
+ return fetch(TRK_API+path,{method:method||'GET',headers:{'Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined}).then(function(r){
+   return r.json().catch(function(){return{}}).then(function(j){j._status=r.status;return j})});
+}
+function trkItemsText(items){return (items||[]).map(function(x,i){
+ return (i+1)+'. '+x.name+' - *'+x.q+' '+x.unit+'*'+(x.loc?'\n    📦 Godown / Block: '+x.loc:'')}).join('\n')}
+function trkDriverMsg(s){
+ return 'Namaste '+s.transporterName+',\n🚚 *DELIVERY* from '+D.shop+'\n\nBill #'+s.billNo+(s.vehicle?'\nVehicle: '+s.vehicle:'')
+  +'\n\n*Maal / Items:*\n'+trkItemsText(s.items)
+  +'\n\n👉 Party details dekhne ke liye ye link kholein:\n'+trkDriverLink(s)
+  +'\n\nLink kholkar *"Party Details Show Karein"* button dabayein.\n- '+D.shop;
+}
+function trkCustMsg(s){
+ return 'Namaste '+s.partyName+',\nAapka maal '+D.shop+' se nikal gaya hai 🚚\n\n📍 Live location yahan dekhein:\n'+trkCustLink(s)
+  +'\n\n*Items:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
+  +'\n\nLink 1 ghante ke liye hai.\n- '+D.shop;
+}
+function trkSendWA(person,text){
+ /* owner cloud sender via Outbox when auto-send is on; manual wa.me otherwise */
+ try{
+  if(PS().autoWA&&typeof obOk==='function'&&obOk()&&typeof obAdd==='function'&&phone(person).length>=10){
+   obAdd([{phone:phone(person),party_name:person.name||'',message:text,kind:'msg'}])
+    .then(function(){if(typeof obToast==='function')obToast('Tracking message added to Outbox — will send automatically.')})
+    .catch(function(){openWA(person,text)});
+   return 'auto';
+  }
+ }catch(e){}
+ openWA(person,text);return 'manual';
+}
+/* ---- dispatch screen card ---- */
+function trkStatusHtml(s){
+ if(!s)return '<div class="dxm">Transporter choose karein, phir Save dispatch par pehle transporter ko link jayega. Driver location allow karega tabhi party ko live link jayega.</div>';
+ var lbl={waiting:'⏳ Driver ka wait — location allow nahi hui',live:'🟢 Location live hai',
+  delivered:'✅ Delivered',expired:'⏰ Link expire ho gaya',stopped:'⛔ Tracking band'}[s.status]||s.status;
+ var h='<div style="font-weight:700;margin:4px 0">'+lbl+'</div>'
+  +'<div class="dxm">Bill #'+esc(s.billNo)+' · '+esc(s.transporterName||'')+'</div>'
+  +'<div class="dxbtns" style="margin-top:10px;flex-wrap:wrap">'
+  +'<button type="button" class="dxsec" onclick="trkResendDriver(\''+s.id+'\')">Driver link dobara bhejein</button>';
+ if(s.status==='live'&&!s.notified)
+  h+='<button type="button" class="dxsec" onclick="trkSendCustomer(\''+s.id+'\',1)">Party ko live link bhejein</button>';
+ if(s.status==='waiting'||s.status==='live'||s.status==='expired')
+  h+='<button type="button" class="dxsec" onclick="trkExtend(\''+s.id+'\')">+1 ghanta badhayein</button>'
+   +'<button type="button" class="dxsec" onclick="trkStop(\''+s.id+'\')">Tracking band karein</button>';
+ return h+'</div>';
+}
+function trkCard(no){
+ var pro=trkPro(),s=trkForBill(no);
+ var h='<div class="dxc" id="trkCard"><div class="dxh"><div><div class="dxk">Live Tracking</div>'
+  +'<div class="dxt" style="font-size:16px">📍 Delivery live location</div></div>'
+  +(pro?'<span class="dxchip g">PRO</span>':'<span class="dxchip r">PRO</span>')+'</div>';
+ if(!pro){
+  h+='<div class="dxm" style="margin-top:8px">Live delivery tracking Pro feature hai. Driver location allow kare tabhi party ko live link jata hai.</div></div>';
+  return h;
+ }
+ h+='<label style="display:flex;gap:10px;align-items:center;margin:12px 0;cursor:pointer;font-weight:600">'
+  +'<input type="checkbox" id="trk_on" checked style="width:24px;height:24px;margin:0">'
+  +'<span>Save par transporter ko tracking link bhejein</span></label>'
+  +'<div id="trk_status">'+trkStatusHtml(s)+'</div></div>';
+ return h;
+}
+if(typeof vDispatch==='function'){
+ var _vDispTrk=vDispatch;
+ vDispatch=window.vDispatch=function(){
+  var h=_vDispTrk.apply(this,arguments);
+  if(typeof h!=='string'||!openB)return h;
+  if(h.indexOf('id="trkCard"')>=0)return h;
+  var card=trkCard(openB);
+  if(h.indexOf('<div class="dxact">')>=0)h=h.replace('<div class="dxact">',card+'<div class="dxact">');
+  else h+=card;
+  setTimeout(function(){trkRefreshBill(openB)},0);
+  return h;
+ };
+}
+function trkPaint(s){
+ var e=document.getElementById('trk_status');
+ if(e&&s&&String(s.billNo)===String(openB))e.innerHTML=trkStatusHtml(s);
+}
+function trkRefresh(s){
+ if(!s||!s.shopToken)return Promise.resolve(s);
+ return trkApi('/api/shop/'+encodeURIComponent(s.shopToken)).then(function(r){
+  if(r._status===200){
+   s.status=r.status;s.expiresAt=r.expiresAt;
+   if(r.notifiedAt)s.notified=1;
+   TRK()[s.id]=s;save();trkPaint(s);
+   if(r.status==='live'&&r.notifyPending&&!s.notified)trkAutoCustomer(s);
+  }
+  return s;
+ }).catch(function(){return s});
+}
+function trkRefreshBill(no){var s=trkForBill(no);if(s)trkRefresh(s)}
+function trkAutoCustomer(s){
+ if(s._sending)return;
+ /* Fully automatic only through the owner cloud sender (Outbox).
+    Other users: status card button opens WhatsApp manually — no surprise popups. */
+ var auto=false;
+ try{auto=!!(PS().autoWA&&typeof obOk==='function'&&obOk())}catch(e){}
+ if(!auto){trkPaint(s);return}
+ s._sending=1;
+ trkSendWA({name:s.partyName,phone:s.partyPhone},trkCustMsg(s));
+ s.notified=1;delete s._sending;TRK()[s.id]=s;save();trkPaint(s);
+ trkApi('/api/shop/'+encodeURIComponent(s.shopToken)+'/notified','POST',{}).catch(function(){});
+}
+window.trkSendCustomer=function(id,manual){
+ var s=TRK()[id];if(!s)return;
+ trkSendWA({name:s.partyName,phone:s.partyPhone},trkCustMsg(s));
+ s.notified=1;TRK()[id]=s;save();trkPaint(s);
+ trkApi('/api/shop/'+encodeURIComponent(s.shopToken)+'/notified','POST',{}).catch(function(){});
+};
+window.trkResendDriver=function(id){
+ var s=TRK()[id];if(!s)return;
+ trkSendWA({name:s.transporterName,phone:s.transporterPhone},trkDriverMsg(s));
+};
+window.trkExtend=function(id){
+ var s=TRK()[id];if(!s)return;
+ trkApi('/api/shop/'+encodeURIComponent(s.shopToken)+'/extend','POST',{}).then(function(r){
+  if(r._status===200){s.status=r.status;s.expiresAt=r.expiresAt;TRK()[id]=s;save();trkPaint(s);
+   if(typeof obToast==='function')obToast('Tracking 1 ghanta badha di gayi.')}
+ });
+};
+window.trkStop=function(id){
+ var s=TRK()[id];if(!s||!confirm('Tracking band kar dein?'))return;
+ trkApi('/api/shop/'+encodeURIComponent(s.shopToken)+'/stop','POST',{}).then(function(r){
+  if(r._status===200){s.status='stopped';TRK()[id]=s;save();trkPaint(s)}
+ });
+};
+/* ---- suppress party-detail messages while a tracking dispatch is saving ---- */
+var _trkSaving=false;
+if(typeof sendTr==='function'){
+ var _sendTr=sendTr;
+ sendTr=window.sendTr=function(id){
+  if(_trkSaving)return; /* driver gets locked tracking link instead */
+  var s=trkList().filter(function(x){return x.dspId===id})[0];
+  if(s&&(s.status==='waiting'||s.status==='live')){trkResendDriver(s.id);return}
+  return _sendTr.apply(this,arguments);
+ };
+}
+if(typeof waRem==='function'){
+ var _waRem=waRem;
+ waRem=window.waRem=function(no,now){
+  if(_trkSaving&&now)return; /* party gets nothing until driver allows location */
+  return _waRem.apply(this,arguments);
+ };
+}
+/* ---- create session on dispatch save ---- */
+if(typeof saveDisp==='function'){
+ var _saveDispTrk=saveDisp;
+ saveDisp=window.saveDisp=function(no){
+  var onEl=document.getElementById('trk_on');
+  var want=!!(onEl&&onEl.checked&&trkPro());
+  var selEl=document.getElementById('trs_sel');
+  var sel=selEl?selEl.value:'';
+  var tr=null;
+  if(sel&&sel!=='__new'&&typeof TRS==='function')tr=TRS().find(function(x){return x.id===sel});
+  if(sel==='__new'){
+   var n=(document.getElementById('trn_n')||{}).value||'';
+   var ph=(document.getElementById('trn_p')||{}).value||'';
+   var vh=(document.getElementById('trn_v')||{}).value||'';
+   if(n.trim()&&ph.replace(/\D/g,'').length>=10)tr={name:n.trim(),phone:ph.trim(),veh:vh.trim()};
+  }
+  var vehEl=document.getElementById('dsp_veh');
+  var veh=(vehEl&&vehEl.value.trim())||(tr&&tr.veh)||'';
+  _trkSaving=want&&!!tr;
+  var r;
+  try{r=_saveDispTrk.apply(this,arguments)}finally{_trkSaving=false}
+  if(!(lastDisp&&lastDisp.no===no))return r;
+  if(!want)return r;
+  if(!tr){
+   if(typeof obToast==='function')obToast('Live tracking ke liye transporter choose karein — is dispatch par tracking nahi bani.');
+   return r;
+  }
+  var b=bl(no),p=b?P(b.pid):null;
+  if(!p||!p.phone||String(p.phone).replace(/\D/g,'').length<10){
+   alert('Live tracking ke liye party ka WhatsApp number chahiye. Party mein number add karke dobara dispatch karein.');
+   return r;
+  }
+  var addr='';try{var a=bAddr(b);addr=a.s||a.a||''}catch(e){}
+  var items=lastDisp.items.map(function(x){
+   var l=b.lines.find(function(z){return z.name===x.name});
+   return {name:x.name,q:x.q,unit:x.unit,loc:l&&typeof itemLoc==='function'?itemLoc(l):''};
+  });
+  var dspId=lastDisp.dspId||'';
+  trkApi('/api/sessions','POST',{
+   shop:D.shop||'',shopPhone:(D.ps&&D.ps.phone)||'',billNo:String(no),
+   partyName:p.name||'',partyPhone:String(p.phone),partyAddr:addr,
+   items:items,vehicle:veh,transporterName:tr.name||'',transporterPhone:String(tr.phone||''),
+   balance:typeof bal==='function'?Math.max(bal(p),0):0
+  }).then(function(res){
+   if(res._status!==200||!res.driverToken){
+    alert('Tracking link nahi ban paya ('+(res.error||'internet problem')+'). Dispatch save ho gaya hai.');
+    return;
+   }
+   var s={id:res.id,billNo:String(no),dspId:dspId,driverToken:res.driverToken,
+    customerToken:res.customerToken,shopToken:res.shopToken,status:'waiting',
+    expiresAt:res.expiresAt,createdAt:Date.now(),items:items,vehicle:veh,
+    transporterName:tr.name||'',transporterPhone:String(tr.phone||''),
+    partyName:p.name||'',partyPhone:String(p.phone),notified:0};
+   TRK()[s.id]=s;save();trkPaint(s);
+   /* transporter FIRST */
+   trkSendWA({name:tr.name,phone:tr.phone},trkDriverMsg(s));
+   if(typeof obToast==='function')obToast('Tracking link transporter ko bhej diya. Driver location allow karega tab party ko live link jayega.');
+  }).catch(function(){
+   alert('Tracking link nahi ban paya (internet problem). Dispatch save ho gaya hai.');
+  });
+  return r;
+ };
+}
+/* ---- poll active sessions: customer link only after driver allows ---- */
+setInterval(function(){
+ try{
+  trkList().filter(function(s){
+   return (s.status==='waiting'||s.status==='live')&&Date.now()-s.createdAt<12*3600e3;
+  }).slice(0,10).forEach(function(s){trkRefresh(s)});
+ }catch(e){}
+},20000);
+window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
+})();
+</script>
 </body>
 </html>
