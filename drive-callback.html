@@ -18,10 +18,17 @@
 <script>
   // Hand the OAuth result (in the URL hash) straight back to the Android
   // app via its deep link. Nothing is stored or sent anywhere else.
-  var target = 'com.ezy.billing://drive-callback' + (location.hash || '') +
-               (location.search && !location.hash ? location.search : '');
-  document.getElementById('back').href = target;
+  // Some Custom Tabs block a script redirect to a custom scheme, so we
+  // also try an intent:// URL (OAuth params moved to the query string,
+  // which the app parses the same way) and leave a tap target behind.
+  var params = (location.hash || '').replace(/^#/, '') ||
+               (location.search || '').replace(/^\?/, '');
+  var target = 'com.ezy.billing://drive-callback' + (params ? '#' + params : '');
+  var intent = 'intent://drive-callback' + (params ? '?' + params : '') +
+    '#Intent;scheme=com.ezy.billing;package=com.ezy.billing;end';
+  document.getElementById('back').href = intent;
   location.replace(target);
+  setTimeout(function () { location.href = intent; }, 700);
 </script>
 </body>
 </html>
