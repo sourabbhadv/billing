@@ -3675,6 +3675,7 @@ var SB_IDLE=30*60*1000,SB_TRUST=30*864e5;
 function sbIsTrusted(){var t=+localStorage.getItem('sbTrust');return !!(t&&Date.now()-t<SB_TRUST)}
 function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localStorage.setItem('sbTrust',String(Date.now()));else localStorage.removeItem('sbTrust');sessionStorage.setItem('sbAlive','1');localStorage.setItem('sbLast',String(Date.now()))}catch(e){}}
 /* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
+function sbHasLogin(){try{return !!window.__sbSess||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)})}catch(e){return !!window.__sbSess}}
 function sbWipe(){
   try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
    localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive')}catch(e){}
@@ -3690,6 +3691,7 @@ function logoutNow(msg,all,note){
   try{history.replaceState(null,'',location.pathname)}catch(e){}
   location.reload()},1500)}
 function sbOut(all){
+ if(!sbHasLogin()){loginBox();return}
  logoutNow('Signing out…',all)}
 /* Original Premium logout implementation is intentionally not active in this Free build. */
 function __sbOutDisabled(all){
@@ -8608,7 +8610,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function ok(){try{return (pg==='si'&&(form||last||viewB||openB))||pg==='plan'}catch(e){return true}}
  window.freeLocked=locked;
  render=function(){
-  if(!busy&&locked()&&!ok()){
+  if(!busy&&sbHasLogin()&&locked()&&!ok()){
    var was=pg;busy=1;
    try{newSale()}finally{busy=0}
    if(!QUIET[was]){try{PLAN.lock(NAME[was]||'This feature')}catch(e){}}
@@ -15027,6 +15029,19 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
   localStorage.setItem('sbUiSeen',JSON.stringify(seen));
   if(push)save();if(got&&typeof softRender==='function')softRender()}catch(e){}}
  setTimeout(tick,4000);setInterval(tick,3000);
+})();
+</script>
+<script id="login-lock">
+/* Not signed in: show Home only; any tap opens Sign in */
+(function(){
+ function locked(){return !window.__sbLoggingOut&&!sbHasLogin()}
+ function home(){try{if(locked()&&(pg!=='home'||form)){leave();pg='home';tab='home';render()}}catch(e){}}
+ window.addEventListener('click',function(e){
+  if(!locked())return;var t=e.target;
+  if(t&&t.closest&&t.closest('#lgn,#sn-dlg'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!document.getElementById('lgn'))loginBox()},true);
+ setInterval(home,500);home();
 })();
 </script>
 </body>
