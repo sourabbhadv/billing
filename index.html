@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v72 (1.71) desktop Deliveries alignment fix -->
+<!-- Lazy Billing v73 (1.72) non-owner transaction photo fix -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3703,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v72 (1.71)';window.LB_VERSION='v72 (1.71)';
+var APPV='Lazy Billing v73 (1.72)';window.LB_VERSION='v73 (1.72)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23204,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v72 (1.71)';
+   d.textContent='Lazy Billing v73 (1.72)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24572,6 +24572,148 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
   window.arRun=aw2;try{arRun=aw2}catch(e){}
  }
  window.__aw70={norm:norm,autoOn:autoOn};
+})();
+</script>
+<script id="tx-photo-v73">
+/* v73: TRANSACTION PHOTOS FOR NON-OWNER DESKTOP SENDER.
+   Root cause: the old picture-attach wrapper (bill-photo-on-save) sits INSIDE
+   the owner-only obAdd chain. The v69 desktop-outbox wrapper intercepts
+   non-owner Pro users before that chain, so their rows queued with no
+   media_url and only text went out.
+   Fix: outermost wrapper, non-owner Pro only (owner cloud route untouched).
+   Supabase load kept tiny: picture is compressed to JPEG (max 1000px,
+   hard cap 500 KB), uploaded to promo/txd/ as a TEMPORARY object, the queue
+   row carries only the short URL (~110 bytes, no base64), and the desktop
+   shell deletes the object right after sending. A weekly sweep here removes
+   any txd/ leftovers older than 7 days. */
+(function(){
+ function isOwner(){try{return !!(window.PLAN&&PLAN.owner())}catch(e){return false}}
+ function isPro(){try{return !!(window.PLAN&&PLAN.pro())}catch(e){return false}}
+ var BPNO=null;
+ if(typeof window.wa==='function'){var _wa=window.wa;
+  var waw=function(no){BPNO=no;try{return _wa.apply(this,arguments)}finally{BPNO=null}};
+  window.wa=waw;try{wa=waw}catch(e){}}
+ function msgCard(text){
+  var W=900,pad=40,fs=30,lh=44,c=document.createElement('canvas'),g=c.getContext('2d'),lines=[];
+  g.font=fs+'px sans-serif';
+  String(text||'').split('\n').forEach(function(par){
+   if(!par){lines.push('');return}
+   var cur='';par.split(' ').forEach(function(w){var t=cur?cur+' '+w:w;if(g.measureText(t).width>W-2*pad&&cur){lines.push(cur);cur=w}else cur=t});
+   lines.push(cur)});
+  var H=90+pad*2+lines.length*lh;c.width=W;c.height=H;g=c.getContext('2d');
+  g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
+  g.fillStyle='#1a73e8';g.fillRect(0,0,W,90);
+  g.fillStyle='#ffffff';g.font='bold 38px sans-serif';g.textBaseline='middle';g.fillText(String(D.shop||''),pad,45);
+  g.fillStyle='#1f2437';g.font=fs+'px sans-serif';g.textBaseline='alphabetic';
+  lines.forEach(function(l,i){g.fillText(l,pad,90+pad+(i+1)*lh-12)});
+  return new Promise(function(res){c.toBlob(res,'image/png')});
+ }
+ /* Any picture blob -> small JPEG (max 1000px wide, cap 500 KB). */
+ function toJpeg(blob){
+  return new Promise(function(res,rej){
+   var url=URL.createObjectURL(blob),im=new Image();
+   im.onload=function(){
+    try{
+     function enc(maxW,q){
+      var sc=Math.min(1,maxW/im.width),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
+      var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+      g.drawImage(im,0,0,c.width,c.height);
+      return new Promise(function(r){c.toBlob(r,'image/jpeg',q)});
+     }
+     enc(1000,0.82).then(function(b){
+      if(b&&b.size<=350*1024)return b;
+      return enc(800,0.65);
+     }).then(function(b){
+      URL.revokeObjectURL(url);
+      if(!b)throw new Error('picture compression failed');
+      if(b.size>500*1024)throw new Error('picture too large even after compression ('+Math.round(b.size/1024)+' KB)');
+      res(b);
+     }).catch(rej);
+    }catch(e){URL.revokeObjectURL(url);rej(e)}
+   };
+   im.onerror=function(){URL.revokeObjectURL(url);rej(new Error('picture could not be read'))};
+   im.src=url;
+  });
+ }
+ function tempUpload(blob){
+  var name='txd/'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+'.jpg';
+  return Promise.resolve(SB.storage.from('promo').upload(name,blob,{contentType:'image/jpeg'}))
+   .then(function(up){
+    if(up&&up.error)throw new Error(up.error.message||'picture upload failed');
+    return SB.storage.from('promo').getPublicUrl(name).data.publicUrl;
+   });
+ }
+ function attach(row,no){
+  var k=(typeof awKind==='function')?awKind(row.message):'other';
+  if(k==='reminder')return Promise.resolve(row);
+  var b=null,p=null,maker=null;
+  if(no!=null&&typeof bl==='function'){b=bl(no);p=b&&P(b.pid)}
+  if(b&&p)maker=function(){return billImg(b,p)};
+  else if(k==='stmt'){
+   var ph=String(row.phone||'').replace(/\D/g,'');
+   p=(D.parties||[]).filter(function(x){try{return String(phone(x)).replace(/\D/g,'')===ph}catch(e){return false}})[0];
+   if(p&&typeof stmtImg==='function')maker=function(){return stmtImg(p)};
+  }
+  if(!maker)maker=function(){return msgCard(row.message)};
+  return Promise.resolve().then(maker).then(toJpeg).then(tempUpload)
+   .then(function(u){row.media_url=u;return row});
+ }
+ var prev=(typeof window.obAdd==='function')?window.obAdd:null;
+ if(prev){
+  var wrapped=function(list){
+   var no=BPNO;
+   try{
+    if(!isOwner()&&isPro()&&PS().billPic!==0&&PS().autoWA&&list&&list.length===1
+       &&list[0]&&list[0].kind==='msg'&&!list[0].media_url&&list[0].message){
+     return attach(list[0],no).then(function(){return prev(list)},function(e){
+      try{alert('The picture could not be attached, so only the text is being sent.\n\nReason: '+((e&&e.message)||e))}catch(x){}
+      return prev(list);
+     });
+    }
+   }catch(e){}
+   return prev.apply(this,arguments);
+  };
+  window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
+ }
+ /* Bill picture button on non-owner: same temporary compressed route
+    (old wrapper uploaded a permanent PNG). */
+ if(typeof window.shareBill==='function'){
+  var _sb=window.shareBill;
+  var sbw=function(no){
+   var self=this,args=arguments,b,p,auto=false;
+   try{b=bl(no);p=b&&P(b.pid);
+    auto=!!(!isOwner()&&isPro()&&p&&PS().autoWA&&PS().billPic!==0&&awOn('bill')&&obOk()&&phone(p).length>=10);
+   }catch(e){auto=false}
+   if(!auto)return _sb.apply(self,args);
+   return Promise.resolve().then(function(){return billImg(b,p)}).then(toJpeg).then(tempUpload)
+    .then(function(url){
+     return prev([{phone:phone(p),party_name:p.name||'',kind:'msg',
+      message:lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),
+      media_url:url}]);
+    }).then(function(){obToast('Bill picture added to Outbox. It will be sent automatically.')})
+    .catch(function(e){
+     alert('Could not send the bill picture automatically ('+((e&&e.message)||e)+'). Opening the normal way.');
+     return _sb.apply(self,args);
+    });
+  };
+  window.shareBill=sbw;try{shareBill=sbw}catch(e){}
+ }
+ /* Sweep: delete txd/ leftovers older than 7 days (sent ones are already
+    deleted by the desktop shell; this only catches abandoned rows). */
+ try{
+  if(window.SB&&SB.storage&&!sessionStorage.getItem('lbTxdSweep')){
+   sessionStorage.setItem('lbTxdSweep','1');
+   Promise.resolve(SB.storage.from('promo').list('txd',{limit:100})).then(function(r){
+    if(!r||r.error||!r.data)return;
+    var cut=Date.now()-7*864e5,old=r.data.filter(function(f){
+     return f&&f.name&&f.created_at&&new Date(f.created_at).getTime()<cut;
+    }).map(function(f){return 'txd/'+f.name});
+    if(old.length)SB.storage.from('promo').remove(old);
+   }).catch(function(){});
+  }
+ }catch(e){}
+ window.__txPhoto73={attach:attach,toJpeg:toJpeg};
 })();
 </script>
 </body>

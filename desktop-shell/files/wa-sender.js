@@ -88,6 +88,28 @@ function createEngine(opts) {
         + String((data && (data.message || data.hint)) || text).slice(0, 200));
       return data;
     },
+    /* Temporary transaction photos live in the public `promo` bucket under
+       txd/ only until this desktop sends them. Delete right after a
+       successful send (or terminal failure) so Supabase storage does not
+       accumulate every bill photo. Best-effort: never fails the send. */
+    async _deleteTempMedia(item) {
+      try {
+        const m = String((item && item.media_url) || '')
+          .match(/\/storage\/v1\/object\/public\/promo\/(txd\/[^?#]+)/);
+        if (!m) return false;
+        const res = await fetch(SUPA_URL + '/storage/v1/object/promo', {
+          method: 'DELETE',
+          headers: {
+            apikey: SUPA_KEY,
+            Authorization: 'Bearer ' + (this.cloud.accessToken || SUPA_KEY),
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ prefixes: [decodeURIComponent(m[1])] }),
+          signal: AbortSignal.timeout(10000),
+        });
+        return res.ok;
+      } catch { return false; }
+    },
     async _heartbeat() {
       if (!this.cloud.accessToken || !this.cloud.userId) return;
       if (Date.now() - this.cloud.lastBeatAt < 20000) return;
@@ -281,6 +303,7 @@ function createEngine(opts) {
             if (settings.typing && this.transport.typing) { await this.transport.typing(it.phone); await sleep(1500 + Math.random() * 2000); }
             const waId = await this.transport.send(it);
             it.status = 'sent'; it.sent_at = new Date().toISOString(); it.wa_msg_id = waId || null; it.error = null;
+            this._deleteTempMedia(it);
             store.sentLedger[it.client_msg_id] = waId || 'sent';
             store.sentToday.count++;
             if (cloudRow) {
@@ -300,10 +323,12 @@ function createEngine(opts) {
                   p_error: it.error.slice(0, 500), p_uncertain: false,
                 });
               } catch {}
+              if (it.status === 'failed') this._deleteTempMedia(it);
             } else {
               it.status = it.attempts >= 3 ? 'failed' : 'pending';
               if (it.status === 'pending') await sleep(30000);
             }
+            if (it.status === 'failed') this._deleteTempMedia(it);
           }
           save(); this.emit();
           const gap = settings.minDelaySec + Math.random() * (settings.maxDelaySec - settings.minDelaySec);
@@ -407,10 +432,33 @@ function createBaileysTransport(authDir) {
         if (item.message) await sock.sendMessage(jid, { text: item.message });
         return sent && sent.key ? sent.key.id : null;
       }
-      const content = item.media_url
-        ? { image: { url: item.media_url }, caption: item.message }
-        : { text: item.message };
-      const res = await sock.sendMessage(jid, content);
+      if (item.media_url) {
+        /* Photo attached: fetch + validate the bytes ourselves so a broken
+           or oversized picture fails loudly (exact error, retryable) and is
+           never silently marked sent as a photo. Supports https URLs and
+           data: URLs. Caption is the transaction message, sent once. */
+        let buf;
+        const mu = String(item.media_url);
+        if (mu.startsWith('data:')) {
+          const comma = mu.indexOf(',');
+          if (comma < 0) throw new Error('photo data URL is invalid');
+          buf = Buffer.from(mu.slice(comma + 1), 'base64');
+        } else {
+          let r;
+          try { r = await fetch(mu, { signal: AbortSignal.timeout(30000) }); }
+          catch (e) { throw new Error('photo download failed: ' + (e && e.message || e)); }
+          if (!r.ok) throw new Error('photo download failed: HTTP ' + r.status);
+          const ct = String(r.headers.get('content-type') || '');
+          if (ct && !/^(image\/|application\/octet-stream)/i.test(ct))
+            throw new Error('photo download failed: not an image (' + ct + ')');
+          buf = Buffer.from(await r.arrayBuffer());
+        }
+        if (!buf || buf.length < 1000) throw new Error('photo is empty (' + (buf ? buf.length : 0) + ' bytes)');
+        if (buf.length > 5 * 1024 * 1024) throw new Error('photo too large (' + Math.round(buf.length / 1024) + ' KB, limit 5120 KB)');
+        const res = await sock.sendMessage(jid, { image: buf, caption: item.message });
+        return res && res.key ? res.key.id : null;
+      }
+      const res = await sock.sendMessage(jid, { text: item.message });
       return res && res.key ? res.key.id : null;
     },
     async disconnect(logout) {
