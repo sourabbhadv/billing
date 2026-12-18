@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v70 (1.69) auto WhatsApp toggles fix: payment-in queue -->
+<!-- Lazy Billing v71 (1.70) voice note route fix: non-owner IDs send via own desktop sender -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3276,7 +3276,7 @@ var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
  tpl:'🙏 Namaste {name},\na gentle reminder: {amount} is pending in your account with {shop}.\nPlease pay at your convenience. Thank you!'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
-function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,error,phone,kind,created_at')).then(function(r){if(r&&r.error)throw new Error((r.error.message||'Outbox insert failed')+(r.error.code?' ['+r.error.code+']':''));if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Sign in with the owner account and try again.');return r})}
+function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,error,phone,kind,created_at')).then(function(r){if(r&&r.error)throw new Error((r.error.message||'Outbox insert failed')+(r.error.code?' ['+r.error.code+']':''));if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Check sign-in and try again.');return r})}
 /* what kind of message is this? (used for the per-type auto-send switches) */
 var AW_TYPES=[
  ['bill','Sale bill','Bill details sent to a customer'],
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v70 (1.69)';window.LB_VERSION='v70 (1.69)';
+var APPV='Lazy Billing v71 (1.70)';window.LB_VERSION='v71 (1.70)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22232,6 +22232,7 @@ window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status will show in Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति कतार में, फिर भेजा हुआ दिखेगी।')))return;
  if(typeof obOk!=='function'||!obOk())return vnSay(T('Sign in first, then auto send.','पहले प्रवेश करें, फिर अपने आप भेजें।'));
  vnSay(T('Adding to the queue…','कतार में डाला जा रहा है…'));
+ try{var _sel=PS().vnSel;if(_sel&&typeof _sel==='object'&&!_sel[p.id]){_sel[p.id]=1;PS().vnSel=_sel;save()}}catch(e){}
  vnAddRows([vnRow(p)]).then(function(how){
    vnSay(how==='text-only'
      ?T('Queued as written reminder (audio attachment is not set up in the Outbox yet).','लिखी हुई याद कतार में डाल दी (आवाज़ जोड़ने की व्यवस्था अभी कतार में नहीं है)।')
@@ -22281,8 +22282,8 @@ function vnHtml(){
   +(owner()
     ?T('Nobody gets more than one voice reminder in 20 hours. The written reminder goes with the voice note, so the amount is clear even if the party cannot listen.',
        'किसी को भी 20 घंटे में एक से अधिक आवाज़ वाली याद नहीं जाती। लिखी हुई याद भी साथ जाती है, ताकि सुन न पाने पर भी रकम साफ़ रहे।')
-    :T('Automatic queueing uses the auto WhatsApp sender, which is available on the owner account. On this account, send voice notes one by one from each party’s page.',
-       'अपने आप कतार में डालना अपने आप व्हाट्सऐप भेजने वाले से होता है, जो मालिक के खाते पर उपलब्ध है। इस खाते पर हर पार्टी के पृष्ठ से एक-एक करके आवाज़ संदेश भेजें।'))
+    :T('Voice notes send from your own desktop WhatsApp: open Lazy Billing on your computer with this same ID, link WhatsApp by QR (Settings > WhatsApp > Auto Sender), keep the computer on and sending unpaused. Nobody gets more than one voice reminder in 20 hours.',
+       'आवाज़ संदेश आपके अपने डेस्कटॉप WhatsApp से जाएँगे: कंप्यूटर पर इसी आईडी से Lazy Billing खोलें, QR से WhatsApp जोड़ें (सेटिंग > WhatsApp > ऑटो सेंडर), कंप्यूटर चालू रखें और भेजना रुका न हो। किसी को भी 20 घंटे में एक से अधिक आवाज़ वाली याद नहीं जाती।'))
   +'</div></div>';
  return h}
 function vnPaint(){document.querySelectorAll('.vnset').forEach(function(e){e.innerHTML=vnHtml()})}
@@ -22320,9 +22321,9 @@ function vnRun(force,quiet){
  if(typeof D==='undefined'||!D||!D.parties||!D.parties.length)return Promise.resolve();
  var h=new Date().getHours();
  if(!force&&!(h>=a.from&&h<a.to))return Promise.resolve();
- if(typeof obOk!=='function'||!obOk()||!owner()){
-   if(force&&!quiet)alert(T('Automatic queueing needs the owner account with the auto WhatsApp sender signed in. Send voice notes one by one from each party’s page.',
-     'अपने आप कतार में डालने के लिए मालिक का खाता और अपने आप व्हाट्सऐप भेजने वाला चाहिए। हर पार्टी के पृष्ठ से एक-एक करके आवाज़ संदेश भेजें।'));
+ if(typeof obOk!=='function'||!obOk()){
+   if(force&&!quiet)alert(T('Automatic queueing needs you signed in with Google (same ID as your desktop sender).',
+     'अपने आप कतार में डालने के लिए Google से प्रवेश चाहिए (डेस्कटॉप सेंडर वाली ही आईडी)।'));
    return Promise.resolve()}
  if(typeof synced!=='undefined'&&!synced&&!force)return Promise.resolve();
  VN_BUSY=true;
@@ -22337,7 +22338,7 @@ function vnRun(force,quiet){
  var room=Math.max(a.cap-sentToday,0);
  if(!room){fin();if(!quiet&&typeof obToast==='function')obToast(T('Daily limit reached','रोज़ की सीमा पूरी हो गई'));return Promise.resolve()}
  var lim=new Date(Date.now()-20*36e5).toISOString();
- return Promise.resolve(SB.from('outbox').select('phone').eq('kind','voice').gte('created_at',lim)).then(function(r){
+ return Promise.resolve(SB.from(owner()?'outbox':'desktop_outbox').select('phone').eq('kind','voice').gte('created_at',lim)).then(function(r){
    var recent={};((r&&r.data)||[]).forEach(function(m){recent[m.phone]=1});
    var pick=due.filter(function(x){return !recent[phone(x.p)]}).slice(0,room);
    if(!pick.length){if(changed){PS().vnLog=log;save()}fin();
@@ -23183,7 +23184,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v70 (1.69)';
+   d.textContent='Lazy Billing v71 (1.70)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23325,7 +23326,7 @@ function syncOutbox(){var now=Date.now();if(now-_syncAt<4000)return;_syncAt=now;
  try{if(typeof obOk!=='function'||!obOk()||typeof SB==='undefined'||!SB.from)return;
   var queued=hist().filter(function(x){return x.status==='queued'});if(!queued.length)return;
   Promise.all([
-    Promise.resolve(SB.from('outbox').select('phone,party_name,status,error,created_at,sent_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200)),
+    Promise.resolve(SB.from((window.PLAN&&PLAN.owner&&PLAN.owner())?'outbox':'desktop_outbox').select('phone,party_name,status,error,created_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200)),
     Promise.resolve(SB.from('wa_link').select('status,paused,phone,error,updated_at').maybeSingle()).catch(function(){return null}),
     Promise.resolve(SB.from('sender_beat').select('*')).catch(function(){return null})
   ]).then(function(all){var r=all[0];if(!r||r.error||!r.data)return;var changed=false;
@@ -23648,7 +23649,7 @@ function token(){
 }
 function directInsert(rows){
   var tok=token();
-  if(!tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google (owner account), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google से प्रवेश करके फिर दबाएँ।')));
+  if(!tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google (same ID as your desktop), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google से प्रवेश करके फिर दबाएँ।')));
   if(typeof SUPA_URL==='undefined'||typeof SUPA_KEY==='undefined')
     return Promise.reject(new Error('Supabase address missing in app.'));
   toast(T('Queueing '+rows.length+' voice note(s)…','कतार में डाला जा रहा है…'));
@@ -23669,7 +23670,7 @@ function directInsert(rows){
         throw new Error('Outbox insert failed: '+m+' [HTTP '+r.status+']');
       }
       if(!Array.isArray(data)||data.length<rows.length)
-        throw new Error(T('Outbox did not accept the message (no row returned). Sign in with the owner account and try again.','कतार ने संदेश स्वीकार नहीं किया। मालिक खाते से प्रवेश करके फिर कोशिश करें।'));
+        throw new Error(T('Outbox did not accept the message (no row returned). Check sign-in and try again.','कतार ने संदेश स्वीकार नहीं किया। प्रवेश जाँचकर फिर कोशिश करें।'));
       return {data:data};
     });
   },function(e){
@@ -23683,8 +23684,11 @@ var _prev=(typeof window.obAdd==='function')?window.obAdd:null;
 function vnObAdd(list){
   try{
     if(Array.isArray(list)&&list.length&&list.every(function(r){return r&&r.kind==='voice'})){
-      if(typeof PLAN!=='undefined'&&PLAN.owner&&!PLAN.owner())
-        return Promise.reject(new Error(T('Automatic WhatsApp is not available on this account. Sign in with the owner account.','अपने आप WhatsApp इस खाते पर उपलब्ध नहीं है। मालिक खाते से प्रवेश करें।')));
+      if(typeof PLAN!=='undefined'&&PLAN.owner&&!PLAN.owner()){
+        if(!(PLAN.pro&&PLAN.pro()))
+          return Promise.reject(new Error(T('Automatic WhatsApp voice notes are a Pro feature.','अपने आप WhatsApp आवाज़ संदेश प्रो सुविधा है।')));
+        if(typeof window.__desktopOutboxAdd==='function')return window.__desktopOutboxAdd(list);
+      }
       /* keep selection enforcement: unselected parties never queued */
       try{var sel=(typeof PS==='function')?PS().vnSel:null;
         if(sel&&typeof sel==='object'){
@@ -23880,20 +23884,27 @@ function queueParties(parties,keepPanel){
   if(!keepPanel)step(T('Selected: ','चुनी हुई: ')+names.join(', '));
   var info=sessionInfo();
   if(!info.tok){
-    var e1=new Error(T('Not signed in. Sign in with Google (owner account), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google (मालिक खाता) से प्रवेश करके फिर दबाएँ।'));
+    var e1=new Error(T('Not signed in. Sign in with Google (same ID as your desktop), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google से प्रवेश करें (डेस्कटॉप वाली ही आईडी), फिर दबाएँ।'));
     step(e1.message,true);finishPanel(false);
     parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',e1.message)}catch(e){}});
     alert(e1.message);return Promise.reject(e1);
   }
   step(T('Signed in: ','प्रवेश है: ')+(info.email||T('(email not readable)','(ईमेल नहीं पढ़ा गया)')));
   var own=ownerEmail();
-  if(own&&info.email&&info.email!==own){
-    var e2=new Error(T('Automatic WhatsApp works only on the owner account ('+own+'). You are signed in as '+info.email+'. Sign in with the owner account, then tap SEND AUTOMATICALLY again.',
-      'अपने आप WhatsApp केवल मालिक खाते ('+own+') पर चलता है। आप '+info.email+' से प्रवेश हैं। मालिक खाते से प्रवेश करके फिर दबाएँ।'));
+  var isOwn=!!(own&&info.email&&info.email===own);
+  /* v71 route: owner main ID -> Google Cloud outbox; every non-owner Pro ID
+     -> own desktop sender via desktop_outbox (same-ID desktop claims it).
+     Never the owner's cloud sender for other IDs, no double-send. */
+  if(!isOwn&&!(window.PLAN&&PLAN.pro&&PLAN.pro())){
+    var e2=new Error(T('Automatic WhatsApp voice notes are a Pro feature. Your signed-in ID is '+info.email+'.',
+      'अपने आप WhatsApp आवाज़ संदेश प्रो सुविधा है। आपकी प्रवेश आईडी '+info.email+' है।'));
     step(e2.message,true);finishPanel(false);
     parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',e2.message)}catch(e){}});
     alert(e2.message);return Promise.reject(e2);
   }
+  step(isOwn?T('Sender: owner cloud sender.','भेजने वाला: मालिक का क्लाउड सेंडर।')
+            :T('Sender: your own desktop WhatsApp (same ID). Keep that computer on with WhatsApp QR linked.',
+               'भेजने वाला: आपका अपना डेस्कटॉप WhatsApp (एक ही आईडी)। वह कंप्यूटर चालू रखें और WhatsApp QR जुड़ा रखें।'));
   var rows;
   try{
     rows=parties.map(function(p){
@@ -23913,21 +23924,43 @@ function queueParties(parties,keepPanel){
          rows.length+' पार्टियों का आवाज़ संदेश तैयार। कतार में डाला जा रहा है…'));
   var exp=+jwtPayload(info.tok).exp||0;
   var tokP=(exp&&exp*1000<Date.now()+30000)?refreshToken(info):Promise.resolve(info.tok);
+  function routeInsert(tok){
+    if(isOwn)return insertRows(rows,tok);
+    /* desktop status first (clear, non-blocking: queue waits if offline) */
+    var stP=Promise.resolve();
+    try{
+      if(window.SB&&SB.from)stP=Promise.resolve(SB.from('desktop_sender_beat').select('*').order('seen',{ascending:false}).limit(1))
+        .then(function(r){
+          var b=r&&r.data&&r.data[0];
+          if(!b){step(T('Desktop sender not seen yet — voice note will wait in queue until your desktop app (same ID) opens and WhatsApp QR is linked.','डेस्कटॉप सेंडर अभी नहीं दिखा — आवाज़ संदेश कतार में रहेगा, जब आपका डेस्कटॉप ऐप (एक ही आईडी) खुलेगा और WhatsApp QR जुड़ेगा तब जाएगा।'));return}
+          var age=Math.max(0,Math.round((Date.now()-new Date(b.seen).getTime())/1000));
+          step((age<90?T('Desktop sender online','डेस्कटॉप सेंडर चालू है'):T('Desktop sender offline (last seen '+age+'s ago) — will send when it opens','डेस्कटॉप सेंडर बंद है — खुलते ही जाएगा'))
+            +' · '+(b.wa_status==='connected'?T('WhatsApp QR connected','WhatsApp QR जुड़ा है'):T('WhatsApp QR not connected on desktop','डेस्कटॉप पर WhatsApp QR नहीं जुड़ा'))
+            +(b.paused?' · '+T('sending PAUSED on desktop — press Start there','डेस्कटॉप पर भेजना रुका है — वहाँ Start दबाएँ'):''));
+        }).catch(function(){});
+    }catch(e){}
+    return stP.then(function(){
+      if(!window.__sbSess&&info.stored)try{window.__sbSess=info.stored.sess}catch(e){}
+      if(typeof window.__desktopOutboxAdd!=='function')
+        throw new Error(T('Desktop queue is not ready in this app version. Update the app and try again.','इस ऐप संस्करण में डेस्कटॉप कतार तैयार नहीं है। ऐप अपडेट करके फिर कोशिश करें।'));
+      return window.__desktopOutboxAdd(rows);
+    });
+  }
   return tokP.then(function(tok){
-    return insertRows(rows,tok).catch(function(e){
+    return routeInsert(tok).catch(function(e){
       if(/HTTP 401|JWT expired/i.test(String((e&&e.message)||e))){
         step(T('Sign-in was rejected — refreshing and retrying once…','प्रवेश अस्वीकार हुआ — नया लेकर एक बार फिर कोशिश…'));
-        return refreshToken(sessionInfo()).then(function(t2){return insertRows(rows,t2)});
+        return refreshToken(sessionInfo()).then(function(t2){return routeInsert(t2)});
       }
       throw e;
     });
   }).then(function(r){
     clearQueuedSelection(parties);
     parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'queued','auto sender')}catch(e){}});
-    step(T('Done — in Waiting queue. Auto sender will send, then it moves to Sent.',
+    step(T(isOwn?'Done — in Waiting queue. Auto sender will send, then it moves to Sent.':'Done — in Waiting queue for your desktop WhatsApp. It sends when that desktop is on, QR connected and not paused, then moves to Sent.',
            'हो गया — कतार में है। अपने आप भेजने वाला भेजेगा, फिर भेजा हुआ में आएगा।'));
     finishPanel(true);
-    alert(T('Done. '+parties.length+' voice note(s) are in Waiting — auto sender will send them, then they move to Sent.',
+    alert(T('Done. '+parties.length+(isOwn?' voice note(s) are in Waiting — auto sender will send them, then they move to Sent.':' voice note(s) are in Waiting for your desktop WhatsApp (same ID) — keep that computer on, QR connected, sending not paused.'),
             'हो गया। '+parties.length+' आवाज़ संदेश कतार में हैं — अपने आप भेजने वाला भेज देगा।'));
     try{if(typeof window.__vn36GoWaiting==='function')window.__vn36GoWaiting()}catch(e){}
     return r;
@@ -23992,10 +24025,15 @@ function vn55ObAdd(list){
       if(!list.length)return Promise.resolve({data:[],filtered:1});
     }
     var info=sessionInfo();
-    if(!info.tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google (owner account) first.','प्रवेश नहीं है। पहले Google (मालिक खाता) से प्रवेश करें।')));
+    if(!info.tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google first (same ID as your desktop).','प्रवेश नहीं है। पहले Google से प्रवेश करें (डेस्कटॉप वाली ही आईडी)।')));
     var own=ownerEmail();
-    if(own&&info.email&&info.email!==own)
-      return Promise.reject(new Error(T('Automatic WhatsApp is not available on this account ('+info.email+'). Sign in with the owner account.','अपने आप WhatsApp इस खाते ('+info.email+') पर उपलब्ध नहीं है। मालिक खाते से प्रवेश करें।')));
+    if(!(own&&info.email&&info.email===own)){
+      if(!(window.PLAN&&PLAN.pro&&PLAN.pro()))
+        return Promise.reject(new Error(T('Automatic WhatsApp voice notes are a Pro feature.','अपने आप WhatsApp आवाज़ संदेश प्रो सुविधा है।')));
+      if(!window.__sbSess&&info.stored)try{window.__sbSess=info.stored.sess}catch(e){}
+      if(typeof window.__desktopOutboxAdd==='function')return window.__desktopOutboxAdd(list);
+      return Promise.reject(new Error(T('Desktop queue is not ready in this app version. Update the app and try again.','इस ऐप संस्करण में डेस्कटॉप कतार तैयार नहीं है। ऐप अपडेट करके फिर कोशिश करें।')));
+    }
     var exp=+jwtPayload(info.tok).exp||0;
     var tokP=(exp&&exp*1000<Date.now()+30000)?refreshToken(info):Promise.resolve(info.tok);
     return tokP.then(function(tok){return insertRows(list,tok)});
