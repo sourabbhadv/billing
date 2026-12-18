@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v42 (1.41) voice auto-send sticky bar -->
+<!-- Lazy Billing v43 (1.42) voice auto-send sticky bar -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -8,7 +8,7 @@ if(saved&&hp.state===saved&&(hp.access_token||hp.error)){try{localStorage.remove
 if(hp.access_token){var exp=Date.now()+(+hp.expires_in||3600)*1000,rec=JSON.stringify({t:hp.access_token,e:exp,w:''});try{localStorage.setItem('gdTok',rec);localStorage.setItem('lvTok',rec);localStorage.setItem('gdLinked','1')}catch(e){}window.__lazyDriveReturned=true}
 try{history.replaceState(null,'',location.pathname)}catch(e){}}}catch(e){}
 var pending=null;
-window.__lazyDriveCallback=function(p){if(!pending)return false;var cfg=pending.cfg,state=pending.state;pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}
+window.__lazyDriveCallback=function(p){if(!pending){if(p&&p.access_token){try{var exp2=Date.now()+(+p.expires_in||3600)*1000,rec2=JSON.stringify({t:p.access_token,e:exp2,w:''});localStorage.setItem('gdTok',rec2);localStorage.setItem('lvTok',rec2);localStorage.setItem('gdLinked','1');localStorage.removeItem('lazyDriveState')}catch(e){}window.__lazyDriveReturned=true;return true}return false}var cfg=pending.cfg,state=pending.state;pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}
 if(!p||p.state!==state){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
 if(p.error||!p.access_token){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
 cfg.callback({access_token:p.access_token,expires_in:p.expires_in||3600,scope:p.scope||cfg.scope,token_type:p.token_type||'Bearer'});return true};
@@ -19,9 +19,14 @@ pending={cfg:cfg,state:state};try{localStorage.setItem('lazyDriveState',state)}c
 var q=['client_id='+encodeURIComponent(cfg.client_id),'redirect_uri='+encodeURIComponent('https://app.lazybilling.in/drive-callback.html'),'response_type=token','scope='+encodeURIComponent(cfg.scope||'https://www.googleapis.com/auth/drive.file'),'state='+encodeURIComponent(state),'include_granted_scopes=true'];
 var prompt=opts.prompt||'';if(prompt)q.push('prompt='+encodeURIComponent(prompt));
 if(cfg.login_hint)q.push('login_hint='+encodeURIComponent(cfg.login_hint));
-var win=window.open('https://accounts.google.com/o/oauth2/v2/auth?'+q.join('&'),'lazyDriveAuth','width=520,height=680');
-if(!win){pending=null;if(cfg.error_callback)cfg.error_callback({type:'popup_failed_to_open'});return}
-var iv=setInterval(function(){if(win.closed){clearInterval(iv);setTimeout(function(){if(pending&&pending.state===state){pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}if(cfg.error_callback)cfg.error_callback({type:'popup_closed'})}},1500)}},1000);
+var win=null;try{win=window.open('https://accounts.google.com/o/oauth2/v2/auth?'+q.join('&'),'lazyDriveAuth','width=520,height=680')}catch(e){}
+/* Electron: window.open() returns null even though the desktop shell DID open
+   the Google popup (setWindowOpenHandler). Null is NOT a failure here: keep
+   `pending` so the intercepted drive-callback token is accepted. Only give
+   up on a long timeout (user closed the popup / never finished). */
+var giveUp=setTimeout(function(){if(pending&&pending.state===state){pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}if(cfg.error_callback)cfg.error_callback({type:'popup_closed'})}},150000);
+var iv=setInterval(function(){if(!pending||pending.state!==state){clearInterval(iv);clearTimeout(giveUp);return}
+if(win&&win.closed){clearInterval(iv);setTimeout(function(){if(pending&&pending.state===state){pending=null;clearTimeout(giveUp);try{localStorage.removeItem('lazyDriveState')}catch(e){}if(cfg.error_callback)cfg.error_callback({type:'popup_closed'})}},1500)}},1000);
 }}},revoke:function(token,cb){try{fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(token),{method:'POST'}).then(function(){cb&&cb()}).catch(function(){cb&&cb()})}catch(e){cb&&cb()}}};
 })();
 </script><style id="splash-css">
@@ -3271,7 +3276,7 @@ var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
  tpl:'🙏 Namaste {name},\na gentle reminder: {amount} is pending in your account with {shop}.\nPlease pay at your convenience. Thank you!'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
-function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list)).then(function(r){if(r&&r.error)throw r.error;return r})}
+function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,kind,phone')).then(function(r){if(r&&r.error)throw r.error;if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Check sign-in.');return r})}
 /* what kind of message is this? (used for the per-type auto-send switches) */
 var AW_TYPES=[
  ['bill','Sale bill','Bill details sent to a customer'],
@@ -3678,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v42 (1.41)';window.LB_VERSION='v42 (1.41)';
+var APPV='Lazy Billing v43 (1.42)';window.LB_VERSION='v43 (1.42)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8089,7 +8094,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* Drive backup is Pro; connection and old backups stay */
   if(LS('gdOn')!=='1'||LS('gdDay')===today()||busy||!hasData()||!ready())return;
   if(window.__gdJustConnected&&Date.now()-window.__gdJustConnected<30000)return; /* let the connected screen show before the first heavy backup */
-  if(Date.now()-lastTry<30*60*1000)return;
+  if(Date.now()-lastTry<5*60*1000)return;
   armTap();run(false).then(paint,function(){showPend();paint()})}
  var armed=false,noTap=false;
  function armTap(){if(armed||noTap)return;armed=true;
@@ -8098,7 +8103,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(LS('gdOn')!=='1'||LS('gdDay')===today()||busy||!hasData()||!ready())return;
    run(false).then(paint,function(){noTap=true;showPend();paint()})},true)}
  setTimeout(daily,12000);setInterval(daily,60*1000);
- document.addEventListener('visibilitychange',function(){if(!document.hidden)daily()});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)daily()});window.addEventListener('focus',daily);window.addEventListener('online',daily);
 
  /* ---------- "needs a tap" button (phone: above the bottom bar, laptop: corner) ---------- */
  function showPend(){if(document.getElementById('gdpend'))return;var b=document.createElement('button');b.id='gdpend';b.className='b';b.textContent='Back up to Google Drive now';b.onclick=function(){window.gdNow()};document.body.appendChild(b)}
@@ -8107,10 +8112,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- actions ---------- */
  window.gdSetCid=function(v){LS('gdCid',(v||'').trim()||null);tok=null;LS('gdFolder',null);paint()};
  window.gdSetEm=function(v){LS('gdEmail',(v||'').trim()||null);tok=null};
- window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
+ window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdUserOff',null);LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
  window.gdToggle=function(on){
   if(on&&!cid()){alert('First paste your Google Client ID (open One-time setup).');paint();return}
-  LS('gdOn',on?'1':'0');if(on)window.gdNow();else paint()};
+  LS('gdOn',on?'1':'0');LS('gdUserOff',on?null:'1');if(on)window.gdNow();else paint()};
  window.gdNow=function(){
   run(true).then(function(r){if(r)LS('gdOn','1');paint();if(r)alert('Backup saved in your Google Drive'+(LS('gdWho')?' ('+LS('gdWho')+')':'')+'.')},function(e){paint();alert(String(e&&e.message||e))})};
  window.gdList=function(){
@@ -8588,6 +8593,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* server not reachable: a device that was accepted in the last 7 days keeps working offline */
  function devOffline(why){if(devSt.srv&&Date.now()-devSt.srv<DEV_GRACE){devSt.ok=true;devSt.at=Date.now();return true}devSt.ok=false;devSt.at=Date.now();setStatus(why||'Connect to the internet once to register this device for live sync.');return false}
  function devCheck(force){
+  if(window.PLAN&&PLAN.owner&&PLAN.owner())return Promise.resolve(true);   /* shop owner's own devices are never device-limited */
   if(window.PLAN&&PLAN.trial&&PLAN.trial())return Promise.resolve(true);   /* trial: each device has its own 14 days */
   if(!force&&devSt.ok&&Date.now()-devSt.at<DEV_RECHECK)return Promise.resolve(true);
   if(devSt.p)return devSt.p;
@@ -8632,10 +8638,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   
   if(!client()){alert('First paste your Google Client ID (Backup > Google Drive Backup > One-time setup).');return}
   setStatus('Connecting to Google Drive...');
-  getTok(true).then(function(){return devCheck(true).then(function(ok){if(!ok){devBlocked();return}on=true;ls('lvOn','1');ls('lvOff',null);ls('lvLim',null);ls('lvDirty','1');poll();return go('force')})},function(e){on=false;setStatus(e&&e.blocked?'The browser blocked the Google window. Press Start again.':String(e.message||e));paint()})};
+  getTok(true).then(function(){return devCheck(true).then(function(ok){if(!ok){devBlocked();return}on=true;ls('lvOn','1');ls('lvOff',null);ls('lvUserOff',null);ls('lvLim',null);ls('lvDirty','1');poll();return go('force')})},function(e){on=false;setStatus(e&&e.blocked?'The browser blocked the Google window. Press Start again.':String(e.message||e));paint()})};
  window.lvSyncNow=function(){if(!on)return window.lvStart();getTok(false).then(function(){return go('force')},function(e){setStatus(String(e.message||e))})};
- window.lvDisconnect=function(){on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;fileId=null;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');try{paint()}catch(e){}};
- window.lvStop=function(){if(!confirm('Stop live sync on this device? Your data stays here and in Drive.'))return;on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');paint()};
+ window.lvDisconnect=function(){on=false;ls('lvOn',null);ls('lvOff','1');ls('lvUserOff','1');ls('lvTok',null);tok=null;exp=0;fileId=null;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');try{paint()}catch(e){}};
+ window.lvStop=function(){if(!confirm('Stop live sync on this device? Your data stays here and in Drive.'))return;on=false;ls('lvOn',null);ls('lvOff','1');ls('lvUserOff','1');ls('lvTok',null);tok=null;exp=0;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');paint()};
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
  function isP(){return window.innerWidth<900}
  function cardM(){return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
@@ -16902,6 +16908,12 @@ try{
   if(doneFor===email)return;doneFor=email;
   if(!pro()){toast('Live sync is a Pro feature. Your billing data stays on this device.');return}
   if(connected()){
+   try{var _dw=String(localStorage.getItem('gdWho')||localStorage.getItem('gdAcct')||'').toLowerCase();
+    var _de=String((ss.user.user_metadata&&ss.user.user_metadata.drive_email)||'').toLowerCase();
+    if(email===_dw||email===_de||(!_dw&&!_de)){
+     if(localStorage.getItem('gdUserOff')!=='1')localStorage.setItem('gdOn','1');
+     if(localStorage.getItem('lvUserOff')!=='1'&&localStorage.getItem('lvLim')!=='1'){localStorage.removeItem('lvOff');localStorage.setItem('lvOn','1')}
+    }}catch(e){}
    toast('Syncing with Google Drive…');
    try{
     if(typeof window.lvSyncNow==='function')window.lvSyncNow();
@@ -23159,7 +23171,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v42 (1.41)';
+   d.textContent='Lazy Billing v43 (1.42)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23294,13 +23306,13 @@ var _syncAt=0;
 function syncOutbox(){var now=Date.now();if(now-_syncAt<4000)return;_syncAt=now;
  try{if(typeof obOk!=='function'||!obOk()||typeof SB==='undefined'||!SB.from)return;
   var queued=hist().filter(function(x){return x.status==='queued'});if(!queued.length)return;
-  Promise.resolve(SB.from('outbox').select('phone,party_name,status,created_at,sent_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200))
+  Promise.resolve(SB.from('outbox').select('phone,party_name,status,created_at,sent_at,error').eq('kind','voice').order('created_at',{ascending:false}).limit(200))
   .then(function(r){if(!r||r.error||!r.data)return;var changed=false;
     queued.forEach(function(h){var row=r.data.find(function(o){
       return String(o.phone||'').slice(-10)===String(h.phone||'').slice(-10)
         &&new Date(o.created_at).getTime()>=h.t-300000
         &&(o.status==='sent'||o.status==='failed')});
-     if(row){h.status=row.status;h.via='auto sender';changed=true}});
+     if(row){h.status=row.status;h.via='auto sender'+(row.error?': '+String(row.error).slice(0,120):'');changed=true}});
     if(changed){try{save()}catch(e){} if(window.pg==='vn')paint()}})
   .catch(function(){})}catch(e){}}
 function posBar(){var bar=document.getElementById('vn36bar');if(!bar)return;
