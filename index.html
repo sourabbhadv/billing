@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Lazy Billing v35 (1.34) iOS Safari mic fix -->
 <html lang="en"><head><meta charset="utf-8"><style id="splash-css">
 html[data-theme=classic]{background:#071631}html[data-theme=neon]{background:#070d1c}html[data-theme=green]{background:#0c2a1e}html[data-theme=glass]{background:#dce8ff}
 #sbSplash{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#071631;color:#fff;opacity:1;transition:opacity .4s ease,transform .4s ease;--sa:#4da3ff;-webkit-tap-highlight-color:transparent}
@@ -5295,7 +5296,7 @@ window.aiProv=function(v){var m=gid('aim');if(m)m.value=PROV[v].m;var kw=gid('ai
 window.aiForget=function(){if(!confirm('Remove the AI key from this device?'))return;MEM.c={};MEM.gb=null;try{localStorage.removeItem('ash_ai');localStorage.removeItem('ash_gemini_brain')}catch(e){}ckDel('ash_ai_bk');ckDel('ash_gb_bk');AI.setup=true;AI.msg=null;render()};
 window.aiEditKey=function(){AI.editKey=true;AI.msg=null;render()};
 window.aiShowKey=function(on){var e=gid('aik');if(e)e.type=on?'text':'password'};
-function engUI(){if(!(SR&&cfg().p==='gemini'&&ready()))return '';var e=vp().eng==='sr'?'sr':'gm';return '<span class="mu" style="margin-left:8px">Listen with</span><button type="button" class="aichip eng'+(e==='gm'?' on':'')+'" data-e="gm" onclick="vcEng(\'gm\')">Gemini</button><button type="button" class="aichip eng'+(e==='sr'?' on':'')+'" data-e="sr" onclick="vcEng(\'sr\')">Browser</button>'}
+function engUI(){if(!(SR&&vGem()))return '';var e=vp().eng==='sr'?'sr':'gm';return '<span class="mu" style="margin-left:8px">Listen with</span><button type="button" class="aichip eng'+(e==='gm'?' on':'')+'" data-e="gm" onclick="vcEng(\'gm\')">Gemini</button><button type="button" class="aichip eng'+(e==='sr'?' on':'')+'" data-e="sr" onclick="vcEng(\'sr\')">Browser</button>'}
 window.vcEng=function(e){var o=vp();o.eng=e;setVp(o);Array.prototype.forEach.call(document.querySelectorAll('.aichip.eng'),function(b){b.classList.toggle('on',b.getAttribute('data-e')===e)})};
 function chips(){var l=vlang();return VL.map(function(x){return '<button type="button" class="aichip'+(x[0]===l?' on':'')+'" data-l="'+x[0]+'" onclick="vcLang(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')}
 window.vcLang=function(l){var o=vp();o.l=l;setVp(o);Array.prototype.forEach.call(document.querySelectorAll('.aichip[data-l]'),function(b){b.classList.toggle('on',b.getAttribute('data-l')===l)})};
@@ -5357,46 +5358,150 @@ function mono16(buf){var n=buf.length,nc=buf.numberOfChannels,sr=buf.sampleRate,
  var ratio=sr/16000,len=Math.max(1,Math.round(n/ratio)),o=new Float32Array(len);
  for(i=0;i<len;i++){var a=Math.floor(i*ratio),b=Math.min(n,Math.max(a+1,Math.floor((i+1)*ratio))),t=0,k;for(k=a;k<b;k++)t+=m[k];o[i]=t/(b-a)}
  return o}
-function verr(e){return {'not-allowed':'The microphone is blocked. Allow the microphone for this site in your browser settings, then try again. · माइक बंद है। Browser settings में इस site के लिए माइक चालू कीजिए।','service-not-allowed':'The microphone is blocked. Allow the microphone for this site in your browser settings, then try again.','no-speech':'I did not hear anything. Tap the mic and speak. · कुछ सुनाई नहीं दिया। माइक दबाकर बोलिए।','audio-capture':'No microphone was found.','network':'The voice service could not be reached. Check your internet. Typing still works offline.','language-not-supported':(navigator.onLine===false?'Offline voice needs the speech language installed in your browser. Typing works offline.':'This language is not supported for voice here. Pick another language.')}[e]||('Voice problem ('+e+'). Please try again.')}
-function vFin(txt,err){var o=V.o;V.st='idle';V.rec=null;V.mr=null;V.tgt='';clearTimeout(V.tm);clearTimeout(V.fz);if(V.cancel){V.cancel=0;o&&o.onState('idle');return}if(!o)return;if(err)o.onErr(err);else if(!txt)o.onErr('I did not hear anything. Tap the mic and speak.');else{o.onState('idle');o.onEnd(txt)}}
-function mrStart(why){var o=V.o;if(!(cfg().p==='gemini'&&ready())){V.st='idle';return o.onErr(why||'Voice typing is not supported in this browser. Use Chrome or Safari, or choose Google Gemini in Setup so it can listen to a recording.')}
- if(!navigator.mediaDevices||!window.MediaRecorder||!(window.AudioContext||window.webkitAudioContext)){V.st='idle';return o.onErr('This browser cannot record voice. Please use Chrome or Safari.')}
- if(window.isSecureContext===false){V.st='idle';return o.onErr('Voice needs the secure https:// address of the app.')}
- var ac0=null;try{var AC0=window.AudioContext||window.webkitAudioContext;ac0=new AC0();if(ac0.resume)ac0.resume()}catch(e){ac0=null}
- navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){var m=new MediaRecorder(s),ch=[],AC=window.AudioContext||window.webkitAudioContext,ac=null,an=null,buf=null,spoke=0,vad=0,last=0,peak=0,t0=Date.now(),iv=0;V.mr=m;
-  try{ac=ac0||new AC();if(ac.resume)ac.resume();an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(s).connect(an);buf=new Uint8Array(an.fftSize)}catch(e){an=null}
-  function stop(){if(m.state==='recording')m.stop()}
-  iv=setInterval(function(){if(!an||!ac||V.mr!==m)return;if(ac.state!=='running'){try{ac.resume()}catch(e){}if(Date.now()-t0>7000)stop();return}an.getByteTimeDomainData(buf);var mx=0,i;for(i=0;i<buf.length;i++){var dv=Math.abs(buf[i]-128);if(dv>mx)mx=dv}var now=Date.now();vad=1;if(mx>peak)peak=mx;if(mx>6){spoke=1;last=now}else if(spoke&&now-last>1800&&now-t0>1500)stop();else if(!spoke&&now-t0>10000)stop()},100);
-  m.ondataavailable=function(e){if(e.data&&e.data.size)ch.push(e.data)};
-  m.onstop=function(){clearInterval(iv);try{ac&&ac.close()}catch(e){}s.getTracks().forEach(function(t){t.stop()});if(V.cancel)return vFin('');if(vad&&peak<3)return vFin('');V.st='work';V.t0=Date.now();o.onState('work');
-   toWav(new Blob(ch,{type:m.mimeType||'audio/webm'})).then(function(b64){return call([{role:'user',parts:[{text:'Transcribe this short voice note exactly as spoken. The owner selected language '+vlang()+'. It is a shop owner speaking English, Hindi or Marathi (or a mix) about billing, items, customers and amounts. Return only the transcript text, nothing else. If there is no speech, return nothing.'},{inline_data:{mime_type:'audio/wav',data:b64}}]}],'',false,{t:35000})}).then(function(t){vFin(String(t||'').replace(/^["'\s]+|["'\s]+$/g,''))},function(e){vFin('',e.message)})};
-  m.start();V.st='listen';o.onState('listen');setTimeout(stop,40000)},function(){vFin('','The microphone is blocked. Allow the microphone for this site in your browser settings, then try again.')})}
-function srStart(){var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);function boot(){if(V.cancel||V.st!=='listen')return;if(V.rec){try{V.rec._x=1;V.rec.abort()}catch(e){}V.rec=null}var r=new SR(),err='',o=V.o,tS=Date.now();V.rec=r;V.fin='';V.last='';V.t0=Date.now();r.lang=vlang();/* iOS/Safari: final-only fresh recognition instance */ r.interimResults=!ios;r.continuous=ios?false:!isM();r.maxAlternatives=1;
+
+/* ===== v35 iOS Safari mic fix =====
+   Root causes on iPhone/iPad:
+   1) Own AI/Groq mode fell back to webkitSpeechRecognition, which on iOS
+      needs Dictation, gives no interim text and often ends no-speech /
+      service-not-allowed. A saved Gemini Brain key was never used to listen.
+   2) Gemini mode used MediaRecorder (audio/mp4 on iOS) + decodeAudioData in
+      a fresh, possibly suspended AudioContext; no live level/partial text,
+      so it looked like "baat sunta hi nahi", and a 1.8s pause auto-stopped it.
+   Fix: on iOS record raw PCM directly (ScriptProcessor, gain-0 sink),
+   show live level + seconds, longer silence window, transcribe via Gemini
+   (selected provider OR saved Brain key), Web Speech only as last fallback,
+   permission errors explained in Hindi with the exact iOS setting path. */
+var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function vStandalone(){try{return !!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))}catch(e){return false}}
+function vGem(){try{return (cfg().p==='gemini'&&ready())||brainReady()}catch(e){return false}}
+function vPermMsg(){return IOS
+ ?(vStandalone()
+   ?'Microphone is blocked for this app. iPhone Settings > Lazy Billing > Microphone ON karein, phir mic dabayein. · माइक बंद है। iPhone Settings में Lazy Billing के लिए Microphone चालू कीजिए।'
+   :'Microphone is blocked. Safari mein address bar ke "aA" > Website Settings > Microphone > Allow karein. Saath mein iPhone Settings > Safari > Microphone bhi Allow rakhein. Phir mic dabayein. · माइक बंद है। ऊपर दिए तरीके से माइक Allow कीजिए।')
+ :'The microphone is blocked. Allow the microphone for this site in your browser settings, then try again. · माइक बंद है। Browser settings में इस site के लिए माइक चालू कीजिए।'}
+function verr(e){return {'not-allowed':vPermMsg(),'service-not-allowed':vPermMsg(),
+ 'no-speech':'I did not hear anything. Mic ke paas boliye, phir mic dabakar band karein. · कुछ सुनाई नहीं दिया। माइक के पास बोलिए।',
+ 'audio-capture':'No microphone was found. · माइक नहीं मिला।',
+ 'network':'The voice service could not be reached. Internet check karein. Typing abhi bhi chalega. · इंटरनेट जाँचिए।',
+ 'language-not-supported':'This language is not supported for voice here. Upar English/Hindi badalkar dekhein. · भाषा बदलकर देखिए।',
+ 'aborted':'Voice band ho gaya. Mic phir dabayein. · आवाज़ बंद हो गई, माइक फिर दबाइए।'}[e]||('Voice problem ('+e+'). Mic phir dabayein. · फिर कोशिश कीजिए।')}
+function vErrName(e){var n=(e&&e.name)||'';
+ if(n==='NotAllowedError'||n==='PermissionDeniedError')return vPermMsg();
+ if(n==='NotFoundError'||n==='DevicesNotFoundError')return 'No microphone was found on this device. · इस डिवाइस में माइक नहीं मिला।';
+ if(n==='NotReadableError'||n==='TrackStartError')return 'Microphone kisi aur app mein chal raha hai. Dusri call/recording band karke phir mic dabayein. · माइक किसी और ऐप में चल रहा है।';
+ if(n==='SecurityError')return 'Voice sirf secure https:// address par chalta hai. app.lazybilling.in kholkar mic dabayein.';
+ if(n==='OverconstrainedError')return 'Microphone setting support nahi hui. Mic phir dabayein. · फिर कोशिश कीजिए।';
+ return 'Microphone shuru nahi hua. Mic phir dabayein. · माइक शुरू नहीं हुआ, फिर दबाइए।'}
+function vFin(txt,err){var o=V.o;V.st='idle';V.rec=null;V.mr=null;V.pcm=null;V.tgt='';clearTimeout(V.tm);clearTimeout(V.fz);if(V.cancel){V.cancel=0;o&&o.onState('idle');return}if(!o)return;if(err)o.onErr(err);else if(!txt)o.onErr('I did not hear anything. Mic ke paas bolkar, phir mic dabayein. · कुछ सुनाई नहीं दिया। माइक के पास बोलिए।');else{o.onState('idle');o.onEnd(txt)}}
+function vLevel(lv,sec,heard){var o=V.o;if(!o||V.st!=='listen')return;var bars='●'.repeat(Math.max(0,Math.min(8,Math.round(lv*8))))+'○'.repeat(Math.max(0,8-Math.round(lv*8)));
+ var msg=(heard?'Sun raha hoon ':'Boliye, sun raha hoon ')+bars+' '+sec+'s · khatam ho to mic dabayein';
+ if(o.onLevel)o.onLevel(msg);else if(o.onPartial&&IOS)o.onPartial('') }
+function vTranscribe(b64){var parts=[{role:'user',parts:[{text:'Transcribe this short voice note exactly as spoken. The owner selected language '+vlang()+'. It is a shop owner speaking English, Hindi or Marathi (or a mix) about billing, items, customers and amounts. Return only the transcript text, nothing else. If there is no speech, return exactly [NO_SPEECH].'},{inline_data:{mime_type:'audio/wav',data:b64}}]}];
+ var fn=(cfg().p==='gemini'&&ready())?call:brainCall;
+ return fn(parts,'',false,{t:35000}).then(function(t){t=String(t||'').replace(/^[\"'\s]+|[\"'\s]+$/g,'');return /^\[?NO_SPEECH\]?$/i.test(t)?'':t})}
+function vGum(){var md=navigator.mediaDevices;
+ return md.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+  .catch(function(e){if(e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError'))return md.getUserMedia({audio:true});throw e})}
+function mrStart(why){var o=V.o;
+ if(!vGem()){V.st='idle';return o.onErr(why||'Voice ke liye Setup mein free Google Gemini key daliye, phir mic chalega. Typing abhi bhi chalega. · आवाज़ के लिए Setup में Gemini key डालिए।')}
+ if(window.isSecureContext===false){V.st='idle';return o.onErr('Voice sirf secure https:// address par chalta hai. app.lazybilling.in kholiye.')}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){V.st='idle';
+   if(SR&&!V._srTried){V._srTried=1;V.st='listen';return srStart()}
+   return o.onErr('Is browser mein mic nahi chal sakta. Safari/Chrome mein app.lazybilling.in kholiye. · Safari में खोलिए।')}
+ /* AudioContext must be created+resumed inside the tap on iOS */
+ var ac=V.ac||null;
+ try{if(!ac){var AC0=window.AudioContext||window.webkitAudioContext;if(AC0)ac=new AC0()}if(ac&&ac.resume)ac.resume()}catch(e){ac=null}
+ V.ac=ac;
+ vGum().then(function(stream){
+  var done=false,chunks=[],total=0,sr=ac?ac.sampleRate:48000,peak=0,heard=0,lastLoud=0,t0=Date.now(),iv=0,proc=null,src=null,gain=null,mr=null,mch=[];
+  function cleanup(){clearInterval(iv);try{proc&&(proc.onaudioprocess=null,proc.disconnect())}catch(e){}try{src&&src.disconnect()}catch(e){}try{gain&&gain.disconnect()}catch(e){}stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}})}
+  function finish(){if(done)return;done=true;cleanup();V.mr=null;V.pcm=null;
+   if(V.cancel)return vFin('');
+   var dur=(Date.now()-t0)/1000;
+   if(!heard||peak<0.012)return vFin('');
+   V.st='work';V.t0=Date.now();o.onState('work');
+   var b64='';
+   try{
+     if(total>0){var all=new Float32Array(total),off=0;chunks.forEach(function(c){all.set(c,off);off+=c.length});
+       var buf={length:all.length,numberOfChannels:1,sampleRate:sr,getChannelData:function(){return all}};
+       b64=wav(mono16(buf),16000)}
+   }catch(e){b64=''}
+   var go=b64?Promise.resolve(b64):(mch.length?toWav(new Blob(mch,{type:(mr&&mr.mimeType)||'audio/mp4'})):Promise.reject(new Error('empty')));
+   go.then(vTranscribe).then(function(t){vFin(t)},function(e){
+     /* last fallback: browser speech recognition once */
+     if(SR&&!V._srTried&&!V.cancel){V._srTried=1;V.st='listen';V.t0=Date.now();o.onState('listen');return srStart()}
+     vFin('',(e&&e.message)||'Awaaz samajh nahi aayi. Mic phir dabakar boliye. · फिर कोशिश कीजिए।')})}
+  V.pcm={stop:finish};
+  /* PCM capture (primary on iOS; also fine elsewhere) */
+  var pcmOk=false;
+  try{
+   if(ac&&ac.createScriptProcessor){if(ac.resume)ac.resume();sr=ac.sampleRate;
+    src=ac.createMediaStreamSource(stream);proc=ac.createScriptProcessor(4096,1,1);
+    gain=ac.createGain();gain.gain.value=0;
+    proc.onaudioprocess=function(ev){if(done)return;var d=ev.inputBuffer.getChannelData(0),c=new Float32Array(d.length),mx=0,i;
+      for(i=0;i<d.length;i++){c[i]=d[i];var a=Math.abs(d[i]);if(a>mx)mx=a}
+      chunks.push(c);total+=c.length;if(mx>peak)peak=mx;
+      if(mx>0.02){heard=1;lastLoud=Date.now()}
+      if(total>sr*50){chunks.shift();total-=4096}};
+    src.connect(proc);proc.connect(gain);gain.connect(ac.destination);pcmOk=true}
+  }catch(e){pcmOk=false}
+  /* MediaRecorder in parallel only as decode fallback when PCM unavailable */
+  if(!pcmOk&&window.MediaRecorder){try{mr=new MediaRecorder(stream);V.mr=mr;
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)mch.push(e.data)};
+    mr.onstop=function(){/* finish() drives transcription */};
+    mr.start(250)}catch(e){mr=null}}
+  if(!pcmOk&&!mr){cleanup();V.st='idle';
+    if(SR&&!V._srTried){V._srTried=1;V.st='listen';return srStart()}
+    return o.onErr('Is browser mein recording nahi ho sakti. Safari/Chrome mein kholiye.')}
+  V.st='listen';o.onState('listen');vLevel(0,0,0);
+  var lastShown=-1;
+  iv=setInterval(function(){if(done)return;var now=Date.now(),sec=Math.floor((now-t0)/1000);
+    /* live level from latest chunk */
+    var lv=0;if(chunks.length){var d=chunks[chunks.length-1],i;for(i=0;i<d.length;i+=16){var a=Math.abs(d[i]);if(a>lv)lv=a}}
+    if(sec!==lastShown||lv>0.02){lastShown=sec;vLevel(Math.min(1,lv*4),sec,heard)}
+    if(heard&&now-lastLoud>2800&&now-t0>3000)finish();
+    else if(!heard&&now-t0>12000)finish();
+    else if(now-t0>45000)finish()},200);
+  /* if user taps mic to stop, vStop calls V.pcm.stop; also stop MR */
+  var _fin=finish;V.pcm={stop:function(){try{if(mr&&mr.state==='recording')mr.stop()}catch(e){}setTimeout(_fin,mr?350:0)}};
+ },function(e){V.st='idle';
+   /* SR may still work when getUserMedia is denied by dictation settings */
+   if(SR&&!V._srTried&&(e&&e.name==='NotAllowedError')){V._srTried=1;V.st='listen';V.t0=Date.now();return srStart()}
+   vFin('',vErrName(e))})}
+function srStart(){function boot(){if(V.cancel||V.st!=='listen')return;if(V.rec){try{V.rec._x=1;V.rec.abort()}catch(e){}V.rec=null}var r=new SR(),err='',o=V.o,tS=Date.now();V.rec=r;V.fin='';V.last='';V.t0=Date.now();r.lang=vlang();r.interimResults=!IOS;r.continuous=IOS?false:!isM();r.maxAlternatives=1;
  r.onstart=function(){if(r._x)return;V.st='listen';o.onState('listen')};
- r.onresult=function(e){if(r._x)return;var f='',i2='',i;for(i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)f+=t+' ';else i2+=t}V.fin=f;V.last=(f+i2).trim();o.onPartial(V.last);clearTimeout(V.tm);if(V.last)V.tm=setTimeout(function(){if(V.rec===r&&!r._x)vStop()},1600)};
+ r.onresult=function(e){if(r._x)return;var f='',i2='',i;for(i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)f+=t+' ';else i2+=t}V.fin=f;V.last=(f+i2).trim();o.onPartial(V.last);clearTimeout(V.tm);if(V.last)V.tm=setTimeout(function(){if(V.rec===r&&!r._x)vStop()},2000)};
  r.onerror=function(e){if(r._x)return;err=e.error||'error'};
  r.onend=function(){if(r._x)return;r._x=1;clearTimeout(V.tm);clearTimeout(V.fz);V.rec=null;if(V.cancel)return vFin('');
-  if((err==='aborted'||(err==='no-speech'&&Date.now()-tS<900))&&!V.last&&!(V.rt>=1)){V.rt=(V.rt||0)+1;V.st='listen';return setTimeout(function(){if(V.cancel||V.o!==o)return vFin('');srStart()},350)}V.rt=0;if(/^(network|service-not-allowed|language-not-supported)$/.test(err)&&cfg().p==='gemini'&&ready()&&navigator.mediaDevices){V.st='idle';err='';return mrStart()}
+  if((err==='aborted'||(err==='no-speech'&&Date.now()-tS<900))&&!V.last&&!(V.rt>=1)){V.rt=(V.rt||0)+1;V.st='listen';return setTimeout(function(){if(V.cancel||V.o!==o)return vFin('');srStart()},350)}V.rt=0;
+  if(err&&!V.last&&vGem()&&navigator.mediaDevices&&!V._mrTried){V._mrTried=1;V.st='listen';err='';return mrStart()}
   if(err&&err!=='no-speech'&&err!=='aborted')return vFin('',verr(err));vFin(V.last)};
  try{if(navigator.onLine===false)r.processLocally=true}catch(e){}
- function go(n){try{r.start()}catch(e){if(n<3)setTimeout(function(){if(!r._x&&!V.cancel)go(n+1)},ios?500:350);else{r._x=1;V.st='idle';V.rec=null;o.onErr('Could not start the microphone. Please tap the mic again.')}}}go(0)}
- /* iOS/Safari must usually start speech recognition directly from the user's tap. */
+ function go(n){try{r.start()}catch(e){if(n<3)setTimeout(function(){if(!r._x&&!V.cancel)go(n+1)},IOS?500:350);else{r._x=1;V.st='idle';V.rec=null;
+   if(vGem()&&!V._mrTried){V._mrTried=1;V.st='listen';mrStart()}else o.onErr('Mic shuru nahi hua. Mic phir dabayein. · माइक फिर दबाइए।')}}}go(0)}
  boot()}
-function useMr(){/* iOS Safari's webkitSpeechRecognition often works once and then becomes unreliable. When Gemini is ready, use a fresh MediaRecorder session for EVERY iPhone/iPad voice turn instead. */ if(IOS&&cfg().p==='gemini'&&ready()&&!!navigator.mediaDevices&&!!window.MediaRecorder)return true;return !SR||(vp().eng!=='sr'&&cfg().p==='gemini'&&ready()&&!!navigator.mediaDevices&&!!window.MediaRecorder)}
-function vForce(){V.cancel=0;clearTimeout(V.tm);clearTimeout(V.fz);if(V.rec){V.rec._x=1;try{V.rec.abort()}catch(e){}V.rec=null}try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.st='idle'}
-var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function vStart(o){if(V.st!=='idle')return;V.o=o;V.cancel=0;V.st='listen';V.t0=Date.now();V.rt=0;
- var go=function(){if(useMr())mrStart();else srStart()},sp=false;
- try{var ss=window.speechSynthesis;sp=!!(ss&&(ss.speaking||ss.pending||Date.now()-(V.spk||0)<1500));if(sp)ss.cancel()}catch(e){}
+function useMr(){/* iOS: always record+Gemini when a Gemini key exists (selected or Brain);
+   webkitSpeechRecognition is unreliable there. Elsewhere honour user choice. */
+ if(IOS&&vGem())return true;
+ return !SR||(vp().eng!=='sr'&&vGem()&&!!navigator.mediaDevices)}
+function vForce(){V.cancel=0;clearTimeout(V.tm);clearTimeout(V.fz);if(V.rec){V.rec._x=1;try{V.rec.abort()}catch(e){}V.rec=null}try{if(V.pcm)V.pcm.stop()}catch(e){}try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.st='idle'}
+function vStart(o){if(V.st!=='idle')return;V.o=o;V.cancel=0;V.st='listen';V.t0=Date.now();V.rt=0;V._srTried=0;V._mrTried=0;
+ /* iOS: mic must start in the same tap. Cancel speech, do NOT delay. */
+ try{var ss=window.speechSynthesis;if(ss&&(ss.speaking||ss.pending))ss.cancel()}catch(e){}
+ try{if(!V.ac){var AC0=window.AudioContext||window.webkitAudioContext;if(AC0)V.ac=new AC0()}if(V.ac&&V.ac.resume)V.ac.resume()}catch(e){}
  if(V.rec){V.rec._x=1;try{V.rec.abort()}catch(e){}V.rec=null}
- if(sp)setTimeout(function(){if(V.o!==o||V.st!=='listen')return;if(V.cancel){V.cancel=0;V.st='idle';return}go()},IOS?180:800);else go()}
-function vStop(cancel){V.cancel=cancel?1:0;if(V.rec){var rr=V.rec;try{rr.stop()}catch(e){}clearTimeout(V.fz);V.fz=setTimeout(function(){if(V.rec===rr&&!rr._x){rr._x=1;V.rec=null;clearTimeout(V.tm);vFin(V.cancel?'':V.last)}},1500)}else if(V.mr&&V.mr.state==='recording'){try{V.mr.stop()}catch(e){}}else if(V.st==='listen'){vFin('')}}
+ if(useMr())mrStart();else srStart()}
+function vStop(cancel){V.cancel=cancel?1:0;if(V.rec){var rr=V.rec;try{rr.stop()}catch(e){}clearTimeout(V.fz);V.fz=setTimeout(function(){if(V.rec===rr&&!rr._x){rr._x=1;V.rec=null;clearTimeout(V.tm);vFin(V.cancel?'':V.last)}},1500)}
+ else if(V.pcm){try{V.pcm.stop()}catch(e){}}
+ else if(V.mr&&V.mr.state==='recording'){try{V.mr.stop()}catch(e){}}
+ else if(V.st==='listen'){vFin('')}}
+
 /* safety net: if the browser never reports that listening ended, free the mic so the next tap works */
-setInterval(function(){if((V.st==='listen'||V.st==='work')&&V.t0&&Date.now()-V.t0>50000){try{if(V.rec){V.rec._x=1;V.rec.abort()}}catch(e){}V.rec=null;try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.cancel=0;vFin('','Voice stopped. Tap the mic and try again.')}},2000);
+setInterval(function(){if((V.st==='listen'||V.st==='work')&&V.t0&&Date.now()-V.t0>50000){try{if(V.rec){V.rec._x=1;V.rec.abort()}}catch(e){}V.rec=null;try{if(V.pcm)V.pcm.stop()}catch(e){}try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.cancel=0;vFin('','Voice band ho gaya. Mic phir dabayein. · फिर कोशिश कीजिए।')}},2000);
 /* microphone beside the Ask box (types what you say, then asks) */
 function pgSt(s,m){var b=gid('aimic'),t=gid('aivs2');if(b)b.classList.toggle('on',s==='listen');if(t){t.className='mu vsm'+(m?' red':'');t.textContent=m||(s==='listen'?'Listening... tap the mic when done':s==='work'?'Listening to the recording...':'Try saying: “'+VEX[0]+'” or “'+VEX[1]+'”')}}
 window.aiMic=function(){if(V.st==='listen'&&V.tgt==='page')return vStop();if(V.st!=='idle')return;if(!ready()){AI.setup=true;AI.msg={t:'First add your free AI key below.',c:'red'};return render()}
- V.tgt='page';pgSt('listen');vStart({onPartial:function(t){var e=gid('aiQ');if(e)e.value=t},onState:function(s){pgSt(s)},onErr:function(m){pgSt('idle',m)},onEnd:function(t){var e=gid('aiQ');if(e)e.value=t;aiAsk(t)}})};
+ V.tgt='page';pgSt('listen');vStart({onPartial:function(t){var e=gid('aiQ');if(e&&t)e.value=t},onLevel:function(m){pgSt('listen',m)},onState:function(s){pgSt(s)},onErr:function(m){pgSt('idle',m)},onEnd:function(t){var e=gid('aiQ');if(e)e.value=t;aiAsk(t)}})};
 /* voice window: opens from the Voice button (desktop) or the round mic button (mobile) */
 window.vcOpen=function(auto){if(AI.vc)return;AI.vc={txt:'',q:'',ans:'',st:'idle',msg:'',conf:null,err:''};vcDraw();fabSync();if(auto&&ready())vcMic()};
 window.vcClose=function(){if(V.st==='listen')vStop(true);AI.vc=null;vcDraw();fabSync();try{speechSynthesis.cancel()}catch(e){}};
@@ -5404,7 +5509,7 @@ window.vcSetup=function(){vcClose();AI.setup=true;nav('ai')};
 function vcConfirm(conf,q){if(!AI.vc)AI.vc={txt:'',q:'',ans:'',st:'idle',msg:'',conf:null,err:''};AI.vc.conf=conf;AI.vc.q=q;AI.vc.err='';vcDraw();fabSync()}
 function vcStatus(){var v=AI.vc;if(!v)return;var b=gid('aivmic'),s=gid('aivs');if(b)b.classList.toggle('on',v.st==='listen');if(s){s.className='aivs'+(v.msg?' red':'');s.textContent=v.msg||(v.st==='listen'?'Listening... सुन रहा हूँ. Tap the mic when done · बोलकर माइक दबाइए':v.st==='work'?(V.st==='work'?'Listening to the recording... · रिकॉर्डिंग सुन रहा हूँ':'Understanding... · समझ रहा हूँ'):'Tap the mic and speak · माइक दबाकर बोलिए')}}
 window.vcMic=function(){var v=AI.vc;if(!v||v.conf||v.st==='work')return;if(V.st==='listen'&&V.tgt==='dlg')return vStop();if(V.st!=='idle')return;v.msg='';V.tgt='dlg';
- vStart({onPartial:function(t){v.txt=t;var e=gid('vct');if(e)e.value=t},onState:function(s){if(AI.vc===v&&!v.conf){v.st=s;vcStatus()}},onErr:function(m){if(AI.vc===v){v.st='idle';v.msg=m;vcStatus()}},onEnd:function(t){if(AI.vc===v){v.txt=t;vcSend()}}})};
+ vStart({onPartial:function(t){if(t){v.txt=t;var e=gid('vct');if(e)e.value=t}},onLevel:function(m){if(AI.vc===v&&!v.conf){v.st='listen';v.msg='';var s2=gid('aivs');if(s2){s2.className='aivs';s2.textContent=m}var b2=gid('aivmic');if(b2)b2.classList.add('on')}},onState:function(s){if(AI.vc===v&&!v.conf){v.st=s;vcStatus()}},onErr:function(m){if(AI.vc===v){v.st='idle';v.msg=m;vcStatus()}},onEnd:function(t){if(AI.vc===v){v.txt=t;vcSend()}}})};
 window.vcSend=function(){var v=AI.vc;if(!v||v.st==='work'||v.conf)return;var e=gid('vct'),q=((e&&e.value)||v.txt||'').trim();if(!q)return;
  if(!ready())return vcSetup();v.q=q;v.txt='';v.ans='';v.msg='';v.st='work';vcDraw();
  run(q).then(function(r){if(AI.vc!==v)return;v.st='idle';if(r.k==='cmd'){v.conf=r.conf;if(vsay())speak(cmdLine(r.conf))}else if(r.k==='answer'){v.ans=r.t;if(vsay())speak(r.t)}else v.msg=r.t;vcDraw()})};
