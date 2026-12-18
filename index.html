@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v50 (1.49) phone restored to v42 working state; desktop Drive fix kept app:-gated only -->
+<!-- Lazy Billing v51 (1.50) live-sync offline merge: edit time stamped when edited, not when synced; Drive bill numbers kept -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v50 (1.49)';window.LB_VERSION='v50 (1.49)';
+var APPV='Lazy Billing v51 (1.50)';window.LB_VERSION='v51 (1.50)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8365,16 +8365,16 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return api('https://www.googleapis.com/upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=multipart&fields=id,modifiedTime,md5Checksum',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:data},t).then(function(r){return r.json()})}
 
  /* ---------- merge ---------- */
- function stampLocal(){   /* mark records changed on this device since the last sync; remember records deleted here */
-  var have={};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=Date.now();stamped[k]=hs(r)}})});
+ function stampLocal(t){   /* mark records changed on this device since the last sync; t = when they were EDITED (not when this sync runs), so a device offline for days cannot beat newer edits from other devices */
+  var now=t||Date.now(),have={};
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=now;stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
-  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Date.now()});
+  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=now});
   /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
   var mt=D._mt=D._mt||{},cl=colsOf(D);
   Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
    var cur=csc(D[k]===undefined?null:D[k]);
-   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
+   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=now;stampedM[k]=cur}})}
  function rnd3(n){return Math.round(n*1000)/1000}
  function mergeAll(L,R){
   var out={},chL=false,chR=false,i;
@@ -8418,14 +8418,15 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return {out:out,chL:chL,chR:chR}}
 
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
- function fixNums(o){
-  var msg='';
-  function dedupe(a,key,label){var seen={},max=0;(a||[]).forEach(function(b){max=Math.max(max,+b.no||0)});
-   (a||[]).slice().sort(function(x,y){return (x.date||0)-(y.date||0)||(String(x.id)<String(y.id)?-1:1)}).forEach(function(b){var kk=key(b);if(seen[kk]){var old=b.no;b.no=++max;b._u=Date.now();msg+=label+' #'+old+' was used on two devices, the later one is now #'+b.no+'. '}else seen[kk]=1});return max}
-  var mx=dedupe(o.bills,function(b){return b.no},'Bill');
+ function fixNums(o,R){
+  var msg='',keep={};   /* numbers already in Drive may already be with customers: keep those, renumber only the incoming duplicate */
+  if(R){(R.bills||[]).forEach(function(b){keep['b/'+b.id]=1});(R.docs||[]).forEach(function(b){keep['d/'+b.id]=1})}
+  function dedupe(a,key,label,pfx){var seen={},max=0;(a||[]).forEach(function(b){max=Math.max(max,+b.no||0)});
+   (a||[]).slice().sort(function(x,y){return ((keep[pfx+x.id]?0:1)-(keep[pfx+y.id]?0:1))||(x.date||0)-(y.date||0)||(String(x.id)<String(y.id)?-1:1)}).forEach(function(b){var kk=key(b);if(seen[kk]){var old=b.no;b.no=++max;b._u=Date.now();msg+=label+' #'+old+' was used on two devices, the later one is now #'+b.no+'. '}else seen[kk]=1});return max}
+  var mx=dedupe(o.bills,function(b){return b.no},'Bill','b/');
   if(mx>0)o.seq=mx+1;else if(!(+o.seq))o.seq=1;   /* FIX: next bill no always follows the highest real bill, so every device shows the same number */
   var groups={};(o.docs||[]).forEach(function(d){(groups[d.t]=groups[d.t]||[]).push(d)});
-  Object.keys(groups).forEach(function(t){dedupe(groups[t],function(b){return b.no},'Document')});
+  Object.keys(groups).forEach(function(t){dedupe(groups[t],function(b){return b.no},'Document','d/')});
   return msg}
 
  function applyMerged(o){
@@ -8515,14 +8516,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      curFrom=remote._id||'';curChain=(remote._chain||[]).slice(-40);
      if(pend&&curChain.concat(curFrom).indexOf(pend.id)>=0){base=pend.snap;saveBase()}   /* our earlier write IS inside this newer file: it is the common ancestor */
      pend=null;
-     if(Object.keys(base.h).length)stampLocal();   /* first sync of this device: do not pretend every record was just edited here, or old local data would beat newer Drive data */
-     var r=mergeAll(D,remote),note=fixNums(r.out);lg('merge: this device '+D.bills.length+' bills/'+D.pays.length+' pays, Drive '+(remote.bills||[]).length+'/'+(remote.pays||[]).length+' -> take='+r.chL+' send='+r.chR+(note?' renumbered':''));
+     if(Object.keys(base.h).length)stampLocal(+ls('lvDirtyAt')||0);   /* first sync of this device: do not pretend every record was just edited here, or old local data would beat newer Drive data */
+     var r=mergeAll(D,remote),note=fixNums(r.out,remote);lg('merge: this device '+D.bills.length+' bills/'+D.pays.length+' pays, Drive '+(remote.bills||[]).length+'/'+(remote.pays||[]).length+' -> take='+r.chL+' send='+r.chR+(note?' renumbered':''));
      (remote.items||[]).forEach(function(it){if(it&&typeof it.qty==='number')base.q[it.id]=it.qty});saveBase();   /* stock is merged by ADDING each device's change: from now on only the change not yet in Drive may be added again */
      if(note){r.chL=true;r.chR=true}
      if(r.chL)applyMerged(r.out);
      if(r.chR){var pk2=pack();return writeFile(t,folder,id,pk2.body).then(function(j){return commit(t,j,note||(r.chL?'merged':'saved'),pk2)})}
      lastStamp=st;snapshotBase();return r.chL?'pulled':'same'})})
-  }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
+  }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);if(res!=='race'&&gen===roundG)ls('lvDirtyAt',null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
  var n404=0;
  function go(why,quiet){
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner()))){setStatus('Live sync is a Pro feature. Your data and Drive connection stay as they are.');return Promise.resolve()}
@@ -8549,8 +8550,12 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     else setStatus('Saved on this device. Drive upload will retry. '+(e&&e.message||''));paint()})}
 
  /* ---------- when to run ---------- */
+ var lastOffStamp=0;
  function schedule(){
-  if(suppress||!on)return;gen++;ls('lvDirty','1');
+  if(suppress)return;
+  if(!ls('lvDirtyAt'))ls('lvDirtyAt',String(Date.now()));   /* first change not yet in Drive: its time, not sync time, decides conflicts */
+  if(!on)return;gen++;ls('lvDirty','1');
+  if((!tokOk()||navigator.onLine===false)&&Object.keys(base.h).length&&Date.now()-lastOffStamp>3000){lastOffStamp=Date.now();try{stampLocal()}catch(e){}}   /* offline edit: stamp NOW, while it is really being edited */
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* paused for Free; dirty flag kept so Pro syncs later */
   if(!tokOk()){setStatus('Saved on this device. Reconnect Google Drive to upload.');if(!needTap)getTok(false).then(function(){lastErr='';go('save')},function(e){armTapE(e)});else armTap();return}
   if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;go('save')},PUSH_DELAY)}
@@ -23164,7 +23169,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v50 (1.49)';
+   d.textContent='Lazy Billing v51 (1.50)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
