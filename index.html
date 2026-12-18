@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v48 (1.47) iOS sync crash-loop fix -->
+<!-- Lazy Billing v50 (1.49) phone restored to v42 working state; desktop Drive fix kept app:-gated only -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -10,7 +10,7 @@ try{history.replaceState(null,'',location.pathname)}catch(e){}}}catch(e){}
 var pending=null;
 window.__lazyDriveCallback=function(p){if(!pending){if(p&&p.access_token){try{var exp2=Date.now()+(+p.expires_in||3600)*1000,rec2=JSON.stringify({t:p.access_token,e:exp2,w:''});localStorage.setItem('gdTok',rec2);localStorage.setItem('lvTok',rec2);localStorage.setItem('gdLinked','1');localStorage.removeItem('lazyDriveState')}catch(e){}window.__lazyDriveReturned=true;return true}return false}var cfg=pending.cfg,state=pending.state;pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}
 if(!p||p.state!==state){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
-if(p.error||!p.access_token){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
+if(p.error||!p.access_token){if(cfg.error_callback)cfg.error_callback({type:p.error||'popup_closed'});return true}
 cfg.callback({access_token:p.access_token,expires_in:p.expires_in||3600,scope:p.scope||cfg.scope,token_type:p.token_type||'Bearer'});return true};
 window.google=window.google||{};window.google.accounts=window.google.accounts||{};
 window.google.accounts.oauth2={initTokenClient:function(cfg){return{requestAccessToken:function(opts){opts=opts||{};
@@ -45,18 +45,18 @@ html[data-theme=glass] #sbSplash{background:#dce8ff;color:#12306b;--sa:#2f6fe0}
 @keyframes sbBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes sbUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes sbSlide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-@keyframes sbSplashKill{to{opacity:0;visibility:hidden;pointer-events:none}}#sbSplash{animation:sbSplashKill .4s ease 3s forwards}@media(prefers-reduced-motion:reduce){#sbSplash *{animation:none!important}#sbSplash{animation:sbSplashKill .2s ease 3s forwards}}
+@media(prefers-reduced-motion:reduce){#sbSplash *{animation:none!important}#sbSplash{transition:opacity .2s}}
 </style><link rel="apple-touch-startup-image" href="startup-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><script id="idle-timers">(function(){var si=window.setInterval;window.setInterval=function(f,t){if(typeof f==="function"&&t<=2500){var a=[].slice.call(arguments,2);return si.call(window,function(){if(document.hidden)return;return f.apply(this,a)},t)}return si.apply(window,arguments)}})();</script>
 <script id="early-boot-failsafe">
 /* Earliest boot failsafe: splash can never stick, even if later scripts hang.
    CSS animation runs on the compositor, independent of the main thread. */
 (function(){try{var st=document.createElement('style');st.id='splash-kill-css';
 st.textContent='@keyframes sbSplashKill{to{opacity:0;visibility:hidden;pointer-events:none}}'
-+'#sbSplash{animation:sbSplashKill .4s ease 2.8s forwards}';
++'#sbSplash{animation:sbSplashKill .4s ease 4.5s forwards}';
 (document.head||document.documentElement).appendChild(st)}catch(e){}
 function kill(){try{var s=document.getElementById('sbSplash');if(s)s.remove()}catch(e){}}
 window.__killSplash=kill;
-setTimeout(kill,2800);setTimeout(kill,4000);setTimeout(kill,6000);document.addEventListener('click',function(e){try{if(e.target&&e.target.closest&&e.target.closest('#sbSplash'))kill()}catch(x){}},true);
+setTimeout(kill,4000);setTimeout(kill,6000);
 /* Capture an OAuth error return early (Supabase may clean the URL before
    late scripts run) but do NOT strip it here: Supabase must process the
    URL first. The friendly retry dialog is shown by acct-label-fix. */
@@ -70,7 +70,7 @@ window.__ezyAuthPrune=function(){try{localStorage.removeItem('sbCorrupt');localS
  try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/-code-verifier$/.test(k))ks.push(k)}
  ks.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})}catch(e){}
  try{localStorage.setItem('__ezyAuthProbe','1');localStorage.removeItem('__ezyAuthProbe');return true}catch(e){return false}};
-document.addEventListener('DOMContentLoaded',function(){setTimeout(kill,2200)});
+document.addEventListener('DOMContentLoaded',function(){setTimeout(kill,3500)});
 /* Auth hash watchdog: once the session is captured (or after 8s), strip
    access_token etc. from the URL so reload/second tab never reprocesses it.
    Route hashes (#/...) are preserved. */
@@ -106,13 +106,6 @@ var tries=0;var iv=setInterval(function(){tries++;
  var safe=false;
  if(prev&&Date.now()-prev>8000){safe=true;try{sessionStorage.setItem('lbSafeMode','1')}catch(e){}}
  try{localStorage.setItem('lbBootPending',String(Date.now()))}catch(e){}
- /* v48: Safari crash/reload loop breaker. If the app boots 3+ times in
-    2 minutes (crash during Drive sync merge), hold AUTOMATIC sync for
-    this session so the app opens and stays open. Manual Sync now still
-    works and clears the hold. Shop data untouched. */
- try{var _bt=JSON.parse(ls('lbBootStamps')||'[]').filter(function(t){return Date.now()-t<120000});
-  _bt.push(Date.now());localStorage.setItem('lbBootStamps',JSON.stringify(_bt.slice(-6)));
-  if(_bt.length>=3&&ls('lvOn')==='1')sessionStorage.setItem('lbSyncHold','1')}catch(e){}
  window.__lbSafeMode=safe;
  window.addEventListener('pagehide',function(){try{localStorage.removeItem('lbBootPending')}catch(e){}});
  window.addEventListener('error',function(e){
@@ -133,7 +126,6 @@ var tries=0;var iv=setInterval(function(){tries++;
        +'<button id="lbRecReload" style="width:100%;padding:13px;border:1px solid rgba(255,255,255,.6);border-radius:12px;background:transparent;color:#fff;font-size:15px">Phir try karo / Try again</button></div>';
      (document.body||document.documentElement).appendChild(d);
      var sp=document.getElementById('sbSplash');if(sp)sp.remove();
-     var cb=document.createElement('button');cb.textContent='Cache saaf karke kholo / Clear cache and open';cb.style.cssText='width:100%;padding:13px;border:1px solid rgba(255,255,255,.6);border-radius:12px;background:transparent;color:#fff;font-size:15px;margin-top:8px';cb.onclick=function(){try{var done=function(){location.reload()};var ps=[];if('serviceWorker' in navigator)ps.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)ps.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.race([Promise.all(ps),new Promise(function(r){setTimeout(r,3000)})]).then(done,done)}catch(e){location.reload()}};d.querySelector('div').appendChild(cb);
      document.getElementById('lbRecReload').onclick=function(){location.reload()};
      document.getElementById('lbRecSafe').onclick=function(){
        try{sessionStorage.setItem('lbSafeMode','1');
@@ -142,7 +134,7 @@ var tries=0;var iv=setInterval(function(){tries++;
    }catch(e){}
  }
  document.addEventListener('DOMContentLoaded',function(){
-   setTimeout(recovery,5000);setTimeout(recovery,9000);
+   setTimeout(recovery,7000);setTimeout(recovery,12000);
    if(safe){['aiq','aisc'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
      try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}}
  });
@@ -232,13 +224,13 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
 <meta name="apple-mobile-web-app-title" content="Lazy Billing">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){});if(window.caches)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
 <script id="acct-guard">
 /* ACCOUNT GUARD: data kept on this device belongs to ONE account (its owner).
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
    and the new account sees only its own data. When the owner signs in again, the data comes back. */
 (function(){
- var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdTok','lvOff','lvLim','lvUserOff','lvDevOk','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdUserOff','gdSkip','gdEmail','gdWho','gdAcct','gdWrongAcct','lazyDriveState','autoSyncWizardFor','sbLic','sbEml','bkLocalAt','bkFileDay','sbpw','ash_ai','ash_gemini_brain','sbEmptyAt'];
+ var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','gdWrongAcct','sbLic','bkLocalAt','bkFileDay','sbpw','ash_ai','ash_gemini_brain','sbEmptyAt'];
  var hold=0,bypass=0,busy=0,ask=window.confirm.bind(window);
  function LS(k){try{return localStorage.getItem(k)}catch(e){return null}}
  var _si=Storage.prototype.setItem;
@@ -250,41 +242,23 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
  function cover(){try{if(document.getElementById('acctov'))return;var o=document.createElement('div');o.id='acctov';o.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:18px/1.4 sans-serif';o.textContent='Switching account\u2026 your shop data stays safe.';(document.body||document.documentElement).appendChild(o)}catch(e){}}
  function swap(newEm,oldOwner){
   if(busy)return Promise.resolve();busy=1;hold=1;cover();
-  setTimeout(function(){if(busy){busy=0;hold=0;try{var o=document.getElementById('acctov');if(o)o.remove()}catch(e){}}},30000);
   var ls={};KEYS.forEach(function(k){var v=LS(k);if(v!==null)ls[k]=v});
-  var newPark=null,d0,snapDays=[];
-  function moveSnaps(days,fromStore,owner,delSrc){
-   var ch=Promise.resolve();
-   days.forEach(function(day){ch=ch.then(function(){
-    return run(d0,[fromStore],'readonly',function(t){return {v:t.objectStore(fromStore).get(fromStore==='kv'?('parkSnap:'+owner+':'+day):day)}})
-    .then(function(r){var val=r.v.result;if(val==null)return;
-     return run(d0,['snaps','kv'],'readwrite',function(t){
-      if(fromStore==='snaps'){t.objectStore('kv').put(val,'parkSnap:'+owner+':'+day);if(delSrc)t.objectStore('snaps').delete(day)}
-      else{t.objectStore('snaps').put(val);if(delSrc)t.objectStore('kv').delete('parkSnap:'+owner+':'+day)}})})})});
-   return ch}
+  var newPark=null,d0;
   return idb().then(function(d){d0=d;
-   return run(d,['snaps','kv'],'readonly',function(t){return {s:t.objectStore('snaps').getAllKeys(),p:t.objectStore('kv').get('park:'+newEm)}})})
-  .then(function(r){newPark=r.p.result||null;snapDays=(r.s.result||[]).map(String);
-   return moveSnaps(snapDays,'snaps',oldOwner,true)})
-  .then(function(){var oldPark={ls:ls,snaps:[],snapDays:snapDays,t:Date.now()};
+   return run(d,['snaps','kv'],'readonly',function(t){return {s:t.objectStore('snaps').getAll(),p:t.objectStore('kv').get('park:'+newEm)}})})
+  .then(function(r){newPark=r.p.result||null;var oldPark={ls:ls,snaps:r.s.result||[],t:Date.now()};
    return run(d0,['kv'],'readwrite',function(t){t.objectStore('kv').put(oldPark,'park:'+oldOwner)})})
   .then(function(){return run(d0,['kv'],'readonly',function(t){return t.objectStore('kv').get('park:'+oldOwner)})})
-  .then(function(v){var p=v.result;
-   if(!p||!p.ls||Object.keys(p.ls).length!==Object.keys(ls).length||String(p.ls.sb||'').length!==String(ls.sb||'').length)throw new Error('verify');
+  .then(function(v){var p=v.result;if(!p||JSON.stringify(p.ls)!==JSON.stringify(ls))throw new Error('verify');
+   /* the safe copy is stored and checked: now switch what this device shows */
    bypass=1;try{
     KEYS.forEach(function(k){localStorage.removeItem(k)});
     if(newPark&&newPark.ls)Object.keys(newPark.ls).forEach(function(k){if(KEYS.indexOf(k)>=0)localStorage.setItem(k,newPark.ls[k])});
     localStorage.setItem('sbOwner',newEm);try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}
    }catch(e){try{KEYS.forEach(function(k){localStorage.removeItem(k)});Object.keys(ls).forEach(function(k){localStorage.setItem(k,ls[k])})}catch(x){}throw e}finally{bypass=0}
-   return run(d0,['snaps'],'readwrite',function(t){t.objectStore('snaps').clear()})
-   .then(function(){
-    if(newPark&&newPark.snaps&&newPark.snaps.length)
-     return run(d0,['snaps'],'readwrite',function(t){var ss=t.objectStore('snaps');newPark.snaps.forEach(function(x){ss.put(x)})});
-    if(newPark&&newPark.snapDays&&newPark.snapDays.length)
-     return moveSnaps(newPark.snapDays.map(String),'kv',newEm,true);
-   })
-   .then(function(){return run(d0,['kv'],'readwrite',function(t){t.objectStore('kv').delete('park:'+newEm)})})})
-  .then(function(){try{sessionStorage.setItem('lbSwapDone',newEm)}catch(e){}location.reload()},function(){
+   return run(d0,['snaps','kv'],'readwrite',function(t){var ss=t.objectStore('snaps');ss.clear();if(newPark&&newPark.snaps)newPark.snaps.forEach(function(x){ss.put(x)});t.objectStore('kv').delete('park:'+newEm)})})
+  .then(function(){location.reload()},function(){
+   /* could not move the data safely: leave it untouched and sign this account out */
    hold=0;try{Object.keys(localStorage).forEach(function(k){if(/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)})}catch(e){}
    try{alert('This phone or computer holds another account\u2019s data and it could not be switched safely. Nothing was deleted. You have been signed out.')}catch(e){}
    location.reload()})}
@@ -295,15 +269,10 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
  window.acctCheck=function(email,cont){
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
-  try{if(sessionStorage.getItem('lbSwapDone')===email)return false}catch(e){} /* one swap per session: no reload loop */
-  var o=LS('sbOwner');
-  /* v48 reload-loop fix: data synced in from Drive can carry a stale
-     ps.owner (another device/account tag). If this device already
-     belongs to the signed-in account, never swap/reload for that tag:
-     the Drive copy was deliberately connected under this login. */
-  if(o===email)return false;
-  var d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
+  var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
+  /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
+  if(o===email)return false;
   if(!o){
    var d=readSb();
    if(!hasRows(d)||labelled(d,email)){try{localStorage.setItem('sbOwner',email)}catch(e){}return false}
@@ -401,16 +370,7 @@ html.hi body{line-height:1.5}
 #brandTx i{background:none!important;padding:0!important;border-radius:0!important;margin-top:6px;color:rgba(255,255,255,.55)!important;font-size:9.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;white-space:nowrap}
 nav{top:164px!important}
 }
-</style><style id="v45-settings-voice-fix">
-.card.vnset{grid-column:1/-1!important;max-width:none!important;width:auto!important;min-width:0!important;box-sizing:border-box;overflow:hidden}
-.card.vnset *{box-sizing:border-box;min-width:0}
-.card.vnset .fgrid{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))!important;gap:12px!important}
-.card.vnset input,.card.vnset select{width:100%!important;max-width:100%!important}
-.card.vnset .archips{flex-wrap:wrap!important}
-.card.vnset button{line-height:1.35!important}
-@media(max-width:760px){.card.vnset .fgrid{grid-template-columns:1fr!important}}
-</style>
-</head><body>
+</style></head><body>
 <div id="sbSplash" role="status" aria-label="Loading"><img class="lg" id="sbSplashLogo" alt="" width="88" height="88"><div class="nm">Lazy Billing</div><div class="sb">Bill banao, relax karo.</div><div class="bar"><i></i></div></div>
 <script id="splash-js">(function(){var s=document.getElementById('sbSplash');if(!s)return;try{var l=document.querySelector('link[rel="apple-touch-icon"]')||document.querySelector('link[rel="icon"]');var g=document.getElementById('sbSplashLogo');if(l&&l.href)g.src=l.href;else g.style.display='none'}catch(e){}var t0=Date.now(),gone=false,loaded=document.readyState==='complete',dataOk=false;function hide(){if(gone)return;gone=true;try{s.classList.add('out')}catch(e){}setTimeout(function(){try{if(s.parentNode)s.parentNode.removeChild(s)}catch(e){}},500)}function tryHide(){if(gone||!loaded||!dataOk)return;setTimeout(hide,Math.max(0,600-(Date.now()-t0)))}window.__sbDataReady=function(){if(dataOk)return;dataOk=true;tryHide()};if(!loaded)window.addEventListener('load',function(){loaded=true;tryHide()});setTimeout(hide,4000) /* splash hard failsafe: never stick >4s */})();</script>
 <header><div id="brandBox"><img id="brandLogo" alt="Lazy Billing" width="32" height="32" src="data:image/png;base64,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"><span id="brandTx"><b>Lazy <em>Billing</em></b><i>Bill banao, relax karo</i></span></div><h1 id="sh" onclick="rename()"></h1><span class="mu" id="sy">tap name to edit</span><button id="langBtn" type="button" aria-label="Language">हिन्दी</button></header>
@@ -3316,7 +3276,7 @@ var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
  tpl:'🙏 Namaste {name},\na gentle reminder: {amount} is pending in your account with {shop}.\nPlease pay at your convenience. Thank you!'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
-function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,kind,phone')).then(function(r){if(r&&r.error)throw r.error;if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Check sign-in.');return r})}
+function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list)).then(function(r){if(r&&r.error)throw r.error;return r})}
 /* what kind of message is this? (used for the per-type auto-send switches) */
 var AW_TYPES=[
  ['bill','Sale bill','Bill details sent to a customer'],
@@ -3723,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v48 (1.47)';window.LB_VERSION='v48 (1.47)';
+var APPV='Lazy Billing v50 (1.49)';window.LB_VERSION='v50 (1.49)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -3985,32 +3945,19 @@ function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localS
 /* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
 function sbHasLogin(){try{return !!window.__sbSess||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)})}catch(e){return !!window.__sbSess}}
 function sbWipe(){
-  /* Clean sign-out state for account switching: Supabase session (local AND
-     sessionStorage fallback), Drive tokens/state and OAuth guards are all
-     cleared, so the next sign-in (any ID) starts fresh. Shop data, its
-     owner tag and the device trial are preserved (parked per account). */
-  try{var kill=function(k){return k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='gdWrongAcct'||k==='lazyDriveState'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k)};
-   Object.keys(localStorage).forEach(function(k){if(kill(k))localStorage.removeItem(k)});
-   Object.keys(sessionStorage).forEach(function(k){if(kill(k)||k==='sbAlive'||k==='ezyOauthStartAt'||k==='sbSwapGuard')sessionStorage.removeItem(k)});
-   localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');
-   window.__gdTok=null;window.__sbSess=null;window.sbLive=0}catch(e){}
+  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
+   localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive');try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}}catch(e){}
 }
 function logoutNow(msg,all,note){
  if(window.__sbLoggingOut)return;window.__sbLoggingOut=1;window.__sbSess=null;window.sbLive=0;
  var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
  try{flushSaves()}catch(e){}
  try{if(note)sessionStorage.setItem('sbMsg',note);localStorage.setItem('sbForceOut','1')}catch(e){}
- var done=0,finish=function(){if(done)return;done=1;sbWipe();
-  try{history.replaceState(null,'',location.pathname)}catch(e){}
-  location.reload()};
- try{SB&&SB.auth.stopAutoRefresh()}catch(e){}
+ try{SB&&SB.auth.stopAutoRefresh();Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).catch(function(){})}catch(e){}
  sbWipe();
- try{if(window.lazyDesktop&&lazyDesktop.clearAuthCookies)lazyDesktop.clearAuthCookies()}catch(e){}
- /* Let Supabase finish removing its session (bounded), then wipe again:
-    reloading mid-signOut could resurrect the old account on next login. */
- try{Promise.race([Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).catch(function(){}),
-   new Promise(function(r){setTimeout(r,2500)})]).then(finish)}catch(e){finish()}
- setTimeout(finish,3000)}
+ setTimeout(function(){sbWipe();
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  location.reload()},1500)}
 function sbOut(all){
  if(!sbHasLogin()){loginBox();return}
  logoutNow('Signing out…',all)}
@@ -8146,9 +8093,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function daily(){
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* Drive backup is Pro; connection and old backups stay */
   if(LS('gdOn')!=='1'||LS('gdDay')===today()||busy||!hasData()||!ready())return;
-  if(window.__lvBusy)return; /* v48: never run daily backup during live-sync merge (iOS memory) */
-  if(window.__gdJustConnected&&Date.now()-window.__gdJustConnected<(/iPhone|iPad|iPod/.test(navigator.userAgent||'')?90000:30000))return;
-  if(Date.now()-lastTry<5*60*1000)return;
+  if(window.__gdJustConnected&&Date.now()-window.__gdJustConnected<30000)return; /* let the connected screen show before the first heavy backup */
+  if(Date.now()-lastTry<30*60*1000)return;
   armTap();run(false).then(paint,function(){showPend();paint()})}
  var armed=false,noTap=false;
  function armTap(){if(armed||noTap)return;armed=true;
@@ -8157,7 +8103,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(LS('gdOn')!=='1'||LS('gdDay')===today()||busy||!hasData()||!ready())return;
    run(false).then(paint,function(){noTap=true;showPend();paint()})},true)}
  setTimeout(daily,12000);setInterval(daily,60*1000);
- document.addEventListener('visibilitychange',function(){if(!document.hidden)daily()});window.addEventListener('focus',daily);window.addEventListener('online',daily);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)daily()});
 
  /* ---------- "needs a tap" button (phone: above the bottom bar, laptop: corner) ---------- */
  function showPend(){if(document.getElementById('gdpend'))return;var b=document.createElement('button');b.id='gdpend';b.className='b';b.textContent='Back up to Google Drive now';b.onclick=function(){window.gdNow()};document.body.appendChild(b)}
@@ -8166,10 +8112,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- actions ---------- */
  window.gdSetCid=function(v){LS('gdCid',(v||'').trim()||null);tok=null;LS('gdFolder',null);paint()};
  window.gdSetEm=function(v){LS('gdEmail',(v||'').trim()||null);tok=null};
- window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdUserOff',null);LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
+ window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
  window.gdToggle=function(on){
   if(on&&!cid()){alert('First paste your Google Client ID (open One-time setup).');paint();return}
-  LS('gdOn',on?'1':'0');LS('gdUserOff',on?null:'1');if(on)window.gdNow();else paint()};
+  LS('gdOn',on?'1':'0');if(on)window.gdNow();else paint()};
  window.gdNow=function(){
   run(true).then(function(r){if(r)LS('gdOn','1');paint();if(r)alert('Backup saved in your Google Drive'+(LS('gdWho')?' ('+LS('gdWho')+')':'')+'.')},function(e){paint();alert(String(e&&e.message||e))})};
  window.gdList=function(){
@@ -8296,9 +8242,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
  var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
- var IOS=/iPhone|iPad|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- var POLL=IOS?30000:12000,PUSH_DELAY=IOS?2500:1200,RACE_WAIT=window.__RACE_WAIT||2200,pollBack=1,manualGo=false;
- function syncHeld(){try{return sessionStorage.getItem('lbSyncHold')==='1'}catch(e){return false}}
+ var POLL=12000,PUSH_DELAY=1200,RACE_WAIT=window.__RACE_WAIT||2200,pollBack=1;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
@@ -8309,9 +8253,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function saveBase(){ls('lvBase',JSON.stringify(base))}
  function tokOk(){return !!tok&&Date.now()<exp-60000}
  var _cscCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
- function csc(o){if(!o||typeof o!=='object'||!_cscCache)return cs(o);var q;try{q=JSON.stringify(o)}catch(e){return cs(o)}if(q.length>1500)return cs(o);/* v48: never retain big record strings in cache (iOS memory) */var e=_cscCache.get(o);if(e&&e.q===q)return e.s;var v=cs(o);_cscCache.set(o,{q:q,s:v});return v}
- function mh(v){return hs(v===undefined?null:v)}/* settings hash: base/stamped store hashes, not full canonical copies */
- function bhOf(bh){return bh===undefined?undefined:(/^\d+:\d+$/.test(String(bh))||/^-\d+:\d+$/.test(String(bh))?bh:hs(String(bh)))}
+ function csc(o){if(!o||typeof o!=='object'||!_cscCache)return cs(o);var q;try{q=JSON.stringify(o)}catch(e){return cs(o)}var e=_cscCache.get(o);if(e&&e.q===q)return e.s;var v=cs(o);_cscCache.set(o,{q:q,s:v});return v}
  function hs(o){var s=csc(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
  function hasData(x){x=x||D;return !!x&&['parties','items','bills','pays'].some(function(k){return Array.isArray(x[k])&&x[k].length>0})}
  function valid(x){return !!x&&Array.isArray(x.parties)&&Array.isArray(x.items)&&Array.isArray(x.bills)&&Array.isArray(x.pays)}
@@ -8431,8 +8373,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
   var mt=D._mt=D._mt||{},cl=colsOf(D);
   Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
-   var cur=mh(D[k]);
-   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&bhOf(base.m[k])!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
+   var cur=csc(D[k]===undefined?null:D[k]);
+   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
  function rnd3(n){return Math.round(n*1000)/1000}
  function mergeAll(L,R){
   var out={},chL=false,chR=false,i;
@@ -8441,11 +8383,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   Object.keys(T).forEach(function(k){if(Date.now()-T[k]>90*864e5)delete T[k]});
   cols.forEach(function(c){
    var la=L[c]||[],ra=R[c]||[],lm={},rm={},ids=[],seen={},res=[];
-   var lhm={},rhm={};
-   la.forEach(function(r){lm[r.id]=r;lhm[r.id]=hs(r);if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
-   ra.forEach(function(r){rm[r.id]=r;rhm[r.id]=hs(r);if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
+   la.forEach(function(r){lm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
+   ra.forEach(function(r){rm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
    ids.forEach(function(id){
-    var l=lm[id],r=rm[id],k=c+'/'+id,bh=base.h[k],lh=l&&lhm[id],rh=r&&rhm[id],pick=null;
+    var l=lm[id],r=rm[id],k=c+'/'+id,bh=base.h[k],lh=l&&hs(l),rh=r&&hs(r),pick=null;
     if(l&&r){
      if(lh===rh)pick=l;
      else if(lh===bh)pick=r;
@@ -8458,22 +8399,22 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    });
    out[c]=res;
    /* compare as sets (order does not matter) */
-   var om={};res.forEach(function(r){om[r.id]=(lm[r.id]===r?lhm[r.id]:(rm[r.id]===r?rhm[r.id]:hs(r)))});
-   if(res.length!==la.length||la.some(function(r){return om[r.id]!==lhm[r.id]}))chL=true;
-   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==rhm[r.id]}))chR=true;
+   var om={};res.forEach(function(r){om[r.id]=hs(r)});
+   if(res.length!==la.length||la.some(function(r){return om[r.id]!==hs(r)}))chL=true;
+   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hs(r)}))chR=true;
   });
   var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
   Object.keys(keys).forEach(function(k){
-   var lv=mh(L[k]),rv=mh(R[k]),bh=bhOf(base.m[k]),v;
+   var lv=csc(L[k]===undefined?null:L[k]),rv=csc(R[k]===undefined?null:R[k]),bh=base.m[k],v;
    var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
    if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
    else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
    else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
    else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
-   out[k]=v;var vh=mh(v);if(vh!==lv)chL=true;if(vh!==rv)chR=true});
-  out._del=T;if(mh(T)!==mh(L._del||{}))chL=true;if(mh(T)!==mh(R._del||{}))chR=true;
+   out[k]=v;if(csc(v===undefined?null:v)!==lv)chL=true;if(csc(v===undefined?null:v)!==rv)chR=true});
+  out._del=T;if(csc(T)!==csc(L._del||{}))chL=true;if(csc(T)!==csc(R._del||{}))chR=true;
   var MT={};[L._mt,R._mt].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(MT[k]>=x[k]))MT[k]=x[k]})});
-  out._mt=MT;if(mh(MT)!==mh(L._mt||{}))chL=true;if(mh(MT)!==mh(R._mt||{}))chR=true;
+  out._mt=MT;if(csc(MT)!==csc(L._mt||{}))chL=true;if(csc(MT)!==csc(R._mt||{}))chR=true;
   return {out:out,chL:chL,chR:chR}}
 
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
@@ -8490,13 +8431,13 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function applyMerged(o){
   suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
-   Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=mh(D[k])});
+   Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=csc(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
-   if(IOS){setTimeout(function(){try{if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}catch(e){}},900)}else if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
+   if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
  function makeBase(){
   var b={h:{},q:{},m:{}};
   colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});
-  var _cl=colsOf(D);Object.keys(D).forEach(function(k){if(_cl.indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=mh(D[k])});
+  Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=csc(D[k]===undefined?null:D[k])});
   return b}
  function snapshotBase(){base=makeBase();saveBase()}
  function pack(){var b=build();return {body:b,snap:makeBase(),id:lastId}}   /* body + the exact state it represents, taken in the same instant */
@@ -8585,21 +8526,20 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var n404=0;
  function go(why,quiet){
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner()))){setStatus('Live sync is a Pro feature. Your data and Drive connection stay as they are.');return Promise.resolve()}
-  if(syncHeld()&&!manualGo){setStatus('Live sync paused after repeated app restarts. Press Sync now to resume.');paint();return Promise.resolve()}
   if(!on||busy)return Promise.resolve();
   var dAge=Date.now()-devSt.at;
   if(!devSt.ok&&dAge<30000)return Promise.resolve();
   if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false})}
   if(!tokOk()){if(!needTap)getTok(false).then(function(){lastErr='';go(why)},function(e){armTapE(e)});else armTap();return Promise.resolve()}
-  busy=true;window.__lvBusy=true;if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
-  return round(why).then(function(res){busy=false;window.__lvBusy=false;manualGo=false;n404=0;pollBack=1;
+  busy=true;if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
+  return round(why).then(function(res){busy=false;n404=0;pollBack=1;
    if(res==='race'){if(++races>6){races=0;setStatus('Another device is saving at the same time. Will retry in a moment.');return}setStatus('Another device saved at the same moment, merging...');setTimeout(function(){go('force',1)},600+Math.random()*2400);return}
    races=0;
    if(res==='created')rescan=2;   /* two devices may have created a live file at the same moment: look again, and all settle on the oldest one */
    if(rescan>0){rescan--;ls('lvFolderScanV2',null);setTimeout(function(){go('force',1)},rescan?3000:9000)}
    setStatus((res==='pulled'||res==='merged'?'Updated from another device ':'Synced ')+stamp()+(res&&res.length>12?' \u2022 '+res:''));paint();
    if(gen!==roundG&&!timer)setTimeout(function(){go('save',1)},500)},   /* something was saved while this round ran: push it now, not at some later poll */
-   function(e){busy=false;window.__lvBusy=false;manualGo=false;pollBack=Math.min(20,pollBack*2);lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
+   function(e){busy=false;pollBack=Math.min(20,pollBack*2);lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
     if(e&&e.status===401){armTap()}
     else if(e&&e.status===404){
      /* a saved file or folder id that this Google account cannot see (removed, or from another account): forget BOTH so they are found or made again. Stop after 3 tries instead of looping. */
@@ -8632,14 +8572,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var autoBusy=false;
  function autoOn(){
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* live sync auto-start is Pro only */
-  if(on||autoBusy||ls('lvOff')==='1'||document.hidden||syncHeld())return;
+  if(on||autoBusy||ls('lvOff')==='1'||document.hidden)return;
   autoBusy=true;
   lockMail().then(function(lk){
    if(!lk&&!on){setStatus('No Google Drive account chosen on this device. Open Backup > Choose Drive account.');return}
    if(!lk||on||!client())return;
    return devCheck(true).then(function(ok){if(!ok){devBlocked(1);return}if(on)return;on=true;ls('lvOn','1');ls('lvDirty','1');setStatus('Starting live sync...');poll();go('force');paint()})
   }).then(function(){autoBusy=false},function(){autoBusy=false})}
- setInterval(autoOn,IOS?30000:15000);setTimeout(autoOn,IOS?6000:1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
+ setInterval(autoOn,15000);setTimeout(autoOn,1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
 
  /* ---------- DEVICE LIMIT: Free 1 device, Pro 2 (+ paid extras), Ultra unlimited. Counted on Supabase (run batch2_devices.sql, batch2b_devices_fix.sql, batch2c_device_limits.sql). ---------- */
  var DEV_RECHECK=10*60000,DEV_GRACE=7*864e5;
@@ -8653,7 +8593,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* server not reachable: a device that was accepted in the last 7 days keeps working offline */
  function devOffline(why){if(devSt.srv&&Date.now()-devSt.srv<DEV_GRACE){devSt.ok=true;devSt.at=Date.now();return true}devSt.ok=false;devSt.at=Date.now();setStatus(why||'Connect to the internet once to register this device for live sync.');return false}
  function devCheck(force){
-  if(window.PLAN&&PLAN.owner&&PLAN.owner())return Promise.resolve(true);   /* shop owner's own devices are never device-limited */
   if(window.PLAN&&PLAN.trial&&PLAN.trial())return Promise.resolve(true);   /* trial: each device has its own 14 days */
   if(!force&&devSt.ok&&Date.now()-devSt.at<DEV_RECHECK)return Promise.resolve(true);
   if(devSt.p)return devSt.p;
@@ -8694,14 +8633,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    return devCheck(true)}).then(function(){devBox();try{paint()}catch(e){}},function(e){alert('Could not remove the device: '+(e&&e.message||e))})};
 
  /* ---------- buttons ---------- */
- window.lvStart=function(){manualGo=true;try{sessionStorage.removeItem('lbSyncHold');localStorage.removeItem('lbBootStamps')}catch(e){}
+ window.lvStart=function(){
   
   if(!client()){alert('First paste your Google Client ID (Backup > Google Drive Backup > One-time setup).');return}
   setStatus('Connecting to Google Drive...');
-  getTok(true).then(function(){return devCheck(true).then(function(ok){if(!ok){devBlocked();return}on=true;ls('lvOn','1');ls('lvOff',null);ls('lvUserOff',null);ls('lvLim',null);ls('lvDirty','1');poll();return go('force')})},function(e){on=false;setStatus(e&&e.blocked?'The browser blocked the Google window. Press Start again.':String(e.message||e));paint()})};
- window.lvSyncNow=function(){manualGo=true;try{sessionStorage.removeItem('lbSyncHold');localStorage.removeItem('lbBootStamps')}catch(e){}if(!on)return window.lvStart();getTok(false).then(function(){return go('force')},function(e){manualGo=false;setStatus(String(e.message||e))})};
- window.lvDisconnect=function(){on=false;ls('lvOn',null);ls('lvOff','1');ls('lvUserOff','1');ls('lvTok',null);tok=null;exp=0;fileId=null;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');try{paint()}catch(e){}};
- window.lvStop=function(){if(!confirm('Stop live sync on this device? Your data stays here and in Drive.'))return;on=false;ls('lvOn',null);ls('lvOff','1');ls('lvUserOff','1');ls('lvTok',null);tok=null;exp=0;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');paint()};
+  getTok(true).then(function(){return devCheck(true).then(function(ok){if(!ok){devBlocked();return}on=true;ls('lvOn','1');ls('lvOff',null);ls('lvLim',null);ls('lvDirty','1');poll();return go('force')})},function(e){on=false;setStatus(e&&e.blocked?'The browser blocked the Google window. Press Start again.':String(e.message||e));paint()})};
+ window.lvSyncNow=function(){if(!on)return window.lvStart();getTok(false).then(function(){return go('force')},function(e){setStatus(String(e.message||e))})};
+ window.lvDisconnect=function(){on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;fileId=null;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');try{paint()}catch(e){}};
+ window.lvStop=function(){if(!confirm('Stop live sync on this device? Your data stays here and in Drive.'))return;on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');paint()};
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
  function isP(){return window.innerWidth<900}
  function cardM(){return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
@@ -8729,7 +8668,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var oldRender=window.render;window.render=function(){var r=oldRender.apply(this,arguments);if(typeof tab!=='undefined'&&tab==='bk')setTimeout(paint,0);return r};
 
  /* ---------- after a refresh: keep going without asking again ---------- */
- if(on&&!syncHeld()){setTimeout(function(){setStatus(tokOk()?'Reconnected '+stamp():'Reconnecting...');poll();go('force')},IOS?6000:1200)}
+ if(on){setTimeout(function(){setStatus(tokOk()?'Reconnected '+stamp():'Reconnecting...');poll();go('force')},1200)}
 })();
 </script>
 <script id="plan-gate">
@@ -16968,12 +16907,6 @@ try{
   if(doneFor===email)return;doneFor=email;
   if(!pro()){toast('Live sync is a Pro feature. Your billing data stays on this device.');return}
   if(connected()){
-   try{var _dw=String(localStorage.getItem('gdWho')||localStorage.getItem('gdAcct')||'').toLowerCase();
-    var _de=String((ss.user.user_metadata&&ss.user.user_metadata.drive_email)||'').toLowerCase();
-    if(email===_dw||email===_de||(!_dw&&!_de)){
-     if(localStorage.getItem('gdUserOff')!=='1')localStorage.setItem('gdOn','1');
-     if(localStorage.getItem('lvUserOff')!=='1'&&localStorage.getItem('lvLim')!=='1'){localStorage.removeItem('lvOff');localStorage.setItem('lvOn','1')}
-    }}catch(e){}
    toast('Syncing with Google Drive…');
    try{
     if(typeof window.lvSyncNow==='function')window.lvSyncNow();
@@ -23231,7 +23164,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v48 (1.47)';
+   d.textContent='Lazy Billing v50 (1.49)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23366,13 +23299,13 @@ var _syncAt=0;
 function syncOutbox(){var now=Date.now();if(now-_syncAt<4000)return;_syncAt=now;
  try{if(typeof obOk!=='function'||!obOk()||typeof SB==='undefined'||!SB.from)return;
   var queued=hist().filter(function(x){return x.status==='queued'});if(!queued.length)return;
-  Promise.resolve(SB.from('outbox').select('phone,party_name,status,created_at,sent_at,error').eq('kind','voice').order('created_at',{ascending:false}).limit(200))
+  Promise.resolve(SB.from('outbox').select('phone,party_name,status,created_at,sent_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200))
   .then(function(r){if(!r||r.error||!r.data)return;var changed=false;
     queued.forEach(function(h){var row=r.data.find(function(o){
       return String(o.phone||'').slice(-10)===String(h.phone||'').slice(-10)
         &&new Date(o.created_at).getTime()>=h.t-300000
         &&(o.status==='sent'||o.status==='failed')});
-     if(row){h.status=row.status;h.via='auto sender'+(row.error?': '+String(row.error).slice(0,120):'');changed=true}});
+     if(row){h.status=row.status;h.via='auto sender';changed=true}});
     if(changed){try{save()}catch(e){} if(window.pg==='vn')paint()}})
   .catch(function(){})}catch(e){}}
 function posBar(){var bar=document.getElementById('vn36bar');if(!bar)return;
@@ -23651,10 +23584,6 @@ window.__vn36={screen:screen,counts:counts,state:ST,paint:paint};
  setTimeout(paintStatus,600);
  window.__lbAiFixV37={keyState:keyState,cancel:cancelAi,error:showErr,paint:paintStatus};
 })();
-</script>
-<script id="v45-settings-voice-fix-js">
-(function(){function fix(){document.querySelectorAll('.sset > .card.vnset').forEach(function(card){var body=card.parentNode.querySelector('.ssbody');if(body)body.appendChild(card)});}
-fix();setInterval(fix,800);var r=window.render;if(typeof r==='function')window.render=function(){var x=r.apply(this,arguments);setTimeout(fix,0);return x};})();
 </script>
 </body>
 </html>
