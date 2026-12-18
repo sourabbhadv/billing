@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v36 (1.35) voice note screen -->
+<!-- Lazy Billing v37 (1.36) AI crash recovery -->
 <html lang="en"><head><meta charset="utf-8"><style id="splash-css">
 html[data-theme=classic]{background:#071631}html[data-theme=neon]{background:#070d1c}html[data-theme=green]{background:#0c2a1e}html[data-theme=glass]{background:#dce8ff}
 #sbSplash{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#071631;color:#fff;opacity:1;transition:opacity .4s ease,transform .4s ease;--sa:#4da3ff;-webkit-tap-highlight-color:transparent}
@@ -56,6 +56,59 @@ window.__cleanAuthHash=cleanHash;
 var tries=0;var iv=setInterval(function(){tries++;
  if(window.__sbSess){cleanHash();clearInterval(iv)}
  else if(tries>=40){cleanHash();clearInterval(iv)}},500); /* 20s: slow networks/locks get time to capture the session */
+})();
+</script>
+
+<script id="ai-boot-safe-v37">
+/* v37 early boot safety: corrupted AI state can never block startup.
+   Shop data is never touched; only AI config/voice prefs are validated. */
+(function(){
+ function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
+ function rm(k){try{localStorage.removeItem(k)}catch(e){}}
+ function ckRm(n){try{document.cookie=n+'=; max-age=0; path=/; SameSite=Lax'}catch(e){}}
+ function validCfg(k){var v=ls(k);if(!v)return true;try{var o=JSON.parse(v);return !!(o&&typeof o==='object'&&!Array.isArray(o))}catch(e){return false}}
+ ['ash_ai','ash_gemini_brain','ash_vp'].forEach(function(k){
+   if(!validCfg(k)){rm(k);if(k==='ash_ai')ckRm('ash_ai_bk');if(k==='ash_gemini_brain')ckRm('ash_gb_bk');
+     try{sessionStorage.setItem('lbAiStateCleared','1')}catch(e){}}
+ });
+ /* If previous boot never reached the late "boot ok" clear (freeze/crash/kill),
+    start this time in safe mode: home screen, AI overlays cleared. */
+ var prev=0;try{prev=+ls('lbBootPending')||0}catch(e){}
+ var safe=false;
+ if(prev&&Date.now()-prev>8000){safe=true;try{sessionStorage.setItem('lbSafeMode','1')}catch(e){}}
+ try{localStorage.setItem('lbBootPending',String(Date.now()))}catch(e){}
+ window.__lbSafeMode=safe;
+ window.addEventListener('pagehide',function(){try{localStorage.removeItem('lbBootPending')}catch(e){}});
+ window.addEventListener('error',function(e){
+   try{var m=String((e&&e.message)||'error').slice(0,240).replace(/AIza[0-9A-Za-z_-]+/g,'[key]');
+   sessionStorage.setItem('lbLastError',m)}catch(x){}
+ },true);
+ function recovery(){
+   try{
+     var v=document.getElementById('v');
+     var ok=v&&v.textContent&&v.textContent.trim().length>20;
+     if(ok)return;
+     if(document.getElementById('lbRecovery'))return;
+     var d=document.createElement('div');d.id='lbRecovery';
+     d.style.cssText='position:fixed;inset:0;z-index:2147483600;background:#0a1633;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif';
+     d.innerHTML='<div style="max-width:420px;text-align:center"><h2 style="margin:0 0 10px">Lazy Billing</h2>'
+       +'<p style="line-height:1.5;opacity:.92">App start hone mein dikkat aayi. Aapka shop data safe hai.<br>The app had trouble starting. Your shop data is safe.</p>'
+       +'<button id="lbRecSafe" style="width:100%;padding:14px;border:0;border-radius:12px;background:#fff;color:#005c5c;font-weight:800;font-size:16px;margin:8px 0">Safe mode mein kholo / Open in safe mode</button>'
+       +'<button id="lbRecReload" style="width:100%;padding:13px;border:1px solid rgba(255,255,255,.6);border-radius:12px;background:transparent;color:#fff;font-size:15px">Phir try karo / Try again</button></div>';
+     (document.body||document.documentElement).appendChild(d);
+     var sp=document.getElementById('sbSplash');if(sp)sp.remove();
+     document.getElementById('lbRecReload').onclick=function(){location.reload()};
+     document.getElementById('lbRecSafe').onclick=function(){
+       try{sessionStorage.setItem('lbSafeMode','1');
+       ['ash_vp'].forEach(rm);localStorage.removeItem('lbBootPending')}catch(e){}
+       location.reload()};
+   }catch(e){}
+ }
+ document.addEventListener('DOMContentLoaded',function(){
+   setTimeout(recovery,7000);setTimeout(recovery,12000);
+   if(safe){['aiq','aisc'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
+     try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}}
+ });
 })();
 </script>
 <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin><script>(function(){var t="classic";try{t=localStorage.getItem("sbTheme")||"classic"}catch(e){}if(!/^(neon|green|classic|glass)$/.test(t))t="classic";document.documentElement.setAttribute("data-theme",t);window.__themeColors={"neon": "#081426", "green": "#07231f", "classic": "#0a1633", "glass": "#e6f0ef"}})();</script>
@@ -3601,7 +3654,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v36 (1.35)';window.LB_VERSION='v36 (1.35)';
+var APPV='Lazy Billing v37 (1.36)';window.LB_VERSION='v37 (1.36)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -5281,7 +5334,7 @@ function run(q){if(window.__aiControl&&!window.__aiCtlSkip){var _ctl=null;try{_c
 function vsay(){return vp().say!==0}
 function speak(t){try{var s=window.speechSynthesis;if(!s)return;s.cancel();var u=new SpeechSynthesisUtterance(String(t).replace(/\*\*/g,'').replace(/₹/g,' rupees ').slice(0,700));u.lang=vlang();V.spk=Date.now();u.onend=u.onerror=function(){V.spk=Date.now()};s.speak(u)}catch(e){}}
 function vlang(){return vp().l||((typeof LB_LANG==='function'&&LB_LANG()==='hi')?'hi-IN':'en-IN')}
-window.aiDraw=function(){var l=gid('aiLog');var ab=gid('aiAskBtn');if(ab){ab.disabled=!!AI.busy;ab.textContent=AI.busy?'Wait…':'Ask'}if(!l)return;l.innerHTML=AI.msgs.length?AI.msgs.map(function(m){return '<div class="aib '+(m.r==='user'?'u':'a')+(m.e?' e':'')+'">'+fmt(m.t)+'</div>'}).join('')+(AI.busy?'<div class="aib a mu" role="status">Thinking<span class="aidots"></span> · सोच रहा हूँ '+esc(AI.hint||'')+'</div>':''):'<div class="mu" style="padding:4px 2px">Ask about your sales, profit, stock or customers, or say / type a command like &ldquo;Ramesh 10 bag cement sale bill&rdquo;. Tap the mic to speak.</div>';l.scrollTop=l.scrollHeight};
+window.aiDraw=function(){var l=gid('aiLog');var ab=gid('aiAskBtn');if(ab){ab.disabled=!!AI.busy;ab.textContent=AI.busy?'Wait…':'Ask'}if(!l)return;l.innerHTML=AI.msgs.length?AI.msgs.slice(-30).map(function(m){return '<div class="aib '+(m.r==='user'?'u':'a')+(m.e?' e':'')+'">'+fmt(m.t)+'</div>'}).join('')+(AI.busy?'<div class="aib a mu" role="status">Thinking<span class="aidots"></span> · सोच रहा हूँ '+esc(AI.hint||'')+'</div>':''):'<div class="mu" style="padding:4px 2px">Ask about your sales, profit, stock or customers, or say / type a command like &ldquo;Ramesh 10 bag cement sale bill&rdquo;. Tap the mic to speak.</div>';l.scrollTop=l.scrollHeight};
 window.aiAsk=function(q){var inp=gid('aiQ');q=(q||(inp&&inp.value)||'').trim();if(!q)return;if(AI.busy){var st9=gid('aivs2');if(st9)st9.textContent='One minute, the first answer is coming. · एक मिनट, पहला जवाब आ रहा है।';return}if(!ready()){AI.setup=true;AI.msg={t:'First add your free AI key below. · पहले नीचे अपनी free AI key डालिए।',c:'red'};return render()}
  AI.msg=null;if(inp)inp.value='';run(q).then(function(r){if(r.k==='cmd'){vcConfirm(r.conf,q);if(vsay())speak(cmdLine(r.conf))}else if(r.k==='answer'&&vsay())speak(r.t)})};
 window.aiSave=function(test){var p=gid('aip').value,ke=gid('aik'),k=cleanKey(ke?ke.value:''),m=gid('aim').value.trim(),o=cfg();
@@ -23053,7 +23106,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
 })();
 </script>
 
-<script id="app-version-v36">
+<script id="app-version-v37">
 /* Visible version on Home/Dashboard/More/Settings footer. UPDATE EVERY RELEASE:
    change LB_VERSION + APPV above (search "Lazy Billing v") and the APK version. */
 (function(){
@@ -23061,7 +23114,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v36 (1.35)';
+   d.textContent='Lazy Billing v37 (1.36)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23217,6 +23270,186 @@ if(typeof _r==='function')window.render=function(){var x=_r.apply(this,arguments
  try{injectEntries()}catch(e){} return x};
 setInterval(function(){try{injectEntries()}catch(e){}},1200);
 window.__vn36={screen:screen,counts:counts,state:ST,paint:paint};
+})();
+</script>
+
+<script id="ai-crash-fix-v37">
+/* v37: AI can never freeze the app. Exact key/error status, busy watchdog,
+   cancel, safe-mode recovery. Additive wrapper around existing AI. */
+(function(){
+ function T(en,hi){try{return (document.documentElement.classList.contains('hi')||localStorage.getItem('sbLang')==='hi')?hi:en}catch(e){return en}}
+ function parse(k){try{var o=JSON.parse(localStorage.getItem(k)||'null');return o&&typeof o==='object'?o:null}catch(e){return null}}
+ function keyState(){
+   var c=parse('ash_ai')||{},b=parse('ash_gemini_brain')||{};
+   var prov=c.p||'own',key=(prov!=='own'&&c.k)?c.k:(b.k||'');
+   return {prov:prov,hasKey:!!key,own:prov==='own',brain:!!b.k};
+ }
+ function cleanErr(e){
+   var m=String((e&&e.message)||e||'').replace(/AIza[0-9A-Za-z_-]+/g,'[key]').slice(0,300);
+   if(/api key|API_KEY|401|403|not accepted/i.test(m))
+     return T('Problem: Google API key is missing or wrong. Tap Setup below and paste the full free key from aistudio.google.com/apikey.',
+              'समस्या: Google API key नहीं है या गलत है। नीचे Setup दबाकर aistudio.google.com/apikey से पूरी free key चिपकाइए।');
+   if(/429|quota|rate|busy/i.test(m))
+     return T('Problem: AI free limit is busy right now. Wait 1 minute and try again. Billing is working normally.',
+              'समस्या: AI free limit अभी busy है। 1 मिनट रुककर फिर कोशिश कीजिए। Billing सामान्य चल रही है।');
+   if(/network|fetch|offline|timeout|timed out|abort/i.test(m))
+     return T('Problem: Internet/AI server did not reply in time. Check internet and try again.',
+              'समस्या: Internet/AI server ने समय पर जवाब नहीं दिया। Internet देखकर फिर कोशिश कीजिए।');
+   if(/microphone|mic|permission|notallowed|denied/i.test(m))
+     return T('Problem: Microphone permission is off. Allow microphone for this app/browser, or type your command.',
+              'समस्या: Microphone permission बंद है। इस app/browser को microphone allow कीजिए, या command लिखिए।');
+   return T('Problem: ','समस्या: ')+(m||T('AI stopped. Try again, or type a simple command.','AI रुक गया। फिर कोशिश कीजिए, या सरल command लिखिए।'));
+ }
+ function showErr(e){
+   try{
+     if(window.AI){AI.busy=0;AI.msg={t:cleanErr(e),c:'red'};
+       if(AI.msgs&&AI.msgs[AI.msgs.length-1]&&AI.msgs[AI.msgs.length-1].t!==cleanErr(e))
+         AI.msgs.push({r:'ai',t:cleanErr(e),e:1});}
+     var b=document.getElementById('aiAskBtn');if(b){b.disabled=false;b.textContent='Ask'}
+     if(window.aiDraw)try{aiDraw()}catch(x){}
+     paintStatus();
+   }catch(x){}
+ }
+ window.__lbAiError=showErr;window.__lbAiKeyState=keyState;
+ /* boot ok: app reached late scripts + rendered content */
+ setTimeout(function(){try{
+   var v=document.getElementById('v');
+   if(v&&v.textContent.trim().length>20)localStorage.removeItem('lbBootPending');
+ }catch(e){}},2500);
+ var safe=false;try{safe=sessionStorage.getItem('lbSafeMode')==='1'||!!window.__lbSafeMode}catch(e){}
+ if(safe){
+   try{if(window.AI){AI.busy=0;AI.vc=null;AI.scan=null}
+     ['aiq','aisc'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
+     if(window.speechSynthesis)speechSynthesis.cancel();
+     if(window.pg==='ai'){window.pg='home';try{pg='home'}catch(e){}}
+   }catch(e){}
+   setTimeout(function(){
+     if(document.getElementById('lbSafeBar'))return;
+     var d=document.createElement('div');d.id='lbSafeBar';
+     d.style.cssText='position:fixed;left:12px;right:12px;bottom:86px;z-index:2147483500;background:#0d2b45;color:#fff;border-radius:14px;padding:12px 14px;font:600 14px/1.45 system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.35)';
+     d.innerHTML=T('Safe mode: app recovered. Shop data is safe. AI was reset for this start. ',
+                   'Safe mode: app ठीक हो गया। Shop data safe है। इस बार AI reset किया गया। ')
+       +'<button id="lbSafeOff" style="margin-left:8px;padding:7px 12px;border:0;border-radius:9px;background:#fff;color:#005c5c;font-weight:800">OK</button>';
+     document.body.appendChild(d);
+     document.getElementById('lbSafeOff').onclick=function(){
+       try{sessionStorage.removeItem('lbSafeMode')}catch(e){}d.remove()};
+     try{if(window.render)render()}catch(e){}
+   },900);
+ }
+ /* status card on AI page: exact key state, never silent */
+ function paintStatus(){
+   try{
+     if(window.pg!=='ai')return;
+     var log=document.getElementById('aiLog');if(!log)return;
+     var host=log.closest('.card,.mc')||log.parentNode;if(!host)return;
+     var ks=keyState(),d=document.getElementById('lbAiStatus');
+     if(!d){d=document.createElement('div');d.id='lbAiStatus';host.insertBefore(d,host.firstChild)}
+     var busy=!!(window.AI&&AI.busy);
+     var txt,bg;
+     if(busy){txt=T('AI is working… If it takes more than 35 seconds it will stop itself. You can cancel anytime.',
+                    'AI काम कर रहा है… 35 सेकंड से ज़्यादा लगे तो खुद रुक जाएगा। कभी भी cancel कर सकते हैं।');bg='#fff7e6'}
+     else if(ks.hasKey){txt=T('✓ Google API key is saved on this device. Full AI is ready.',
+                               '✓ Google API key इस device पर saved है। Full AI तैयार है।');bg='#e8f7f0'}
+     else{txt=T('⚠ Google API key is NOT added. Only Own AI (offline bills/balance/stock) will work. For full AI answers and voice understanding, tap Setup and add the free key.',
+                '⚠ Google API key नहीं डाली है। सिर्फ Own AI (offline bill/balance/stock) चलेगा। Full AI जवाब और आवाज़ समझने के लिए Setup दबाकर free key डालिए।');bg='#fdecec'}
+     var html='<div style="background:'+bg+';border:1.5px solid #d8dce8;border-radius:12px;padding:11px 13px;margin-bottom:10px;font-size:14.5px;line-height:1.45;color:#1f2437">'+txt
+       +(busy?' <button id="lbAiCancel" style="margin-left:6px;padding:7px 12px;border:0;border-radius:9px;background:#b42318;color:#fff;font-weight:800">'+T('Cancel AI','AI रोको')+'</button>'
+              :(!ks.hasKey?' <button id="lbAiSetup" style="margin-left:6px;padding:7px 12px;border:0;border-radius:9px;background:#006b6b;color:#fff;font-weight:800">Setup</button>':''))
+       +'</div>';
+     if(d.innerHTML!==html){d.innerHTML=html;
+       var c=document.getElementById('lbAiCancel');if(c)c.onclick=cancelAi;
+       var st=document.getElementById('lbAiSetup');if(st)st.onclick=function(){
+         try{AI.setup=true;AI.msg={t:cleanErr(new Error('api key missing')),c:'red'};render();
+           setTimeout(function(){var i=document.getElementById('aik');if(i)i.focus()},300)}catch(e){showErr(e)}};
+     }
+   }catch(e){}
+ }
+ function cancelAi(){
+   try{if(window.AI)AI.busy=0;
+     if(window.speechSynthesis)speechSynthesis.cancel();
+     ['aiq'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
+     if(window.AI&&AI.msgs)AI.msgs.push({r:'ai',t:T('AI cancelled. App is free — type or speak again.','AI रोक दिया। App free है — फिर लिखिए या बोलिए।')});
+     if(window.aiDraw)aiDraw();paintStatus();
+   }catch(e){}
+ }
+ window.__lbAiCancel=cancelAi;
+ /* busy watchdog: stuck Thinking can never lock the app */
+ var busySince=0;
+ setInterval(function(){
+   try{
+     paintStatus();
+     if(window.AI&&AI.msgs&&AI.msgs.length>30)AI.msgs=AI.msgs.slice(-30);
+     if(window.AI&&AI.busy){
+       if(!busySince)busySince=Date.now();
+       var picker=document.getElementById('aiq');
+       if(Date.now()-busySince>35000&&!picker){
+         busySince=0;
+         showErr(new Error('timeout: AI did not reply in 35 seconds'));
+       }
+     }else busySince=0;
+   }catch(e){}
+ },1000);
+ /* global errors while AI busy -> exact message + unlock */
+ window.addEventListener('error',function(e){if(window.AI&&AI.busy)showErr(e&&e.error||e)},true);
+ window.addEventListener('unhandledrejection',function(e){if(window.AI&&AI.busy)showErr(e&&e.reason)});
+ /* wrap AI entry points with try/catch + preflight */
+ ['aiAsk','aiMic','aiFile'].forEach(function(name){
+   var orig=window[name];if(typeof orig!=='function'||orig.__v37)return;
+   var wrapped=function(){
+     try{
+       var ks=keyState();
+       if(name!=='aiAsk'&&!ks.hasKey&&ks.own){
+         /* voice/photo need Gemini: say exact problem, open setup */
+         if(window.AI){AI.setup=true;AI.msg={t:cleanErr(new Error('api key missing')),c:'red'}}
+         if(window.render)render();paintStatus();
+         setTimeout(function(){var i=document.getElementById('aik');if(i)i.focus()},300);
+         return;
+       }
+       var r=orig.apply(this,arguments);
+       if(r&&typeof r.catch==='function')r.catch(showErr);
+       setTimeout(paintStatus,50);
+       return r;
+     }catch(e){showErr(e)}
+   };
+   wrapped.__v37=1;window[name]=wrapped;
+ });
+ /* render guard: AI page render crash -> home, never blank */
+ var origRender=window.render;
+ if(typeof origRender==='function'&&!origRender.__v37){
+   var safeRender=function(){
+     try{var r=origRender.apply(this,arguments);setTimeout(paintStatus,30);return r}
+     catch(e){
+       try{
+         if(window.pg==='ai'||window.AI&&AI.busy){
+           if(window.AI){AI.busy=0;AI.vc=null;AI.scan=null}
+           window.pg='home';try{pg='home'}catch(x){}
+           var r2=origRender.apply(this,arguments);
+           showErr(e);return r2;
+         }
+       }catch(x){}
+       throw e;
+     }
+   };
+   safeRender.__v37=1;window.render=safeRender;
+ }
+ /* Gemini fetch hard timeout (control fallback had none) */
+ if(window.fetch&&!window.fetch.__v37){
+   var origFetch=window.fetch;
+   var wrappedFetch=function(url,opt){
+     try{
+       var u=String(url&&url.url||url||'');
+       if(u.indexOf('generativelanguage.googleapis.com')>=0&&!(opt&&opt.signal)&&window.AbortController){
+         opt=Object.assign({},opt||{});
+         var ctl=new AbortController();opt.signal=ctl.signal;
+         setTimeout(function(){try{ctl.abort()}catch(e){}},30000);
+       }
+     }catch(e){}
+     return origFetch.call(this,url,opt);
+   };
+   wrappedFetch.__v37=1;window.fetch=wrappedFetch;
+ }
+ setTimeout(paintStatus,600);
+ window.__lbAiFixV37={keyState:keyState,cancel:cancelAi,error:showErr,paint:paintStatus};
 })();
 </script>
 </body>
