@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v61 (1.60) phone Menu single WhatsApp hub row -->
+<!-- Lazy Billing v62 (1.61) slim voice selected bar, desktop WhatsApp Voice tab + Back to Home -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v61 (1.60)';window.LB_VERSION='v61 (1.60)';
+var APPV='Lazy Billing v62 (1.61)';window.LB_VERSION='v62 (1.61)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v61 (1.60)';
+   d.textContent='Lazy Billing v62 (1.61)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24165,6 +24165,73 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
  setInterval(groupMenu,400);
  try{groupMenu()}catch(e){}
  window.__waHub={open:window.__waHubOpen,page:hubPage,group:groupMenu};
+})();
+</script>
+
+<script id="voice-bar-slim-wa-voice-tab-v62">
+/* v62:
+   1) Voice-note sticky selected bar: hidden at 0 selected, one slim row when
+      selected (count + Save + Send). Names/saved-note lines removed from the
+      bar; the confirm dialog still lists exactly who will receive.
+   2) Settings > WhatsApp > Voice Note tab blank on desktop: the voice card
+      was a stray .sset sibling below the fold and the voice section itself
+      was empty. Move the card into the voice section where it belongs. */
+(function(){
+ function T(en,hi){try{return (document.documentElement.classList.contains('hi')||localStorage.getItem('sbLang')==='hi')?hi:en}catch(e){return en}}
+ var st=document.createElement('style');
+ st.textContent=
+  '.vn36{padding-bottom:96px!important}'
+  +'#vn36bar{padding:8px!important;gap:8px!important;border-radius:14px!important;flex-wrap:nowrap!important;align-items:center!important}'
+  +'#vn36bar b{font-size:13.5px!important;width:auto!important;white-space:nowrap!important;flex:0 0 auto}'
+  +'#vn36names,#vn36saved{display:none!important}'
+  +'#vn36savebtn{padding:10px 10px!important;font-size:13px!important;border-radius:10px!important;flex:0 0 auto}'
+  +'#vn36autobtn{padding:11px 10px!important;font-size:14px!important;border-radius:10px!important;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}'
+  +'@media(max-width:480px){#vn36bar{left:8px;right:8px}#vn36bar b{font-size:12.5px!important}#vn36savebtn{padding:10px 8px!important;font-size:12.5px!important}#vn36autobtn{font-size:13.5px!important}}'
+  +'[data-wasec="voice"] .vnset{display:block!important;max-width:760px!important;margin:0!important}';
+ document.head.appendChild(st);
+ function slimBar(){
+  try{
+   var bar=document.getElementById('vn36bar');if(!bar)return;
+   var btn=document.getElementById('vn36autobtn');
+   var m=btn?/\((\d+)\)/.exec(btn.textContent||''):null;
+   var n=m?+m[1]:0;
+   if(!n){bar.style.display='none';return}
+   bar.style.display='flex';
+   var b=bar.querySelector('b');
+   if(b)b.textContent=n+' '+T('selected','चुनी हुई');
+   if(btn)btn.textContent='▶ '+T('SEND','भेजें')+' ('+n+')';
+  }catch(e){}
+ }
+ function fixVoiceTab(){
+  try{
+   var sec=document.querySelector('[data-wasec="voice"]');if(!sec)return;
+   if(sec.querySelector('.vnset'))return;
+   var card=document.querySelector('.sset > .vnset')||document.querySelector('.vnset');
+   if(card&&!sec.contains(card)){sec.appendChild(card);card.style.display='block'}
+  }catch(e){}
+ }
+ function addBackHome(){
+  try{
+   if(window.innerWidth<900||window.pg!=='set')return;
+   var navEl=document.querySelector('.ssnav');if(!navEl||document.getElementById('lbBackHome'))return;
+   var b=document.createElement('button');b.type='button';b.id='lbBackHome';
+   b.textContent=T('\u2190 Back to Home','\u2190 \u0918\u0930 \u0935\u093e\u092a\u0938 \u091c\u093e\u090f\u0901');
+   b.style.cssText='display:block;width:calc(100% - 24px);margin:0 12px 12px;padding:12px 14px;border:0;border-radius:10px;background:#128c4a;color:#fff;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;text-align:left';
+   b.onclick=function(){if(typeof nav==='function')nav('home')};
+   var title=navEl.querySelector('.sst');
+   if(title&&title.nextSibling)navEl.insertBefore(b,title.nextSibling);else navEl.insertBefore(b,navEl.firstChild);
+  }catch(e){}
+ }
+ function tick(){slimBar();fixVoiceTab();addBackHome()}
+ var _tog=window.__vn36Toggle;
+ if(typeof _tog==='function')window.__vn36Toggle=function(){var r=_tog.apply(this,arguments);setTimeout(slimBar,0);return r};
+ var _tab=window.__waTab;
+ if(typeof _tab==='function')window.__waTab=function(k){var r=_tab.apply(this,arguments);fixVoiceTab();return r};
+ var _r=window.render;
+ if(typeof _r==='function')window.render=function(){var x=_r.apply(this,arguments);try{tick()}catch(e){}return x};
+ setInterval(tick,400);
+ try{tick()}catch(e){}
+ window.__v62={slimBar:slimBar,fixVoiceTab:fixVoiceTab,addBackHome:addBackHome};
 })();
 </script>
 </body>
