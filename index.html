@@ -358,12 +358,12 @@ function phone(p){var d=String(p.phone||'').replace(/\D/g,'');return d.length===
 function openWA(p,text){if(!phone(p))return alert('Add a phone number for this party first');window.open('https://wa.me/'+phone(p)+'?text='+encodeURIComponent(text),'_blank')}
 function wa(no){
  var b=D.bills.find(function(x){return x.no===no}),p=P(b.pid);if(!p)return;
- var t='Namaste '+p.name+',\nBill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'\n\n';
+ var t=(window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपका बिल #'+b.no+' ('+dt(b.date)+') भेज रहे हैं।\n\n'):('🙏 Namaste '+p.name+',\nhere is your bill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'.\n\n');
  b.lines.forEach(function(l){t+=l.name+': '+l.qty+' '+l.unit+' × '+l.rate+' = '+money(l.amt)+'\n'});
  t+='\nBill total: '+money(b.total);
  if(b.paid>0)t+='\nPaid: '+money(b.paid);
  var bl=bal(p);t+='\nTotal pending balance: '+money(bl>0?bl:0)+'\n\nThank you!';
- openWA(p,t);
+ openWA(p,lbWaFoot(t));
 }
 /* ---------- BILL v2: type party and items directly ---------- */
 function vBill2(){
@@ -375,7 +375,7 @@ function vBill2(){
  var tot=0,rows='';
  draft.lines.forEach(function(l,k){tot+=l.amt;rows+='<tr><td>'+(k+1)+'</td><td style="min-width:160px">'+elnIn(k,'name',l.name,'text')+'</td><td style="width:80px">'+elnIn(k,'qty',l.qty,'number')+'</td><td style="width:90px">'+elnIn(k,'unit',l.unit,'text')+'</td><td style="width:100px">'+elnIn(k,'rate',l.rate,'number')+'</td><td>'+money(l.amt)+'</td><td>'+sentCell(l,k)+'</td><td><button class="s" onclick="draft.lines.splice('+k+',1);render()">✕</button></td></tr>'});
  h+='<div class="card" style="overflow-x:auto"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table class="tbl"><tr><th>#</th><th>Item</th><th>Qty</th><th>Unit</th><th>Price/Unit</th><th>Amount</th><th>Sent</th><th></th></tr>'+rows+'<tr><td>+</td><td style="min-width:160px"><input id="bi" list="il" placeholder="Item name" autocomplete="off" oninput="fillI(this.value)"></td><td style="width:80px"><input id="bq" type="number" inputmode="decimal" placeholder="Qty" oninput="rowAmt()"></td><td style="width:90px"><input id="bu" placeholder="Unit"></td><td style="width:100px"><input id="br" type="number" inputmode="decimal" placeholder="Rate" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" style="width:90px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:84px;margin:0" oninput="bsType()"></td><td><button class="s addb" onclick="addLine2()">Add</button></td></tr></table></div>';
- h+='<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div><input id="bp" type="number" inputmode="decimal" placeholder="Received (leave empty if none)" value="'+(draft.paid||'')+'" oninput="dueNow('+tot+')"><div id="dn" class="mu" style="margin:2px 2px 8px">Balance: full '+money(tot)+' will stay pending</div><button class="b" style="width:100%" onclick="if(!draft.lines.length)return alert(\'Add at least one item first\');draft.edit?saveEdit():saveBill2()">'+(eb?'Save changes':'Save bill')+'</button></div>';
+ h+='<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div><input id="bp" type="number" inputmode="decimal" placeholder="Received (leave empty if none)" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow('+tot+')"><div id="dn" class="mu" style="margin:2px 2px 8px">Balance: full '+money(tot)+' will stay pending</div><button class="b" style="width:100%" onclick="if(!draft.lines.length)return alert(\'Add at least one item first\');draft.edit?saveEdit():saveBill2()">'+(eb?'Save changes':'Save bill')+'</button></div>';
  h+='<h2>Recent bills</h2>';
  D.bills.slice(-15).reverse().forEach(function(b){var p=P(b.pid);h+='<div class="card row"><span style="cursor:pointer" onclick="viewB='+b.no+';render()">#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+dt(b.date)+pend(b)+'</span></span><span>'+money(b.total)+'<br><button class="s" onclick="openB='+b.no+';render()">Dispatch</button> <button class="s" onclick="wa('+b.no+')">WhatsApp</button></span></div>'});
  setTimeout(function(){fillP();var e=$('#bp');if(e&&e.value)dueNow(tot)},0);
@@ -392,7 +392,7 @@ function vBillView(){
 }
 function editBill(no){
  var b=bl(no);if(!b)return;if(b.x)return alert('This bill is cancelled. Press Restore first, then Edit.');
- var p=P(b.pid);draft={pid:b.pid,name:p?p.name:'',phone:(p&&p.phone)||'',lines:JSON.parse(JSON.stringify(b.lines)),edit:no,paid:+b.paid||0};viewB=null;tab='bill';render();
+ var p=P(b.pid),wp=D.pays.find(function(x){return x.note==='With bill #'+no&&!x.x});draft={pid:b.pid,name:p?p.name:'',phone:(p&&p.phone)||'',lines:JSON.parse(JSON.stringify(b.lines)),edit:no,paid:wp?+wp.amt||0:+b.paid||0,paidManual:true};viewB=null;tab='bill';render();
 }
 function saveEdit(){
  var no=draft.edit,b=bl(no);if(!b)return;
@@ -403,8 +403,9 @@ function saveEdit(){
  b.lines.forEach(function(l){var i=I(l.iid);if(i)i.qty=Math.round((i.qty+l.qty)*100)/100});
  var total=0;
  draft.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,qty:0,low:0};D.items.push(i)}l.iid=i.id;i.qty=Math.round((i.qty-l.qty)*100)/100;i.rate=l.rate;total+=l.amt});
- var paid=+($('#bp').value||0),wp=D.pays.find(function(x){return x.note==='With bill #'+no&&!x.x});
- if(wp){wp.pid=p.id;if(paid>0)wp.amt=paid;else wp.x=1}else if(paid>0)D.pays.push({id:uid(),pid:p.id,date:b.date,amt:paid,note:'With bill #'+no});
+ var paid=Math.max(+($('#bp').value||0),0),wps=D.pays.filter(function(x){return x.note==='With bill #'+no&&!x.x}),wp=wps[0];
+ wps.slice(1).forEach(function(x){x.x=1});
+ if(wp){wp.pid=p.id;delete wp.bn;if(paid>0)wp.amt=paid;else wp.x=1}else if(paid>0)D.pays.push({id:uid(),pid:p.id,date:b.date,amt:paid,note:'With bill #'+no});
  D.pays.forEach(function(x){if(x.bn===no)x.pid=p.id});
  draft.lines.forEach(applySend);b.pid=p.id;b.lines=draft.lines;b.total=total;b.paid=paid;if(draft.dt){var ts2=draftTs();b.date=ts2;D.pays.forEach(function(x){if(x.note==='With bill #'+no&&!x.x)x.date=ts2})}
  save();last=null;viewB=no;draft={pid:'',name:'',phone:'',lines:[]};render();
@@ -474,11 +475,11 @@ function tick(no,k,v){var l=D.bills.find(function(x){return x.no===no}).lines[k]
 function waRem(no){
  var b=D.bills.find(function(x){return x.no===no}),p=P(b.pid);if(!p)return;
  var s=b.lines.filter(function(l){return l.sent}),r=b.lines.filter(function(l){return !l.sent});
- var t='Namaste '+p.name+',\nUpdate on bill #'+b.no+' from '+D.shop+'\n\n';
+ var t=(window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपके बिल #'+b.no+' के सामान की जानकारी:\n\n'):('🙏 Namaste '+p.name+',\nupdate on your items for bill #'+b.no+' from '+D.shop+':\n\n');
  if(s.length){t+='Dispatched:\n';s.forEach(function(l){t+='✔ '+l.name+': '+l.qty+' '+l.unit+'\n'});t+='\n'}
  t+=r.length?'Remaining to be sent:\n':'All items dispatched.\n';
  r.forEach(function(l){t+='• '+l.name+': '+l.qty+' '+l.unit+'\n'});
- openWA(p,t+'\nThank you!');
+ openWA(p,lbWaFoot(t+'\n'+((window.lbHi&&lbHi())?'धन्यवाद! 🙏':'Thank you! 🙏')));
 }
 /* ---------- STOCK ---------- */
 function vStock(){
@@ -511,8 +512,8 @@ function vLedger(){
  rows.forEach(function(r){run+=r.a;h+='<div class="row" style="margin-top:6px"><span>'+dt(r.d)+' · '+esc(r.t)+'</span><span class="'+(r.a<0?'grn':'')+'">'+(r.a<0?'−':'+')+money(Math.abs(r.a))+'<br><span class="mu">Bal '+money(run)+'</span></span></div>'});
  return h+'</div>';
 }
-function receive(){var a=+prompt('Amount received');if(a>0){D.pays.push({id:uid(),pid:openP,date:Date.now(),amt:a,note:''});save();var p=P(openP);if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,'Namaste '+p.name+',\nReceived '+money(a)+' with thanks.\nPending balance: '+money(Math.max(bal(p),0))+'\n- '+D.shop);render()}}
-function remind(){var p=P(openP),b=bal(p);openWA(p,'Namaste '+p.name+',\nYour pending balance with '+D.shop+' is '+money(b)+'. Kindly clear it at your earliest convenience. Thank you.')}
+function receive(){var a=+prompt('Amount received');if(a>0){D.pays.push({id:uid(),pid:openP,date:Date.now(),amt:a,note:''});save();var p=P(openP);if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nआपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+'. Thank you!\nRemaining balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));render()}}
+function remind(){var p=P(openP),b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nविनम्र याद दिलाना है: '+D.shop+' के पास आपके खाते में '+money(b)+' बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!'):('🙏 Namaste '+p.name+',\na gentle reminder: '+money(b)+' is pending in your account with '+D.shop+'.\nPlease pay at your convenience. Thank you!')))}
 /* ---------- BACKUP ---------- */
 function vBk(){return '<div class="card"><b>Backup</b><p class="mu">Data is saved in this browser on this device only. Copy the backup text and keep it safely (WhatsApp to yourself or Notes). To restore, paste it below and tap Restore.</p><textarea id="bt" rows="8" placeholder="To restore: paste your backup text here, then tap Restore."></textarea><div class="row"><button class="b" onclick="cp()">Copy backup</button><button class="s" onclick="rs()">Restore from box</button></div></div>'}
 function cp(){var s=JSON.stringify(D);function fb(){var t=$('#bt');t.value=s;t.select();try{document.execCommand('copy');alert('Copied')}catch(e){alert('Could not copy. Please use Download backup.')}t.value=''}try{navigator.clipboard.writeText(s).then(function(){alert('Copied')},fb)}catch(e){fb()}}
@@ -624,7 +625,7 @@ async function shareBill(no){
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:'Bill #'+no+' from '+D.shop});return}}catch(e){if(e&&e.name==='AbortError')return}
   saveFile('bill-'+no+'.png',blob);
   alert('Picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved bill picture.');
-  openWA(p,'Namaste '+p.name+', bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Picture attached.');
+  openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your bill #'+no+' of '+money(b.total)+' from '+D.shop+' is attached. Thank you! 🙏')));
  }catch(e){if(!e||e.code!=='declined')alert('Could not make the bill picture')}
 }
 /* ---------- WHATSAPP OPEN (fallback when popups are blocked) ---------- */
@@ -640,7 +641,7 @@ function openWA(p,text){
  document.body.appendChild(m);document.getElementById('wat').value=text;
 }
 /* ---------- PART PAYMENTS PER BILL ---------- */
-function dueNow(tot){var bp=$('#bp'),v=+((bp&&bp.value)||0),e=$('#dn');if(!bp||!e)return;e.innerHTML=v>0?'Received '+money(v)+' · <b class="red">Remaining on this bill '+money(Math.max(tot-v,0))+'</b>'+(v>tot?' · extra '+money(v-tot)+' kept as advance':''):'Full amount '+money(tot)+' will stay pending'}
+function dueNow(tot){var bp=$('#bp'),v=+((bp&&bp.value)||0),e=$('#dn');['sfrc','rcTick'].forEach(function(id){var c=document.getElementById(id);if(c)c.checked=tot>0&&v>=tot-0.009});if(!bp||!e)return;e.innerHTML=v>0?'Received '+money(v)+' · <b class="red">Remaining on this bill '+money(Math.max(tot-v,0))+'</b>'+(v>tot?' · extra '+money(v-tot)+' kept as advance':''):'Full amount '+money(tot)+' will stay pending'}
 function paidOn(b){var s=+b.paid||0;D.pays.forEach(function(x){if(x.bn===b.no&&!x.x)s+=x.amt});return s}
 function pend(b){
  if(b.x)return ' · <span class="red">Cancelled</span> <button class="s" onclick="restoreBill('+b.no+')">Restore</button>';
@@ -651,17 +652,17 @@ function recvBill(no){
  var b=bl(no),p=P(b.pid),due=Math.max(b.total-paidOn(b),0),a=+prompt('Amount received for bill #'+no+' (due '+money(due)+')',due);
  if(!(a>0))return;
  D.pays.push({id:uid(),pid:p.id,date:Date.now(),amt:a,note:'Against bill #'+no,bn:no});save();
- if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,'Namaste '+p.name+',\nReceived '+money(a)+' against bill #'+no+'.\nPending on this bill: '+money(Math.max(due-a,0))+'\nTotal pending balance: '+money(Math.max(bal(p),0))+'\n- '+D.shop);
+ if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nबिल #'+no+' के लिए आपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nइस बिल का बाकी: '+money(Math.max(due-a,0))+'\nकुल बाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+' against bill #'+no+'. Thank you!\nDue on this bill: '+money(Math.max(due-a,0))+'\nTotal pending balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));
  render();
 }
 function wa(no){
  var b=bl(no),p=P(b.pid);if(!p)return;
- var t='Namaste '+p.name+',\nBill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'\n\n';
+ var t=(window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपका बिल #'+b.no+' ('+dt(b.date)+') भेज रहे हैं।\n\n'):('🙏 Namaste '+p.name+',\nhere is your bill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'.\n\n');
  b.lines.forEach(function(l){t+=l.name+': '+l.qty+' '+l.unit+' × '+l.rate+' = '+money(l.amt)+'\n'});
  var pd=paidOn(b);t+='\nBill total: '+money(b.total);
  if(pd>0)t+='\nReceived: '+money(pd);
  t+='\nDue on this bill: '+money(Math.max(b.total-pd,0))+'\nTotal pending balance (all bills): '+money(Math.max(bal(p),0))+'\n\nThank you!';
- openWA(p,t);
+ openWA(p,lbWaFoot(t));
 }
 /* ===== SUPABASE (fill these two lines, see setup steps) ===== */
 var SUPA_URL='https://bdyirqnmorubgnoeakms.supabase.co',SUPA_KEY='sb_publishable_bNh96eT7PkEFSMHyWCxaKw_Q0E9q3Ya';
@@ -679,7 +680,7 @@ function mkDB(uid){
   var st=ST[c]||(ST[c]={last:null}),since=st.last?new Date(Date.parse(st.last)-10000).toISOString():null;
   return page(function(a,b){var q=SB.from('records').select('id,data,upd').eq('owner',uid).eq('coll',c).order('upd').order('path').range(a,b);if(since)q=q.gt('upd',since);return q}).then(function(rs){rs.forEach(function(r){if(r.upd&&(!st.last||r.upd>st.last))st.last=r.upd});return rs},function(e){if(/upd/.test((e&&e.message)||'')){NOUPD=true;return rows(c)}throw e})
  }
- function poll(run){run();var t=setInterval(run,10000);document.addEventListener('visibilitychange',function(){if(!document.hidden)run()});return function(){clearInterval(t)}}
+ function poll(run){run();var t=setInterval(function(){if(!document.hidden)run()},30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)run()});return function(){clearInterval(t)}}
  return {
   bulk:function(c,arr,prog){var i=0,n=arr.length,step=300;function next(){if(i>=n)return Promise.resolve();var part=arr.slice(i,i+step).map(function(r){return {owner:uid,path:c+'/'+r.id,coll:c,id:r.id,data:r}});return Promise.resolve(SB.from('records').upsert(part,{onConflict:'owner,path'})).then(bad).then(function(){i+=step;if(prog)prog(Math.min(i,n),n);return next()})}return next()},
   wipe:function(c){return Promise.resolve(SB.from('records').delete().eq('owner',uid).eq('coll',c)).then(bad).then(function(){})},
@@ -795,13 +796,13 @@ function undoTrip(no,k){
 }
 function waRem(no,now){
  var b=bl(no),p=P(b.pid);if(!p)return;
- var t='Namaste '+p.name+',\nUpdate on bill #'+b.no+' from '+D.shop+'\n\n';
+ var t=(window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपके बिल #'+b.no+' के सामान की जानकारी:\n\n'):('🙏 Namaste '+p.name+',\nupdate on your items for bill #'+b.no+' from '+D.shop+':\n\n');
  if(now&&lastDisp&&lastDisp.no===no){t+='Sent now:\n';lastDisp.items.forEach(function(x){t+='✔ '+x.name+': '+x.q+' '+x.unit+'\n'});t+='\n'}
  else{var sd=b.lines.filter(function(l){return dq(l)>0});if(sd.length){t+='Sent so far:\n';sd.forEach(function(l){t+='✔ '+l.name+': '+dq(l)+' of '+l.qty+' '+l.unit+'\n'});t+='\n'}}
  var r=b.lines.filter(function(l){return rem(l)>0});
  t+=r.length?'Remaining to be sent:\n':'All items dispatched.\n';
  r.forEach(function(l){t+='• '+l.name+': '+rem(l)+' '+l.unit+'\n'});
- openWA(p,t+'\nThank you!');
+ openWA(p,lbWaFoot(t+'\n'+((window.lbHi&&lbHi())?'धन्यवाद! 🙏':'Thank you! 🙏')));
 }
 function vPendDisp(){
  var bs=D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})}),hl=[];try{hl=dhList()}catch(e){}
@@ -906,7 +907,7 @@ function savePin(){
  if(!p){if(!confirm(LB_T('"'+nm+'" is not in your parties. Create new party?','"'+nm+'" आपकी पार्टियों में नहीं है। नई पार्टी बनाएँ?')))return;p={id:uid(),name:nm,phone:'',open:0};D.parties.push(p)}
  D.pays.push({id:uid(),pid:p.id,date:Date.now(),amt:a,note:(pdraft.note||'').trim()});
  save();pdraft={name:'',amt:'',note:''};sub=null;tab='home';
- if(p.phone&&confirm('Payment saved. Send receipt on WhatsApp?'))openWA(p,'Namaste '+p.name+',\nReceived '+money(a)+' with thanks.\nPending balance: '+money(Math.max(bal(p),0))+'\n- '+D.shop);
+ if(p.phone&&confirm('Payment saved. Send receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nआपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+'. Thank you!\nRemaining balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));
  render();
 }
 function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'Party not found. Pick from the list.':'')}
@@ -1044,10 +1045,12 @@ function billHtml(b){var p=P(b.pid)||{name:'?'},pd=paidOn(b);return '<h2>'+esc(D
 function printBill(no){var b=bl(no);if(b)printHtml('Bill '+no,billHtml(b))}
 function docHtml(d){var p=P(d.pid)||{name:'?'};return '<h2>'+esc(D.shop)+'</h2><p><b>'+DT[d.t].s+' #'+d.no+'</b> · '+dt(d.date)+'<br><b>'+esc(p.name)+'</b> '+esc(p.phone||'')+'</p><table><tr><th>#</th><th>Item</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr>'+d.lines.map(function(l,k){return '<tr><td>'+(k+1)+'</td><td>'+esc(l.name)+(d.t==='pur'&&(l.loc||d.gd)?'<div class="m"><b>Godown / Block: '+esc(l.loc||d.gd)+'</b></div>':'')+'</td><td class="r">'+l.qty+' '+esc(l.unit)+'</td><td class="r">'+l.rate+'</td><td class="r">'+money(l.amt)+'</td></tr>'}).join('')+'</table><p class="r"><b>Total '+money(d.total)+'</b></p>'}
 function printDoc(id){var d=docById(id);if(d)printHtml(DT[d.t].s+' '+d.no,docHtml(d))}
-function docWA(id){var d=docById(id),p=P(d.pid);if(!p)return;var t='Namaste '+p.name+',\n'+DT[d.t].s+' #'+d.no+' ('+dt(d.date)+') from '+D.shop+'\n\n';d.lines.forEach(function(l){t+=l.name+': '+l.qty+' '+l.unit+' × '+l.rate+' = '+money(l.amt)+'\n'});openWA(p,t+'\nTotal: '+money(d.total)+'\n\nThank you!')}
-function payWA(id){var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);if(!p)return;var t='Namaste '+p.name+',\n';
- if(x.ret)t+='Sale return of '+money(x.amt)+' has been credited to your account.\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n';else if(x.out)t+='We have paid '+money(x.amt)+' to you.\n';else t+='Received '+money(x.amt)+' with thanks.\n';
- var b=bal(p);openWA(p,t+(b>=0?'Pending balance: '+money(b):'Advance with us: '+money(-b))+'\n- '+D.shop)}
+function docWA(id){var d=docById(id),p=P(d.pid);if(!p)return;var hi=window.lbHi&&lbHi(),t=hi?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपका '+({pur:'खरीद',pret:'खरीद वापसी',est:'अनुमान',so:'बिक्री ऑर्डर',chal:'डिलीवरी चालान',sret:'बिक्री वापसी'}[d.t]||'लेन-देन')+' #'+d.no+' ('+dt(d.date)+') भेज रहे हैं।\n\n'):('🙏 Namaste '+p.name+',\nhere is your '+DT[d.t].s+' #'+d.no+' ('+dt(d.date)+') from '+D.shop+'.\n\n');d.lines.forEach(function(l){t+=l.name+': '+l.qty+' '+l.unit+' × '+l.rate+' = '+money(l.amt)+'\n'});openWA(p,lbWaFoot(t+'\n'+(hi?'कुल: ':'Total: ')+money(d.total)+'\n\n'+(hi?'धन्यवाद! 🙏':'Thank you! 🙏')))}
+function payWA(id){var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);if(!p)return;var hi=window.lbHi&&lbHi(),t=(hi?'🙏 नमस्ते ':'🙏 Namaste ')+p.name+',\n';
+ if(x.ret)t+=hi?('आपकी बिक्री वापसी '+money(x.amt)+' आपके खाते में जमा कर दी गई है।\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n'):('Your sale return of '+money(x.amt)+' has been credited to your account.\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n');
+ else if(x.out)t+=hi?('हमने आपको '+money(x.amt)+' भेज दिए हैं। कृपया मिलने पर बता दीजिए।\n'):('We have paid you '+money(x.amt)+'. Please confirm once you receive it.\n');
+ else t+=hi?('आपका '+money(x.amt)+' का भुगतान हमें मिल गया है। धन्यवाद!\n'):('We have received your payment of '+money(x.amt)+'. Thank you!\n');
+ var b=bal(p);openWA(p,lbWaFoot(t+(hi?(b>=0?'बाकी बकाया: '+money(b):'हमारे पास आपका अग्रिम: '+money(-b)):(b>=0?'Remaining balance: '+money(b):'Your advance with us: '+money(-b)))+'\n— '+D.shop))}
 function billMenu(no){var b=bl(no);mItems('Bill #'+no,[['View / Edit',"viewB="+no+";render()"],['Receive payment',"recvBill("+no+")"],['Dispatch (items sent)',"openB="+no+";render()"],['WhatsApp message',"wa("+no+")"],['Bill picture',"shareBill("+no+")"],['Print',"printBill("+no+")"],b.x?['Restore bill',"restoreBill("+no+")"]:['Cancel bill',"cancelBill("+no+")"]])}
 /* ---- SALE INVOICES ---- */
 vSI=function(){
@@ -1101,7 +1104,7 @@ function vDocForm(){var d=ddraft,c=DT[d.t],tot=0,rows='';
  setTimeout(docInfo,0);var no=d.edit?docById(d.edit).no:docNo(d.t);
  return '<button class="s" onclick="ddraft=null;sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(d.edit?'Edit ':'New ')+c.s+'</h2><div class="card">'+partyList('pl4')+'<div class="split" style="grid-template-columns:1fr 1fr 200px;gap:10px"><div><input id="dn" list="pl4" placeholder="'+c.pl+' name *" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()"><div id="dinfo" class="mu"></div></div><div><input id="dph" type="tel" placeholder="Phone number" value="'+esc(d.phone)+'" oninput="ddraft.phone=this.value"></div><div class="mu" style="text-align:right">No: <b>'+no+'</b><br>Date: <b>'+(d.edit?dt(docById(d.edit).date):new Date().toLocaleDateString('en-IN'))+'</b></div></div></div>'+
  (d.t==='pur'?gdDL():'')+'<div class="card" style="overflow-x:auto"><datalist id="il4">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table class="tbl"><tr><th>#</th><th>Item</th><th>Qty</th><th>Unit</th><th>'+(d.t==='pur'||d.t==='pret'?'Purchase price':'Price/Unit')+'</th><th>Amount</th>'+(d.t==='pur'&&gdOn()?'<th>Godown / Block</th>':'')+(d.t==='pur'&&bcOn()?'<th>Barcode</th>':'')+(d.t==='pur'&&mrpOn()?'<th>MRP</th>':'')+'<th></th></tr>'+rows+'<tr><td>+</td><td style="min-width:160px"><input id="dit" list="il4" placeholder="Item name" autocomplete="off" oninput="docFill(this.value)"></td><td style="width:80px"><input id="dqt" type="number" inputmode="decimal" placeholder="Qty"></td><td style="width:90px"><input id="dut" placeholder="Unit"></td><td style="width:100px"><input id="drt" type="number" inputmode="decimal" placeholder="Rate"></td><td id="dam" class="n" style="padding-right:12px"></td>'+(d.t==='pur'&&gdOn()?'<td style="min-width:150px"><input id="dlc" list="gdl" autocomplete="off" placeholder="'+(d.gd?'Same: '+esc(d.gd):'Godown / Block')+'"></td>':'')+(d.t==='pur'&&bcOn()?'<td></td>':'')+(d.t==='pur'&&mrpOn()?mrpEntry():'')+'<td><button class="s addb" onclick="addDocLine()">Add</button></td></tr></table></div>'+
- '<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div>'+(c.paid?'<input id="dpd" type="number" inputmode="decimal" placeholder="Paid now (optional)" value="'+esc(d.paid)+'">':'')+(d.t==='pur'?'<div class="mu" style="margin:2px 2px 8px">Stock goes up and the purchase price of each item is updated.</div>':d.t==='pret'?'<div class="mu" style="margin:2px 2px 8px">Stock goes down and the amount is taken off what you owe the supplier.</div>':'<div class="mu" style="margin:2px 2px 8px">No stock or balance change until it is converted to a Sale.</div>')+'<button class="b" style="width:100%" onclick="saveDoc()">'+(d.edit?'Save changes':'Save')+'</button></div>'}
+ '<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div>'+(c.paid?'<input id="dpd" type="number" inputmode="decimal" placeholder="Paid now (optional)" value="'+esc(d.paid)+'" oninput="dkPaidInput(this)"><div id="dpdue" class="mu" style="margin:2px 2px 8px">Balance due: '+money(Math.max(tot-(+d.disc||0)-(+d.paid||0),0))+'</div>':'')+(d.t==='pur'?'<div class="mu" style="margin:2px 2px 8px">Stock goes up and the purchase price of each item is updated.</div>':d.t==='pret'?'<div class="mu" style="margin:2px 2px 8px">Stock goes down and the amount is taken off what you owe the supplier.</div>':'<div class="mu" style="margin:2px 2px 8px">No stock or balance change until it is converted to a Sale.</div>')+'<button class="b" style="width:100%" onclick="saveDoc()">'+(d.edit?'Save changes':'Save')+'</button></div>'}
 function docInfo(){var e=$('#dinfo'),d=ddraft;if(!e||!d)return;var p=findP(d.name);if(p){if(p.phone&&!d.phone){d.phone=p.phone;var x=$('#dph');if(x)x.value=p.phone}e.innerHTML='Existing party · '+balTxt(bal(p))}else e.textContent=(d.name||'').trim()?'New party, will be created when you save':''}
 function docFill(v){var i=findI(v);if(i){var pr=(ddraft.t==='pur'||ddraft.t==='pret')?(+i.buy||+i.rate||0):i.rate;$('#drt').value=pr;$('#dut').value=i.unit}}
 function addDocLine(){var n=$('#dit').value.trim(),q=+$('#dqt').value,r=+$('#drt').value;if(!n||!(q>0)||$('#drt').value==='')return alert('Enter item name, qty and rate');
@@ -1114,8 +1117,9 @@ function saveDoc(){var d=ddraft,c=DT[d.t],nm=(d.name||'').trim();if(!nm)return a
  var dsc=(d.t==='pur')?Math.min(Math.max(+d.disc||0,0),tot):0,tot2=Math.round((tot-dsc)*100)/100;if(paid>tot2)paid=tot2;
  if(doc){doc.pid=p.id;doc.lines=d.lines;doc.total=tot2;if(dsc>0)doc.disc=dsc;else delete doc.disc;doc.gd=gdMain(d)}else{doc={id:'d'+uid(),t:d.t,no:docNo(d.t),pid:p.id,date:Date.now(),lines:d.lines,total:tot2,st:'open',gd:gdMain(d)};if(dsc>0)doc.disc=dsc;D.docs.push(doc)}
  stockFx(doc,1);
- if(c.paid){var wp=D.pays.find(function(x){return x.dn===doc.id&&/^With purchase/.test(x.note||'')});
-  if(wp){wp.pid=p.id;if(paid>0){wp.amt=paid;wp.x=0}else wp.x=1}else if(paid>0)D.pays.push({id:uid(),pid:p.id,date:doc.date,amt:paid,out:1,note:'With purchase #'+doc.no,dn:doc.id});
+ if(c.paid){var wps=D.pays.filter(function(x){return x.dn===doc.id&&/^With purchase/.test(x.note||'')}),wp=wps[0];
+  wps.slice(1).forEach(function(x){x.x=1});
+  if(wp){wp.pid=p.id;wp.out=1;if(paid>0){wp.amt=paid;wp.x=0}else wp.x=1}else if(paid>0)D.pays.push({id:uid(),pid:p.id,date:doc.date,amt:paid,out:1,note:'With purchase #'+doc.no,dn:doc.id});
   D.pays.forEach(function(x){if(x.dn===doc.id)x.pid=p.id})}
  save();ddraft=null;sub=null;render()}
 function editDoc(id){var d=docById(id),p=P(d.pid);if(d.x)return alert('This is cancelled. Press Restore first, then Edit.');var pd=0;D.pays.forEach(function(x){if(x.dn===id&&!x.x&&/^With purchase/.test(x.note||''))pd+=x.amt});
@@ -1131,7 +1135,7 @@ function ledgerRows(p){var r=[];
  D.docs.forEach(function(d){if(d.pid!==p.id||(d.t!=='pur'&&d.t!=='pret'))return;r.push({d:d.date,ty:DT[d.t].s,no:'#'+d.no,tot:d.total,e:d.x?0:(d.t==='pur'?-d.total:d.total),st:docStatus(d),k:"viewD='"+d.id+"';render()",a:'<button class="s" onclick="docMenu(\''+d.id+'\')">⋮</button>'})});
  r.sort(function(a,b){return a.d-b.d});var run=+p.open||0;r.forEach(function(x){run+=x.e;x.bl=run});return r}
 function payFor(id,out){var p=P(id);newPay(out,p?p.name:'')}
-function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,'Namaste '+p.name+',\nYour pending balance with '+D.shop+' is '+money(b)+'. Kindly clear it at your earliest convenience. Thank you.');else alert('No pending balance to remind for this party.')}
+function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nविनम्र याद दिलाना है: '+D.shop+' के पास आपके खाते में '+money(b)+' बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!'):('🙏 Namaste '+p.name+',\na gentle reminder: '+money(b)+' is pending in your account with '+D.shop+'.\nPlease pay at your convenience. Thank you!')));else alert('No pending balance to remind for this party.')}
 function stmtOf(id){var p=P(id);pst=p?p.name:'';rsel='pst';nav('rep')}
 vParties=function(){
  var ps=D.parties.slice().sort(partyCmp).filter(pFilt),sel=P(selP),cur=sel||(window.innerWidth>=900&&!pform?ps[0]:null),hide=!!(sel||pform);
@@ -1198,10 +1202,12 @@ function stmtHtml(p){var s=stmtData(p),h='<h2>'+esc(D.shop)+'</h2><h3>Party Stat
  return h+'<tr><td></td><td><b>Total</b></td><td class="r"><b>'+money(s.td)+'</b></td><td class="r"><b>'+money(s.tc)+'</b></td><td></td></tr></table><p class="r"><b>Closing balance: '+(s.close>0.009?money(s.close)+' to receive from you':s.close<-0.009?money(-s.close)+' to pay to you':'Nil')+'</b></p><p class="m">Dr = amount the party owes us · Cr = amount we owe the party</p>'}
 function stmtParty(){var p=findP(pst);if(!p){alert('Pick a party first');return null}return p}
 function printStmt(){var p=stmtParty();if(p)printHtml('Statement '+p.name,stmtHtml(p))}
-function stmtText(p,max){var s=stmtData(p),t='*Party Statement*\n'+D.shop+'\nParty: '+p.name+'\nPeriod: '+perTxt('rep')+'\n\nBalance brought forward: '+balShort(s.bf)+'\n',rows=s.rows;
- if(rows.length>max){t+='(older '+(rows.length-max)+' entries not shown here, see the print / picture)\n';rows=rows.slice(rows.length-max)}
- rows.forEach(function(x){t+='\n'+dt(x.d)+' · '+x.ty+(x.dr?' · Debit '+money(x.dr):'')+(x.cr?' · Credit '+money(x.cr):'');x.ls.forEach(function(l){t+='\n   - '+l});t+='\n   Balance: '+balShort(x.bl)});
- return t+'\n\n*Closing balance: '+(s.close>0.009?money(s.close)+' to receive':s.close<-0.009?money(-s.close)+' to pay':'Nil')+'*\n(Dr = party owes us, Cr = we owe party)'}
+function stmtText(p,max){var s=stmtData(p),hi=window.lbHi&&lbHi(),
+ t=hi?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपके खाते का विवरण भेज रहे हैं।\nसमय: '+perTxt('rep')+'\n\nपहले का बकाया: '+balShort(s.bf)+'\n')
+     :('🙏 Namaste '+p.name+',\nhere is your account statement from '+D.shop+'.\nPeriod: '+perTxt('rep')+'\n\nBalance brought forward: '+balShort(s.bf)+'\n'),rows=s.rows;
+ if(rows.length>max){t+=(hi?'(पुरानी '+(rows.length-max)+' एंट्री यहाँ नहीं दिखाई गई हैं, प्रिंट / फोटो देखें)\n':'(older '+(rows.length-max)+' entries not shown here, see the print / picture)\n');rows=rows.slice(rows.length-max)}
+ rows.forEach(function(x){t+='\n'+dt(x.d)+' · '+x.ty+(x.dr?' · '+(hi?'देना ':'Debit ')+money(x.dr):'')+(x.cr?' · '+(hi?'मिला ':'Credit ')+money(x.cr):'');x.ls.forEach(function(l){t+='\n   - '+l});t+='\n   '+(hi?'बाकी: ':'Balance: ')+balShort(x.bl)});
+ return lbWaFoot(t+'\n\n*'+(hi?'अंतिम बकाया: ':'Closing balance: ')+(s.close>0.009?money(s.close)+(hi?' आपको देना है':' to receive'):s.close<-0.009?money(-s.close)+(hi?' आपको मिलेगा':' to pay'):(hi?'कुछ बाकी नहीं':'Nil'))+'*\n'+(hi?'धन्यवाद! 🙏':'Thank you! 🙏'))}
 function stmtWA(){var p=stmtParty();if(p)openWA(p,stmtText(p,25))}
 function stmtImg(p){var s=stmtData(p),W=900,lines=[],pad=30;
  s.rows.forEach(function(x){lines.push({main:x});});
@@ -1216,7 +1222,7 @@ function stmtImg(p){var s=stmtData(p),W=900,lines=[],pad=30;
  return new Promise(function(res){c.toBlob(res,'image/png')})}
 async function stmtShare(){var p=stmtParty();if(!p)return;try{var blob=await stmtImg(p),f=new File([blob],'statement-'+p.name.replace(/\W+/g,'-')+'.png',{type:'image/png'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:'Statement from '+D.shop});return}}catch(e){if(e&&e.name==='AbortError')return}
- saveFile(f.name,blob);alert('Statement picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved picture.');openWA(p,'Namaste '+p.name+', your account statement from '+D.shop+' is attached.')}catch(e){alert('Could not make the statement picture')}}
+ saveFile(f.name,blob);alert('Statement picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved picture.');openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')))}catch(e){alert('Could not make the statement picture')}}
 /* ---- REPORTS ---- */
 var RL=[['Transaction reports',[['sale','Sale'],['purr','Purchase'],['day','Day book'],['alltx','All Transactions'],['pl','Profit and Loss'],['bwp','Bill Wise Profit and Loss']]],['Party reports',[['pst','Party Statement'],['pwp','Party Wise Profit and Loss'],['allp','All parties'],['spp','Sale Purchase By Party']]],['Item / Stock reports',[['stk','Stock Summary'],['low','Low Stock Summary'],['iwp','Item Wise Profit and Loss']]]];
 function repName(k){var n='';RL.forEach(function(g){g[1].forEach(function(x){if(x[0]===k)n=x[1]})});return n}
@@ -1847,7 +1853,7 @@ var _r5=render;render=function(){_r5();try{decoPL()}catch(e){}};
 function refTot(){var s=subTot(),d=+draft.disc||0,e=$('#dsT'),c=$('#dsc'),q=$('#dpc');if(e)e.textContent=money(Math.max(s-d,0));if(c&&document.activeElement!==c)c.value=d||'';if(q&&document.activeElement!==q)q.value=(d&&s)?Math.round(d/s*10000)/100:'';dueNow(s)}
 function discIn(v){draft.disc=Math.max(+v||0,0);refTot()}
 function discPct(v){draft.disc=Math.round(subTot()*(Math.max(+v||0,0))/100*100)/100;refTot()}
-function recvAll(on){var e=$('#bp');if(!e)return;e.value=on?Math.max(subTot()-(+draft.disc||0),0):'';refTot()}
+function recvAll(on){var e=$('#bp');if(!e)return;e.value=on?Math.max(subTot()-(+draft.disc||0),0):'';draft.paid=e.value;draft.paidManual=false;refTot();dueNow(subTot())}
 function saveAndPrint(){var e=draft.edit,n0=D.bills.length;if(!draft.lines.length)return alert('Add at least one item first');e?saveEdit():saveBill2();var b=e?bl(e):(D.bills.length>n0?D.bills[D.bills.length-1]:null);if(b)printHtml('Bill '+b.no,billHtml(b))}
 vBill2=function(){
  var h='',eb=draft.edit?bl(draft.edit):null,nextNo=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,x.no)},0)+1,now=new Date(),sub=0,qt=0,rows='',d=+draft.disc||0;
@@ -1861,7 +1867,7 @@ vBill2=function(){
  '<tr style="background:var(--k62,#fafbfe)"><td style="padding:4px 8px">'+(draft.lines.length+1)+'</td><td><input id="bi" list="il" placeholder="Type item name" autocomplete="off" oninput="fillI(this.value)"></td><td><input id="bq" type="number" inputmode="decimal" placeholder="Qty" oninput="rowAmt()"></td><td><input id="bu" placeholder="Unit"></td><td><input id="br" type="number" inputmode="decimal" placeholder="Rate" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" style="text-align:right;padding-right:8px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:84px;margin:0" oninput="bsType()"></td><td></td></tr>'+
  '<tr style="border-top:2px solid var(--k63,#e4e8f0)"><td></td><td style="padding:8px"><button class="s" style="background:var(--k26,#fff);border:1px solid var(--k64,#1a73e8);border-radius:4px" onclick="addLine2()">ADD ROW</button></td><td style="padding:8px"><b>'+qt+'</b></td><td></td><td align="right"><b>TOTAL</b></td><td align="right" style="padding-right:8px"><b id="tts">'+money(sub)+'</b></td><td></td><td></td></tr></table></div>';
  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px"><div class="card"><label class="mu">Transporter\'s Name</label><input placeholder="Transporter\'s Name" value="'+esc(draft.tn||'')+'" oninput="draft.tn=this.value"><label class="mu">Vehicle Number</label><input placeholder="Vehicle Number" value="'+esc(draft.vn||'')+'" oninput="draft.vn=this.value"></div>'+
- '<div class="card"><div class="row"><span class="mu">Discount</span><span style="display:flex;gap:6px"><input id="dpc" type="number" inputmode="decimal" placeholder="%" style="width:80px;margin:0;text-align:right" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><input id="dsc" type="number" inputmode="decimal" placeholder="₹" style="width:110px;margin:0;text-align:right" value="'+(d||'')+'" oninput="discIn(this.value)"></span></div><div class="row" style="margin:10px 0"><b>Total</b><b id="dsT" style="font-size:18px">'+money(Math.max(sub-d,0))+'</b></div><div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:20px;height:20px;margin:0" onchange="recvAll(this.checked)"> Received</label><input id="bp" type="number" inputmode="decimal" placeholder="0" style="width:140px;margin:0;text-align:right" value="'+(draft.paid||'')+'" oninput="dueNow(subTot())"></div><div id="dn" class="mu" style="margin-top:6px"></div></div></div>';
+ '<div class="card"><div class="row"><span class="mu">Discount</span><span style="display:flex;gap:6px"><input id="dpc" type="number" inputmode="decimal" placeholder="%" style="width:80px;margin:0;text-align:right" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><input id="dsc" type="number" inputmode="decimal" placeholder="₹" style="width:110px;margin:0;text-align:right" value="'+(d||'')+'" oninput="discIn(this.value)"></span></div><div class="row" style="margin:10px 0"><b>Total</b><b id="dsT" style="font-size:18px">'+money(Math.max(sub-d,0))+'</b></div><div class="row"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rcTick" style="width:20px;height:20px;margin:0" onchange="recvAll(this.checked)"> Received</label><input id="bp" type="number" inputmode="decimal" placeholder="0" style="width:140px;margin:0;text-align:right" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow(subTot())"></div><div id="dn" class="mu" style="margin-top:6px"></div></div></div>';
  h+='<div style="position:sticky;bottom:0;background:var(--k26,#fff);border-top:1px solid var(--k63,#e4e8f0);padding:10px;margin:10px -12px 0;display:flex;gap:10px;justify-content:flex-end"><button class="s" style="padding:10px 22px;background:var(--k26,#fff);border:1px solid var(--k64,#1a73e8)" onclick="saveAndPrint()">Print</button><button class="b" style="padding:10px 34px;border-radius:4px" onclick="doSave()">'+(eb?'Save changes':'Save')+'</button></div>';
  h='<div style="margin:6px 0"><button class="s" onclick="leaveForm()">← Sale Invoices</button></div>'+h;
  setTimeout(function(){fillP();dueNow(sub)},0);
@@ -2531,11 +2537,11 @@ function trByName(a,b){return String(a.name).toLowerCase()<String(b.name).toLowe
 function trMsg(d){
  var t=TRS().find(function(x){return x.id===d.tid})||{name:''};
  var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';
- var m=hi?('नमस्ते '+t.name+',\n📦 '+D.shop+' से *लोडिंग आदेश*\n\nबिल #'+d.no+' · '+dt(d.date)+(t.veh?'\nवाहन: '+t.veh:'')+'\n\n*डिलीवरी किसे करनी है:*\n'+d.cust+(d.cph?'\n📞 '+d.cph:'')+(d.addr?'\n📍 '+d.addr:'')+'\n\n*लोड करने का सामान:*\n')
- :('Hello '+t.name+',\n📦 *LOADING ORDER* from '+D.shop+'\n\nBill #'+d.no+' · '+dt(d.date)+(t.veh?'\nVehicle: '+t.veh:'')+'\n\n*Deliver to:*\n'+d.cust+(d.cph?'\n📞 '+d.cph:'')+(d.addr?'\n📍 '+d.addr:'')+'\n\n*Your items to load:*\n');
+ var m=hi?('🙏 नमस्ते '+t.name+',\nकृपया '+D.shop+' का यह सामान लोड कर दीजिए। 📦\n\nबिल #'+d.no+' · '+dt(d.date)+(t.veh?'\nवाहन: '+t.veh:'')+'\n\n*डिलीवरी किसे करनी है:*\n'+d.cust+(d.cph?'\n📞 '+d.cph:'')+(d.addr?'\n📍 '+d.addr:'')+'\n\n*लोड करने का सामान:*\n')
+ :('🙏 Namaste '+t.name+',\nplease load these items for '+D.shop+'. 📦\n\nBill #'+d.no+' · '+dt(d.date)+(t.veh?'\nVehicle: '+t.veh:'')+'\n\n*Deliver to:*\n'+d.cust+(d.cph?'\n📞 '+d.cph:'')+(d.addr?'\n📍 '+d.addr:'')+'\n\n*Your items to load:*\n');
  var its=d.items.slice().sort(function(a,b){return String(a.loc||'~').toLowerCase()<String(b.loc||'~').toLowerCase()?-1:String(a.loc||'~').toLowerCase()>String(b.loc||'~').toLowerCase()?1:0});
  its.forEach(function(x,i){m+=(i+1)+'. '+x.name+' - *'+x.q+' '+x.unit+'*\n'+(x.loc?'    📦 '+(hi?'गोदाम / ब्लॉक':'Godown / Block')+': '+x.loc+'\n':'')});
- return m+(hi?'\nकृपया लोडिंग और डिलीवरी के बाद पुष्टि करें।\n- ':'\nPlease confirm after loading and delivery.\n- ')+D.shop;
+ return lbWaFoot(m+(hi?'\nकृपया लोडिंग और डिलीवरी के बाद बता दीजिए। धन्यवाद! 🙏\n— ':'\nPlease confirm after loading and delivery. Thank you! 🙏\n— ')+D.shop);
 }
 function sendTr(id){
  var d=DSP().find(function(x){return x.id===id});if(!d)return;
@@ -2981,6 +2987,17 @@ function prLogo(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileRe
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);var u=c.toDataURL('image/png');if(u.length>250000)u=c.toDataURL('image/jpeg',.85);
   PS().logo=u;save();render()};im.onerror=function(){alert('Could not read this picture. Try a PNG or JPG file.')};im.src=r.result};r.readAsDataURL(f)}
 function prLogoDel(){delete PS().logo;save();render()}
+function prSig(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();
+ r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,420/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);var u=c.toDataURL('image/png');if(u.length>250000)u=c.toDataURL('image/jpeg',.85);
+  PS().sigimg=u;save();render()};im.onerror=function(){alert('Could not read this picture. Try a PNG or JPG file.')};im.src=r.result};r.readAsDataURL(f)}
+function prSigDel(){delete PS().sigimg;save();render()}
+/* Lazy Billing footer: ON by default. Free plan always shows it; Pro / trial / owner can turn it off. */
+window.lbFootCanOff=function(){try{return !!(window.PLAN&&(PLAN.pro()||PLAN.owner()))}catch(e){return false}};
+window.lbFootOn=function(){if(!lbFootCanOff())return true;try{return PS().pr_lbfoot!==0}catch(e){return true}};
+window.lbHi=function(){try{return typeof LB_LANG==='function'&&LB_LANG()==='hi'}catch(e){return false}};
+window.lbWaFoot=function(t){t=String(t==null?'':t);if(window.lbFootOn&&lbFootOn()&&t.indexOf('Made with Lazy Billing')<0)t=t.replace(/\s+$/,'')+'\n\nMade with Lazy Billing \u00b7 lazybilling.in';return t};
+window.lbFootSet=function(on){if(!on&&!lbFootCanOff()){alert('Turning off the \u201cMade with Lazy Billing\u201d footer is a Pro feature.\n\nIt stays on the Free plan. With Pro you can turn it off any time.');render();return}PS().pr_lbfoot=on?1:0;save();render()};
 function prTest(){var b=D.bills.filter(function(x){return !x.x}).slice(-1)[0];if(b)printBill(b.no);else testPrint()}
 
 var _vSpr=vSettings;
@@ -3008,7 +3025,7 @@ vSettings=function(){
   +'<div class="ck" style="cursor:default"><span style="flex:1">Blank space on top (mm)</span><input type="number" inputmode="numeric" min="0" max="80" step="5" style="width:84px;margin:0" value="'+(+p.pr_top||0)+'" onchange="setPq(\'pr_top\',Math.max(0,Math.min(80,+this.value||0)))"></div><div class="hint">Use this if your paper already has a printed letterhead.</div>'
   +'<div style="margin-top:10px"><button class="b" onclick="prTest()">Test print</button></div><div class="hint">Prints your latest bill with these settings.</div></div>';
  var H='<div class="sec"><h3>Header</h3>'
-  +ck2('pr_nm','Firm name')+ck2('pr_logo','Logo','Shown only after you upload a logo.')+ck2('pr_ad','Address')+ck2('pr_ph','Phone number')+ck2('pr_em','Email')+ck2('pr_ex','Extra line (GST / Reg. no.)')+'</div>';
+  +ck2('pr_nm','Firm name')+ck2('pr_logo','Logo','Shown only after you upload a logo.')+ck2('pr_ad','Address')+ck2('pr_ph','Phone number')+ck2('pr_em','Email')+ck2('pr_gst','GSTIN','Your GST number from Company / GST settings, printed in the header.')+ck2('pr_ex','Extra line (GST / Reg. no.)')+'</div>';
  var T='<div class="sec"><h3>Item table</h3>'
   +ck2('pr_sn','Serial number (#)')+ck2('pr_rate','Rate column')+ck2('hloc','Godown / Block under item name','So dispatch staff can find the goods.')+ckO('pr_tq','Total quantity','Adds a line with the total quantity below the table.')+'</div>';
  var TT='<div class="sec"><h3>Totals</h3>'
@@ -3016,7 +3033,10 @@ vSettings=function(){
  var F='<div class="sec"><h3>Footer</h3>'
   +ck2('pr_tm','Terms and notes')+prTx('terms','Terms and notes text',3,'Example: Goods once sold will not be taken back.')
   +ckO('pr_bk','Bank details','Prints your bank / UPI details at the bottom.')+prTx('bank','Bank details text',3,'Bank name, account no., IFSC, UPI id')
-  +'<label class="ck"><input type="checkbox" '+(sig?'checked':'')+' onchange="setP(\'nosign\',this.checked?0:1)"><span>Signature box</span></label>'+prTx('sigtx','Signature text',0,'Authorised Signatory')+'</div>';
+  +'<label class="ck"><input type="checkbox" '+(sig?'checked':'')+' onchange="setP(\'nosign\',this.checked?0:1)"><span>Signature box</span></label>'+prTx('sigtx','Signature text',0,'Authorised Signatory')
+   +'<label class="mu" style="display:block;margin-top:10px">Signature picture</label><div class="row" style="justify-content:flex-start;gap:12px;flex-wrap:wrap">'+(p.sigimg?'<img src="'+p.sigimg+'" alt="Signature" style="max-height:44px;max-width:150px;border:1px solid var(--bd);border-radius:6px;padding:3px;background:#fff">':'')
+   +'<label class="s" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:999px;background:#eaf2fe;color:#1a56b8;font-weight:500;cursor:pointer">'+(p.sigimg?'Change signature':'Upload signature')+'<input type="file" accept="image/*" style="display:none" onchange="prSig(this)"></label>'+(p.sigimg?'<button class="s dlb" onclick="prSigDel()">Remove</button>':'')+'</div><div class="hint">Your signature picture prints above the signature line on A4 / A5 bills.</div>'
+   +'<label class="ck"><input type="checkbox" '+(window.lbFootOn&&lbFootOn()?'checked':'')+' onchange="lbFootSet(this.checked)"><span>\u201cMade with Lazy Billing \u00b7 lazybilling.in\u201d footer</span></label><div class="hint">'+(window.lbFootCanOff&&lbFootCanOff()?'Shown at the bottom of every bill print, PDF and WhatsApp bill picture. You can turn it off.':'Shown at the bottom of every bill print, PDF and WhatsApp bill picture. Turning it off is a Pro feature.')+'</div></div>';
  return pre+'<div class="sgrid">'+B+P1+H+T+TT+F+'</div>'};
 
 /* printed header + footer follow the options */
@@ -3068,7 +3088,7 @@ var _dhPr=docHtml;docHtml=function(d){return prOpts(_dhPr(d),d)};
 (function(){var s=document.createElement('style');s.textContent=".sw{position:relative;width:46px;height:26px;flex:0 0 46px;margin:0;display:inline-block}\n.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;z-index:1}\n.sw i{position:absolute;inset:0;background:#c5cbd9;border-radius:99px;transition:.2s}\n.sw i:before{content:\"\";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}\n.sw input:checked+i{background:var(--ac)}\n.sw input:checked+i:before{transform:translateX(20px)}\n.setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--bd)}\n.setrow.first{border-top:0}\n.setrow .t{flex:1;min-width:0}\n.setrow .t b{font-weight:500;display:block}\n.dis{opacity:.45;pointer-events:none}\n.archips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}\n.archip{padding:9px 15px;border-radius:999px;background:#eaf2fe;color:#1a56b8;border:0;font:inherit;font-size:14px;font-weight:500}\n.archip.on{background:var(--ac);color:#fff}\n.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n@media(max-width:600px){.fgrid{grid-template-columns:1fr}}\n";document.head.appendChild(s)})();
 /* ---------- OUTBOX: automatic WhatsApp sending (sender program runs on laptop) ---------- */
 var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
- tpl:'Namaste {name},\nYour pending balance with {shop} is {amount}. Kindly clear it at your earliest convenience. Thank you.'};
+ tpl:'🙏 Namaste {name},\na gentle reminder: {amount} is pending in your account with {shop}.\nPlease pay at your convenience. Thank you!'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
 function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list)).then(function(r){if(r&&r.error)throw r.error;return r})}
@@ -3083,11 +3103,11 @@ var AW_TYPES=[
  ['other','Estimate, order, challan','Everything else']];
 function awKind(t){t=String(t||'');
  if(/^\*Updated (invoice|copy|payment)\*/.test(t))return 'upd';
- if(/Kindly clear it/i.test(t))return 'reminder';
- if(/\*Party Statement\*/.test(t))return 'stmt';
- if(/Remaining to be sent|All items dispatched/i.test(t))return 'dispatch';
- if(/\nReceived |We have paid|has been credited/i.test(t))return 'receipt';
- if(/Bill #|Total pending balance/i.test(t))return 'bill';
+ if(/Kindly clear it|gentle reminder|विनम्र याद/i.test(t))return 'reminder';
+ if(/\*Party Statement\*|account statement|खाते का विवरण/i.test(t))return 'stmt';
+ if(/Remaining to be sent|All items dispatched|items are on the way|सामान निकल गया|सामान की जानकारी/i.test(t))return 'dispatch';
+ if(/\nReceived |We have paid|has been credited|received your payment|भुगतान हमें मिल गया|भेज दिए हैं|जमा कर दी/i.test(t))return 'receipt';
+ if(/Bill #|बिल #|Total pending balance|कुल बाकी बकाया/i.test(t))return 'bill';
  return 'other'}
 function awOn(k){var a=PS().awt;if(k==='upd')return !!(a&&a.upd===1);return !a||a[k]!==0}
 var _ow9=openWA;
@@ -3148,11 +3168,13 @@ function obQueue(){
  if(!L.length)return alert('Select at least one party');
  if(!/\{amount\}/.test(OB.tpl)&&!confirm('Your message does not contain {amount}. Continue?'))return;
  if(!confirm('Add '+L.length+' reminders to the Outbox?\nSending takes about '+Math.ceil(L.length*25/60)+' minutes, one message every ~20 seconds, and only while the sender program is running.'))return;
- var arr=L.map(function(p){return {phone:phone(p),party_name:p.name,kind:'reminder',message:OB.tpl.replace(/\{name\}/g,p.name).replace(/\{shop\}/g,D.shop||'').replace(/\{amount\}/g,money(bal(p)))}}),i=0;
+ var _tpl=(window.lbHi&&lbHi()&&OB.tpl.indexOf('gentle reminder')>=0)?'🙏 नमस्ते {name},\nविनम्र याद दिलाना है: {shop} के पास आपके खाते में {amount} बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!':OB.tpl;
+ var arr=L.map(function(p){return {phone:phone(p),party_name:p.name,kind:'reminder',message:lbWaFoot(_tpl.replace(/\{name\}/g,p.name).replace(/\{shop\}/g,D.shop||'').replace(/\{amount\}/g,money(bal(p))))}}),i=0;
  function next(){if(i>=arr.length)return Promise.resolve();var part=arr.slice(i,i+200);i+=200;return obAdd(part).then(next)}
  next().then(function(){obToast(arr.length+' reminders added to Outbox');L.forEach(function(p){OB.sel[p.id]=false});return obLoad()}).then(obPaintBulk).catch(function(e){alert('Could not add: '+(e&&e.message||e))})}
 /* ---------- AUTO REMINDER ENGINE ---------- */
-var AR_DEF_TPL='Namaste {name},\nYour payment of {amount} with {shop} has been pending for {days} days. Kindly clear it at your earliest convenience. Thank you.';
+var AR_DEF_TPL='🙏 Namaste {name},\na gentle reminder: {amount} has been pending in your account with {shop} for {days} days.\nPlease pay at your convenience. Thank you!';
+var AR_DEF_TPL_HI='🙏 नमस्ते {name},\nविनम्र याद दिलाना है: {shop} के पास आपके खाते में {amount} पिछले {days} दिनों से बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!';
 var AR_PRESET=[1,2,3,5,7,10,15,30,45,60],AR_BUSY=false;
 function AR(){var a=PS().ar||{};return {on:a.on?1:0,days:Array.isArray(a.days)?a.days:[2,7],rep:+a.rep||0,min:a.min==null?1:+a.min,from:a.from==null?9:+a.from,to:a.to==null?20:+a.to,cap:+a.cap||30,tpl:a.tpl||AR_DEF_TPL}}
 function arSet(k,v){var p=PS();p.ar=Object.assign({},p.ar||{});p.ar[k]=v;save()}
@@ -3179,7 +3201,7 @@ function arPlan(){
   else if(a.rep>0&&L.l&&(!days.length||days.every(function(d){return L.d.indexOf(d)>=0||d>age}))&&now-L.l>=a.rep*864e5){kind='Repeat'}
   out.push({p:p,age:age,bal:b,L:L,kind:kind,due:!!kind})});
  return out}
-function arMsg(a,p,bl,age){return a.tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age})}
+function arMsg(a,p,bl,age){var tpl=(a.tpl===AR_DEF_TPL&&window.lbHi&&lbHi())?AR_DEF_TPL_HI:a.tpl;return lbWaFoot(tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age}))}
 function arRun(force,quiet){
  var a=AR();
  if(AR_BUSY||!obOk())return Promise.resolve();
@@ -3542,10 +3564,10 @@ saveEdit=function(){var no=draft&&draft.edit,b0=no!=null?bl(no):null,s0=b0?JSON.
 document.head.appendChild(st)})();
 function sfF(id,lb,v,a,ta){return '<div class="fl"><label>'+lb+'</label>'+(ta?'<textarea id="'+id+'" rows="2" '+a+'>'+esc(v)+'</textarea>':'<input id="'+id+'" '+a+' value="'+esc(v)+'">')+'</div>'}
 function sfTog(){var m=(draft&&draft.mode)||'credit';return '<div class="sfmode"><button class="'+(m==='credit'?'on':'')+'" onclick="sfMode(\'credit\')">Credit</button><button class="'+(m==='cash'?'on':'')+'" onclick="sfMode(\'cash\')">Cash</button></div>'}
-function sfMode(m){draft.mode=m;document.querySelectorAll('.sfmode').forEach(function(e){e.outerHTML=sfTog()});var b=$('#bp');if(b&&m==='credit')b.value='';refTot()}
+function sfMode(m){draft.mode=m;if(m==='cash')draft.paidManual=false;document.querySelectorAll('.sfmode').forEach(function(e){e.outerHTML=sfTog()});var b=$('#bp');if(b&&m==='credit'&&!draft.edit){b.value='';draft.paid=''}refTot()}
 function sfTg(id){var e=document.getElementById(id);if(e)e.style.display=e.style.display==='none'?'':'none'}
 function sfUpd(){var s=subTot(),d=+draft.disc||0,t=Math.max(s-d,0),b=$('#bp'),q=0;draft.lines.forEach(function(l){q+=+l.qty||0});
- if(b&&draft.mode==='cash')b.value=t||'';var r=+(b&&b.value)||0,c=$('#sfrc');if(c)c.checked=t>0&&r>=t-0.009;
+ if(b&&draft.mode==='cash'&&!draft.paidManual)b.value=t||'';var r=+(b&&b.value)||0,c=$('#sfrc');if(c)c.checked=t>0&&r>=t-0.009;
  [['sfbd',money(Math.max(t-r,0))],['sfq',q],['sfsb',money(s)],['sfdd',money(d)]].forEach(function(a){var e=$('#'+a[0]);if(e)e.textContent=a[1]})}
 var _rtSF=refTot;refTot=function(){_rtSF();if(isM())sfUpd()};
 var _dnSF=dueNow;dueNow=function(t){_dnSF(t);if(isM())sfUpd()};
@@ -3570,7 +3592,7 @@ var _vBdesk=vBill2;var _vBmob=function(){
  '<div class="sfr" style="font-size:12px;margin:6px 0 0"><span><input type="checkbox" id="bk" style="width:16px;height:16px;display:inline-block;vertical-align:middle;margin:0 5px 0 0" onchange="bkTick(this.checked)">Send now</span><input id="bs" type="number" inputmode="decimal" placeholder="Qty sent now" style="width:120px;margin:0;padding:4px 6px;font-size:12px" oninput="bsType()"><b id="ba"></b></div></div>'+
  '<div class="sfs"><span>Total Disc: <b id="sfdd"></b></span><span>Total Tax Amt: 0.00</span><span>Total Qty: <b id="sfq"></b></span><span>Subtotal: <b id="sfsb"></b></span></div>'+
  '<div class="sfr"><span>Discount</span><span class="sfd"><span class="p"><input id="dpc" type="number" inputmode="decimal" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><b>%</b></span><span class="a"><b>₹</b><input id="dsc" type="number" inputmode="decimal" value="'+(d||'')+'" oninput="discIn(this.value)"></span></span></div>'+
- '<div class="sftot"><div class="sfr"><b>Total Amount</b><b><span id="dsT">'+money(Math.max(sub-d,0))+'</span></b></div><div class="sfr"><label style="display:flex;align-items:center"><input type="checkbox" id="sfrc" onchange="recvAll(this.checked)">Received</label><input id="bp" type="number" inputmode="decimal" placeholder="0.00" value="'+(draft.paid||'')+'" oninput="dueNow(subTot())"></div><div class="sfr sfbd"><span>Balance Due</span><b><span id="sfbd"></span></b></div></div><div class="sfsep"></div>'+
+ '<div class="sftot"><div class="sfr"><b>Total Amount</b><b><span id="dsT">'+money(Math.max(sub-d,0))+'</span></b></div><div class="sfr"><label style="display:flex;align-items:center"><input type="checkbox" id="sfrc" onchange="recvAll(this.checked)">Received</label><input id="bp" type="number" inputmode="decimal" placeholder="0.00" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow(subTot())"></div><div class="sfr sfbd"><span>Balance Due</span><b><span id="sfbd"></span></b></div></div><div class="sfsep"></div>'+
  '<div class="sfpr"><span>Payment Type</span><select onchange="draft.pt=this.value">'+['Cash','UPI','Bank Transfer','Cheque'].map(function(o){return '<option'+(draft.pt===o?' selected':'')+'>'+o+'</option>'}).join('')+'</select></div>'+
  '<div class="sfpr"><span>Payment Ref No.</span><input placeholder="Reference No." value="'+esc(draft.pref||'')+'" oninput="draft.pref=this.value"></div>'+
  '<button class="sfob" onclick="sfTg(\'sftr\')">Transportation Details</button><div id="sftr" style="display:'+(hasT?'':'none')+'">'+sfF('btn','Transporter\'s Name',draft.tn||'','oninput="draft.tn=this.value"')+sfF('bvn','Vehicle Number',draft.vn||'','oninput="draft.vn=this.value"')+'</div><div class="sfsep" style="margin-top:8px"></div>'+
@@ -3961,7 +3983,7 @@ function rpPrintTx(){var t=rpTx();printHtml('All Transactions','<h2>'+esc(D.shop
 '.dkf{position:fixed;left:210px;right:0;bottom:0;background:var(--k26,#fff);border-top:1px solid var(--k187,#e3e7ee);padding:12px 24px;display:flex;justify-content:flex-end;gap:12px;z-index:7}.dkf button{height:42px;border-radius:4px;font-weight:600;font-size:15px;cursor:pointer}.dkf .pr{display:flex;border:1px solid var(--k27,#cfd5e3);border-radius:4px;background:var(--k26,#fff)}.dkf .pr button{border:0;background:transparent;color:var(--k53,#1a73e8);padding:0 18px;height:40px}.dkf .sv{background:var(--k60,#1a73e8);color:var(--k1,#fff);border:0;padding:0 42px}.dkf .ic{width:46px;background:var(--k205,#e3eefb);border:0;color:var(--k53,#1a73e8)}'+
 '}';document.head.appendChild(st)})();
 function dkF(l,i){return '<div class="fl2"><label>'+l+'</label>'+i+'</div>'}
-function dkMode(m){draft.mode=m;var t=document.getElementById('dktg');if(t)t.outerHTML=dkTog();var b=$('#bp');if(b){b.value=m==='cash'?(Math.max(subTot()-(+draft.disc||0),0)||''):''}refTot();dueNow(subTot())}
+function dkMode(m){draft.mode=m;if(m==='cash')draft.paidManual=false;var t=document.getElementById('dktg');if(t)t.outerHTML=dkTog();var b=$('#bp');if(b&&!(m==='credit'&&draft.edit)){b.value=m==='cash'?(Math.max(subTot()-(+draft.disc||0),0)||''):'';draft.paid=b.value}refTot();dueNow(subTot())}
 function dkTog(){var c=draft.mode==='cash';return '<div class="dkw" id="dktg"><span class="'+(c?'':'on')+'">Credit</span><button type="button" class="dks2'+(c?' cash':'')+'" title="Switch Credit / Cash" onclick="dkMode(\''+(c?'credit':'cash')+'\')"><b></b></button><span class="'+(c?'on':'')+'">Cash</span></div>'}
 function dkSave(){if(!draft.dt)return alert('Select invoice date');if(!draft.edit){if(draft.inoAuto!==false)draft.ino=window.__nextNo();var n=+draft.ino;if(!(n>0)||n%1)return alert('Enter a valid invoice number');if(D.bills.some(function(b){return b.no===n}))return alert('Invoice number '+n+' is already used')}doSave()}
 function dkSaveThen(fn){if(!flushPend())return;if(!draft.lines.length)return alert('Add at least one item first');if(!draft.dt)return alert('Select invoice date');var e=draft.edit,n0=D.bills.length;e?saveEdit():saveBill2();var b=e?bl(e):(D.bills.length>n0?D.bills[D.bills.length-1]:null);if(b)fn(b)}
@@ -3992,7 +4014,7 @@ function dkSale(){
  +'<div class="dkb"><div>'+dkF('Transporter\'s Name','<input value="'+esc(draft.tn||'')+'" oninput="draft.tn=this.value">')+'<div style="height:16px"></div>'+dkF('Phone Number','<input type="tel" value="'+esc(draft.tph||'')+'" oninput="draft.tph=this.value">')+'<div style="height:16px"></div>'+dkF('Vehicle Number','<input value="'+esc(draft.vn||'')+'" oninput="draft.vn=this.value">')
  +'<div class="tc"><h4>Terms &amp; Conditions</h4>'+dkF('Title','<select><option>Sale Invoice</option></select>')+'<div style="height:10px"></div><textarea style="width:100%;height:80px;border:1px solid var(--k177,#e3e7ee);border-radius:4px;padding:8px;background:var(--k26,#fff);margin:0" oninput="draft.terms=this.value">'+esc(draft.terms||'')+'</textarea></div></div>'
  +'<div><button class="ghost" onclick="var e=document.getElementById(\'dkdw\');e.style.display=e.style.display===\'none\'?\'block\':\'none\';if(e.style.display!==\'none\')e.querySelector(\'textarea\').focus()">&#128196; ADD DESCRIPTION</button><div id="dkdw" style="display:'+(draft.desc?'block':'none')+';max-width:320px">'+dkF('Description','<textarea oninput="draft.desc=this.value">'+esc(draft.desc||'')+'</textarea>')+'</div></div>'
- +'<div class="dkr"><span>Discount</span><span class="two"><input id="dpc" type="number" inputmode="decimal" placeholder="(%)" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><input id="dsc" type="number" inputmode="decimal" placeholder="(&#8377;)" value="'+(d||'')+'" oninput="discIn(this.value)"></span><span>Total</span><div class="tot" id="dsT">'+money(Math.max(sub-d,0))+'</div><span>'+LB_T('Received','मिला')+'</span><span class="two" style="align-items:center"><input type="checkbox" style="width:20px;height:20px" '+(draft.mode==='cash'?'checked ':'')+'onchange="recvAll(this.checked)"><input id="bp" type="number" inputmode="decimal" placeholder="0" value="'+(draft.paid||'')+'" oninput="dueNow(subTot())"></span><span>Paid by</span><select id="dkpt" onchange="draft.pt=this.value">'+['Cash','UPI','Bank Transfer','Cheque'].map(function(o){return '<option'+((draft.pt||'Cash')===o?' selected':'')+'>'+o+'</option>'}).join('')+'</select></div></div>'
+ +'<div class="dkr"><span>Discount</span><span class="two"><input id="dpc" type="number" inputmode="decimal" placeholder="(%)" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><input id="dsc" type="number" inputmode="decimal" placeholder="(&#8377;)" value="'+(d||'')+'" oninput="discIn(this.value)"></span><span>Total</span><div class="tot" id="dsT">'+money(Math.max(sub-d,0))+'</div><span>'+LB_T('Received','मिला')+'</span><span class="two" style="align-items:center"><input type="checkbox" id="rcTick" style="width:20px;height:20px" '+(((+draft.paid||0)>0&&(sub-(+draft.disc||0))>0&&(+draft.paid||0)>=(sub-(+draft.disc||0))-0.009)?'checked ':'')+'onchange="recvAll(this.checked)"><input id="bp" type="number" inputmode="decimal" placeholder="0" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow(subTot())"></span><span>Paid by</span><select id="dkpt" onchange="draft.pt=this.value">'+['Cash','UPI','Bank Transfer','Cheque'].map(function(o){return '<option'+((draft.pt||'Cash')===o?' selected':'')+'>'+o+'</option>'}).join('')+'</select></div></div>'
  +'<div id="dn" class="mu" style="text-align:right;padding:0 24px 8px"></div></div>'
  +'<div class="dkf"><button class="ic" title="Save and send bill picture" onclick="dkSaveThen(function(b){shareBill(b.no)})">&#8599;</button><span class="pr"><button onclick="saveAndPrint()">Print</button><button style="padding:0 10px;border-left:1px solid var(--k169,#e3e7ee)" onclick="dkPrintMenu()">&#9662;</button></span><button class="sv" onclick="dkSave()">'+(eb?'Save changes':'Save')+'</button></div>';
  setTimeout(function(){fillP();dueNow(sub)},0);return h}
@@ -4016,7 +4038,7 @@ function dkClose(i){dkSync();var d=DKT[i];if(!d)return;if(!dkEmpty(d)&&!confirm(
 var _lfDK=leaveForm;leaveForm=function(){if(!isM()&&DKA>=0&&DKT.length){DKT.splice(DKA,1);DKA=-1}_lfDK.apply(this,arguments)};
 var _sbDK2=saveBill2;saveBill2=function(){if(isM())return _sbDK2.apply(this,arguments);var n0=D.bills.length;DKSAVING=1;try{_sbDK2.apply(this,arguments)}finally{if(DKSAVING&&D.bills.length>n0&&DKA>=0){DKT.splice(DKA,1);DKA=-1}DKSAVING=0}};
 var _seDK2=saveEdit;saveEdit=function(){if(isM())return _seDK2.apply(this,arguments);DKSAVING=1;try{_seDK2.apply(this,arguments)}finally{if(DKSAVING&&draft&&draft.edit==null&&DKA>=0){DKT.splice(DKA,1);DKA=-1}DKSAVING=0}};
-var _rtDK=refTot;refTot=function(){_rtDK.apply(this,arguments);if(!isM()&&draft&&draft.mode==='cash'&&$('#dktg')){var b=$('#bp');if(b){b.value=Math.max(subTot()-(+draft.disc||0),0)||'';dueNow(subTot())}}};
+var _rtDK=refTot;refTot=function(){_rtDK.apply(this,arguments);if(!isM()&&draft&&draft.mode==='cash'&&!draft.paidManual&&$('#dktg')){var b=$('#bp');if(b){b.value=Math.max(subTot()-(+draft.disc||0),0)||'';draft.paid=b.value;dueNow(subTot())}}};
 
 /* ---------- DESKTOP ONLY: every other transaction in the same old software layout ---------- */
 (function(){var st=document.createElement('style');st.textContent='@media(min-width:900px){.dkp{max-width:760px;padding:10px 24px}.dkp .fl2{margin-bottom:22px}.dkp .tot2{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--k27,#cfd5e3);background:var(--k26,#fff);border-radius:4px;padding:10px 14px;font-weight:700;font-size:16px;color:var(--k131,#2d3350)}.dkn{font-size:12px;color:var(--k67,#7b8194);margin:8px 0}}';document.head.appendChild(st)})();
@@ -4031,7 +4053,10 @@ function dkDDesc(k,v){if(ddraft&&ddraft.lines[k])ddraft.lines[k].desc=v}
 function dkDocFlush(){var a=$('#dit');if(!a)return true;var n=a.value.trim(),q=+$('#dqt').value,rv=$('#drt').value;if(!n&&!q&&rv==='')return true;if(!n||!(q>0)||rv==='')return alert('The last item row is half filled. Fill item name, qty and rate, or clear it.'),false;
  var lc=(($('#dlc')||{}).value||'').trim(),ds=(($('#dds')||{}).value||'').trim(),l={name:n,unit:$('#dut').value.trim()||'pcs',qty:q,rate:+rv,amt:q*(+rv),loc:(ddraft.t==='pur'&&lc&&lc!==(ddraft.gd||''))?lc:''};if(ds)l.desc=ds;ddraft.lines.push(l);['dit','dqt','dut','drt','dlc','dds'].forEach(function(i){var e=$('#'+i);if(e)e.value=''});return true}
 function dkDocThen(fn){if(!dkDocFlush())return;var e=ddraft.edit,n0=D.docs.length;saveDoc();var d=e?docById(e):(D.docs.length>n0?D.docs[D.docs.length-1]:null);if(d)fn(d)}
-function dkDMode(m){ddraft.mode=m;var tot=0;ddraft.lines.forEach(function(l){tot+=l.amt});ddraft.paid=m==='cash'?String(tot):'';render()}
+function dkPaidInput(el){ddraft.paid=el.value;var t2=0;ddraft.lines.forEach(function(l){t2+=l.amt});t2=Math.max(t2-(+ddraft.disc||0),0);var e=document.getElementById('dpdue');if(e)e.textContent=(e.id==='dpdue'&&window.isM&&isM()?'Balance due: ':'')+money(Math.max(t2-(+el.value||0),0));
+ var want=(t2>0&&(+el.value||0)>=t2-0.009)?'cash':'credit';
+ if(ddraft.mode!==want){ddraft.mode=want;var tg=document.getElementById('dktg');if(tg){var cash=want==='cash';tg.innerHTML='<span class="'+(cash?'':'on')+'">Credit</span><button type="button" class="dks2'+(cash?' cash':'')+'" onclick="dkDMode(\''+(cash?'credit':'cash')+'\')"><b></b></button><span class="'+(cash?'on':'')+'">Cash</span>'}}}
+function dkDMode(m){ddraft.mode=m;var tot=0;ddraft.lines.forEach(function(l){tot+=l.amt});if(m==='cash')ddraft.paid=String(Math.max(tot-(+ddraft.disc||0),0));else if(!ddraft.edit)ddraft.paid='';render()}
 function dkDocMenu(){mItems('Print / share options',[['Save & Print',"dkDocThen(function(d){printDoc(d.id)})"],['Save & send on WhatsApp',"dkDocThen(function(d){docWA(d.id)})"]])}
 function dkDoc(){var d=ddraft,c=DT[d.t],tot=0,qt=0,rows='',pur=d.t==='pur',ed=d.edit?docById(d.edit):null;
  if(d.dt===undefined){var z=dkDT(ed?ed.date:0);d.dt=z.dt;d.tm=z.tm}
@@ -4045,7 +4070,7 @@ function dkDoc(){var d=ddraft,c=DT[d.t],tot=0,qt=0,rows='',pur=d.t==='pur',ed=d.
  return '<div class="dks">'+dkTabs(esc((d.name||'').trim()||(ed?'Edit ':'New ')+c.s),"ddraft=null;sub=null;render()","newDoc('"+d.t+"')")+dkHd((ed?'Edit ':'')+c.s,tg)
  +'<div class="dkc" style="grid-template-columns:minmax(190px,270px) minmax(190px,270px) minmax(170px,1fr) minmax(240px,330px)"><div>'+dkF(c.pl+' *','<input id="dn" list="pl4" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()">')+partyList('pl4')+'<div id="dinfo" class="bal"></div></div><div></div><div>'+dkF('Phone No.','<input id="dph" type="tel" style="max-width:200px" value="'+esc(d.phone||'')+'" oninput="ddraft.phone=this.value">')+'</div>'+dkInfo(no,c.s+' No.',d,'ddraft')+'</div>'
  +dkGrid(cols,rows,entry,foot)
- +'<div class="dkb" style="grid-template-columns:330px 1fr 360px"><div>'+(pur?gdDL():'')+'</div><div class="dkn">'+hint+'</div><div class="dkr"><span>Total</span><div class="tot">'+money(tot)+'</div>'+(c.paid?'<span>Paid</span><input id="dpd" type="number" inputmode="decimal" placeholder="0" value="'+esc(d.paid||'')+'" oninput="ddraft.paid=this.value">':'')+'</div></div>'
+ +'<div class="dkb" style="grid-template-columns:330px 1fr 360px"><div>'+(pur?gdDL():'')+'</div><div class="dkn">'+hint+'</div><div class="dkr"><span>Total</span><div class="tot">'+money(tot)+'</div>'+(c.paid?'<span>Paid</span><input id="dpd" type="number" inputmode="decimal" placeholder="0" value="'+esc(d.paid||'')+'" oninput="dkPaidInput(this)"><span>Balance</span><div class="tot" id="dpdue" style="font-size:15px">'+money(Math.max(tot-(+d.disc||0)-(+d.paid||0),0))+'</div>':'')+'</div></div>'
  +'<div class="dkf"><button class="ic" title="Save and send on WhatsApp" onclick="dkDocThen(function(x){docWA(x.id)})">&#8599;</button><span class="pr"><button onclick="dkDocThen(function(x){printDoc(x.id)})">Print</button><button style="padding:0 10px;border-left:1px solid var(--k169,#e3e7ee)" onclick="dkDocMenu()">&#9662;</button></span><button class="sv" onclick="saveDoc()">'+(ed?'Save changes':'Save')+'</button></div></div>'}
 var _vdfM=vDocForm;vDocForm=function(){return isM()?_vdfM.apply(this,arguments):dkDoc()};
 var _adlM=addDocLine;addDocLine=function(){if(isM())return _adlM.apply(this,arguments);if(dkDocFlush()){render();setTimeout(function(){var e=$('#dit');if(e)e.focus()},0)}};
@@ -4093,8 +4118,8 @@ setTimeout(sbAsk,0);
 <script>
 /* ================= PRINT THEMES v2: layouts, colors, thermal, live preview ================= */
 (function(){
-var REG=[['classic','Classic'],['modern','Modern Band'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant'],['card','Total Card'],['g1','Boxed Grid 1'],['g2','Boxed Grid 2']];
-var THM=[['t1','Receipt 1'],['t2','Receipt 2'],['t3','Bold Total']];
+var REG=[['classic','Classic'],['modern','Modern Band'],['compact','Compact'],['gstbox','GST Boxed'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant'],['card','Total Card'],['g1','Boxed Grid 1'],['g2','Boxed Grid 2']];
+var THM=[['t1','Receipt 1'],['t2','Receipt 2'],['t3','Bold Total'],['t4','Compact']];
 var SW=['#1d3a8a','#1a73e8','#0f6e56','#c2410c','#b91c1c','#7e22ce','#111827','#b8860b'];
 var FONTS=[['auto','Theme default'],['roboto','Roboto'],['arial','Arial'],['verdana','Verdana'],['georgia','Georgia (serif)'],['times','Times New Roman'],['courier','Courier (typewriter)']];
 var FMAP={roboto:'Roboto,Arial,sans-serif',arial:'Arial,Helvetica,sans-serif',verdana:'Verdana,Geneva,sans-serif',georgia:'Georgia,"Times New Roman",serif',times:'"Times New Roman",Times,serif',courier:'"Courier New",monospace'};
@@ -4114,10 +4139,10 @@ function cbTxt(v){return v>0.009?F(v)+' to receive':v<-0.009?F(-v)+' to pay':'Ni
 /* ---- data for one printout ---- */
 function ctxBill(b){var p=P(b.pid)||{name:'?'},ad=bAddr(b);
  return {title:g('pr_ti','Sale Invoice')||'Sale Invoice',noLb:'Invoice No.',no:b.no,date:b.date,disc:+b.disc||0,total:b.total,paid:paidOn(b),hasPay:true,tn:b.tn||'',vn:b.vn||'',x:!!b.x,
-  cb:(b.pid&&b.pid!=='__cash'&&P(b.pid))?bal(P(b.pid)):null,party:{name:p.name,phone:p.phone||'',addr:ad.a,ship:ad.s},
+  cb:(b.pid&&b.pid!=='__cash'&&P(b.pid))?bal(P(b.pid)):null,pm:b.pt||'',party:{name:p.name,phone:p.phone||'',addr:ad.a,ship:ad.s},
   lines:b.lines.map(function(l){var lc='';try{lc=op('hloc')?itemLoc(l):''}catch(e){}return {name:l.name,unit:l.unit,qty:l.qty,rate:l.rate,amt:l.amt,loc:lc,sz:l.sz,szu:l.szu}})}}
 function ctxDoc(d){var p=P(d.pid)||{name:'?'},T=DT[d.t]||{s:'Document'};
- return {title:T.n||T.s,noLb:T.s+' No.',no:d.no,date:d.date,disc:+d.disc||0,total:d.total,paid:0,hasPay:false,tn:'',vn:'',x:!!d.x,cb:null,
+ return {title:T.n||T.s,noLb:T.s+' No.',no:d.no,date:d.date,disc:+d.disc||0,total:d.total,paid:0,hasPay:false,tn:'',vn:'',x:!!d.x,cb:null,pm:'',
   party:{name:p.name,phone:p.phone||'',addr:p.addr||'',ship:p.ship||''},
   lines:d.lines.map(function(l){return {name:l.name,unit:l.unit,qty:l.qty,rate:l.rate,amt:l.amt,loc:(d.t==='pur'&&(l.loc||d.gd))||'',sz:l.sz,szu:l.szu}})}}
 function ctxSample(){var L=[{name:'Vitrified Tile 2x2 Glossy',unit:'box',qty:20,rate:520,amt:10400,loc:''},{name:'Tile Adhesive 20 kg',unit:'bag',qty:10,rate:410,amt:4100,loc:''},{name:'Spacer 3mm (pack)',unit:'pkt',qty:5,rate:60,amt:300,loc:''}];
@@ -4128,10 +4153,10 @@ function prCtx(){var b=D.bills.filter(function(x){return !x.x&&x.lines&&x.lines.
 /* ---- shared pieces ---- */
 function hdrP(){var p=PS(),n=p.name||D.shop;return {lg:(op('pr_logo')&&p.logo)?p.logo:'',nm:op('pr_nm')?n:'',tag:op('pr_nm')?(p.tag||''):'',ad:op('pr_ad')?(p.addr||''):'',ph:op('pr_ph')?(p.phone||''):'',em:op('pr_em')?(p.email||''):'',ex:op('pr_ex')?(p.extra||''):''}}
 function gfirm(){try{var p=PS(),L=p.firms||[],id=window.__fmPrintActive,f=id&&L.find(function(x){return x.id===id});if(f)return f;var m=(p.owner&&p.emails&&p.emails[p.owner])||(L[0]&&L[0].id);return L.find(function(x){return x.id===m})||null}catch(e){return null}}
-function gstLine(){var f=gfirm();return(f&&f.gst&&f.gstOff!==true)?String(f.gst):''}
+function gstLine(){if(PS().pr_gst===0)return '';var f=gfirm();return(f&&f.gst&&f.gstOff!==true)?String(f.gst):''}
 function taxOn(){var f=gfirm();return !!(f&&f.taxInc)}
 function contact(h){var s=[h.ph&&'Phone: '+esc(h.ph),h.em&&esc(h.em),h.ex&&esc(h.ex)].filter(Boolean).join(' &nbsp;|&nbsp; '),g=gstLine();return g?(s?s+'</div><div>':'')+'<b>GSTIN: '+esc(g)+'</b>':s}
-function foot(){var p=PS(),n=p.name||D.shop;return {terms:(op('pr_tm')&&(p.terms==null||p.terms))?esc(p.terms||'Thank you for your business!').replace(/\n/g,'<br>'):'',bank:(p.pr_bk&&p.bank)?esc(p.bank).replace(/\n/g,'<br>'):'',sign:p.nosign?null:{n:esc(n),t:esc(p.sigtx||'Authorised Signatory')}}}
+function foot(){var p=PS(),n=p.name||D.shop;return {terms:(op('pr_tm')&&(p.terms==null||p.terms))?esc(p.terms||'Thank you for your business!').replace(/\n/g,'<br>'):'',bank:(p.pr_bk&&p.bank)?esc(p.bank).replace(/\n/g,'<br>'):'',sign:p.nosign?null:{n:esc(n),t:esc(p.sigtx||'Authorised Signatory'),img:p.sigimg||''}}}
 function totRows(c){var sub=sumA(c),r=[];
  if(c.disc>0&&op('pr_disc')){r.push(['Sub Total',F(sub)]);r.push(['Discount','- '+F(c.disc)])}
  r.push(['Total',F(c.total),'tot']);
@@ -4149,7 +4174,7 @@ function regDoc(c,th,copy){
  var grid=th==='g1'||th==='g2',h=hdrP(),ft=foot(),ct=contact(h),pt=c.party;
  var head='<div class="hd">'+(h.lg?'<img class="lgo" src="'+h.lg+'" alt="">':'')+'<div class="hx">'+(h.nm?'<div class="nm">'+esc(h.nm)+'</div>':'')+(h.tag?'<div class="tg">'+esc(h.tag)+'</div>':'')+(h.ad?'<div>'+nl2(h.ad)+'</div>':'')+(ct?'<div>'+ct+'</div>':'')+'</div></div>';
  var meta=[[c.noLb,c.no],['Date',dS(c.date)],['Time',tS(c.date)]];
- if(op('pr_tr')&&c.tn)meta.push(['Transport',esc(c.tn)]);if(op('pr_tr')&&c.vn)meta.push(['Vehicle No.',esc(c.vn)]);
+ if(op('pr_tr')&&c.tn)meta.push(['Transport',esc(c.tn)]);if(op('pr_tr')&&c.vn)meta.push(['Vehicle No.',esc(c.vn)]);if(off('pr_pm')&&c.pm)meta.push(['Payment mode',esc(c.pm)]);
  var bto=op('pr_bt')?'<div><small>Bill To</small><b>'+esc(pt.name)+'</b>'+(pt.phone?'<br>'+esc(pt.phone):'')+(pt.addr?'<br>'+nl2(pt.addr):'')+'</div>':'';
  var sto=(op('pr_bt')&&pt.ship)?'<div><small>Ship To</small>'+nl2(pt.ship)+'</div>':'';
  var mg=function(cls){return '<div class="mg '+cls+'">'+meta.map(function(m){return '<div><small>'+m[0]+'</small><b>'+m[1]+'</b></div>'}).join('')+'</div>'};
@@ -4161,8 +4186,8 @@ function regDoc(c,th,copy){
  var left='';if(off('pr_wd'))left+='<div class="wd"><small>Invoice amount in words</small><b>'+inWords(c.total)+'</b></div>';
  var tt='<table class="tt">'+totRows(c).map(function(r){return '<tr class="'+(r[2]||'')+'"><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('')+'</table>'+(taxOn()?'<div class="txi" style="text-align:right;font-size:.85em;font-style:italic;font-weight:600;margin-top:4px;padding:0 6px">All taxes included</div>':'');
  var f2=(ft.bank?'<div class="fb"><small>Bank details</small>'+ft.bank+'</div>':'')+(ft.terms?'<div class="fb"><small>Terms and conditions</small>'+ft.terms+'</div>':'');
- var fo=(f2||ft.sign)?'<div class="ftr"><div class="fl">'+f2+'</div>'+(ft.sign?'<div class="sg"><span>For '+ft.sign.n+'</span><span class="sgt">'+ft.sign.t+'</span></div>':'')+'</div>':'';
- return '<div class="pgw th-'+th+'">'+(copy?'<div class="cp">'+esc(copy)+'</div>':'')+(grid?'<div class="ttl">'+esc(c.title)+'</div>'+top:head+'<div class="ttl">'+esc(c.title)+'</div>')+info+itemsTbl(c)+'<div class="bot"><div class="bl">'+left+'</div><div class="br">'+tt+'</div></div>'+fo+(c.x?'<div class="cx">CANCELLED</div>':'')+'</div>'}
+ var fo=(f2||ft.sign)?'<div class="ftr"><div class="fl">'+f2+'</div>'+(ft.sign?'<div class="sg"><span>For '+ft.sign.n+'</span>'+(ft.sign.img?'<img class="sgi" src="'+ft.sign.img+'" alt="">':'')+'<span class="sgt">'+ft.sign.t+'</span></div>':'')+'</div>':'';
+ return '<div class="pgw th-'+th+'">'+(copy?'<div class="cp">'+esc(copy)+'</div>':'')+(grid?'<div class="ttl">'+esc(c.title)+'</div>'+top:head+'<div class="ttl">'+esc(c.title)+'</div>')+info+itemsTbl(c)+'<div class="bot"><div class="bl">'+left+'</div><div class="br">'+tt+'</div></div>'+fo+(window.lbFootOn&&lbFootOn()?'<div class="lbf">Made with Lazy Billing \u00b7 lazybilling.in</div>':'')+(c.x?'<div class="cx">CANCELLED</div>':'')+'</div>'}
 
 function regCss(th,prev){
  var p=PS(),A=accent(),T=A+'1a',S=A+'0d',fs={S:11,M:13,L:15}[pr('pr_fs','M')]||13,top=+p.pr_top||0,land=pr('pr_or','port')==='land',fk=g('pr_font','auto'),
@@ -4178,7 +4203,8 @@ function regCss(th,prev){
  +'.tqn{font-size:.92em;color:#444;margin:2px 0 6px}.bot{display:grid;grid-template-columns:1fr 270px;gap:14px;align-items:start;margin-top:6px;page-break-inside:avoid}'
  +'.tt td{padding:4px 6px}.tt td:last-child{text-align:right;white-space:nowrap}.tt tr.tot td{font-weight:700;font-size:1.15em;border-top:2px solid '+A+';border-bottom:2px solid '+A+';padding:7px 6px;color:'+A+'}.wd b{display:block;text-transform:none}'
  +'.ftr{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:22px;padding-top:8px;border-top:1px solid #ccd;page-break-inside:avoid}.fl{flex:1}.fb{font-size:.92em;margin-bottom:6px;color:#333}.sg{min-width:170px;text-align:center;font-size:.92em}.sg span{display:block}.sg .sgt{margin-top:42px;border-top:1px solid #333;padding-top:4px}'
- +'.cx{position:absolute;top:35%;left:18%;transform:rotate(-25deg);font-size:72px;font-weight:700;color:rgba(200,0,0,.15);border:8px solid rgba(200,0,0,.15);padding:0 20px;pointer-events:none}';
+ +'.lbf{text-align:center;color:#8a90a6;font-size:.78em;margin-top:10px;letter-spacing:.2px}.sgi{max-height:52px;max-width:170px;object-fit:contain;display:block;margin:2px auto}.sg img+.sgt{margin-top:2px}'
+  +'.cx{position:absolute;top:35%;left:18%;transform:rotate(-25deg);font-size:72px;font-weight:700;color:rgba(200,0,0,.15);border:8px solid rgba(200,0,0,.15);padding:0 20px;pointer-events:none}';
  var v={
  classic:'.th-classic .hd{justify-content:center;text-align:center;border-bottom:3px solid '+A+';padding-bottom:8px}.th-classic .ttl{text-align:center}.th-classic .it th{background:'+T+';color:'+A+';border-top:1px solid '+A+';border-bottom:1px solid '+A+'}',
  modern:'.th-modern .hd{background:'+A+';color:#fff;padding:14px 16px;border-radius:6px}.th-modern .nm,.th-modern .tg{color:#fff}.th-modern .lgo{background:#fff;padding:4px;border-radius:4px}.th-modern .it th{background:'+A+';color:#fff}',
@@ -4186,6 +4212,8 @@ function regCss(th,prev){
  min:'.th-min .hd{border-bottom:1px solid #222;padding-bottom:8px}.th-min .nm,.th-min .ttl{color:#111;font-weight:500}.th-min .info>div,.th-min .mt0 .mt{border:0;border-left:3px solid '+A+';border-radius:0;background:#fafafa}.th-min .it th{border-top:1px solid #222;border-bottom:1px solid #222}.th-min .tt tr.tot td{color:#111;border-color:#222}.th-min .loc{color:#333}',
  elegant:'.th-elegant{border:3px double '+A+';padding:14px}.th-elegant .hd{flex-direction:column;text-align:center;gap:4px;border-bottom:1px solid '+A+';padding-bottom:8px}.th-elegant .nm{letter-spacing:1px}.th-elegant .ttl{text-align:center;letter-spacing:4px}.th-elegant .it th{border-top:2px solid '+A+';border-bottom:2px solid '+A+';color:'+A+'}.th-elegant .info>div,.th-elegant .mt0 .mt{border-color:'+A+'66}',
  card:'.th-card .hd{border-bottom:0}.th-card .it th{background:'+A+';color:#fff}.th-card .br{background:'+S+';border:1px solid '+A+'44;border-radius:8px;padding:8px}.th-card .tt tr.tot td{background:'+A+';color:#fff;border:0}',
+ compact:'.th-compact{font-size:.92em}.th-compact .hd{margin-bottom:2px;gap:10px}.th-compact .lgo{max-height:44px;max-width:110px}.th-compact .nm{font-size:1.45em}.th-compact .ttl{margin:2px 0;font-size:1em}.th-compact .info{gap:5px;margin:4px 0 6px}.th-compact .info>div{padding:4px 7px}.th-compact .mt0 .mt{padding:4px 7px}.th-compact .it{margin:4px 0}.th-compact .it th{padding:4px 5px;background:'+T+';color:'+A+';border-top:1px solid '+A+';border-bottom:1px solid '+A+'}.th-compact .it td{padding:3px 5px}.th-compact .bot{margin-top:2px}.th-compact .tt td{padding:2px 6px}.th-compact .ftr{margin-top:12px}.th-compact .sg .sgt{margin-top:26px}.th-compact .lbf{margin-top:6px}',
+ gstbox:'.th-gstbox{border:1.5px solid '+A+';padding:10px 12px}.th-gstbox .hd{justify-content:center;text-align:center;border-bottom:1px solid '+A+';padding-bottom:6px}.th-gstbox .ttl{text-align:center;background:'+T+';border:1px solid '+A+';padding:3px;margin:6px 0}.th-gstbox .info>div,.th-gstbox .mt0 .mt{border-color:'+A+';border-radius:0}.th-gstbox .it th{background:'+T+';color:'+A+';border:1px solid '+A+'}.th-gstbox .it td{border:1px solid '+A+'55}.th-gstbox .br{border:1px solid '+A+';padding:4px 6px}.th-gstbox .ftr{border-top:1px solid '+A+'}',
  g:'.th-g1,.th-g2{border:1.5px solid '+GB+'}.th-g1 .ttl,.th-g2 .ttl{text-align:center;margin:0;padding:4px;border-bottom:1px solid '+GB+';background:'+T+'}.top{display:grid;grid-template-columns:1.3fr 1fr;border-bottom:1px solid '+GB+'}.top .tl{padding:8px;border-right:1px solid '+GB+'}.top .hd{margin:0}.mg{display:grid}.mg.c2{grid-template-columns:1fr 1fr}.mg.c4{grid-template-columns:repeat(4,1fr)}.mg>div{padding:4px 8px;border-right:1px solid '+GB+';border-bottom:1px solid '+GB+'}.mg.c2>div:nth-child(2n),.mg.c4>div:nth-child(4n){border-right:0}.mg b{display:block}'
  +'.th-g1 .info,.th-g2 .info{gap:0;margin:0;border-bottom:1px solid '+GB+'}.th-g1 .info>div,.th-g2 .info>div{border:0;border-right:1px solid '+GB+';border-radius:0}.th-g1 .info>div:last-child,.th-g2 .info>div:last-child{border-right:0}'
  +'.th-g1 .it,.th-g2 .it{margin:0}.th-g1 .it th,.th-g1 .it td,.th-g2 .it th,.th-g2 .it td{border:1px solid '+GB+'}.th-g1 .it th:first-child,.th-g1 .it td:first-child,.th-g2 .it th:first-child,.th-g2 .it td:first-child{border-left:0}.th-g1 .it th:last-child,.th-g1 .it td:last-child,.th-g2 .it th:last-child,.th-g2 .it td:last-child{border-right:0}.th-g1 .it th,.th-g2 .it th{background:'+T+'}'
@@ -4217,16 +4245,20 @@ function thDoc(c,th){
  if(taxOn())o+='<div class="tc sm">All taxes included</div>';
  if(c.hasPay){if(op('th_rc'))o+='<div class="row"><span>'+LB_T('Received','मिला')+'</span><span>'+F(c.paid)+'</span></div>';if(op('th_bl'))o+='<div class="row"><span>Balance</span><span>'+F(Math.max(c.total-c.paid,0))+'</span></div>'}
  if(off('th_cb')&&c.cb!=null)o+='<div class="row"><span>Current balance</span><span>'+cbTxt(c.cb)+'</span></div>';
- if(off('th_wd'))o+='<div class="sm" style="margin-top:3px">'+inWords(c.total)+'</div>';
+ if(off('th_pm')&&c.pm)o+='<div class="row"><span>Payment mode</span><span>'+esc(c.pm)+'</span></div>';
+  if(off('th_wd'))o+='<div class="sm" style="margin-top:3px">'+inWords(c.total)+'</div>';
+  if(off('th_bk')&&p.bank)o+='<div class="dl"></div><div class="b">Bank details</div><div>'+esc(p.bank).replace(/\n/g,'<br>')+'</div>';
+  if(off('th_tm')&&p.terms)o+='<div class="dl"></div><div class="sm">'+esc(p.terms).replace(/\n/g,'<br>')+'</div>';
  var fx=g('th_ft','Thank you! Visit again');if(fx)o+='<div class="dl"></div><div class="tc">'+esc(fx).replace(/\n/g,'<br>')+'</div>';
+ if(window.lbFootOn&&lbFootOn())o+='<div class="tc sm" style="margin-top:4px;color:#444">Made with Lazy Billing \u00b7 lazybilling.in</div>';
  return o+'<div style="height:'+(+g('th_sp',8))+'mm"></div>'}
-function thCss(prev){var W=g('th_w','80')==='58'?58:80,fz={S:10,M:12,L:14}[g('th_fs','M')]||12;if(W===58)fz-=1;
+function thCss(prev){var W=+g('th_w','80')||80;if([58,80,104].indexOf(W)<0)W=80;var fz={S:10,M:12,L:14}[g('th_fs','M')]||12;if(W===58)fz-=1;if(g('pr_thm','t1')==='t4')fz=Math.max(9,fz-1);
  var font=g('th_font','arial')==='courier'?'"Courier New",monospace':'Arial,Helvetica,sans-serif';
- return '@page{size:'+W+'mm auto;margin:0}*{box-sizing:border-box}html,body{margin:0}body{width:'+(W===58?54:76)+'mm;margin:0 auto;padding:'+(prev?'10px 0':'2mm 0')+';font:'+fz+'px/1.3 '+font+';color:#000}.tc{text-align:center}.b{font-weight:700}.row{display:flex;justify-content:space-between;gap:6px}.row span:last-child{text-align:right;white-space:nowrap}.dl{border-top:1px dashed #000;margin:4px 0}.nm{font-size:1.35em;font-weight:700}.lgo{max-width:60%;max-height:50px;display:block;margin:0 auto 3px}table{width:100%;border-collapse:collapse}th{text-align:left;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:2px 0}td{padding:2px 0;vertical-align:top}.r{text-align:right}.sm{font-size:.85em}.it1{margin-top:2px}.tot{font-size:1.2em;margin-top:2px}.bigt{border:2px solid #000;padding:4px 6px;margin:4px 0;font-size:1.45em;font-weight:700}'}
+ return '@page{size:'+W+'mm auto;margin:0}*{box-sizing:border-box}html,body{margin:0}body{width:'+(W-4)+'mm;margin:0 auto;padding:'+(prev?'10px 0':'2mm 0')+';font:'+fz+'px/1.3 '+font+';color:#000}.tc{text-align:center}.b{font-weight:700}.row{display:flex;justify-content:space-between;gap:6px}.row span:last-child{text-align:right;white-space:nowrap}.dl{border-top:1px dashed #000;margin:4px 0}.nm{font-size:1.35em;font-weight:700}.lgo{max-width:60%;max-height:50px;display:block;margin:0 auto 3px}table{width:100%;border-collapse:collapse}th{text-align:left;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:2px 0}td{padding:2px 0;vertical-align:top}.r{text-align:right}.sm{font-size:.85em}.it1{margin-top:2px}.tot{font-size:1.2em;margin-top:2px}.bigt{border:2px solid #000;padding:4px 6px;margin:4px 0;font-size:1.45em;font-weight:700}'}
 
 /* ---- full page + printing ---- */
 function prFull(c,type,prev){var body,css;
- if(type==='th'){body=thDoc(c,g('pr_thm','t1'));css=thCss(prev)}
+ if(type==='th'){var tnc=prev?1:Math.max(1,Math.min(3,+g('th_nc',1)||1)),tp=[];for(var ti=0;ti<tnc;ti++)tp.push(thDoc(c,g('pr_thm','t1')));body=tp.join('<div style="page-break-after:always"></div>');css=thCss(prev)}
  else{var th=g('pr_theme','classic'),nc=prev?1:Math.max(1,Math.min(3,+g('pr_nc',1))),cl=g('pr_cl',''),parts=[];
   for(var i=0;i<nc;i++){var d=regDoc(c,th,nc>1?COPIES[i]:cl);parts.push(i<nc-1?d.replace('class="pgw','class="pgw brk'):d)}
   body=parts.join('');css=regCss(th,prev)}
@@ -4268,13 +4300,13 @@ function layoutSec(){
  return '<div class="sec"><h3>Layout options</h3>'+prTx('pr_ti','Heading on the bill',0,'Sale Invoice')
   +prSel('pr_cl','Copy label (top right)',[['','None'],[COPIES[0],'Original for Recipient'],[COPIES[1],'Duplicate for Transporter'],[COPIES[2],'Triplicate for Supplier']],'')
   +prSel('pr_nc','Copies per print',[['1','1 copy'],['2','2 copies (Original + Duplicate)'],['3','3 copies']],'1')
-  +ck('pr_bt','Party details (Bill To / Ship To)')+ck('pr_tr','Transport and vehicle number')+ck('pr_sv','"You Saved" (discount)')+ck('pr_dec','Amount with decimal (0.00)')+ck('pr_grp','Amount with grouping (1,00,000)')+ck('pr_hr','Repeat table heading on every page')
+  +ck('pr_bt','Party details (Bill To / Ship To)')+ck('pr_tr','Transport and vehicle number')+ck('pr_pm','Payment mode (Cash / UPI / Bank)',null,1)+ck('pr_sv','"You Saved" (discount)')+ck('pr_dec','Amount with decimal (0.00)')+ck('pr_grp','Amount with grouping (1,00,000)')+ck('pr_hr','Repeat table heading on every page')
   +'<div style="margin-top:10px"><button class="b" onclick="prTest(\'reg\')">Test print</button></div></div>'}
 function thermSec(){
- return '<div class="sec"><h3>Thermal printer</h3>'+prSel('th_w','Paper width',[['80','3 inch (80 mm)'],['58','2 inch (58 mm)']],'80')
+ return '<div class="sec"><h3>Thermal printer</h3>'+prSel('th_w','Paper width',[['80','3 inch (80 mm)'],['58','2 inch (58 mm)'],['104','4 inch (104 mm)']],'80')+prSel('th_nc','Copies per print',[['1','1 copy'],['2','2 copies'],['3','3 copies']],'1')
   +ck('th_lg','Logo','Most thermal printers print logos faintly.',1)+ck('th_nm','Firm name')+ck('th_ad','Address')+ck('th_ph','Phone number')+ck('th_ex','Extra line (GST / Reg. no.)')+ck('th_bt','Party name')+ck('th_tr','Transport and vehicle',null,1)
   +ck('th_rt','Rate with quantity')+ck('th_tq','Total quantity',null,1)+ck('th_dc','Discount')+ck('th_rc','Received amount')+ck('th_bl','Balance amount')+ck('th_cb','Current balance of party',null,1)+ck('th_wd','Amount in words',null,1)
-  +prTx('th_ft','Footer message',2,'Thank you! Visit again')+prSel('th_sp','Blank space at the end',[['0','None'],['5','5 mm'],['8','8 mm'],['15','15 mm'],['25','25 mm']],'8')
+  +ck('th_pm','Payment mode',null,1)+ck('th_bk','Bank details',null,1)+ck('th_tm','Terms and notes',null,1)+prTx('th_ft','Footer message',2,'Thank you! Visit again')+prSel('th_sp','Blank space at the end',[['0','None'],['5','5 mm'],['8','8 mm'],['15','15 mm'],['25','25 mm']],'8')
   +'<div style="margin-top:10px"><button class="b" onclick="prTest(\'th\')">Test print</button></div></div>'}
 function defSec(){return '<div class="sec"><h3>Default printer</h3>'+prSel('pr_tp','Print button uses',[['reg','Regular printer (A4 / A5)'],['th','Thermal printer']],'reg')+'<div class="hint">This is what the print icon on a bill uses.</div></div>'}
 
@@ -4295,7 +4327,7 @@ vSettings=function(){
  return pre+'<div class="prwrap"><div class="prA">'+A+'</div><div class="prR">'+R+'</div><div class="prB"><div class="sgrid">'+B+'</div></div></div>'};
 
 function pgPx(){var a5=PS().size==='A5',l=pr('pr_or','port')==='land',w=a5?559:794,h=a5?794:1123;return l?[h,w]:[w,h]}
-function prMount(){var fr=document.getElementById('prfr');if(!fr)return;var box=document.getElementById('prbox'),th=PRT==='th',dim=th?[g('th_w','80')==='58'?219:302,300]:pgPx();
+function prMount(){var fr=document.getElementById('prfr');if(!fr)return;var box=document.getElementById('prbox'),th=PRT==='th',dim=th?[g('th_w','80')==='58'?219:(g('th_w','80')==='104'?393:302),300]:pgPx();
  fr.style.width=dim[0]+'px';fr.style.height=dim[1]+'px';
  var fit=function(){var s=Math.min(1,(box.clientWidth||dim[0])/dim[0]);try{var hh=fr.contentDocument.documentElement.scrollHeight;fr.style.height=Math.max(th?0:dim[1],hh)+'px'}catch(e){}fr.style.transform='scale('+s+')';fr.style.transformOrigin='0 0';box.style.height=(fr.offsetHeight*s)+'px'};
  fr.onload=fit;
@@ -4565,7 +4597,7 @@ window.prMobilePrint=function(c,type){window.__prc=c;window.__prt=type;prClose()
 window.prMobileOpen=function(c,type){window.__prc=c;window.__prt=type;prClose();var o=document.createElement('div');o.id='prov';
  o.innerHTML='<div class="prh"><button class="s" onclick="prClose()">✕ Close</button><b>'+(type==='th'?'Thermal bill':'Bill')+' preview</b><button class="b" onclick="prGo()">🖨 Print</button></div><div id="prvb"><iframe id="prif"></iframe></div>';
  document.body.appendChild(o);document.body.style.overflow='hidden';
- var th=type==='th',a5=PS().size==='A5',l=PS().pr_or==='land',w=th?(PS().th_w==='58'?219:302):(l?(a5?794:1123):(a5?559:794)),box=document.getElementById('prvb'),fr=document.getElementById('prif');
+ var th=type==='th',a5=PS().size==='A5',l=PS().pr_or==='land',w=th?(PS().th_w==='58'?219:(PS().th_w==='104'?393:302)):(l?(a5?794:1123):(a5?559:794)),box=document.getElementById('prvb'),fr=document.getElementById('prif');
  fr.style.width=w+'px';fr.style.height='600px';
  var fit=function(){var s=Math.min(1,(box.clientWidth-12)/w);try{fr.style.height=Math.max(300,fr.contentDocument.documentElement.scrollHeight)+'px'}catch(e){}fr.style.transform='scale('+s+')';fr.style.transformOrigin='0 0';fr.parentNode.style.height=(fr.offsetHeight*s+16)+'px';fr.style.margin='8px 6px'};
  fr.onload=fit;fr.srcdoc=prFull(c,type,true)};
@@ -4687,7 +4719,7 @@ window.vIns=function(){var d=data(),m=isM(),T=[['ro','Reorder',d.ro.length],['fu
  var bar=m?'<div class="inschips">'+T.map(function(t){return '<button class="'+(INS.tab===t[0]?'on':'')+'" onclick="INS.tab=\''+t[0]+'\';render()">'+t[1]+(t[2]?' '+t[2]:'')+'</button>'}).join('')+'</div>':'<div class="vtab">'+T.map(function(t){return '<span class="'+(INS.tab===t[0]?'on':'')+'" onclick="INS.tab=\''+t[0]+'\';render()">'+t[1].toUpperCase()+(t[2]?' <b style="color:var(--k90,#e8213a)">('+t[2]+')</b>':'')+'</span>'}).join('')+'</div>';
  var body={ro:tabRO,fu:tabFU,dd:tabDD,lp:tabLP,tr:tabTR}[INS.tab](d,m);
  return bar+body};
-window.INSWA=function(id){var p=P(id);if(!p)return;var b=bal(p);openWA(p,'Hello '+p.name+',\nThis is a gentle reminder from '+(PS().name||D.shop)+'. An amount of '+money(b)+' is pending on your account. Please arrange the payment at your earliest convenience.\nThank you.')};
+window.INSWA=function(id){var p=P(id);if(!p)return;var b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nविनम्र याद दिलाना है: '+(PS().name||D.shop)+' के पास आपके खाते में '+money(b)+' बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!'):('🙏 Namaste '+p.name+',\na gentle reminder: '+money(b)+' is pending in your account with '+(PS().name||D.shop)+'.\nPlease pay at your convenience. Thank you!')))};
 var _vPI=vPage;vPage=function(){return pg==='ins'?vIns():_vPI()};
 var _bnI=buildNav;buildNav=function(){_bnI();var n=$('nav');if(!n||n.querySelector('[data-ins]'))return;var b=document.createElement('button');b.setAttribute('data-ins','1');b.textContent='Insights';if(pg==='ins')b.className='on';b.onclick=function(){nav('ins')};var rp=Array.prototype.find.call(n.children,function(x){return x.textContent==='Reports'});n.insertBefore(b,rp||null)};
 var _vPmI=vPage;vPage=function(){var h=_vPmI();return pg==='more'&&typeof h==='string'?h.replace(/(<div class="mr" onclick="nav\('rep'\)">)/,'<div class="mr" onclick="nav(\'ins\')"><span>Insights</span><span class="mrc">›</span></div>$1'):h};
@@ -5918,34 +5950,56 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 <script id="message-template-module">
 (function(){
   var MSG_DEFAULTS={
-    sale:"🙏 Namaste {{partyName}}!\n\nThank you for shopping with {{businessName}}. 🧾\n\nInvoice No: {{invoiceNo}}\nDate: {{date}}\n\n📦 Items:\n{{items}}\n\n💰 Total: ₹{{total}}\n💳 Paid: ₹{{paid}}\n⏳ Balance: ₹{{balance}}\n\nThank you! 🙏",
-    paymentIn:"🙏 Namaste {{partyName}}!\n\n₹{{amount}} payment has been received successfully. ✅\n\n⏳ Remaining Balance: ₹{{balance}}\n\nThank you! 🙏\n{{businessName}}",
-    paymentOut:"🙏 Namaste {{partyName}}!\n\n₹{{amount}} payment has been made successfully.\n\nThank you!\n{{businessName}}",
-    reminder:"🙏 Namaste {{partyName}},\n\nThis is a friendly reminder that ₹{{balance}} is pending in your account.\n\nKindly clear the payment at your convenience. 🙏\n\n{{businessName}}",
-    saleReturn:"📦 Namaste {{partyName}},\n\nYour returned goods have been recorded successfully.\n\n{{items}}\n\nReturn Amount: ₹{{amount}}\n\nThank you! 🙏\n{{businessName}}",
-    purchase:"Namaste {{partyName}},\n\n{{transactionType}} No: {{invoiceNo}}\n\n{{items}}\n\nTotal: ₹{{total}}\n\n{{businessName}}",
-    dispatchCustomer:"📦🎉 Good news, {{partyName}}!\n\nYour goods from {{businessName}} are on the way! 📦\n\n{{items}}\n\nPlease be ready to receive your goods. 😊\n\nThank you for choosing us! 🙏",
-    dispatchTransporter:"📦 DISPATCH DETAILS\n\nCustomer: {{partyName}}\n📞 Contact: {{phone}}\n📍 Address: {{address}}\n\n📦 Goods to deliver:\n{{items}}\n\nPlease deliver the above goods safely and update us after delivery. 🙏\n\n{{businessName}}"
+    sale:"🙏 Namaste {{partyName}},\nThank you for your purchase from {{businessName}}.\n\n🧾 Bill #{{invoiceNo}} · {{date}}\n{{items}}\n\nTotal: ₹{{total}}\nPaid: ₹{{paid}}\nBalance: ₹{{balance}}\n\nThank you! 🙏",
+    paymentIn:"🙏 Namaste {{partyName}},\nWe have received your payment of ₹{{amount}}. Thank you!\nRemaining balance: ₹{{balance}}\n— {{businessName}}",
+    paymentOut:"🙏 Namaste {{partyName}},\nWe have paid you ₹{{amount}}.\nPlease confirm once you receive it. Thank you!\n— {{businessName}}",
+    reminder:"🙏 Namaste {{partyName}},\nA gentle reminder: ₹{{balance}} is pending in your account with {{businessName}}.\nPlease pay at your convenience. Thank you!",
+    saleReturn:"🙏 Namaste {{partyName}},\nYour returned items have been recorded.\n{{items}}\nReturn amount: ₹{{amount}}\nThank you!\n— {{businessName}}",
+    purchase:"🙏 Namaste {{partyName}},\n{{transactionType}} #{{invoiceNo}} from {{businessName}}\n{{items}}\nTotal: ₹{{total}}\nThank you!",
+    estimate:"🙏 Namaste {{partyName}},\nHere is your estimate #{{invoiceNo}} from {{businessName}}.\n{{items}}\nTotal: ₹{{total}}\nPlease let us know if you would like to proceed. Thank you!",
+    order:"🙏 Namaste {{partyName}},\nYour order #{{invoiceNo}} with {{businessName}} is confirmed.\n{{items}}\nTotal: ₹{{total}}\nThank you!",
+    dispatchCustomer:"🙏 Namaste {{partyName}},\nYour items from {{businessName}} are on the way. 📦\n{{items}}\nPlease keep ready to receive your items. Thank you!",
+    dispatchTransporter:"🙏 Namaste,\nPlease deliver these items for {{businessName}}.\n\nCustomer: {{partyName}}\nPhone: {{phone}}\nAddress: {{address}}\n\nYour items to deliver:\n{{items}}\n\nPlease deliver safely and confirm after delivery. Thank you!"
   };
+  /* old shipped defaults: a saved copy of one of these means "not customised", so the new default (and Hindi) applies */
+  var MSG_OLD_DEFAULTS=[
+    "🙏 Namaste {{partyName}}!\n\nThank you for shopping with {{businessName}}. 🧾\n\nInvoice No: {{invoiceNo}}\nDate: {{date}}\n\n📦 Items:\n{{items}}\n\n💰 Total: ₹{{total}}\n💳 Paid: ₹{{paid}}\n⏳ Balance: ₹{{balance}}\n\nThank you! 🙏",
+    "🙏 Namaste {{partyName}}!\n\n₹{{amount}} payment has been received successfully. ✅\n\n⏳ Remaining Balance: ₹{{balance}}\n\nThank you! 🙏\n{{businessName}}",
+    "🙏 Namaste {{partyName}}!\n\n₹{{amount}} payment has been made successfully.\n\nThank you!\n{{businessName}}",
+    "🙏 Namaste {{partyName}},\n\nThis is a friendly reminder that ₹{{balance}} is pending in your account.\n\nKindly clear the payment at your convenience. 🙏\n\n{{businessName}}",
+    "📦 Namaste {{partyName}},\n\nYour returned goods have been recorded successfully.\n\n{{items}}\n\nReturn Amount: ₹{{amount}}\n\nThank you! 🙏\n{{businessName}}",
+    "Namaste {{partyName}},\n\n{{transactionType}} No: {{invoiceNo}}\n\n{{items}}\n\nTotal: ₹{{total}}\n\n{{businessName}}",
+    "📦🎉 Good news, {{partyName}}!\n\nYour goods from {{businessName}} are on the way! 📦\n\n{{items}}\n\nPlease be ready to receive your goods. 😊\n\nThank you for choosing us! 🙏",
+    "📦 DISPATCH DETAILS\n\nCustomer: {{partyName}}\n📞 Contact: {{phone}}\n📍 Address: {{address}}\n\n📦 Goods to deliver:\n{{items}}\n\nPlease deliver the above goods safely and update us after delivery. 🙏\n\n{{businessName}}"
+  ];
   var MSG_TYPES=[
     ['sale','🧾 Sale'],['paymentIn','💰 Payment In'],['paymentOut','💸 Payment Out'],
     ['reminder','🔔 Reminder'],['saleReturn','↩️ Sale Return'],['purchase','🛒 Purchase'],
+    ['estimate','📋 Estimate'],['order','🛍️ Sale Order'],
     ['dispatchCustomer','📦 Dispatch Customer'],['dispatchTransporter','📦 Dispatch Transporter']
   ];
 
   var MSG_DEFAULTS_HI={
-    dispatchCustomer:"📦🎉 अच्छी खबर, {{partyName}}!\n\n{{businessName}} से आपका सामान निकल गया है! 📦\n\n{{items}}\n\nकृपया अपना सामान लेने के लिए तैयार रहें। 😊\n\nहमें चुनने के लिए धन्यवाद! 🙏",
-    dispatchTransporter:"📦 डिस्पैच का विवरण\n\nग्राहक: {{partyName}}\n📞 संपर्क: {{phone}}\n📍 पता: {{address}}\n\n📦 डिलीवरी का सामान:\n{{items}}\n\nकृपया ऊपर लिखा सामान सुरक्षित पहुँचाएँ और डिलीवरी के बाद हमें बताएँ। 🙏\n\n{{businessName}}"
+    sale:"🙏 नमस्ते {{partyName}},\n{{businessName}} से खरीदारी के लिए धन्यवाद।\n\n🧾 बिल #{{invoiceNo}} · {{date}}\n{{items}}\n\nकुल: ₹{{total}}\nमिला: ₹{{paid}}\nबाकी: ₹{{balance}}\n\nधन्यवाद! 🙏",
+    paymentIn:"🙏 नमस्ते {{partyName}},\nआपका ₹{{amount}} का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: ₹{{balance}}\n— {{businessName}}",
+    paymentOut:"🙏 नमस्ते {{partyName}},\nहमने आपको ₹{{amount}} भेज दिए हैं।\nकृपया मिलने पर बता दीजिए। धन्यवाद!\n— {{businessName}}",
+    reminder:"🙏 नमस्ते {{partyName}},\nविनम्र याद दिलाना है: {{businessName}} के पास आपके खाते में ₹{{balance}} बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!",
+    saleReturn:"🙏 नमस्ते {{partyName}},\nआपका लौटाया सामान दर्ज कर लिया गया है।\n{{items}}\nवापसी राशि: ₹{{amount}}\nधन्यवाद!\n— {{businessName}}",
+    purchase:"🙏 नमस्ते {{partyName}},\n{{businessName}} से {{transactionType}} #{{invoiceNo}}\n{{items}}\nकुल: ₹{{total}}\nधन्यवाद!",
+    estimate:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका अनुमान #{{invoiceNo}} भेज रहे हैं।\n{{items}}\nकुल: ₹{{total}}\nकृपया बताइए, क्या आप आगे बढ़ना चाहेंगे? धन्यवाद!",
+    order:"🙏 नमस्ते {{partyName}},\n{{businessName}} के पास आपका ऑर्डर #{{invoiceNo}} पक्का हो गया है।\n{{items}}\nकुल: ₹{{total}}\nधन्यवाद!",
+    dispatchCustomer:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका सामान निकल गया है। 📦\n{{items}}\nकृपया सामान लेने के लिए तैयार रहिए। धन्यवाद!",
+    dispatchTransporter:"🙏 नमस्ते,\nकृपया {{businessName}} का यह सामान पहुँचा दीजिए।\n\nग्राहक: {{partyName}}\nफोन: {{phone}}\nपता: {{address}}\n\nपहुँचाने का सामान:\n{{items}}\n\nकृपया सामान सुरक्षित पहुँचाकर बता दीजिए। धन्यवाद!"
   };
   function store(){D.msgTemplates=D.msgTemplates||{};return D.msgTemplates}
-  function getTpl(k){var v=store()[k];var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';if(hi&&MSG_DEFAULTS_HI[k]&&(!v||v===MSG_DEFAULTS[k]))return MSG_DEFAULTS_HI[k];return typeof v==='string'&&v.trim()?v:MSG_DEFAULTS[k]}
+  function getTpl(k){var v=store()[k];var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';var custom=typeof v==='string'&&v.trim()&&v!==MSG_DEFAULTS[k]&&v!==MSG_DEFAULTS_HI[k]&&MSG_OLD_DEFAULTS.indexOf(v)<0;if(custom)return v;return hi&&MSG_DEFAULTS_HI[k]?MSG_DEFAULTS_HI[k]:MSG_DEFAULTS[k]}
   function fillTpl(k,data){
     var t=getTpl(k);
     Object.keys(data||{}).forEach(function(key){
       var value=data[key]==null?'':String(data[key]);
       t=t.split('{{'+key+'}}').join(value);
     });
-    return t;
+    return window.lbWaFoot?lbWaFoot(t):t;
   }
   function linesText(lines){
     return (lines||[]).map(function(l){
@@ -6001,11 +6055,11 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 
   window.msgSave=function(k){
     var e=$('#msg_tpl');if(!e)return;
-    store()[k]=e.value;save();alert('Message template saved ✓');
+    store()[k]=(e.value===MSG_DEFAULTS_HI[k])?MSG_DEFAULTS[k]:e.value;save();alert('Message template saved ✓');
   };
   window.msgRestore=function(k){
     if(!confirm('Restore the default message?'))return;
-    store()[k]=MSG_DEFAULTS[k];save();msgEdit(k);
+    delete store()[k];save();msgEdit(k);
   };
   window.msgPreview=function(k){
     var e=$('#msg_tpl'),t=e?e.value:getTpl(k);
@@ -6014,7 +6068,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
       amount:'5,000',transactionType:'Transaction',transporterName:'ABC Transport',
       phone:'9876543210',address:'Customer Address'};
     Object.keys(demo).forEach(function(n){t=t.split('{{'+n+'}}').join(demo[n])});
-    alert(t);
+    alert(window.lbWaFoot?lbWaFoot(t):t);
   };
 
   var oldWa=wa;
@@ -6032,11 +6086,11 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   var oldDocWA=docWA;
   docWA=function(id){
     var d=docById(id),p=d&&P(d.pid);if(!d||!p)return oldDocWA(id);
-    var key=d.t==='pur'||d.t==='pret'?'purchase':(d.t==='ret'?'saleReturn':'sale');
+    var key=d.t==='pur'||d.t==='pret'?'purchase':d.t==='est'?'estimate':d.t==='so'?'order':(d.t==='ret'||d.t==='sret')?'saleReturn':'sale';
     openWA(p,fillTpl(key,{
       partyName:p.name,businessName:D.shop,invoiceNo:d.no,date:dt(d.date),
       items:linesText(d.lines),total:String(d.total),paid:'',balance:String(Math.max(bal(p),0)),
-      amount:String(d.total),transactionType:(DT[d.t]&&DT[d.t].s)||'Transaction'
+      amount:String(d.total),transactionType:((typeof LB_LANG==='function'&&LB_LANG()==='hi')?({pur:'खरीद',pret:'खरीद वापसी',est:'अनुमान',so:'बिक्री ऑर्डर',chal:'डिलीवरी चालान',sret:'बिक्री वापसी'}[d.t]||'लेन-देन'):((DT[d.t]&&DT[d.t].s)||'Transaction'))
     }));
   };
 
@@ -6584,7 +6638,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
    var up=await SB.storage.from('promo').upload(name,blob,{contentType:'image/png'});
    if(up.error)throw new Error(up.error.message);
    var url=SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
-   await obAdd([{phone:phone(p),party_name:p.name||'',kind:'msg',message:'Namaste '+p.name+', bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you!',media_url:url}]);
+   await obAdd([{phone:phone(p),party_name:p.name||'',kind:'msg',message:lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),media_url:url}]);
    obToast('Bill picture added to Outbox. It will be sent automatically.');
   }catch(e){
    alert('Could not send the bill picture automatically ('+((e&&e.message)||e)+'). Opening the normal way.');
@@ -7633,7 +7687,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
  function lockMail(){var w=String(LS('gdWho')||LS('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(LS('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
-var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
+var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,20000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
   var url='https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)&_cb='+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -7896,7 +7950,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var FILE='Ashirwad Billing Live.json',FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file';
  var DEFAULT_GOOGLE_CLIENT_ID='864007478846-i5r4ddpu95t9i80u57571h5cf7osr7ft.apps.googleusercontent.com';
  var KNOWN=['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
- var POLL=3000,PUSH_DELAY=700,RACE_WAIT=window.__RACE_WAIT||2200,pollBack=1;
+ var POLL=12000,PUSH_DELAY=1200,RACE_WAIT=window.__RACE_WAIT||2200,pollBack=1;
  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
@@ -7906,7 +7960,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
  function saveBase(){ls('lvBase',JSON.stringify(base))}
  function tokOk(){return !!tok&&Date.now()<exp-60000}
- function hs(o){var s=cs(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
+ var _cscCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
+ function csc(o){if(!o||typeof o!=='object'||!_cscCache)return cs(o);var q;try{q=JSON.stringify(o)}catch(e){return cs(o)}var e=_cscCache.get(o);if(e&&e.q===q)return e.s;var v=cs(o);_cscCache.set(o,{q:q,s:v});return v}
+ function hs(o){var s=csc(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
  function hasData(x){x=x||D;return !!x&&['parties','items','bills','pays'].some(function(k){return Array.isArray(x[k])&&x[k].length>0})}
  function valid(x){return !!x&&Array.isArray(x.parties)&&Array.isArray(x.items)&&Array.isArray(x.bills)&&Array.isArray(x.pays)}
  function clone(o){return JSON.parse(JSON.stringify(o))}
@@ -7934,7 +7990,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     la.forEach(function(r){if(!rm[r.id])oh.push(r.id);else if(hs(r)!==hs(rm[r.id]))df.push(r.id)});
     ra.forEach(function(r){if(!lm[r.id])od.push(r.id)});
     if(oh.length||od.length||df.length){same=false;lg(c+': here '+la.length+', Drive '+ra.length+(oh.length?' | only here: '+oh.slice(0,4).join(','):'')+(od.length?' | only Drive: '+od.slice(0,4).join(','):'')+(df.length?' | differ: '+df.slice(0,4).join(','):''))}});
-   var ks={},dk=[];Object.keys(D).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_'&&!ks[k]){ks[k]=1;if(cs(D[k]===undefined?null:D[k])!==cs(R[k]===undefined?null:R[k]))dk.push(k)}});
+   var ks={},dk=[];Object.keys(D).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_'&&!ks[k]){ks[k]=1;if(csc(D[k]===undefined?null:D[k])!==csc(R[k]===undefined?null:R[k]))dk.push(k)}});
    if(dk.length){same=false;lg('settings/other data differ: '+dk.join(', '))}
    lg('deleted markers: here '+Object.keys(D._del||{}).length+', Drive '+Object.keys(R._del||{}).length);
    lg(same?'RESULT: this device is identical to Drive':'RESULT: differences listed above. Press Sync now, then Compare again.')
@@ -7952,7 +8008,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   /* ---------- Drive account: the customer chooses it once (first-time setup); after that every device/refresh sticks to it ---------- */
  function lockMailOld(){return Promise.resolve(window.SB&&SB.auth&&SB.auth.getSession?SB.auth.getSession():null).then(function(r){var ss=(r&&r.data&&r.data.session)||window.__sbSess,u=ss&&ss.user;if(!u)return '';var g=(u.app_metadata&&u.app_metadata.provider==='google')||(u.identities||[]).some(function(i){return i&&i.provider==='google'});return (g||/@(gmail|googlemail)\.com$/i.test(String(u.email||'')))?String(u.email||'').toLowerCase():''}).catch(function(){return ''})}
  function lockMail(){var w=String(ls('gdWho')||ls('gdAcct')||'').toLowerCase();if(w)return Promise.resolve(w);if(ls('gdLinked')!=='1')return Promise.resolve('');return lockMailOld()}
-var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,5000);
+var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lmC=v;return v})};function _pre(){try{loadGsi().catch(function(){});lockMail()}catch(e){}}setTimeout(_pre,1500);setInterval(_pre,20000);
  function whoIs(t){
   /* Avoid Safari/WebKit reusing an earlier about.get response for a different Google token. */
   var url='https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)&_cb='+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -8025,7 +8081,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
   var mt=D._mt=D._mt||{},cl=colsOf(D);
   Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
-   var cur=cs(D[k]===undefined?null:D[k]);
+   var cur=csc(D[k]===undefined?null:D[k]);
    if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=Date.now();stampedM[k]=cur}})}
  function rnd3(n){return Math.round(n*1000)/1000}
  function mergeAll(L,R){
@@ -8057,16 +8113,16 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   });
   var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
   Object.keys(keys).forEach(function(k){
-   var lv=cs(L[k]===undefined?null:L[k]),rv=cs(R[k]===undefined?null:R[k]),bh=base.m[k],v;
+   var lv=csc(L[k]===undefined?null:L[k]),rv=csc(R[k]===undefined?null:R[k]),bh=base.m[k],v;
    var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
    if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
    else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
    else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
    else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
-   out[k]=v;if(cs(v===undefined?null:v)!==lv)chL=true;if(cs(v===undefined?null:v)!==rv)chR=true});
-  out._del=T;if(cs(T)!==cs(L._del||{}))chL=true;if(cs(T)!==cs(R._del||{}))chR=true;
+   out[k]=v;if(csc(v===undefined?null:v)!==lv)chL=true;if(csc(v===undefined?null:v)!==rv)chR=true});
+  out._del=T;if(csc(T)!==csc(L._del||{}))chL=true;if(csc(T)!==csc(R._del||{}))chR=true;
   var MT={};[L._mt,R._mt].forEach(function(x){Object.keys(x||{}).forEach(function(k){if(!(MT[k]>=x[k]))MT[k]=x[k]})});
-  out._mt=MT;if(cs(MT)!==cs(L._mt||{}))chL=true;if(cs(MT)!==cs(R._mt||{}))chR=true;
+  out._mt=MT;if(csc(MT)!==csc(L._mt||{}))chL=true;if(csc(MT)!==csc(R._mt||{}))chR=true;
   return {out:out,chL:chL,chR:chR}}
 
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
@@ -8083,13 +8139,13 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function applyMerged(o){
   suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
-   Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=cs(D[k]===undefined?null:D[k])});
+   Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=csc(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
  function makeBase(){
   var b={h:{},q:{},m:{}};
   colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});
-  Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=cs(D[k]===undefined?null:D[k])});
+  Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=csc(D[k]===undefined?null:D[k])});
   return b}
  function snapshotBase(){base=makeBase();saveBase()}
  function pack(){var b=build();return {body:b,snap:makeBase(),id:lastId}}   /* body + the exact state it represents, taken in the same instant */
@@ -8131,7 +8187,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      triggers discovery again. */
   /* Re-check about once a minute: if two devices ended up with DIFFERENT live files (created at different times, or by older versions),
      every device moves to the oldest one so they all share the same data. */
-  var due=Date.now()-lastScan>60000;
+  var due=Date.now()-lastScan>300000;
   if(fileId&&ls('lvFolderScanV2')==='1'&&!due)return Promise.resolve(fileId);
   var prev=fileId;
   return discoverLiveFile(t).then(function(found){if(!found.id&&prev){return getMeta(t,prev).then(function(m){if(m&&m.id){lg('Fix2: kept my own live file (Drive search is slow).');return {id:prev,folder:folder}}return found},function(e){lg('Fix2: could not check my live file: '+(e&&e.status||'')+' '+(e&&e.message||''));return found})}return found}).then(function(found){ls('lvFolderScanV2','1');lastScan=Date.now();
@@ -8206,10 +8262,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* paused for Free; dirty flag kept so Pro syncs later */
   if(!tokOk()){setStatus('Saved on this device. Reconnect Google Drive to upload.');if(!needTap)getTok(false).then(function(){lastErr='';go('save')},function(e){armTapE(e)});else armTap();return}
   if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;go('save')},PUSH_DELAY)}
+ var pollDefer=0;
+ function pollBusyUi(){try{var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return true;if(document.documentElement.classList.contains('is-scrolling'))return true;if(document.getElementById('mdl'))return true}catch(e){}return false}
  function poll(){
   clearTimeout(pollT);
   pollT=setTimeout(function(){
-   if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false)go('poll').then(poll,poll);else poll()},POLL*pollBack)}
+   if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false){
+    if(pollBusyUi()&&pollDefer<3){pollDefer++;poll();return}
+    pollDefer=0;go('poll').then(poll,poll)}else poll()},POLL*pollBack)}
  function wake(){if(on&&!document.hidden)go('wake')}
  document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);window.addEventListener('online',wake);
  window.addEventListener('beforeunload',function(){/* nothing to flush: every change is already saved on this device and marked dirty */});
@@ -8227,7 +8287,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(!lk||on||!client())return;
    return devCheck(true).then(function(ok){if(!ok){devBlocked(1);return}if(on)return;on=true;ls('lvOn','1');ls('lvDirty','1');setStatus('Starting live sync...');poll();go('force');paint()})
   }).then(function(){autoBusy=false},function(){autoBusy=false})}
- setInterval(autoOn,4000);setTimeout(autoOn,1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
+ setInterval(autoOn,15000);setTimeout(autoOn,1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
 
  /* ---------- DEVICE LIMIT: Free 1 device, Pro 2 (+ paid extras), Ultra unlimited. Counted on Supabase (run batch2_devices.sql, batch2b_devices_fix.sql, batch2c_device_limits.sql). ---------- */
  var DEV_RECHECK=10*60000,DEV_GRACE=7*864e5;
@@ -8304,7 +8364,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function diag(){var l=exp?Math.round((exp-Date.now())/60000):null,at=+ls('lvAt')||0;
   return 'Plan: '+((window.PLAN&&PLAN.tier&&PLAN.tier())||'free')+' | Sync: '+(on?'on':'off')+' | Drive: '+(ls('gdWho')||ls('gdAcct')||'none')+' | Google login: '+(!tok?'none':(l>0?l+' min left':'expired'))+' | Last good sync: '+(at?new Date(at).toLocaleTimeString('en-IN'):'never')+' | Live file: '+(fileId?('...'+String(fileId).slice(-5)):'not yet')+' | Client ID: '+(ls('gdCid')?String(ls('gdCid')).slice(0,8)+'...':'built-in')+(navigator.onLine===false?' | OFFLINE':'')}
  function paint(){var e=$id('lvSt');if(e)e.textContent=lastMsg||(on?'Starting...':'Off on this device');var g=$id('lvDg');if(g)g.textContent=diag()}
- setInterval(function(){try{paint()}catch(e){}},5000);
+ setInterval(function(){try{if(document.getElementById('lvSt'))paint()}catch(e){}},10000);
  var oldVbk=window.vBk;window.vBk=function(){return (isP()?cardM():cardD())+(oldVbk?oldVbk.apply(this,arguments):'')};
 
  /* ---------- premium-only parts of the free edition (unchanged) ---------- */
@@ -9007,7 +9067,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  if(typeof r0==='function'){window.render=render=function(){var x=r0.apply(this,arguments);drive();labels();who();return x}}
  var sr=window.sbReady;
  if(typeof sr==='function'){window.sbReady=sbReady=function(ss){var x=sr.apply(this,arguments);drive();labels();who();try{render()}catch(e){}return x}}
- setInterval(function(){drive();labels();who()},2000);
+ setInterval(function(){if(!document.hidden){drive();labels();who()}},6000);
 })();
 </script>
 <script id="bc-gen">
@@ -9134,7 +9194,7 @@ window.bcNext=function(){
      if(ix>=0){[].forEach.call(t.rows,function(r){var c=r.cells[ix];if(c&&c.style.display!=='none')c.style.display='none'});return}}
     var w=bk.closest('span,td')||bk.parentElement;if(w)w.style.display='none';var bs=document.getElementById('bs');if(bs&&bs.parentElement)bs.parentElement.style.display='none'});}catch(x){}}
   if(!on('f_bc')){var e=document.getElementById('sbc');if(e&&e.parentElement&&e.parentElement.style.display!=='none')e.parentElement.style.display='none'}}
- setInterval(cls,700);
+ setInterval(cls,2000);
  /* dispatch off: no tick boxes, no Remaining dispatch block */
  var _sc=window.sentCell;
  window.sentCell=sentCell=function(l,k){
@@ -9670,7 +9730,7 @@ window.bcNext=function(){
     window.__fnNone=window.__fnNone||{};window.__fnNone[em]=1;A[em]='done'},function(){clearTimeout(to);A[em]='done'});
    return}
   fnNewFirm(em)}
- setInterval(check,2000);setTimeout(check,1500);
+ setInterval(check,5000);setTimeout(check,1500);
  var _v=vSettings;
  vSettings=function(){var h=_v.apply(this,arguments);
   return h.replace('<button class="s" onclick="fmAdd()">+ Add another firm</button>','<button class="s" onclick="fmNew()">+ New firm with details</button>')};
@@ -10470,7 +10530,8 @@ window.bcNext=function(){
   var previousPS=window.PS, activeFirm=null;
   var KEYS=['size','pr_or','pr_margin','pr_top','pr_theme','pr_col','pr_font','pr_fs','pr_nc','pr_cl','pr_tp',
     'pr_logo','pr_nm','pr_ad','pr_ph','pr_em','pr_ex','pr_bt','pr_tr','pr_sn','pr_rate','pr_tq','pr_disc','pr_rcv','pr_bal','pr_cb','pr_wd','pr_bk','pr_tm','terms','nosign','sigtx',
-    'th_w','pr_thm','th_font','th_fs','th_lg','th_nm','th_ad','th_ph','th_ex','th_bt','th_tr','th_rt','th_tq','th_dc','th_rc','th_bl','th_cb','th_wd','th_ft','th_sp'];
+    'th_w','pr_thm','th_font','th_fs','th_lg','th_nm','th_ad','th_ph','th_ex','th_bt','th_tr','th_rt','th_tq','th_dc','th_rc','th_bl','th_cb','th_wd','th_ft','th_sp',
+    'pr_gst','pr_pm','pr_lbfoot','sigimg','th_nc','th_bk','th_tm','th_pm'];
   function settings(){return typeof previousPS==='function'?previousPS():{}}
   function firm(id){var p=settings();return (p.firms||[]).find(function(f){return f.id===id})}
   function legacy(){var p=settings();return (p.owner&&p.emails&&p.emails[p.owner])||(p.firms&&p.firms[0]&&p.firms[0].id)||'f1'}
@@ -10544,13 +10605,13 @@ window.bcNext=function(){
             +select(f,'pr_or','Orientation',[['port','Portrait'],['land','Landscape']],'port')
             +select(f,'pr_margin','Page margins',[['5','5 mm'],['8','8 mm'],['10','10 mm'],['12','12 mm'],['15','15 mm'],['18','18 mm'],['20','20 mm'],['25','25 mm']],'10')
             +number(f,'pr_top','Extra top space (mm)',0,0,80)
-            +select(f,'pr_theme','Bill design',[['classic','Classic'],['modern','Modern Band'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant'],['card','Total Card'],['g1','Boxed Grid 1'],['g2','Boxed Grid 2']],'classic')
+            +select(f,'pr_theme','Bill design',[['classic','Classic'],['modern','Modern Band'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant'],['card','Total Card'],['compact','Compact'],['gstbox','GST Boxed'],['g1','Boxed Grid 1'],['g2','Boxed Grid 2']],'classic')
             +select(f,'pr_fs','Text size',[['S','Small'],['M','Medium'],['L','Large']],'M')
             +select(f,'pr_font','Font',[['auto','Theme default'],['roboto','Roboto'],['arial','Arial'],['verdana','Verdana'],['georgia','Georgia'],['times','Times New Roman'],['courier','Courier']],'auto')
             +select(f,'pr_nc','Copies per print',[['1','1 copy'],['2','2 copies'],['3','3 copies']],'1')
             +select(f,'pr_tp','Default printer',[['reg','Regular (A4/A5)'],['th','Thermal']],'reg')
-            +select(f,'th_w','Thermal width',[['80','80 mm'],['58','58 mm']],'80')
-            +select(f,'pr_thm','Thermal design',[['t1','Receipt 1'],['t2','Receipt 2'],['t3','Bold total']],'t1')
+            +select(f,'th_w','Thermal width',[['80','80 mm'],['58','58 mm'],['104','104 mm']],'80')
+            +select(f,'pr_thm','Thermal design',[['t1','Receipt 1'],['t2','Receipt 2'],['t3','Bold total'],['t4','Compact']],'t1')
             +'<div><label class="mu" style="display:block;margin-top:8px">Theme colour</label><input type="color" value="'+(v.pr_col||settings().pr_col||'#1d3a8a')+'" style="width:64px;height:36px;padding:2px" onchange="fmPrintSet(\''+f.id+'\',\'pr_col\',this.value)"></div>'
             +'</div><details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Bill content options</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 12px;margin-top:8px">'
             +check(f,'pr_logo','Show logo',true)+check(f,'pr_nm','Show firm name',true)+check(f,'pr_ad','Show address',false)+check(f,'pr_ph','Show phone',false)+check(f,'pr_em','Show email',false)+check(f,'pr_ex','Show extra line',false)
@@ -10808,7 +10869,7 @@ window.bcNext=function(){
   }catch(e){}};
  var _r=render;render=function(){var r=_r.apply(this,arguments);window.fmHead();return r};
  if(typeof mBar==='function'){var _m=mBar;mBar=function(){var r=_m.apply(this,arguments);window.fmHead();return r}}
- setInterval(window.fmHead,1500);
+ setInterval(window.fmHead,4000);
 })();
 </script>
 
@@ -10923,7 +10984,7 @@ window.bcNext=function(){
   if(!sess()||connected()||LS('gdSkip')==='1')return;
   if(!pro()&&!(window.PLAN&&PLAN.owner&&PLAN.owner()))return; /* Drive backup & live sync are Pro: do not push setup on Free */
   view='start';paintW()}
- setInterval(check,1500);setTimeout(check,800);
+ setInterval(check,4000);setTimeout(check,800);
 })();
 </script>
 
@@ -11686,18 +11747,20 @@ window.mItems=mItems=function(t,a){
  function toast(t){var e=document.getElementById('wptoast');if(e)e.remove();e=document.createElement('div');e.id='wptoast';
   e.style.cssText='position:fixed;left:12px;right:12px;bottom:80px;max-width:460px;margin:0 auto;background:var(--k359,#128c4a);color:var(--k1,#fff);padding:12px 14px;border-radius:10px;z-index:99999;font-size:14px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.3);text-align:center';
   e.textContent=t;document.body.appendChild(e);setTimeout(function(){if(e.parentNode)e.remove()},12000)}
- function capTxt(b,p){var due=Math.max(b.total-paidOn(b),0);return 'Namaste '+p.name+',\nBill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'\nTotal: '+money(b.total)+(due>0?'\nDue on this bill: '+money(due):'')+'\nTotal pending balance: '+money(Math.max(bal(p),0))+'\n\nThank you!'}
+ function capTxt(b,p){var due=Math.max(b.total-paidOn(b),0),hi=window.lbHi&&lbHi();
+   return hi?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपका बिल #'+b.no+' ('+dt(b.date)+') भेज रहे हैं।\nकुल: '+money(b.total)+(due>0?'\nइस बिल का बाकी: '+money(due):'')+'\nकुल बाकी बकाया: '+money(Math.max(bal(p),0))+'\nधन्यवाद! 🙏')
+            :('🙏 Namaste '+p.name+',\nHere is your bill #'+b.no+' ('+dt(b.date)+') from '+D.shop+'.\nTotal: '+money(b.total)+(due>0?'\nDue on this bill: '+money(due):'')+'\nTotal pending balance: '+money(Math.max(bal(p),0))+'\nThank you! 🙏')}
  async function clipSend(b,p){
   var blob=await billImg(b,p);
   if(!(navigator.clipboard&&window.ClipboardItem))return false;
   try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})])}catch(e){return false}
   toast('Bill picture copied. In the WhatsApp chat click the message box, press Ctrl+V (phone: long-press, Paste) and press Send.');
-  openWA(p,capTxt(b,p));
+  openWA(p,lbWaFoot(capTxt(b,p)));
   return true}
  /* after Save: open THAT party's chat with the message ready; bill picture is copied so it can be pasted */
  var __sc0=function(b,p){
   var mob=false;try{mob=isM()}catch(e){}
-  var txt=capTxt(b,p),wr=null;
+  var txt=lbWaFoot(capTxt(b,p)),wr=null;
   try{if(navigator.clipboard&&window.ClipboardItem){wr=navigator.clipboard.write([new ClipboardItem({'image/png':billImg(b,p)})]);wr.catch(function(){})}}catch(e){wr=null}
   var open=function(ok){
    openWA(p,txt);
@@ -11746,7 +11809,7 @@ window.mItems=mItems=function(t,a){
     url=SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
     m=blGet();m[sig]={url:url,path:up.data.path,t:Date.now()};var ks=Object.keys(m);if(ks.length>300){ks.sort(function(a,b){return m[a].t-m[b].t});ks.slice(0,ks.length-300).forEach(function(k){delete m[k]})}blSet(m);
     if(Math.random()<.25)setTimeout(cleanBills,5000)}
-   openWA(p,capTxt(b,p)+'\n\nView bill picture: '+url);
+   openWA(p,lbWaFoot(capTxt(b,p)+'\n\n'+((window.lbHi&&lbHi())?'बिल की फोटो देखें: ':'View bill picture: ')+url));
    return true
   }catch(e){console.error(e);return false}}
   async function sendPic(no,fallback){
@@ -11755,7 +11818,7 @@ window.mItems=mItems=function(t,a){
    if(await linkSend(b,p))return;
    if(isM()&&navigator.canShare){
     var blob=await billImg(b,p),f=new File([blob],'bill-'+no+'.png',{type:'image/png'});
-    if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:capTxt(b,p)});return}catch(e){if(e&&e.name==='AbortError')return}}
+    if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:lbWaFoot(capTxt(b,p))});return}catch(e){if(e&&e.name==='AbortError')return}}
    }
    if(await clipSend(b,p))return;
   }catch(e){console.error(e)}
@@ -12236,6 +12299,27 @@ window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{
 });
 </script>
 <script>window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{"Amount received (₹)": "मिली राशि (₹)", "Amount paid (₹)": "दी गई राशि (₹)", "Discount given (₹)": "दी गई छूट (₹)", "Discount received (₹)": "मिली छूट (₹)", "Received by": "किस प्रकार मिला", "Paid by": "किस प्रकार दिया", "Save payment": "पेमेंट सेव करें", "Save changes": "बदलाव सेव करें", "Note (optional)": "नोट (वैकल्पिक)", "Party *": "पार्टी *", "All firms (share by pending)": "सभी फर्म (बकाया के अनुसार बाँटें)", "Firm": "फर्म", "Bank Transfer": "बैंक ट्रांसफ़र", "Cheque": "चेक", "Cash": "नकद", "Discount clears party balance with the payment. It is not cash and does not change Profit & Loss.": "छूट पेमेंट के साथ पार्टी का बकाया बराबर करती है। यह नकद नहीं है और लाभ-हानि नहीं बदलती।", "Showing": "दिखा रहे हैं", "More tools (advanced)": "और साधन (उन्नत)", "More options": "और विकल्प", "Restore / import": "वापस लाएँ / आयात करें", "Save a copy": "एक प्रति सेव करें", "Test print": "परीक्षण प्रिंट", "Document": "दस्तावेज़", "Balance cleared": "बकाया बराबर हुआ", "Receipt No.": "रसीद संख्या", "Edit Payment-In": "पेमेंट-इन बदलें", "Edit Payment-Out": "पेमेंट-आउट बदलें", "My Devices": "मेरे डिवाइस", "Remove device": "डिवाइस हटाएँ", "Buy additional device": "अतिरिक्त डिवाइस खरीदें", "Register this device": "यह डिवाइस पंजीकृत करें", "Refresh": "ताज़ा करें"});</script>
+<script id="v31-print-hindi">
+/* v31 print settings Hindi labels (must load before hindi-ui builds its dictionary) */
+window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{
+ "GSTIN":"GST नंबर",
+ "Your GST number from Company / GST settings, printed in the header.":"कंपनी / GST सेटिंग में दिया आपका GST नंबर, बिल के ऊपर छपता है।",
+ "Signature picture":"हस्ताक्षर की फोटो",
+ "Upload signature":"हस्ताक्षर लगाएँ",
+ "Change signature":"हस्ताक्षर बदलें",
+ "Your signature picture prints above the signature line on A4 / A5 bills.":"आपके हस्ताक्षर की फोटो A4 / A5 बिल पर हस्ताक्षर वाली लाइन के ऊपर छपेगी।",
+ "\u201cMade with Lazy Billing \u00b7 lazybilling.in\u201d footer":"\u201cLazy Billing से बनाया गया \u00b7 lazybilling.in\u201d फुटर",
+ "Shown at the bottom of every bill print, PDF and WhatsApp bill picture. You can turn it off.":"हर बिल प्रिंट, PDF और WhatsApp बिल फोटो के नीचे दिखता है। आप इसे बंद कर सकते हैं।",
+ "Shown at the bottom of every bill print, PDF and WhatsApp bill picture. Turning it off is a Pro feature.":"हर बिल प्रिंट, PDF और WhatsApp बिल फोटो के नीचे दिखता है। इसे बंद करना Pro सुविधा है।",
+ "Payment mode (Cash / UPI / Bank)":"भुगतान का तरीका (नकद / UPI / बैंक)",
+ "Payment mode":"भुगतान का तरीका",
+ "Compact":"छोटा (कॉम्पैक्ट)",
+ "GST Boxed":"GST बॉक्स वाला",
+ "4 inch (104 mm)":"4 इंच (104 मिमी)",
+ "3 inch (80 mm)":"3 इंच (80 मिमी)",
+ "2 inch (58 mm)":"2 इंच (58 मिमी)"
+});
+</script>
 <script id="hindi-ui">
 (function(){
 var KEY='sbUiLang',L='en',busy=0,pend=0;
@@ -12565,7 +12649,7 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
    b.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 8px';
    anchor.parentNode.insertBefore(b,anchor)}catch(e){}}
  var mt=null;try{new MutationObserver(function(){clearTimeout(mt);mt=setTimeout(inject,120)}).observe(document.body,{childList:true,subtree:true})}catch(e){}
- setInterval(inject,800);
+ setInterval(inject,2500);
 })();
 </script>
 <script id="native-feel">
@@ -12586,7 +12670,7 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
  window.addEventListener('resize',fix);window.addEventListener('load',fix);
  try{var h=document.querySelector('header');if(h&&window.ResizeObserver)new ResizeObserver(fix).observe(h)}catch(e){}
  try{new MutationObserver(function(){fix()}).observe(document.querySelector('header')||document.body,{childList:true,subtree:true,characterData:true})}catch(e){}
- setInterval(fix,1500);fix();
+ setInterval(fix,4000);fix();
 })();
 </script>
 <script id="batch1-salesman-print-return">
@@ -14296,7 +14380,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   });
   if(inp.value.trim().toLowerCase()===em.toLowerCase()){cb.checked=true;inp.readOnly=true}
  }
- setInterval(function(){if(document.getElementById('gdw'))add()},500);
+ setInterval(function(){if(document.getElementById('gdw'))add()},1500);
 })();
 </script>
 <style id="smooth-pill-css">
@@ -15197,7 +15281,7 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
    else if(l!==null){seen[k]=l;if(r==null){D.ui=D.ui||{};D.ui[k]=l;push=true}}});
   localStorage.setItem('sbUiSeen',JSON.stringify(seen));
   if(push)save();if(got&&typeof softRender==='function')softRender()}catch(e){}}
- setTimeout(tick,4000);setInterval(tick,3000);
+ setTimeout(tick,4000);setInterval(tick,8000);
 })();
 </script>
 <!-- login-lock removed (decisions 2026-12-17): signed out = Free plan.
@@ -15291,14 +15375,14 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
  function bill(orig){return function(no){
   var b,p,a=arguments,t=this;try{b=bl(no);p=b&&P(b.pid)}catch(e){}
   if(!b||!p||PS().autoWA)return orig.apply(t,a);
-  return send(p,function(){return billImg(b,p)},'bill-'+no+'.png','Namaste '+p.name+', bill #'+no+' of '+money(b.total)+' from '+D.shop,function(){return orig.apply(t,a)})}}
+  return send(p,function(){return billImg(b,p)},'bill-'+no+'.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return orig.apply(t,a)})}}
  if(typeof shareBill==='function')window.shareBill=shareBill=bill(shareBill);
  if(typeof wa==='function')window.wa=wa=bill(wa);
  var sc=window.__sendChat;   /* "open WhatsApp after saving" */
- if(sc)window.__sendChat=function(b,p){return send(p,function(){return billImg(b,p)},'bill-'+b.no+'.png','Namaste '+p.name+', bill #'+b.no+' of '+money(b.total)+' from '+D.shop,function(){return sc(b,p)})};
+ if(sc)window.__sendChat=function(b,p){return send(p,function(){return billImg(b,p)},'bill-'+b.no+'.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+b.no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+b.no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return sc(b,p)})};
  if(typeof stmtShare==='function'){var os=stmtShare;window.stmtShare=stmtShare=function(){
   var p=stmtParty(),a=arguments,t=this;if(!p)return os.apply(t,a);
-  return send(p,function(){return stmtImg(p)},'statement.png','Statement from '+D.shop,function(){return os.apply(t,a)})}}
+  return send(p,function(){return stmtImg(p)},'statement.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')),function(){return os.apply(t,a)})}}
 })();
 </script>
 
@@ -15573,7 +15657,7 @@ function waSendFile(p,blob,name,mime,caption){
   });
  });
 }
-function caption(p){return 'Namaste '+p.name+', your account statement from '+D.shop+' is attached.'}
+function caption(p){return lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏'))}
 
 /* ---------- public actions (gated later by decisions-gates) ---------- */
 window.stmtHtml=stmtHtmlNew;try{stmtHtml=stmtHtmlNew}catch(e){}
@@ -16203,7 +16287,7 @@ new MutationObserver(tagStmtTable).observe(document.body,{childList:true,subtree
    return r};
   window.render=rw;try{render=rw}catch(x){}
  }
- setInterval(function(){try{labelState();lockIcons()}catch(x){}},800);
+ setInterval(function(){try{labelState();lockIcons()}catch(x){}},2500);
  /* ---- Payment save: in-app WhatsApp prompt instead of native confirm.
          Only when WhatsApp-after-saving is OFF (when ON it already opens
          by itself) and only for the payment-save question, whose pay
@@ -16548,7 +16632,7 @@ try{
   }
  }
  window.__autoSyncCheck=check;
- setInterval(check,1500);setTimeout(check,2500);
+ setInterval(check,4000);setTimeout(check,2500);
 })();
 </script>
 <script id="account-settings-sync">
@@ -16599,7 +16683,7 @@ try{
    lastHash=h;
   }
  }
- setInterval(tick,4000);setTimeout(tick,3000);
+ setInterval(tick,10000);setTimeout(tick,3000);
 })();
 </script>
 <style id="desktop-qa-v20-css">
@@ -17056,9 +17140,9 @@ if(!isFree()||true){
         D.pays.push({id:uid(),pid:b.pid,date:Date.now(),amt:a,pt:mode,
           note:'Against bill #'+no,bn:no});
         save();toast('Payment saved');render();
-        if(wa&&p&&window.openWA)openWA(p,'Namaste '+p.name+',\nReceived '+money2(a)
-          +' against bill #'+no+'.\nPending on this bill: '+money2(Math.max(due-a,0))
-          +'\nTotal pending balance: '+money2(Math.max(bal(p),0))+'\n- '+D.shop);
+        if(wa&&p&&window.openWA)openWA(p,lbWaFoot((window.lbHi&&lbHi())
+          ?('🙏 नमस्ते '+p.name+',\nबिल #'+no+' के लिए आपका '+money2(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nइस बिल का बाकी: '+money2(Math.max(due-a,0))+'\nकुल बाकी बकाया: '+money2(Math.max(bal(p),0))+'\n— '+D.shop)
+          :('🙏 Namaste '+p.name+',\nwe have received your payment of '+money2(a)+' against bill #'+no+'. Thank you!\nDue on this bill: '+money2(Math.max(due-a,0))+'\nTotal pending balance: '+money2(Math.max(bal(p),0))+'\n— '+D.shop)));
       }});
   };
   try{recvBill=window.recvBill}catch(e){}
@@ -19049,7 +19133,7 @@ function dcNo(b){return 'DC-'+b.no}
 function dcDate(b){var c=chal(b);return c.date||b.date}
 function escx(s){return typeof esc==='function'?esc(s==null?'':s):String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fileName(b,ext){var p=P(b.pid);return 'delivery-challan-'+b.no+'-'+String(p?p.name:'party').replace(/\W+/g,'-')+'.'+ext}
-function caption(b){var p=P(b.pid);return LB_T('Hello '+(p?p.name:'')+', the delivery challan for bill #'+b.no+' from '+D.shop+' is attached. Please check your items and sign. Thank you!','नमस्ते '+(p?p.name:'')+', '+D.shop+' से बिल #'+b.no+' का डिलीवरी चालान संलग्न है। कृपया अपना सामान जाँचकर हस्ताक्षर करें। धन्यवाद!')}
+function caption(b){var p=P(b.pid);return lbWaFoot(LB_T('🙏 Namaste '+(p?p.name:'')+',\nthe delivery challan for your bill #'+b.no+' from '+D.shop+' is attached.\nPlease check your items and sign. Thank you! 🙏','🙏 नमस्ते '+(p?p.name:'')+',\n'+D.shop+' से आपके बिल #'+b.no+' का डिलीवरी चालान संलग्न है।\nकृपया अपना सामान जाँचकर हस्ताक्षर कर दीजिए। धन्यवाद! 🙏'))}
 function signedChip(b){var c=b.chal||{};return c.sig?'<span style="display:inline-block;background:'+MINT+';color:'+TEAL+';border:1px solid rgba(0,107,107,.35);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">'+LB_T('Signed ✓','हस्ताक्षर हो गया ✓')+(c.recvName?' · '+escx(c.recvName):'')+'</span>':'<span style="display:inline-block;background:#fff4e0;color:#8a5a00;border:1px solid #e8c87a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">'+LB_T('Signature pending','हस्ताक्षर बाकी है')+'</span>'}
 
 /* ---------- A4 print HTML ---------- */
@@ -19386,17 +19470,7 @@ if(typeof window.mItems==='function'){var _mi=window.mItems;window.mItems=functi
 if(typeof window.vSheet==='function'){var _vs=window.vSheet;window.vSheet=function(t,a){if(menuNo!=null)a=addEntry(a,menuNo);return _vs.call(this,t,a)}}
 if(typeof window.billMenu==='function'){var _bm=window.billMenu;window.billMenu=function(no){menuNo=no;try{return _bm.apply(this,arguments)}finally{menuNo=null}};try{billMenu=window.billMenu}catch(e){}}
 
-/* ---------- transaction screen card ---------- */
-if(typeof window.vBillView==='function'){var _vb=window.vBillView;window.vBillView=function(){
- var h=_vb.apply(this,arguments);
- try{var b=bl(viewB);if(b&&typeof h==='string'&&!b.x){
-  h+='<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><b>Delivery Challan</b>'+signedChip(b)+'</div>'
-  +'<p class="mu" style="margin:6px 0">'+LB_T('Show the delivery summary of your items and take the customer signature.','सामान की डिलीवरी का विवरण दिखाएँ और ग्राहक का हस्ताक्षर लें।')+' '+escx(sumTxt(b))+'</p>'
-  +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" onclick="openChallan('+b.no+')">'+LB_T('Open delivery challan','डिलीवरी चालान खोलें')+'</button>'
-  +'<button class="s" onclick="openChallan('+b.no+')">Sign / PDF / WhatsApp</button></div></div>';
- }}catch(e){}
- return h};try{vBillView=window.vBillView}catch(e){}}
-
+/* challan entry stays only in bill More Options (three dots) */
 /* Hindi labels */
 try{window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{'Delivery Challan':'डिलीवरी चालान','Download PDF':'PDF डाउनलोड करें','WhatsApp PDF':'WhatsApp PDF','Print':'प्रिंट'})}catch(e){}
 })();
@@ -19611,7 +19685,7 @@ function waPick(){return waCall('available').then(function(a){a=a||{};
   d.appendChild(box);document.body.appendChild(d)})})}
 function waSendFile(p,blob,name,mime,cap){return waPick().then(function(app){if(!app)return null;
  return b64(blob).then(function(data){return waCall('share',{data:data,fileName:name,mimeType:mime,phone:String(phone(p)),text:cap,app:app})})})}
-function caption(p){var s=stmtData(p);return (typeof LB_LANG==='function'&&LB_LANG()==='hi')?('नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। '+footTxt(s)+'।'):('Hello '+p.name+', your account statement from '+D.shop+' is attached. '+footTxt(s)+'.')}
+function caption(p){var s=stmtData(p);return lbWaFoot((typeof LB_LANG==='function'&&LB_LANG()==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। '+footTxt(s)+'। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. '+footTxt(s)+'. Thank you! 🙏'))}
 
 /* ---------- public actions (replace v24 layout) ---------- */
 window.stmtHtml=stmtHtml2;try{stmtHtml=stmtHtml2}catch(e){}
@@ -19689,7 +19763,7 @@ function fix(){
 }
 fix();
 new MutationObserver(fix).observe(document.body,{childList:true,subtree:true});
-setInterval(fix,1500);
+setInterval(fix,4000);
 })();
 </script>
 
@@ -19774,7 +19848,7 @@ function ppPaint(){
  var o=document.getElementById('ppv');if(!o||!PP)return;
  o.querySelectorAll('.seg button').forEach(function(b){b.classList.toggle('on',b.dataset.t===PP.type)});
  var fr=document.getElementById('ppfr'),wrap=document.getElementById('ppwrap'),body=o.querySelector('.ppbody');
- var th=PP.type==='th',w=th?((PS()||{}).th_w==='58'?219:302):794;
+ var th=PP.type==='th',w=th?((PS()||{}).th_w==='58'?219:((PS()||{}).th_w==='104'?393:302)):794;
  fr.style.width=w+'px';fr.style.height=(th?700:1123)+'px';
  fr.onload=function(){
   try{var hh=fr.contentDocument.documentElement.scrollHeight;fr.style.height=Math.max(th?200:600,hh)+'px'}catch(e){}
@@ -20190,15 +20264,15 @@ if(typeof window.openPayRO==='function'){
 /* ---------- WhatsApp / receipt breakdown ---------- */
 window.payWA=function(id){
  var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);if(!p)return;
- var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi',t=(hi?'नमस्ते ':'Hello ')+p.name+',\n';
- if(x.ret)t+=hi?('बिक्री वापसी '+money(x.amt)+' आपके खाते में जमा हो गई है।\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n')
-  :('Sale return of '+money(x.amt)+' has been credited to your account.\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n');
+ var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi',t=(hi?'🙏 नमस्ते ':'🙏 Namaste ')+p.name+',\n';
+ if(x.ret)t+=hi?('आपकी बिक्री वापसी '+money(x.amt)+' आपके खाते में जमा कर दी गई है।\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n')
+  :('Your sale return of '+money(x.amt)+' has been credited to your account.\n'+(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')+'\n');
  else if(pd(x)>0)t+=hi?((x.out?'हमने आपको ':'धन्यवाद, हमें ')+money(actual(x))+(x.out?' दिए हैं':' मिले हैं')+'।\nछूट '+(x.out?'मिली':'दी गई')+': '+money(pd(x))+'\nबकाया बराबर हुआ: '+money(x.amt)+'\n')
   :((x.out?'We have paid ':'Received ')+money(actual(x))+(x.out?' to you':' with thanks')+'.\nDiscount '+(x.out?'received':'given')+': '+money(pd(x))+'\nBalance cleared: '+money(x.amt)+'\n');
- else if(x.out)t+=hi?('हमने आपको '+money(x.amt)+' दिए हैं।\n'):('We have paid '+money(x.amt)+' to you.\n');
- else t+=hi?('धन्यवाद, हमें '+money(x.amt)+' मिले हैं।\n'):('Received '+money(x.amt)+' with thanks.\n');
+ else if(x.out)t+=hi?('हमने आपको '+money(x.amt)+' भेज दिए हैं। कृपया मिलने पर बता दीजिए।\n'):('We have paid you '+money(x.amt)+'. Please confirm once you receive it.\n');
+ else t+=hi?('आपका '+money(x.amt)+' का भुगतान हमें मिल गया है। धन्यवाद!\n'):('We have received your payment of '+money(x.amt)+'. Thank you!\n');
  var b=bal(p);
- openWA(p,t+(hi?(b>=0?'बाकी बकाया: '+money(b):'हमारे पास अग्रिम: '+money(-b)):(b>=0?'Pending balance: '+money(b):'Advance with us: '+money(-b)))+'\n- '+D.shop);
+ openWA(p,lbWaFoot(t+(hi?(b>=0?'बाकी बकाया: '+money(b):'हमारे पास आपका अग्रिम: '+money(-b)):(b>=0?'Remaining balance: '+money(b):'Your advance with us: '+money(-b)))+'\n— '+D.shop));
 };
 try{payWA=window.payWA}catch(e){}
 window.rpSharePay=function(id){
@@ -20208,7 +20282,7 @@ window.rpSharePay=function(id){
   :(x.ret?'बिक्री वापसी':x.out?'आपको पेमेंट दिया':'पेमेंट मिला')+' '+money(x.amt))
  :(pd(x)>0?(x.out?'payment made':'payment received')+' '+money(actual(x))+' + discount '+money(pd(x))+' = balance cleared '+money(x.amt)
   :(x.ret?'sale return':x.out?'payment made to you':'payment received')+' of '+money(x.amt));
- openWA(p,(hi?'नमस्ते ':'Hello ')+p.name+', '+msg+(hi?' — दिनांक ':' on ')+dt(x.date)+' - '+D.shop);
+ openWA(p,lbWaFoot((hi?'🙏 नमस्ते ':'🙏 Namaste ')+p.name+',\n'+msg+(hi?' — दिनांक ':' on ')+dt(x.date)+'\n'+(hi?'धन्यवाद!':'Thank you!')+'\n— '+D.shop));
 };
 try{rpSharePay=window.rpSharePay}catch(e){}
 var _rpPrint=window.rpPrintPay;
@@ -20951,22 +21025,22 @@ function trkApi(path,method,body){
 function trkItemsText(items){return (items||[]).map(function(x,i){
  return (i+1)+'. '+x.name+' - *'+x.q+' '+x.unit+'*'+(x.loc?'\n    📦 '+LB_T('Godown / Block','गोदाम / ब्लॉक')+': '+x.loc:'')}).join('\n')}
 function trkDriverMsg(s){
- if((s.lang||trkLang())==='hi')return 'नमस्ते '+s.transporterName+',\n📦 '+D.shop+' से *डिलीवरी*\n\nबिल #'+s.billNo+(s.vehicle?'\nवाहन: '+s.vehicle:'')
-  +'\n\n*सामान:*\n'+trkItemsText(s.items)
+ if((s.lang||trkLang())==='hi')return lbWaFoot('🙏 नमस्ते '+s.transporterName+',\n'+D.shop+' से *डिलीवरी* के लिए आपका सामान तैयार है।\n\nबिल #'+s.billNo+(s.vehicle?'\nवाहन: '+s.vehicle:'')
+  +'\n\n*आपका सामान:*\n'+trkItemsText(s.items)
   +'\n\n👉 पार्टी का विवरण देखने के लिए यह लिंक खोलें:\n'+trkDriverLink(s)
-  +'\n\nलिंक खोलकर *"पार्टी का विवरण दिखाएँ"* बटन दबाएँ।\n- '+D.shop;
- return 'Hello '+s.transporterName+',\n📦 *DELIVERY* from '+D.shop+'\n\nBill #'+s.billNo+(s.vehicle?'\nVehicle: '+s.vehicle:'')
+  +'\n\nलिंक खोलकर *\"पार्टी का विवरण दिखाएँ\"* बटन दबाएँ, इससे आपकी लोकेशन दुकान के साथ साझा होगी ताकि ग्राहक अपना सामान देख सके।\nधन्यवाद! 🙏\n— '+D.shop);
+ return lbWaFoot('🙏 Namaste '+s.transporterName+',\nyour items for *delivery* from '+D.shop+' are ready.\n\nBill #'+s.billNo+(s.vehicle?'\nVehicle: '+s.vehicle:'')
   +'\n\n*Your items:*\n'+trkItemsText(s.items)
   +'\n\n👉 Open this link to see the party details:\n'+trkDriverLink(s)
-  +'\n\nTap the *"Show Party Details"* button after opening the link.\n- '+D.shop;
+  +'\n\nTap the *\"Show Party Details\"* button after opening the link. This shares your location with the shop so the customer can see your items coming.\nThank you! 🙏\n— '+D.shop);
 }
 function trkCustMsg(s){
- if((s.lang||trkLang())==='hi')return 'नमस्ते '+s.partyName+',\nआपका सामान '+D.shop+' से निकल गया है 📦\n\n📍 लाइव स्थान यहाँ देखें:\n'+trkCustLink(s)
-  +'\n\n*सामान:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
-  +'\n\nलिंक 1 घंटे के लिए है।\n- '+D.shop;
- return 'Hello '+s.partyName+',\nYour items have left '+D.shop+' 📦\n\n📍 See the live location here:\n'+trkCustLink(s)
+ if((s.lang||trkLang())==='hi')return lbWaFoot('🙏 नमस्ते '+s.partyName+',\nआपका सामान '+D.shop+' से निकल गया है। 📦\n\n📍 लाइव स्थान यहाँ देखें:\n'+trkCustLink(s)
+  +'\n\n*आपका सामान:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
+  +'\n\nयह लिंक 1 घंटे के लिए है। धन्यवाद! 🙏\n— '+D.shop);
+ return lbWaFoot('🙏 Namaste '+s.partyName+',\nyour items have left '+D.shop+'. 📦\n\n📍 See the live location here:\n'+trkCustLink(s)
   +'\n\n*Your items:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
-  +'\n\nThe link is valid for 1 hour.\n- '+D.shop;
+  +'\n\nThis link is valid for 1 hour. Thank you! 🙏\n— '+D.shop);
 }
 function trkSendWA(person,text){
  /* owner cloud sender via Outbox when auto-send is on; manual wa.me otherwise */
@@ -20980,6 +21054,7 @@ function trkSendWA(person,text){
  }catch(e){}
  openWA(person,text);return 'manual';
 }
+window.trkCustMsg=trkCustMsg;window.trkDriverMsg=trkDriverMsg;
 /* ---- dispatch screen card ---- */
 function trkStatusHtml(s){
  if(!s)return '<div class="dxm">'+LB_T('Choose a transporter. When you save the dispatch, the link will go to the transporter first. The party will get the live link only after the driver allows location.','ट्रांसपोर्टर चुनें। डिस्पैच सेव करने पर लिंक पहले ट्रांसपोर्टर को जाएगा। चालक के स्थान की अनुमति देने पर ही पार्टी को लाइव लिंक मिलेगा।')+'</div>';
@@ -21214,7 +21289,7 @@ function trkPaintShopMap(s){
 }
 
 /* ---- poll active sessions: customer link only after driver allows ---- */
-setInterval(function(){
+setInterval(function(){if(document.hidden)return;
  try{
   trkList().filter(function(s){
    return (s.status==='waiting'||s.status==='live')&&Date.now()-s.createdAt<12*3600e3;
@@ -21595,5 +21670,75 @@ window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
 })();
 </script>
 
+<script id="v31-print-pro">
+/* ===== v31 print: Lazy Billing footer on bill picture + generic bill/payment print,
+   GSTIN hide respected everywhere, Hindi labels for new print settings ===== */
+(function(){
+ /* 1) WhatsApp bill picture: footer strip at the very bottom (below UPI QR / ad strip) */
+ function loadImg(src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){res(i)};i.onerror=rej;i.src=src})}
+ if(typeof billImg==='function'){
+  var _bi=billImg;
+  billImg=async function(){
+   var blob=await _bi.apply(this,arguments);
+   try{
+    if(!(window.lbFootOn&&lbFootOn()))return blob;
+    var url=URL.createObjectURL(blob),base=await loadImg(url);URL.revokeObjectURL(url);
+    var W=base.width,k=W/1000,strip=Math.round(48*k);
+    var c=document.createElement('canvas');c.width=W;c.height=base.height+strip;
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.drawImage(base,0,0);
+    x.fillStyle='#8a90a6';x.font='500 '+Math.round(24*k)+'px "Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    x.textAlign='center';x.textBaseline='middle';
+    x.fillText('Made with Lazy Billing \u00b7 lazybilling.in',W/2,base.height+strip/2);
+    return await new Promise(function(r){c.toBlob(function(o){r(o||blob)},'image/png')});
+   }catch(e){console.error('bill footer',e);return blob}
+  };
+  try{window.billImg=billImg}catch(e){}
+ }
+ /* 2) Print frame: generic Bill/Payment printouts get the footer too;
+       pr_gst=0 also removes the GSTIN lines added by older print layers */
+ var _pf=window.__printFrame;
+ if(typeof _pf==='function'){
+  window.__printFrame=function(html){
+   try{
+    if(typeof html==='string'){
+     var p=(typeof PS==='function'&&PS())||{};
+     if(p.pr_gst===0){
+      html=html.replace(/<div><b>Our GSTIN:<\/b>[^<]*<\/div>/g,'')
+               .replace(/\s*&nbsp;\|\s*Seller GSTIN: [^<]*/g,'');
+     }
+     var t=(/<title>([^<]*)<\/title>/i.exec(html)||[])[1]||'';
+     if(/^(Bill|Invoice|Payment|Sale Invoice|Tax Invoice)\b/i.test(t)
+        && window.lbFootOn&&lbFootOn()
+        && html.indexOf('Made with Lazy Billing')<0 && /<\/body>/i.test(html)){
+      html=html.replace(/<\/body>/i,'<div style="text-align:center;color:#8a90a6;font-size:11px;margin-top:12px;font-family:Arial,sans-serif">Made with Lazy Billing \u00b7 lazybilling.in</div></body>');
+     }
+    }
+   }catch(e){console.error(e)}
+   return _pf.call(this,html);
+  };
+ }
+ /* 3) Hindi labels for the new print settings (full Hindi; brand name stays) */
+ try{
+  window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{
+   "GSTIN":"GST नंबर",
+   "Your GST number from Company / GST settings, printed in the header.":"कंपनी / GST सेटिंग में दिया आपका GST नंबर, बिल के ऊपर छपता है।",
+   "Signature picture":"हस्ताक्षर की फोटो",
+   "Upload signature":"हस्ताक्षर लगाएँ",
+   "Change signature":"हस्ताक्षर बदलें",
+   "Your signature picture prints above the signature line on A4 / A5 bills.":"आपके हस्ताक्षर की फोटो A4 / A5 बिल पर हस्ताक्षर वाली लाइन के ऊपर छपेगी।",
+   "\u201cMade with Lazy Billing \u00b7 lazybilling.in\u201d footer":"\u201cLazy Billing से बनाया गया \u00b7 lazybilling.in\u201d फुटर",
+   "Shown at the bottom of every bill print, PDF and WhatsApp bill picture. You can turn it off.":"हर बिल प्रिंट, PDF और WhatsApp बिल फोटो के नीचे दिखता है। आप इसे बंद कर सकते हैं।",
+   "Shown at the bottom of every bill print, PDF and WhatsApp bill picture. Turning it off is a Pro feature.":"हर बिल प्रिंट, PDF और WhatsApp बिल फोटो के नीचे दिखता है। इसे बंद करना Pro सुविधा है।",
+   "Payment mode (Cash / UPI / Bank)":"भुगतान का तरीका (नकद / UPI / बैंक)",
+   "Payment mode":"भुगतान का तरीका",
+   "Compact":"छोटा (कॉम्पैक्ट)",
+   "GST Boxed":"GST बॉक्स वाला",
+   "4 inch (104 mm)":"4 इंच (104 मिमी)",
+   "3 inch (80 mm)":"3 इंच (80 मिमी)",
+   "2 inch (58 mm)":"2 इंच (58 मिमी)"
+  });
+ }catch(e){}
+})();
+</script>
 </body>
 </html>
