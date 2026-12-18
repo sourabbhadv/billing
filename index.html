@@ -4916,7 +4916,7 @@ var MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width
 var ORB='<span class="orb"><i></i><i></i><i></i></span>';
 var VL=[['en-IN','English'],['hi-IN','हिन्दी'],['mr-IN','मराठी']],SR=window.SpeechRecognition||window.webkitSpeechRecognition,V={rec:null,mr:null,st:'idle',tgt:'',o:null,fin:'',last:'',cancel:0};
 var CMD=/\b(bill|invoice|estimate|quotation|quote|challan|order|payment|received|receive|paid|jama|banao|bana|banaiye|banado|likho|create|make|add|entry|mile|mila|mili|diye|diya|liye|liya|bheje|bheja|udhar|credit|debit)\b|बिल|बना|बनवा|लिखो|जमा|मिले|मिला|दिए|दिये|पेमेंट|कोटेशन|ऑर्डर|तयार|करा/i;
-var PSYS='You turn a spoken request from an Indian shop owner into JSON. The speech may be English, Hindi or Marathi or a mix, written in Latin or Devanagari letters, and speech-to-text can make mistakes.\nChoose "action": "sale" (sale bill or invoice to a customer), "purchase" (purchase bill from a supplier), "estimate", "sale_order", "challan" (delivery challan), "sale_return" (customer returns goods), "purchase_return" (goods returned to supplier), "payment_in" (money received from a party), "payment_out" (money paid to a party), or "question" (anything else, such as asking about sales, profit, stock or balances).\nReturn ONLY one valid JSON object. No explanation, no markdown, no Hindi sentence outside JSON, and no code fences. Use exactly this schema: {"action":"","party":"","items":[{"name":"","qty":0,"unit":"","rate":0}],"paid":0,"amount":0,"note":""}. Missing values must be empty string, 0, or an empty array; NEVER invent values.\nRules: party is the customer or supplier name. items only for bills. rate is 0 if it was not said. paid is money received or paid together with the bill (else 0). amount is only for payments. Turn spoken numbers (das, paanch, दस, पाँच, "10 thousand") into digits. A time-like number such as 5:55 spoken as a price means 555. NEVER guess or invent anything. Write party and item names ONLY exactly as spoken by the owner. CRITICAL: NEVER complete, expand, guess, or select a longer party/item name from the shop database. If the owner says "Raju", output party="Raju" even if saved names include "Raju Tidke" or "Raju Traders". If the owner says "cement", output item name="cement" even if saved items include several cement products. The APP, not Gemini, will match spoken words against the saved list and will ask the owner when there is more than one match. If the quantity or rate was not clearly said, use 0. Write names in Latin letters. IMPORTANT FOR NATURAL HINDI/HINGLISH: understand everyday shop speech, not only formal commands. Examples: \"Raju ka maal vapsi aaya hai\" means action=sale_return, party=Raju; \"Raju ke 5000 rupaye aaye hain\" means action=payment_in, party=Raju, amount=5000; \"Raju ko 2000 rupaye diye\" means action=payment_out, party=Raju, amount=2000. For a return, words like maal/samaan together with wapas/vapsi/return mean a return even if the sentence also contains aaya/aayi/aaye. Never classify a return as a payment merely because it says aaya. Ask through missing fields later; do not invent item or quantity.\n';
+var PSYS='You turn a spoken request from an Indian shop owner into JSON. The speech may be English, Hindi or Marathi or a mix, written in Latin or Devanagari letters, and speech-to-text can make mistakes.\nChoose "action": "sale" (sale bill or invoice to a customer), "purchase" (purchase bill from a supplier), "estimate", "sale_order", "challan" (delivery challan), "sale_return" (customer returns goods), "purchase_return" (goods returned to supplier), "payment_in" (money received from a party), "payment_out" (money paid to a party), or "question" (anything else, such as asking about sales, profit, stock or balances, dispatch, print, WhatsApp, opening a screen or report, adding a party/item, stock changes, undo - those are handled by the app itself, so use question for them, never challan).\nReturn ONLY one valid JSON object. No explanation, no markdown, no Hindi sentence outside JSON, and no code fences. Use exactly this schema: {"action":"","party":"","items":[{"name":"","qty":0,"unit":"","rate":0}],"paid":0,"amount":0,"note":""}. Missing values must be empty string, 0, or an empty array; NEVER invent values.\nRules: party is the customer or supplier name. items only for bills. rate is 0 if it was not said. paid is money received or paid together with the bill (else 0). amount is only for payments. Turn spoken numbers (das, paanch, दस, पाँच, "10 thousand") into digits. A time-like number such as 5:55 spoken as a price means 555. NEVER guess or invent anything. Write party and item names ONLY exactly as spoken by the owner. CRITICAL: NEVER complete, expand, guess, or select a longer party/item name from the shop database. If the owner says "Raju", output party="Raju" even if saved names include "Raju Tidke" or "Raju Traders". If the owner says "cement", output item name="cement" even if saved items include several cement products. The APP, not Gemini, will match spoken words against the saved list and will ask the owner when there is more than one match. If the quantity or rate was not clearly said, use 0. Write names in Latin letters. IMPORTANT FOR NATURAL HINDI/HINGLISH: understand everyday shop speech, not only formal commands. Examples: \"Raju ka maal vapsi aaya hai\" means action=sale_return, party=Raju; \"Raju ke 5000 rupaye aaye hain\" means action=payment_in, party=Raju, amount=5000; \"Raju ko 2000 rupaye diye\" means action=payment_out, party=Raju, amount=2000. For a return, words like maal/samaan together with wapas/vapsi/return mean a return even if the sentence also contains aaya/aayi/aaye. Never classify a return as a payment merely because it says aaya. Ask through missing fields later; do not invent item or quantity.\n';
 var DVR=/[\u0900-\u097f]/,
 DC={'\u0915':'k','\u0916':'kh','\u0917':'g','\u0918':'gh','\u0919':'n','\u091a':'ch','\u091b':'chh','\u091c':'j','\u091d':'jh','\u091e':'n','\u091f':'t','\u0920':'th','\u0921':'d','\u0922':'dh','\u0923':'n','\u0924':'t','\u0925':'th','\u0926':'d','\u0927':'dh','\u0928':'n','\u092a':'p','\u092b':'f','\u092c':'b','\u092d':'bh','\u092e':'m','\u092f':'y','\u0930':'r','\u0932':'l','\u0933':'l','\u0935':'v','\u0936':'sh','\u0937':'sh','\u0938':'s','\u0939':'h','\u095b':'z','\u095c':'r','\u095d':'rh','\u095e':'f'},
 DMt={'\u093e':'a','\u093f':'i','\u0940':'i','\u0941':'u','\u0942':'u','\u0947':'e','\u0948':'ai','\u094b':'o','\u094c':'au','\u0949':'o','\u0943':'ri','\u0945':'e','\u0946':'e','\u094a':'o'},
@@ -5271,7 +5271,7 @@ function cmdLine(c){var t=TT[c.a];if(vlang()!=='en-IN')return (HT[c.a]||t[0])+(c
 SYS+='APP HELP (use for how-to questions):\n'+FAQ.map(function(f){return f[1].split('\n')[0]}).join('\n')+'\n\n';
 SYS+='If the user asks you to create or enter a bill, estimate or payment, never say you cannot. Tell them to speak or type it like "Ramesh 10 bag cement sale bill" or "Suresh 5000 rupees received" and the app will open the form for them.\n\n';
 function qLike(q){var z=String(q||'').toLowerCase();if(/\b(banao|bana do|banaiye|likho|entry kar|mile|mila|diye|diya|received|paid|jama kar)\b|बनाओ|लिखो|मिले|दिए/.test(z))return false;return /\?|\b(who|what|which|how much|how many|kitna|kitni|kitne|kiska|kiski|kaun|batao|dikhao)\b|कितना|कितनी|कितने|किसका|कौन|बताओ|दिखाओ/.test(z)}
-function run(q){AI.msgs.push({r:'user',t:q});var c=cfg();
+function run(q){if(window.__aiControl&&!window.__aiCtlSkip){var _ctl=null;try{_ctl=window.__aiControl(q)}catch(e){}if(_ctl)return Promise.resolve(_ctl).then(function(r){if(r){AI.msgs.push({r:'user',t:q});AI.msgs.push({r:'ai',t:r.t||''});AI.busy=0;aiDraw();return r}window.__aiCtlSkip=1;var _p=run(q);window.__aiCtlSkip=0;return _p})}AI.msgs.push({r:'user',t:q});var c=cfg();
  if(c.p==='own'&&!strongCmd(q)){var la0=null;try{la0=localAnswer(q)}catch(e){}if(la0){AI.msgs.push({r:'ai',t:la0});aiDraw();return Promise.resolve({k:'answer',t:la0})}}
  AI.busy=1;aiDraw();var pre=((isCmd(q)||likelyTx(q))&&!qLike(q)||c.p==='own'&&!qLike(q))?parseCmd(q).then(function(x){return x},function(e){return {fail:e}}):Promise.resolve(null);
  return pre.then(function(conf){if(conf&&conf.fail)throw conf.fail;if(conf)return {k:'cmd',conf:conf};if(c.p==='own')return {k:'answer',t:OWNHELP};
@@ -5300,7 +5300,7 @@ window.vcEng=function(e){var o=vp();o.eng=e;setVp(o);Array.prototype.forEach.cal
 function chips(){var l=vlang();return VL.map(function(x){return '<button type="button" class="aichip'+(x[0]===l?' on':'')+'" data-l="'+x[0]+'" onclick="vcLang(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')}
 window.vcLang=function(l){var o=vp();o.l=l;setVp(o);Array.prototype.forEach.call(document.querySelectorAll('.aichip[data-l]'),function(b){b.classList.toggle('on',b.getAttribute('data-l')===l)})};
 window.vcSay=function(on){var o=vp();o.say=on?1:0;setVp(o);if(!on){try{speechSynthesis.cancel()}catch(e){}}};
-var VEX=['Ramesh ko 10 bag cement ka bill banao','Suresh se 5000 rupaye mile','Who owes me the most money?'];
+var VEX=['Ramesh ko 10 bag cement ka bill banao','Suresh se 5000 rupaye mile','Bill dispatch karo','Reports kholo','Nayi party banao Mohan','Kya kya kar sakte ho?'];
 window.vAi=function(){var m=isM(),cl=m?'mc':'card',c=cfg(),rd=ready(),show=AI.setup||!rd,h='',mg=AI.msg,cp=c.auto?'gemini':(c.p||'gemini');
  var ex=['Aaj ki billing kitni hui?','Sabse zyada udhaar kiska hai?','Kaun sa stock kam hai?','Is mahine ki sale pichhle mahine se compare karo','Who owes me the most money?','Which items are low on stock?'];
  var msgH=mg&&mg.t?'<div class="'+(mg.c||'mu')+'" style="margin-top:8px;line-height:1.4">'+esc(mg.t)+'</div>':'';
@@ -17802,7 +17802,7 @@ wrap('aiAsk',function(o){return function(q){
   var picker=document.getElementById('aiq');
   if(picker){cancelPicker(picker);
     try{AI.busy=false}catch(e){}}
-  var it=stockQuestion(q);
+  var it=/\b(add|jodo|badhao|set)\b|जोड़ो|बढ़ाओ/.test(q.toLowerCase())?null:stockQuestion(q);
   if(it){
     aiAnswer(q,it.name+': '+it.qty+' '+(it.unit||'')+' in stock. Sale price '+money2(it.rate)+'.');
     return;
@@ -22180,5 +22180,773 @@ if(typeof window.vOutbox==='function'){
 window.__vn={wordsHi:wordsHi,wordsEn:wordsEn,script:vnScript,ttsUrl:vnTtsUrl,plan:vnPlan,run:vnRun,cfg:VN};
 })();
 </script>
+<script id="ai-control-v34">
+/* =====================================================================
+   ASK AI CONTROL v34 — AI actually controls the whole app.
+   Voice/text (Hindi / Hinglish / English / Devanagari) commands:
+   bill/payment/etc. already open the confirm sheet (existing flow);
+   this layer adds: add party, add item, stock adjust, dispatch,
+   print, WhatsApp bill, navigate screens, reports, open party/item,
+   stock/balance/sale answers from local data, undo last AI save.
+   Rules: confirm card before every save, editable fields, duplicate
+   check with recovery, snapshot before save so "undo karo" works.
+   Local parser first (works offline / Own AI); Gemini JSON fallback
+   only for unusual phrasing when a Gemini key is saved. No new cost:
+   same free key the user already added.
+   ===================================================================== */
+(function(){
+'use strict';
+var UNDO=null,PEND=null;
+function hi(){try{return window.lbHi&&lbHi()}catch(e){return false}}
+function T(en,hn){return hi()?hn:en}
+function esc2(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function norm(q){return String(q||'').toLowerCase().replace(/[०-९]/g,function(d){return '०१२३४५६७८९'.indexOf(d)}).replace(/[।!?.,:;]/g,' ').replace(/\s+/g,' ').trim()}
+var NUMW={ek:1,do:2,teen:3,tin:3,char:4,chaar:4,paanch:5,panch:5,chhe:6,chhah:6,saat:7,sat:7,aath:8,nau:9,das:10,gyarah:11,barah:12,terah:13,chaudah:14,pandrah:15,solah:16,satrah:17,atharah:18,unnees:19,bees:20,bis:20,tees:30,chalis:40,pachaas:50,pachas:50,saath:60,sattar:70,assi:80,nabbe:90,sau:100,एक:1,दो:2,तीन:3,चार:4,पाँच:5,पांच:5,छह:6,सात:7,आठ:8,नौ:9,दस:10,बीस:20,तीस:30,चालीस:40,पचास:50,सौ:100};
+function nums(z){var out=[],m,toks=z.split(' '),i;
+  var re=/\d+(?:\.\d+)?/g;while((m=re.exec(z)))out.push(parseFloat(m[0]));
+  if(out.length)return out;
+  var cur=0,any=false;
+  for(i=0;i<toks.length;i++){var w=toks[i];
+    if(NUMW[w]!==undefined){cur+=NUMW[w];any=true}
+    else if(w==='hazaar'||w==='hazar'||w==='हज़ार'||w==='हजार'){cur=(cur||1)*1000;any=true}
+    else if(w==='lakh'||w==='लाख'){cur=(cur||1)*100000;any=true}
+    else if(any){out.push(cur);cur=0;any=false}}
+  if(any)out.push(cur);return out}
+function firstNum(z){var n=nums(z);return n.length?n[0]:0}
+function phoneOf(z){var m=z.replace(/[\s-]/g,'').match(/(?:\+?91)?([6-9]\d{9})(?!\d)/);return m?m[1]:''}
+var ALIAS={cement:'सीमेंट',सीमेंट:'cement',tiles:'टाइल',tile:'टाइल',टाइल:'tiles',paint:'पेंट',पेंट:'paint',marble:'मार्बल',मार्बल:'marble',granite:'ग्रेनाइट',ग्रेनाइट:'granite',sand:'रेत',रेत:'sand',brick:'ईंट',ईंट:'brick',steel:'सरिया',सरिया:'steel',putty:'पुट्टी',पुट्टी:'putty',pipe:'पाइप',पाइप:'pipe'};
+function mentioned(list,z){var tk=z.split(' ').filter(function(x){return x.length>2});
+  tk.slice().forEach(function(x){if(ALIAS[x])tk.push(ALIAS[x])});
+  var best=null,bs=0;
+  list.forEach(function(o){var w=String(o.name).toLowerCase().split(/[^a-z0-9\u0900-\u097f]+/).filter(function(x){return x.length>2});
+    if(!w.length)return;var c=0;w.forEach(function(x){if(tk.indexOf(x)>=0)c++});
+    var sc=c/w.length+c;if(c&&sc>bs){bs=sc;best=o}});
+  return best}
+function snap(label){try{UNDO={label:label,json:JSON.stringify(D),t:Date.now()}}catch(e){UNDO=null}}
+function doUndo(){if(!UNDO)return null;var u=UNDO;UNDO=null;
+  try{D=JSON.parse(u.json);save();render();return u.label}catch(e){return null}}
+/* wrap existing AI save so bill/payment saves are undoable too */
+if(typeof window.vcSave==='function'&&!window.vcSave.__ctl){
+  var _vcSave=window.vcSave;
+  window.vcSave=function(){var before=null;try{before=JSON.stringify(D)}catch(e){}
+    var r=_vcSave.apply(this,arguments);
+    try{if(before&&JSON.stringify(D)!==before)UNDO={label:'last AI entry',json:before,t:Date.now()}}catch(e){}
+    return r};
+  window.vcSave.__ctl=1;
+}
+/* ---------- confirm / success overlay ---------- */
+function overlay(html){var o=document.getElementById('aictl');
+  if(!o){o=document.createElement('div');o.id='aictl';document.body.appendChild(o)}
+  o.innerHTML='<style>#aictl{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}'
+    +'#aictl .ctlbox{background:var(--card,#fff);color:inherit;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px;box-sizing:border-box}'
+    +'@media(min-width:900px){#aictl{align-items:center}#aictl .ctlbox{border-radius:18px}}'
+    +'#aictl label{display:block;font-size:13px;opacity:.75;margin:10px 0 3px}'
+    +'#aictl input{width:100%;box-sizing:border-box;padding:11px;border:1.5px solid #c9cde0;border-radius:10px;font-size:16px;margin:0}'
+    +'#aictl .ctlbtns{display:flex;gap:8px;margin-top:16px}#aictl .ctlbtns button{flex:1;padding:13px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer}'
+    +'#aictl .ctlgo{background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;border:0}'
+    +'#aictl .ctlno{background:transparent;border:1.5px solid #c9cde0;color:inherit}'
+    +'#aictl .ctlerr{color:#c0182e;font-size:14px;margin-top:8px;min-height:18px}'
+    +'#aictl .ctlrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.08);align-items:center}'
+    +'#aictl .ctlrow input{width:110px;text-align:right}</style>'+html;
+  o.onclick=function(e){if(e.target===o)closeCtl()};
+  return o}
+function closeCtl(){var o=document.getElementById('aictl');if(o)o.remove();PEND=null}
+window.__ctlClose=closeCtl;
+function field(id,label,val,type){return '<label>'+esc2(label)+'</label><input id="'+id+'" type="'+(type||'text')+'" value="'+esc2(val==null?'':val)+'">'}
+function confirmCard(title,bodyHtml,goLabel){
+  overlay('<div class="ctlbox" role="dialog" aria-label="'+esc2(title)+'"><b style="font-size:18px">'+esc2(title)+'</b>'
+    +'<div style="font-size:13px;opacity:.75;margin-top:3px">'+T('Check it, fix anything wrong, then confirm. Nothing is saved yet.','जाँच लें, गलती हो तो ठीक करें, फिर कन्फर्म करें। अभी कुछ सेव नहीं हुआ है।')+'</div>'
+    +bodyHtml+'<div class="ctlerr" id="ctlerr"></div>'
+    +'<div class="ctlbtns"><button class="ctlno" onclick="__ctlClose()">'+T('Cancel','रद्द करें')+'</button>'
+    +'<button class="ctlgo" onclick="__ctlGo()">'+esc2(goLabel||T('Confirm','कन्फर्म करें'))+'</button></div></div>');
+}
+function ctlErr(m){var e=document.getElementById('ctlerr');if(e)e.textContent=m}
+function success(msg,extraBtn){
+  overlay('<div class="ctlbox" role="dialog"><b style="font-size:18px">'+T('Done','हो गया')+' ✓</b>'
+    +'<div style="margin-top:8px;font-size:15px;line-height:1.5">'+esc2(msg)+'</div>'
+    +'<div class="ctlbtns">'+(UNDO?'<button class="ctlno" onclick="__ctlUndo()">'+T('Undo','वापस करें')+'</button>':'')
+    +(extraBtn||'')+'<button class="ctlgo" onclick="__ctlClose()">'+T('OK','ठीक है')+'</button></div></div>');
+  try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance(msg);u.lang=hi()?'hi-IN':'en-IN';speechSynthesis.speak(u)}}catch(e){}
+}
+window.__ctlUndo=function(){var l=doUndo();closeCtl();
+  overlay('<div class="ctlbox"><b>'+(l?T('Undone. The last AI entry was removed.','वापस हो गया। आख़िरी AI एंट्री हट गई।'):T('Nothing to undo.','वापस करने के लिए कुछ नहीं है।'))+'</b>'
+  +'<div class="ctlbtns"><button class="ctlgo" onclick="__ctlClose()">OK</button></div></div>')};
+function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
+window.__ctlGo=function(){if(!PEND)return;try{PEND.go()}catch(e){ctlErr(T('Something went wrong: ','कुछ गड़बड़ हुई: ')+(e.message||e))}};
+
+/* ---------- bill resolution ---------- */
+function resolveBill(z,pendingOnly){
+  var m=z.match(/(?:bill|invoice|बिल)\s*(?:no|number|नंबर)?\s*#?\s*(\d+)/)||z.match(/#\s*(\d+)/);
+  var bills=(D.bills||[]).filter(function(b){return !b.x});
+  if(m){var b=bills.find(function(x){return +x.no===+m[1]});return b||null}
+  var p=mentioned(D.parties||[],z);
+  var pool=p?bills.filter(function(b){return b.pid===p.id}):bills;
+  if(pendingOnly&&typeof rem==='function')pool=pool.filter(function(b){return b.lines.some(function(l){return rem(l)>0})});
+  pool.sort(function(a,b){return b.no-a.no});
+  return pool[0]||null;
+}
+function partyName(b){var p=(D.parties||[]).find(function(x){return x.id===b.pid});return p?p.name:'?'}
+
+/* ---------- actions ---------- */
+function actAddParty(name,phone,opening){
+  PEND={go:function(){
+    var n=val('ctl_name'),ph=val('ctl_phone').replace(/\D/g,'').slice(-10),op=parseFloat(val('ctl_open'))||0;
+    if(!n)return ctlErr(T('Write the party name.','पार्टी का नाम लिखें।'));
+    var ex=(typeof findP==='function')?findP(n):null;
+    if(ex)return ctlErr(T('“'+ex.name+'” already exists. Cancel and open that party instead.','“'+ex.name+'” पहले से है। रद्द करके वही पार्टी खोलें।'));
+    snap('add party '+n);
+    var p={id:uid(),name:n,phone:ph,open:op};D.parties.push(p);save();
+    try{selP=p.id}catch(e){} nav('party');render();
+    success(T('Party “'+n+'” added.','पार्टी “'+n+'” जुड़ गई।'));
+  }};
+  confirmCard(T('Add party','पार्टी जोड़ें'),
+    field('ctl_name',T('Party name','पार्टी का नाम'),name)
+    +field('ctl_phone',T('Phone (optional)','फ़ोन (चाहें तो)'),phone,'tel')
+    +field('ctl_open',T('Opening balance to receive ₹ (optional)','पुराना बकाया ₹ (चाहें तो)'),opening||'','number'),
+    T('Add party','पार्टी जोड़ें'));
+  return ans(T('Check the party details and confirm.','पार्टी की जानकारी जाँचकर कन्फर्म करें।'));
+}
+function actAddItem(name,unit,rate,stock,buy){
+  PEND={go:function(){
+    var n=val('ctl_name'),u=val('ctl_unit')||'pcs',r=parseFloat(val('ctl_rate'))||0,
+        q=parseFloat(val('ctl_stock'))||0,b=parseFloat(val('ctl_buy'))||0;
+    if(!n)return ctlErr(T('Write the item name.','आइटम का नाम लिखें।'));
+    var ex=(typeof findI==='function')?findI(n):null;
+    if(ex)return ctlErr(T('“'+ex.name+'” already exists (stock '+ex.qty+' '+ex.unit+'). Cancel, or say “'+ex.name+' stock me 50 add karo”.','“'+ex.name+'” पहले से है (स्टॉक '+ex.qty+' '+ex.unit+')। रद्द करें, या बोलें “'+ex.name+' स्टॉक में 50 जोड़ो”।'));
+    snap('add item '+n);
+    var it={id:uid(),name:n,unit:u,rate:r,buy:b,qty:q,low:0,loc:''};
+    if(q&&typeof logI==='function')logI(it,'Opening stock',q);
+    D.items.push(it);save();try{selI=it.id}catch(e){} nav('items');render();
+    success(T('Item “'+n+'” added. Stock '+q+' '+u+', rate '+money(r)+'.','आइटम “'+n+'” जुड़ गया। स्टॉक '+q+' '+u+', रेट '+money(r)+'।'));
+  }};
+  confirmCard(T('Add item','आइटम जोड़ें'),
+    field('ctl_name',T('Item name','आइटम का नाम'),name)
+    +field('ctl_unit',T('Unit (bag, box, pcs, sq ft)','यूनिट (बैग, बॉक्स, पीस)'),unit||'pcs')
+    +field('ctl_rate',T('Sale rate ₹','बिक्री रेट ₹'),rate||'','number')
+    +field('ctl_buy',T('Purchase rate ₹ (optional)','खरीद रेट ₹ (चाहें तो)'),buy||'','number')
+    +field('ctl_stock',T('Opening stock','शुरुआती स्टॉक'),stock||'','number'),
+    T('Add item','आइटम जोड़ें'));
+  return ans(T('Check the item details and confirm.','आइटम की जानकारी जाँचकर कन्फर्म करें।'));
+}
+function actStock(it,qty,setMode){
+  PEND={go:function(){
+    var q=parseFloat(val('ctl_qty'));if(!(q>=0))return ctlErr(T('Write the quantity.','मात्रा लिखें।'));
+    snap('stock change '+it.name);
+    var old=+it.qty||0,nw=setMode?q:Math.round((old+q)*100)/100;
+    it.qty=nw;if(typeof logI==='function')logI(it,setMode?'Stock set by AI':'Stock added by AI',Math.round((nw-old)*100)/100);
+    save();try{selI=it.id}catch(e){} nav('items');render();
+    success(it.name+': '+T('stock ','स्टॉक ')+old+' → '+nw+' '+it.unit+'.');
+  }};
+  confirmCard(T('Stock — ','स्टॉक — ')+it.name,
+    '<div style="margin-top:8px">'+T('Now in stock: ','अभी स्टॉक: ')+'<b>'+it.qty+' '+esc2(it.unit)+'</b></div>'
+    +field('ctl_qty',setMode?T('Set stock to','स्टॉक इतना करें'):T('Add to stock','स्टॉक में जोड़ें'),qty||'','number'),
+    T('Save stock','स्टॉक सेव करें'));
+  return ans(T('Check the stock quantity and confirm.','स्टॉक की मात्रा जाँचकर कन्फर्म करें।'));
+}
+function actDispatch(b,qty,itemName){
+  var rows=b.lines.map(function(l,k){return{l:l,k:k,r:(typeof rem==='function')?rem(l):l.qty}}).filter(function(x){return x.r>0});
+  if(!rows.length)return ans(T('Bill #'+b.no+' ('+partyName(b)+') is already fully dispatched. Nothing left to send.','बिल #'+b.no+' ('+partyName(b)+') का सारा सामान पहले ही भेजा जा चुका है।'));
+  PEND={go:function(){
+    var any=false,bad='';
+    rows.forEach(function(x){var v=parseFloat(val('ctl_dq'+x.k))||0;if(v>x.r+1e-9)bad=x.l.name;if(v>0)any=true});
+    if(bad)return ctlErr(T('Quantity for '+bad+' is more than what remains.',''+bad+' की मात्रा बचे हुए सामान से ज़्यादा है।'));
+    if(!any)return ctlErr(T('Write how much is being sent for at least one item.','कम से कम एक आइटम की भेजी मात्रा लिखें।'));
+    snap('dispatch bill #'+b.no);
+    var captured=(PEND&&PEND._v)||{};
+    closeCtl();
+    try{openB=b.no}catch(e){} render();
+    rows.forEach(function(x){var e=document.getElementById('dq'+x.k);if(e)e.value=captured['ctl_dq'+x.k]||''});
+    if(typeof saveDisp==='function')saveDisp(b.no);
+    success(T('Dispatch saved for bill #'+b.no+' ('+partyName(b)+').','बिल #'+b.no+' ('+partyName(b)+') का डिस्पैच सेव हो गया।'),
+      '<button class="ctlno" onclick="__ctlClose();waRem('+b.no+',1)">WhatsApp</button>');
+  }};
+  /* capture values before closeCtl clears DOM */
+  var _go=PEND.go;
+  PEND.go=function(){PEND._v={};rows.forEach(function(x){PEND._v['ctl_dq'+x.k]=val('ctl_dq'+x.k)});_go()};
+  var body='<div style="margin-top:6px">'+T('Bill','बिल')+' #'+b.no+' · '+esc2(partyName(b))+'</div>'
+    +rows.map(function(x){
+      var pre='';
+      if(qty>0&&itemName&&x.l.name.toLowerCase().indexOf(itemName.toLowerCase())>=0)pre=Math.min(qty,x.r);
+      else if(qty>0&&rows.length===1)pre=Math.min(qty,x.r);
+      else if(!qty)pre=x.r;
+      return '<div class="ctlrow"><span><b>'+esc2(x.l.name)+'</b><br><small>'+T('Left to send: ','भेजना बाकी: ')+x.r+' '+esc2(x.l.unit)+'</small></span>'
+        +'<input id="ctl_dq'+x.k+'" type="number" inputmode="decimal" value="'+pre+'"></div>'}).join('');
+  confirmCard(T('Dispatch — how much is being sent?','डिस्पैच — कितना सामान भेज रहे हैं?'),body,T('Save dispatch','डिस्पैच सेव करें'));
+  return ans(T('Check the dispatch quantity and confirm.','डिस्पैच की मात्रा जाँचकर कन्फर्म करें।'));
+}
+function ans(t){return{k:'answer',t:t}}
+var SCREENS=[
+ [/^(home|ghar|dashboard|होम|डैशबोर्ड)\b/,'home','Home'],
+ [/^(party|parties|grahak|पार्टी|ग्राहक)\b/,'party','Parties'],
+ [/^(item|items|stock|maal|आइटम|स्टॉक)\b/,'items','Items'],
+ [/^(sale invoice|sale bill|bills|invoice|बिक्री बिल)\b/,'si','Sale Invoices'],
+ [/^(purchase|kharid|खरीद)\b/,'pur','Purchase Bills'],
+ [/^(payment in|payment-in|paisa aaya)\b/,'pin','Payment-In'],
+ [/^(payment out|payment-out)\b/,'pout','Payment-Out'],
+ [/^(estimate|quotation|कोटेशन)\b/,'est','Estimates'],
+ [/^(sale order|order|ऑर्डर)\b/,'so','Sale Orders'],
+ [/^(challan|delivery challan|चालान)\b/,'chal','Delivery Challan'],
+ [/^(sale return|return|वापसी)\b/,'sret','Sale Return'],
+ [/^(report|reports|रिपोर्ट)\b/,'rep','Reports'],
+ [/^(analytics|analysis)\b/,'ana','Analytics'],
+ [/^(insights)\b/,'ins','Insights'],
+ [/^(backup|बैकअप)\b/,'bk','Backup'],
+ [/^(settings|setting|सेटिंग)\b/,'set','Settings'],
+ [/^(outbox|whatsapp outbox)\b/,'out','WhatsApp Outbox'],
+ [/^(plan|upgrade|pro)\b/,'plan','Plan'],
+ [/^(godown|गोदाम)\b/,'gd','Godowns'],
+ [/^(transporter|transporters)\b/,'trn','Transporters'],
+ [/^(salesman|salesmen)\b/,'sls','Salesmen'],
+ [/^(activity|history)\b/,'act','Activity'],
+ [/^(daily collection|collection)\b/,'dcol','Daily Collection']
+];
+var NAVVERB=/\b(kholo|khol do|open|show|dikhao|dikha do|jao|le jao|go to|screen|page|list)\b|खोलो|खोल|दिखाओ|जाओ|स्क्रीन|पेज/;
+function cleanName(s){return s.replace(/\b(karo|kar do|banao|bana do|add|jodo|create|please|ji|naam ki|naam ka|name)\b/g,' ')
+  .replace(/(करो|बनाओ|जोड़ो|नाम की|नाम का)/g,' ').replace(/\s+/g,' ').trim()}
+
+/* ---------- main local parser ---------- */
+function control(q){
+  var z=norm(q);if(!z)return null;
+  /* undo */
+  if(/^(undo|undo karo|wapas karo|galti ho gayi|last entry hatao|pichli entry hatao|वापस करो|गलती हो गई)/.test(z)||/\bundo\b/.test(z)){
+    if(!UNDO)return ans(T('Nothing to undo yet. Undo works for the last entry saved through Ask AI.','अभी वापस करने के लिए कुछ नहीं है। Undo Ask AI से सेव हुई आख़िरी एंट्री पर काम करता है।'));
+    PEND={go:function(){var l=doUndo();closeCtl();success(l?T('Undone.','वापस हो गया।'):T('Nothing to undo.','कुछ नहीं है।'))}};
+    confirmCard(T('Undo last AI entry?','आख़िरी AI एंट्री वापस करें?'),
+      '<div style="margin-top:8px">'+T('This removes: ','यह हट जाएगा: ')+'<b>'+esc2(UNDO.label)+'</b></div>',T('Yes, undo','हाँ, वापस करें'));
+    return ans(T('Confirm to undo.','वापस करने के लिए कन्फर्म करें।'));
+  }
+  /* help */
+  if(/kya kya kar sakte|kya kar sakte ho|what can you do|tumhari madad|help karo|मदद|क्या कर सकते/.test(z)){
+    return ans(T('I can control the whole app. Say or type:\n• “Ramesh ko 10 bag cement ka bill banao”\n• “Suresh se 5000 mile” / “Suresh ko 2000 diye”\n• “Nayi party banao Mohan, phone 98…”\n• “Naya item banao Cement, rate 350, stock 100”\n• “Bill 12 dispatch karo” / “Ramesh ka saara maal bhej diya”\n• “Cement ka stock kitna hai?” / “Sabse zyada udhaar kiska hai?”\n• “Last bill print karo” / “Bill 12 WhatsApp par bhejo”\n• “Reports kholo” / “Sale report dikhao” / “Ramesh ka hisaab kholo”\n• “Undo karo” — removes the last AI entry\nI always show a check card before saving.',
+      'मैं पूरा ऐप चला सकता हूँ। बोलें या लिखें:\n• “रमेश को 10 बैग सीमेंट का बिल बनाओ”\n• “सुरेश से 5000 मिले” / “सुरेश को 2000 दिए”\n• “नई पार्टी बनाओ मोहन”\n• “नया आइटम बनाओ सीमेंट, रेट 350, स्टॉक 100”\n• “बिल 12 डिस्पैच करो”\n• “सीमेंट का स्टॉक कितना है?”\n• “आख़िरी बिल प्रिंट करो” / “बिल 12 WhatsApp पर भेजो”\n• “रिपोर्ट खोलो” / “रमेश का हिसाब खोलो”\n• “Undo करो”\nसेव करने से पहले हमेशा जाँच कार्ड दिखाऊँगा।'));
+  }
+  /* WhatsApp / print bill */
+  var isWA=/whatsapp|व्हाट्सएप|wa par|wa pe/.test(z),isPrint=/\bprint\b|प्रिंट|chhap/.test(z);
+  if((isWA||isPrint)&&!/voice note|आवाज़|आवाज/.test(z)){
+    var b=resolveBill(z,false);
+    if(!b)return ans(T('No bill found. Say the bill number, like “bill 12 print karo”.','कोई बिल नहीं मिला। बिल नंबर बोलें, जैसे “बिल 12 प्रिंट करो”।'));
+    if(isPrint){if(typeof printBill==='function')printBill(b.no);
+      return ans(T('Printing bill #'+b.no+' ('+partyName(b)+', '+money(b.total)+').','बिल #'+b.no+' ('+partyName(b)+', '+money(b.total)+') प्रिंट हो रहा है।'))}
+    if(/photo|picture|tasveer|फोटो/.test(z)&&typeof shareBill==='function')shareBill(b.no);
+    else if(typeof wa==='function')wa(b.no);
+    return ans(T('Opening WhatsApp for bill #'+b.no+' ('+partyName(b)+'). Tap Send there.','बिल #'+b.no+' ('+partyName(b)+') के लिए WhatsApp खुल रहा है। वहाँ Send दबाएँ।'));
+  }
+  /* dispatch */
+  if(/dispatch|डिस्पैच|maal bhej|saara maal|माल भेज|भेज दिया|bhej diya|delivery ho|डिलीवरी हो/.test(z)&&!/whatsapp/.test(z)){
+    var db=resolveBill(z,true);
+    if(!db)return ans(T('No pending dispatch bill found. Say the bill number or party name, like “bill 12 dispatch karo”.','डिस्पैच बाकी वाला बिल नहीं मिला। बिल नंबर या पार्टी का नाम बोलें।'));
+    var it=mentioned(D.items||[],z),dq=0;
+    var qm=z.match(/(\d+(?:\.\d+)?)\s*(bag|box|pcs|piece|ton|kg|sq|bundle|packet|बैग|बॉक्स)/);
+    if(qm)dq=parseFloat(qm[1]);
+    return actDispatch(db,dq,it?it.name:'');
+  }
+  /* add party */
+  var pm=z.match(/(?:nayi|naya|new)?\s*(?:party|grahak|customer|supplier|पार्टी|ग्राहक)\s+(?:add|banao|bana do|create|jodo|बनाओ|जोड़ो)?\s*(.+)$/)
+        ||z.match(/^(.+?)\s+(?:naam ki|naam ka)?\s*(?:party|grahak|customer|पार्टी|ग्राहक)\s+(?:add|banao|bana do|jodo|बनाओ|जोड़ो)/);
+  if(pm&&/banao|bana do|add|jodo|create|nayi|naya|new|बनाओ|जोड़ो|नई|नया/.test(z)){
+    var rest=pm[1],ph=phoneOf(rest);
+    var opm=rest.match(/(?:opening|purana|balance|udhaar|बकाया|उधार)\D*(\d+(?:\.\d+)?)/);
+    var nm=cleanName(rest.replace(/(?:\+?91)?[6-9]\d{9}/,'').replace(/(?:phone|mobile|number|फ़ोन|नंबर)\s*\d*/g,'')
+      .replace(/(?:opening|purana|balance|udhaar|बकाया|उधार)\D*\d+(?:\.\d+)?/g,'').replace(/\d+(?:\.\d+)?/g,''));
+    nm=nm.split(' ').map(function(w){return w.charAt(0).toUpperCase()+w.slice(1)}).join(' ');
+    if(!nm)return ans(T('Party name samajh nahi aaya. Say: “Nayi party banao Mohan”.','पार्टी का नाम समझ नहीं आया। बोलें: “नई पार्टी बनाओ मोहन”।'));
+    return actAddParty(nm,ph,opm?parseFloat(opm[1]):0);
+  }
+  /* add item */
+  var im=z.match(/(?:naya|nayi|new)?\s*(?:item|product|आइटम)\s+(?:add|banao|bana do|create|jodo|बनाओ|जोड़ो)?\s*(.+)$/)
+        ||z.match(/^(.+?)\s+(?:naam ka|naam ki)?\s*(?:item|product|आइटम)\s+(?:add|banao|bana do|jodo|बनाओ|जोड़ो)/);
+  if(im&&/banao|bana do|add|jodo|create|naya|nayi|new|बनाओ|जोड़ो|नया|नई/.test(z)){
+    var r2=im[1];
+    var rate=(r2.match(/(?:rate|price|bhav|रेट|भाव)\D*(\d+(?:\.\d+)?)/)||[])[1];
+    var buy=(r2.match(/(?:purchase|kharid|खरीद)\D*(\d+(?:\.\d+)?)/)||[])[1];
+    var stk=(r2.match(/(?:stock|qty|quantity|स्टॉक)\D*(\d+(?:\.\d+)?)/)||[])[1];
+    var um=r2.match(/\b(bag|box|pcs|piece|ton|kg|sq ft|sqft|bundle|packet|roll|meter|बैग|बॉक्स)\b/);
+    var inm=cleanName(r2.replace(/(?:rate|price|bhav|रेट|भाव|purchase|kharid|खरीद|stock|qty|quantity|स्टॉक)\D*\d+(?:\.\d+)?/g,'')
+      .replace(/\b(unit|यूनिट)\s*\w+/g,'').replace(/\d+(?:\.\d+)?/g,''));
+    inm=inm.split(' ').map(function(w){return w.charAt(0).toUpperCase()+w.slice(1)}).join(' ');
+    if(!inm)return ans(T('Item name samajh nahi aaya. Say: “Naya item banao Cement, rate 350, stock 100”.','आइटम का नाम समझ नहीं आया।'));
+    return actAddItem(inm,um?um[1]:'pcs',rate?parseFloat(rate):0,stk?parseFloat(stk):0,buy?parseFloat(buy):0);
+  }
+  /* stock adjust */
+  if(/stock|स्टॉक/.test(z)&&/(add|jodo|badhao|set|kar do|kardo|जोड़ो|बढ़ाओ|कर दो)/.test(z)&&!/kitna|कितना/.test(z)){
+    var sit=mentioned(D.items||[],z);
+    if(!sit)return ans(T('Which item? Say: “Cement stock me 50 add karo”.','कौन सा आइटम? बोलें: “सीमेंट स्टॉक में 50 जोड़ो”।'));
+    return actStock(sit,firstNum(z),/set|kar do|kardo|कर दो/.test(z)&&!/add|jodo|जोड़ो/.test(z));
+  }
+  /* reports */
+  if(/report|रिपोर्ट|daybook|day book/.test(z)&&(NAVVERB.test(z)||/report|रिपोर्ट/.test(z))){
+    var rk=/profit|munafa|मुनाफ़ा|लाभ/.test(z)?'pl':/daybook|day book|रोज़/.test(z)?'day'
+      :/party statement|statement|हिसाब/.test(z)?'pst':/all transaction|sab transaction/.test(z)?'alltx':'sale';
+    if(typeof openRep==='function')openRep(rk);else nav('rep');
+    return ans(T('Opening report.','रिपोर्ट खुल रही है।'));
+  }
+  /* open party ledger / item */
+  if(NAVVERB.test(z)||/hisaab|hisab|हिसाब|ledger|खाता/.test(z)){
+    var op2=mentioned(D.parties||[],z);
+    if(op2&&(/hisaab|hisab|हिसाब|ledger|खाता|party|पार्टी/.test(z))){
+      try{selP=op2.id}catch(e){} nav('party');render();
+      var bb=(typeof bal==='function')?bal(op2):0;
+      return ans(T('Opening '+op2.name+'. Balance: '+(bb>=1?money(bb)+' to receive':bb<=-1?money(-bb)+' advance':'nil')+'.',
+                   op2.name+' खुल रहा है। बकाया: '+(bb>=1?money(bb):bb<=-1?money(-bb)+' अग्रिम':'शून्य')+'।'));
+    }
+    var oi=mentioned(D.items||[],z);
+    if(oi&&/item|आइटम/.test(z)){try{selI=oi.id}catch(e){} nav('items');render();
+      return ans(T('Opening '+oi.name+'. Stock '+oi.qty+' '+oi.unit+', rate '+money(oi.rate)+'.',oi.name+' खुल रहा है। स्टॉक '+oi.qty+' '+oi.unit+'।'))}
+  }
+  /* navigate screens */
+  if(NAVVERB.test(z)){
+    var zz=z.replace(/^(please\s+)?/,'');
+    for(var i=0;i<SCREENS.length;i++){
+      if(SCREENS[i][0].test(zz)||zz.indexOf(SCREENS[i][2].toLowerCase())>=0){
+        nav(SCREENS[i][1]);render();
+        return ans(T('Opening '+SCREENS[i][2]+'.',SCREENS[i][2]+' खुल रहा है।'));
+      }
+    }
+  }
+  /* local answers: stock / balance / today sale / low stock */
+  var qWord=/kitna|kitni|kitne|kya|kaun|kiska|batao|dikhao|how|what|who|total|\?|कितना|कितनी|क्या|कौन|किसका|बताओ|दिखाओ/.test(z);
+  if(qWord){
+    if(/low stock|stock kam|kam stock|khatam|स्टॉक कम|खत्म/.test(z)){
+      var lo=(D.items||[]).filter(function(i){return +i.low>0?+i.qty<=+i.low:+i.qty<=0}).sort(function(a,b){return a.qty-b.qty});
+      if(!lo.length)return ans(T('Good news: no item is low on stock.','अच्छी बात: कोई आइटम स्टॉक में कम नहीं है।'));
+      return ans(T(lo.length+' item(s) low on stock:\n',''+lo.length+' आइटम स्टॉक में कम हैं:\n')
+        +lo.slice(0,8).map(function(i){return '• '+i.name+': '+i.qty+' '+i.unit}).join('\n'));
+    }
+    if(/stock|स्टॉक|maal kitna|माल कितना/.test(z)){
+      var qi=mentioned(D.items||[],z);
+      if(qi)return ans(qi.name+': '+qi.qty+' '+qi.unit+T(' in stock. Sale rate ',' स्टॉक में है। बिक्री रेट ')+money(qi.rate)+'.');
+      return ans(T('Which item? Say: “Cement ka stock kitna hai?”','कौन सा आइटम? बोलें: “सीमेंट का स्टॉक कितना है?”'));
+    }
+    if(/udhaar|udhar|balance|baaki|baki|lena|उधार|बकाया|बाकी/.test(z)){
+      var qp=mentioned(D.parties||[],z);
+      if(qp){var b2=bal(qp);return ans(qp.name+': '+(b2>=1?money(b2)+T(' to receive.',' लेना है।'):b2<=-1?money(-b2)+T(' advance with us.',' अग्रिम हमारे पास है।'):T('nothing pending.','कुछ बाकी नहीं।')))}
+      var ow=(D.parties||[]).map(function(p){return{p:p,b:bal(p)}}).filter(function(x){return x.b>=1}).sort(function(a,b){return b.b-a.b});
+      if(!ow.length)return ans(T('Nobody owes you anything right now.','अभी किसी का उधार बाकी नहीं है।'));
+      var tt=0;ow.forEach(function(x){tt+=x.b});
+      return ans(T('Total to receive '+money(tt)+' from '+ow.length+' parties:\n','कुल लेना '+money(tt)+', '+ow.length+' पार्टियों से:\n')
+        +ow.slice(0,5).map(function(x,i){return (i+1)+'. '+x.p.name+': '+money(x.b)}).join('\n'));
+    }
+    if(/aaj|today|आज/.test(z)&&/sale|billing|bikri|बिक्री|बिलिंग/.test(z)){
+      var d0=new Date();d0.setHours(0,0,0,0);
+      var tb=(D.bills||[]).filter(function(b){return !b.x&&b.date>=d0.getTime()});
+      var sum=0;tb.forEach(function(b){sum+=+b.total||0});
+      return ans(T('Today: '+money(sum)+' billing in '+tb.length+' bill(s).','आज: '+tb.length+' बिल में '+money(sum)+' की बिलिंग।'));
+    }
+  }
+  return null;
+}
+
+/* ---------- Gemini fallback for unusual phrasing ---------- */
+function geminiKey(){
+  try{var c=JSON.parse(localStorage.getItem('ash_ai')||'null');
+    if(c&&c.p==='gemini'&&c.k)return c.k;
+    var b=JSON.parse(localStorage.getItem('ash_gemini_brain')||'null');
+    if(b&&b.k)return b.k;}catch(e){}
+  return '';
+}
+function geminiControl(q){
+  var k=geminiKey();if(!k||!window.fetch)return Promise.resolve(null);
+  var sys='You convert an Indian shop owner command (Hindi/Hinglish/English) into ONLY one JSON object, no explanation. '
+    +'Schema: {"action":"","party":"","item":"","qty":0,"unit":"","rate":0,"stock":0,"phone":"","amount":0,"bill_no":0,"screen":""}. '
+    +'action is one of: add_party, add_item, stock_add, stock_set, dispatch, print_bill, whatsapp_bill, navigate, report, undo, question. '
+    +'screen is one of: home, party, items, si, pur, pin, pout, est, so, chal, sret, rep, ana, bk, set, out, plan. '
+    +'Never invent values; missing = "" or 0. Names exactly as spoken.';
+  return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent',{
+    method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},
+    body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},
+      contents:[{role:'user',parts:[{text:q}]}],
+      generationConfig:{responseMimeType:'application/json',temperature:0,maxOutputTokens:256}})
+  }).then(function(r){return r.json()}).then(function(j){
+    var t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content
+      ?j.candidates[0].content.parts.map(function(x){return x.text||''}).join(''):'';
+    var a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0)return null;
+    var o=JSON.parse(t.slice(a,b+1));
+    switch(o.action){
+      case 'add_party':return o.party?actAddParty(o.party,o.phone||'',+o.amount||0):null;
+      case 'add_item':return o.item?actAddItem(o.item,o.unit||'pcs',+o.rate||0,+o.stock||0,0):null;
+      case 'stock_add':case 'stock_set':{
+        var it=mentioned(D.items||[],norm(o.item||''))||((typeof findI==='function')?findI(o.item||''):null);
+        return it?actStock(it,+o.qty||0,o.action==='stock_set'):null}
+      case 'dispatch':{
+        var db=o.bill_no?resolveBill('bill '+o.bill_no,true)
+          :resolveBill(norm(o.party||''),true);
+        return db?actDispatch(db,+o.qty||0,o.item||''):null}
+      case 'print_bill':case 'whatsapp_bill':{
+        var bb=o.bill_no?resolveBill('bill '+o.bill_no,false):resolveBill(norm(o.party||''),false);
+        if(!bb)return null;
+        if(o.action==='print_bill'){printBill(bb.no);return ans(T('Printing bill #'+bb.no+'.','बिल #'+bb.no+' प्रिंट हो रहा है।'))}
+        wa(bb.no);return ans(T('Opening WhatsApp for bill #'+bb.no+'.','बिल #'+bb.no+' के लिए WhatsApp खुल रहा है।'))}
+      case 'navigate':case 'report':{
+        if(o.screen){nav(o.screen);render();return ans(T('Opening screen.','स्क्रीन खुल रही है।'))}return null}
+      case 'undo':return control('undo karo');
+      default:return null;
+    }
+  }).catch(function(){return null});
+}
+var CTLKEY=/dispatch|print|whatsapp|party|item|stock|report|kholo|screen|undo|डिस्पैच|प्रिंट|पार्टी|आइटम|स्टॉक|रिपोर्ट|खोलो/;
+window.__aiControl=function(q){
+  var r=null;try{r=control(q)}catch(e){r=null}
+  if(r)return r;
+  var z=norm(q);
+  /* unusual phrasing with a control keyword + imperative -> Gemini JSON */
+  if(CTLKEY.test(z)&&/karo|kar do|banao|bhejo|dikhao|kholo|add|create|open|show|send|करो|बनाओ|भेजो|दिखाओ|खोलो/.test(z)
+     &&!/kaise|how to|कैसे/.test(z)){
+    return geminiControl(q).then(function(g){
+      return g||ans(T('Samajh nahi aaya. Try: “Bill 12 dispatch karo”, “Nayi party banao Mohan”, “Reports kholo”. Say “kya kya kar sakte ho” for all commands.',
+                       'समझ नहीं आया। बोलें: “बिल 12 डिस्पैच करो”, “नई पार्टी बनाओ मोहन”, “रिपोर्ट खोलो”।'));
+    });
+  }
+  return null;
+};
+window.__aiCtl={control:control,undo:function(){return UNDO?UNDO.label:null}};
+})();
+</script>
+<script id="safari-vnsearch-v34">
+/* =====================================================================
+   SAFARI / iOS WEBKIT FIXES + VOICE-NOTE PARTY SEARCH (v34)
+   Safari problems fixed:
+   - 100vh jumps when Safari toolbars show/hide -> dvh/fill-available
+   - inputs <16px make Safari auto-zoom on focus -> 16px on iOS
+   - backdrop blur over scrolling lists = jank on WebKit -> off on iOS
+   - fixed bottom bar floats over keyboard -> hide while keyboard open
+     (visualViewport), focused input scrolled into view
+   - tap delay / double-tap zoom -> touch-action:manipulation
+   - momentum scrolling + overscroll on sheets/lists
+   - date inputs: iOS height/appearance normalisation
+   Voice-note search: in the voice reminder card, search pending
+   parties by name/phone, filter pending only, sort by amount /
+   oldest unpaid / name, tap Send voice note per party.
+   ===================================================================== */
+(function(){
+'use strict';
+var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var SAFARI=IOS||(/Safari/.test(navigator.userAgent)&&!/Chrome|CriOS|Android/.test(navigator.userAgent));
+if(SAFARI)document.documentElement.classList.add('safari');
+if(IOS)document.documentElement.classList.add('ios');
+var css=document.createElement('style');css.id='safari-v34-css';
+css.textContent=
+ /* viewport height: no jump when Safari bars collapse */
+ 'html.safari body{min-height:100vh;min-height:-webkit-fill-available;min-height:100dvh}'
+ +'html.safari .aibox,html.safari .ctlbox{max-height:92vh;max-height:92dvh}'
+ /* no auto-zoom on focus (Safari zooms when input font < 16px) */
+ +'@media(max-width:899px){html.ios input,html.ios select,html.ios textarea{font-size:16px!important}}'
+ /* tap delay + highlight */
+ +'html.safari *{-webkit-tap-highlight-color:transparent}'
+ +'html.safari button,html.safari a,html.safari input,html.safari select,html.safari label{touch-action:manipulation}'
+ /* momentum scrolling everywhere it scrolls */
+ +'html.safari .scl,html.safari .ailog,html.safari .aibox,html.safari .ctlbox,html.safari nav{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}'
+ /* backdrop blur is the biggest WebKit scroll-jank source: off on iOS,
+    bars keep their translucent background so design stays */
+ +'html.ios *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'
+ /* fixed bars on their own layer, no repaint flicker */
+ +'html.safari #mbar,html.safari .aifab,html.safari header{transform:translateZ(0);-webkit-transform:translateZ(0)}'
+ /* keyboard open: bottom bar + mic FAB hide instead of floating */
+ +'html.kb-open #mbar,html.kb-open .aifab{display:none!important}'
+ /* date/time inputs render tiny/collapsed on iOS without this */
+ +'html.ios input[type=date],html.ios input[type=time]{-webkit-appearance:none;appearance:none;min-height:44px;text-align:left}'
+ +'html.ios input[type=date]::-webkit-date-and-time-value{text-align:left}'
+ /* PWA standalone: respect notch/home bar on sheets */
+ +'@media(display-mode:standalone){html.ios body{padding-bottom:env(safe-area-inset-bottom,0px)}}';
+document.head.appendChild(css);
+/* keyboard detection via visualViewport (Safari fires this reliably) */
+if(window.visualViewport){
+  var vv=window.visualViewport;
+  var onVV=function(){
+    var kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+    document.documentElement.style.setProperty('--vvh',vv.height+'px');
+    document.documentElement.style.setProperty('--kb',kb+'px');
+    document.documentElement.classList.toggle('kb-open',kb>120);
+  };
+  vv.addEventListener('resize',onVV);vv.addEventListener('scroll',onVV);onVV();
+}
+/* focused field must not hide behind the keyboard / fixed bar */
+document.addEventListener('focusin',function(e){
+  if(!IOS)return;var t=e.target;
+  if(!t||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
+  setTimeout(function(){try{t.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){
+    try{t.scrollIntoView()}catch(y){}}},350);
+});
+window.__safari={ios:IOS,safari:SAFARI};
+
+/* ================= VOICE-NOTE PARTY SEARCH ================= */
+function hi(){try{return window.lbHi&&lbHi()}catch(e){return false}}
+function T(en,hn){return hi()?hn:en}
+function esc2(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var VS={q:'',pending:1,sort:'amt'};
+function ageDays(p){
+  try{if(typeof arSince==='function'){var s=arSince(p);
+    if(s&&s!=='open')return Math.max(0,Math.floor((Date.now()-s)/864e5))}}catch(e){}
+  var old=null;(D.bills||[]).forEach(function(b){if(b.pid===p.id&&!b.x&&(!old||b.date<old))old=b.date});
+  return old?Math.max(0,Math.floor((Date.now()-old)/864e5)):0;
+}
+function vsRows(){
+  var q=VS.q.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+  var rows=(D.parties||[]).filter(function(p){return !p.x}).map(function(p){
+    return{p:p,bal:(typeof bal==='function')?bal(p):0,age:ageDays(p)}});
+  if(VS.pending)rows=rows.filter(function(x){return x.bal>0.009});
+  if(q)rows=rows.filter(function(x){
+    return x.p.name.toLowerCase().indexOf(q)>=0
+      ||(qd&&String(x.p.phone||'').replace(/\D/g,'').indexOf(qd)>=0)});
+  rows.sort(function(a,b){
+    if(VS.sort==='old')return b.age-a.age||b.bal-a.bal;
+    if(VS.sort==='name')return a.p.name.localeCompare(b.p.name);
+    return b.bal-a.bal});
+  return rows;
+}
+function vsListHtml(){
+  var rows=vsRows();
+  if(!rows.length)return '<div class="mu" style="padding:8px 0">'
+    +T('No party found. Try another name or number.','कोई पार्टी नहीं मिली। दूसरा नाम या नंबर आज़माएँ।')+'</div>';
+  return '<div class="mu" style="margin:6px 0">'+rows.length+' '
+    +T('parties','पार्टियाँ')+'</div>'
+    +rows.slice(0,50).map(function(x){
+      var can=x.bal>0.009&&x.p.phone;
+      return '<div class="row" style="border-top:1px solid var(--bd,#e3e6ee);padding:8px 0;gap:8px;align-items:center">'
+        +(x.bal>0.009&&x.p.phone?'<input type="checkbox" style="width:22px;height:22px;margin:0;flex:0 0 auto" '+(window.__vnSel&&__vnSel.isSel(x.p.id)?'checked ':'')+'onchange="__vsToggle(\''+x.p.id+'\',this.checked)" aria-label="Select">':'')
+        +'<span style="flex:1;min-width:0"><b>'+esc2(x.p.name)+'</b>'
+        +'<br><span class="mu">'+(x.p.phone?esc2(x.p.phone):T('no phone','फ़ोन नहीं'))
+        +(x.bal>0.009?' · '+x.age+' '+T('days unpaid','दिन से बकाया'):'')+'</span></span>'
+        +'<b class="'+(x.bal>0.009?'red':'mu')+'">'+money(Math.abs(x.bal))+'</b>'
+        +(can?'<button type="button" class="b" style="padding:9px 12px" onclick="vnOpen(\''+x.p.id+'\')">'
+              +T('Voice note','आवाज़ संदेश')+'</button>'
+             :'<span class="mu" style="font-size:12px">'+(x.bal>0.009?T('add phone','फ़ोन जोड़ें'):T('no balance','बकाया नहीं'))+'</span>')
+        +'</div>'}).join('')
+    +(rows.length>50?'<div class="mu">+'+(rows.length-50)+' '+T('more — search to narrow','और — खोजकर कम करें')+'</div>':'');
+}
+function vsHtml(){
+  return '<div class="vnsearch" style="border-top:1px solid var(--bd,#e3e6ee);margin-top:14px;padding-top:12px">'
+    +'<b style="font-size:15px">'+T('Find a party to send a voice note','आवाज़ संदेश भेजने के लिए पार्टी खोजें')+'</b>'
+    +'<input type="search" placeholder="'+T('Search name or phone number','नाम या फ़ोन नंबर खोजें')+'" value="'+esc2(VS.q)+'" '
+    +'oninput="__vsQ(this.value)" style="width:100%;box-sizing:border-box;margin:8px 0;padding:11px;border:1.5px solid #c9cde0;border-radius:10px">'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    +'<label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto;margin:0" '
+    +(VS.pending?'checked ':'')+'onchange="__vsPending(this.checked)"> '+T('Pending balance only','केवल बकाया वाली')+'</label>'
+    +'<select onchange="__vsSort(this.value)" style="width:auto;margin:0;padding:9px;border-radius:10px">'
+    +[['amt',T('Sort: amount (high first)','क्रम: रकम (ज़्यादा पहले)')],
+      ['old',T('Sort: oldest unpaid','क्रम: सबसे पुराना बकाया')],
+      ['name',T('Sort: name','क्रम: नाम')]]
+      .map(function(o){return '<option value="'+o[0]+'"'+(VS.sort===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')
+    +'</select></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0">'
+    +'<button type="button" class="s" style="padding:8px 12px" onclick="__vsAll()">'+T('Select all','सभी चुनें')+'</button>'
+    +'<button type="button" class="s" style="padding:8px 12px" onclick="__vsNone()">'+T('Select none','कोई नहीं')+'</button>'
+    +'<b>'+(window.__vnSel?__vnSel.count():0)+' '+T('selected','चुनी हुई')+'</b>'
+    +'<button type="button" class="b" style="padding:9px 12px;margin-left:auto" onclick="__vsQueueSelected()">'+T('Queue selected','चुनी हुई कतार में डालें')+'</button></div>'
+    +'<div class="mu">'+T('Only selected parties get voice notes. Unselected parties are never sent.','केवल चुनी हुई पार्टियों को आवाज़ संदेश जाएगा। बिना चुनी पार्टियों को कभी नहीं भेजा जाएगा।')+'</div>'
+    +'<div class="vnsearch-list">'+vsListHtml()+'</div></div>';
+}
+function vsPaintList(){document.querySelectorAll('.vnsearch-list').forEach(function(e){e.innerHTML=vsListHtml()})}
+window.__vsQ=function(v){VS.q=v;vsPaintList()};
+window.__vsPending=function(on){VS.pending=on?1:0;vsPaintList()};
+window.__vsSort=function(v){VS.sort=v;vsPaintList()};
+function vsInject(){
+  document.querySelectorAll('.vnset').forEach(function(card){
+    if(card.querySelector('.vnsearch'))return;
+    var d=document.createElement('div');d.innerHTML=vsHtml();
+    card.appendChild(d.firstChild);
+  });
+}
+/* vn card is re-rendered by vnPaint/render; re-inject after paints */
+if(typeof window.vnPaint==='function'){var _vp=window.vnPaint;
+  window.vnPaint=function(){var r=_vp.apply(this,arguments);vsInject();return r}}
+var _r=window.render;
+if(typeof _r==='function')window.render=function(){var r=_r.apply(this,arguments);
+  try{vsInject()}catch(e){} return r};
+vsInject();
+window.__vnSearch={rows:vsRows,state:VS};
+/* ================= VOICE-NOTE HISTORY / STATUS ================= */
+var VH={filter:'all',lastPid:null,attempt:null};
+function vhHist(){try{var ps=PS();ps.vnHist=Array.isArray(ps.vnHist)?ps.vnHist:[];return ps.vnHist}catch(e){return[]}}
+function vhMark(pid,status,via){
+  var p=(D.parties||[]).find(function(x){return x.id===pid});if(!p)return;
+  var h=vhHist();
+  h.unshift({pid:pid,name:p.name,phone:p.phone||'',bal:Math.round(bal(p)),t:Date.now(),status:status,via:via||''});
+  if(h.length>200)h.length=200;
+  try{save()}catch(e){}
+  vhPaint();
+}
+function vhLast(pid){var h=vhHist();for(var i=0;i<h.length;i++)if(h[i].pid===pid&&(h[i].status==='sent'||h[i].status==='queued'))return h[i];return null}
+function vhFmt(t){return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
+function vhNextDue(p){
+  var last=vhLast(p.id),rep=7;
+  try{var cfg=(PS().vn||{});if(cfg.rep)rep=+cfg.rep}catch(e){}
+  if(!last)return T('Send now — not sent yet','अभी भेजें — अभी तक नहीं भेजा');
+  var due=last.t+rep*864e5;
+  return due<=Date.now()?T('Due again now','फिर भेजने का समय हो गया')
+    :T('Next due ','अगली बार ')+vhFmt(due);
+}
+function vhRows(){
+  var q=VS.q.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+  function match(name,phone){return !q||name.toLowerCase().indexOf(q)>=0||(qd&&String(phone||'').replace(/\D/g,'').indexOf(qd)>=0)}
+  var out=[];
+  if(VH.filter==='sent'||VH.filter==='failed'){
+    vhHist().forEach(function(h){
+      var ok=VH.filter==='sent'?(h.status==='sent'||h.status==='queued'):h.status==='failed';
+      if(ok&&match(h.name,h.phone))out.push({h:h})});
+    return out.slice(0,50);
+  }
+  /* all / pending: every party with pending balance + its status */
+  (D.parties||[]).filter(function(p){return !p.x&&bal(p)>0.009&&match(p.name,p.phone)})
+    .sort(function(a,b){return bal(b)-bal(a)})
+    .forEach(function(p){
+      var last=vhLast(p.id);
+      var failed=vhHist().find(function(h){return h.pid===p.id&&h.status==='failed'&&(!last||h.t>last.t)});
+      var st=failed?'failed':(last?'sent':'pending');
+      if(VH.filter==='pending'&&st==='sent'&&Date.now()-last.t<20*36e5)return;
+      out.push({p:p,bal:bal(p),last:last,st:st,age:ageDays(p)});
+    });
+  return out.slice(0,50);
+}
+function vhHtml(){
+  var hist=vhHist(),sent30=hist.filter(function(h){return (h.status==='sent'||h.status==='queued')&&Date.now()-h.t<30*864e5}).length;
+  var pend=(D.parties||[]).filter(function(p){return !p.x&&bal(p)>0.009}).length;
+  var failed=hist.filter(function(h){return h.status==='failed'}).length;
+  var chip=function(k,label){return '<button type="button" class="'+(VH.filter===k?'b':'s')+'" style="padding:8px 12px" onclick="__vhFilter(\''+k+'\')">'+label+'</button>'};
+  var rows=vhRows();
+  var list=rows.length?rows.map(function(x){
+    if(x.h){var h=x.h;
+      return '<div class="row" style="border-top:1px solid var(--bd,#e3e6ee);padding:8px 0;gap:8px;align-items:center">'
+        +'<span style="flex:1;min-width:0"><b>'+esc2(h.name)+'</b><br><span class="mu">'
+        +(h.status==='failed'?T('Failed','नहीं गया'):h.status==='queued'?T('Queued','कतार में'):T('Sent','भेजा गया'))
+        +' · '+vhFmt(h.t)+(h.via?' · '+esc2(h.via):'')+'</span></span>'
+        +'<b>'+money(h.bal)+'</b>'
+        +(h.status==='failed'?'<button type="button" class="b" style="padding:9px 12px" onclick="vnOpen(\''+h.pid+'\')">'+T('Retry','फिर भेजें')+'</button>':'')
+        +'</div>'}
+    var p=x.p;
+    return '<div class="row" style="border-top:1px solid var(--bd,#e3e6ee);padding:8px 0;gap:8px;align-items:center">'
+      +'<span style="flex:1;min-width:0"><b>'+esc2(p.name)+'</b><br><span class="mu">'
+      +(x.st==='failed'?T('Last try failed','आख़िरी कोशिश नहीं गई')
+        :x.last?T('Last sent ','आख़िरी बार भेजा ')+vhFmt(x.last.t)
+        :T('Not sent yet','अभी तक नहीं भेजा'))
+      +' · '+vhNextDue(p)+'</span></span>'
+      +'<b class="red">'+money(x.bal)+'</b>'
+      +(p.phone?'<button type="button" class="b" style="padding:9px 12px" onclick="vnOpen(\''+p.id+'\')">'
+        +(x.st==='failed'?T('Retry','फिर भेजें'):T('Voice note','आवाज़ संदेश'))+'</button>'
+        :'<span class="mu" style="font-size:12px">'+T('add phone','फ़ोन जोड़ें')+'</span>')
+      +'</div>'}).join('')
+    :'<div class="mu" style="padding:8px 0">'+T('Nothing here yet.','यहाँ अभी कुछ नहीं है।')+'</div>';
+  return '<div class="vnhist" style="border-top:1px solid var(--bd,#e3e6ee);margin-top:14px;padding-top:12px">'
+    +'<b style="font-size:15px">'+T('Voice note history — sent / pending / failed','आवाज़ संदेश की जानकारी — भेजा / बाकी / नहीं गया')+'</b>'
+    +'<div class="mu" style="margin:4px 0 8px">'+T('Sent (30 days): ','भेजे गए (30 दिन): ')+sent30
+    +' · '+T('Pending balance parties: ','बकाया वाली पार्टियाँ: ')+pend
+    +' · '+T('Failed: ','नहीं गए: ')+failed+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'
+    +chip('all',T('All pending','सभी बकाया'))+chip('pending',T('Baaki — send now','बाकी — अभी भेजें'))
+    +chip('sent',T('Sent','भेजे गए'))+chip('failed',T('Failed','नहीं गए'))+'</div>'
+    +'<div class="vnhist-list">'+list+'</div></div>';
+}
+function vhPaint(){document.querySelectorAll('.vnhist').forEach(function(e){
+  var d=document.createElement('div');d.innerHTML=vhHtml();e.replaceWith(d.firstChild)})}
+window.__vhFilter=function(k){VH.filter=k;vhPaint()};
+/* inject history under search card */
+var _vsInject0=vsInject;
+vsInject=function(){_vsInject0();
+  document.querySelectorAll('.vnset').forEach(function(card){
+    if(card.querySelector('.vnhist'))return;
+    var d=document.createElement('div');d.innerHTML=vhHtml();card.appendChild(d.firstChild)})};
+/* search also filters history */
+var _vsQ0=window.__vsQ;window.__vsQ=function(v){_vsQ0(v);vhPaint()};
+/* mark sent/failed/queued */
+if(typeof window.vnOpen==='function'){var _vnOpen=window.vnOpen;
+  window.vnOpen=function(id){VH.lastPid=id;return _vnOpen.apply(this,arguments)}}
+if(typeof window.vnText==='function'){var _vnText=window.vnText;
+  window.vnText=function(){var r=_vnText.apply(this,arguments);
+    if(VH.lastPid)vhMark(VH.lastPid,'sent','WhatsApp text');return r}}
+if(typeof window.vnQueueBtn==='function'){var _vnQ=window.vnQueueBtn;
+  window.vnQueueBtn=function(){var pid=VH.lastPid,r=_vnQ.apply(this,arguments);
+    setTimeout(function(){var st=document.getElementById('vn_st');
+      if(st&&/Queued|कतार में डाल/.test(st.textContent))vhMark(pid,'queued','auto sender');
+      else if(st&&/Could not|नहीं डाला/.test(st.textContent))vhMark(pid,'failed','queue')},2500);
+    return r}}
+if(typeof window.vnSend==='function'){var _vnSend=window.vnSend;
+  window.vnSend=function(){var pid=VH.lastPid,shared=false;
+    var origShare=navigator.share;
+    if(origShare){try{navigator.share=function(d){return origShare.call(navigator,d).then(function(r){shared=true;return r})}}catch(e){}}
+    var r=_vnSend.apply(this,arguments);
+    var tries=0,iv=setInterval(function(){tries++;
+      var box=document.getElementById('vn_box'),fb=document.getElementById('vn_fb');
+      if(shared){clearInterval(iv);vhMark(pid,'sent','WhatsApp voice note')}
+      else if(fb&&fb.style.display==='block'){clearInterval(iv);vhMark(pid,'failed','audio file')}
+      else if(!box||tries>25){clearInterval(iv)}},800);
+    return r}}
+window.__vnHist={mark:vhMark,rows:vhRows,hist:vhHist};
+/* ================= VOICE-NOTE PARTY SELECTION =================
+   Checkboxes: only selected parties are ever queued/scheduled.
+   Default = all pending selected. Unchecking anyone switches to an
+   explicit list; unselected parties are filtered out at queue time
+   (obAdd), so auto schedule can never send to them. */
+function vsSel(){try{var s=PS().vnSel;return (s&&typeof s==='object')?s:null}catch(e){return null}}
+function vsSetSel(s){try{if(s===null)delete PS().vnSel;else PS().vnSel=s;save()}catch(e){}}
+function vsPendingIds(){return (D.parties||[]).filter(function(p){return !p.x&&bal(p)>0.009&&p.phone}).map(function(p){return p.id})}
+function vsIsSel(pid){var s=vsSel();return s===null?true:!!s[pid]}
+function vsSelCount(){var s=vsSel(),ids=vsPendingIds();
+  return s===null?ids.length:ids.filter(function(id){return s[id]}).length}
+window.__vsToggle=function(pid,on){
+  var s=vsSel();
+  if(s===null){s={};vsPendingIds().forEach(function(id){s[id]=1})}
+  if(on)s[pid]=1;else delete s[pid];
+  vsSetSel(s);vsPaintList();vhPaint();
+};
+window.__vsAll=function(){vsSetSel(null);vsPaintList();vhPaint()};
+window.__vsNone=function(){vsSetSel({});vsPaintList();vhPaint()};
+window.__vsQueueSelected=function(){
+  var ids=vsPendingIds().filter(function(id){return vsIsSel(id)});
+  if(!ids.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
+  var names=ids.map(function(id){var p=D.parties.find(function(x){return x.id===id});return p?p.name:''});
+  if(!confirm(T('Send voice note to '+ids.length+' selected parties?\n','चुनी हुई '+ids.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
+    +names.slice(0,10).join(', ')+(names.length>10?'\n+'+(names.length-10)+' more':'')
+    +T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।')))return;
+  if(typeof obOk!=='function'||!obOk()||typeof obAdd!=='function')
+    return alert(T('Queueing needs the owner account with auto WhatsApp sender signed in. Send one by one with the Voice note button.','कतार के लिए मालिक का खाता चाहिए। आवाज़ संदेश बटन से एक-एक करके भेजें।'));
+  var rows=ids.map(function(id){
+    var p=D.parties.find(function(x){return x.id===id});
+    var s=(window.__vn&&__vn.script)?__vn.script(p):null;
+    return {phone:phone(p),party_name:p.name,kind:'voice',
+      message:s?s.wa:'',media_url:s&&__vn.ttsUrl?__vn.ttsUrl(s):''}});
+  obAdd(rows).then(function(){
+    ids.forEach(function(id){vhMark(id,'queued','selected queue')});
+    alert(T('Queued voice notes for '+ids.length+' parties.',''+ids.length+' पार्टियों के आवाज़ संदेश कतार में डाल दिए।'));
+    vhPaint();
+  }).catch(function(e){
+    ids.forEach(function(id){vhMark(id,'failed','queue')});
+    alert(T('Could not queue: ','कतार में नहीं डाला जा सका: ')+((e&&e.message)||e))});
+};
+/* enforcement: auto schedule / queue can never send to unselected */
+if(typeof window.obAdd==='function'&&!window.obAdd.__vsel){
+  var _obAdd=window.obAdd;
+  window.obAdd=function(list){
+    var s=vsSel();
+    if(s!==null&&Array.isArray(list)){
+      var selPhones={};
+      (D.parties||[]).forEach(function(p){if(s[p.id])selPhones[phone(p)]=1});
+      list=list.filter(function(r){return r.kind!=='voice'||selPhones[r.phone]});
+      if(!list.length)return Promise.resolve({data:[],filtered:1});
+    }
+    return _obAdd.apply(this,[list]);
+  };
+  window.obAdd.__vsel=1;
+  try{obAdd=window.obAdd}catch(e){}
+}
+/* confirm before scheduled queue-all (vnNow) with selection summary */
+if(typeof window.vnNow==='function'){var _vnNow=window.vnNow;
+  window.vnNow=function(){
+    var n=vsSelCount(),s=vsSel();
+    if(s!==null&&!n)return alert(T('No party selected. Tick at least one party in the list below first.','कोई पार्टी चुनी नहीं है। नीचे सूची में पहले निशान लगाएँ।'));
+    if(!confirm(T('Queue due voice reminders for '+n+' selected parties? Unselected parties will not get it.','चुनी हुई '+n+' पार्टियों के लिए देय आवाज़ याद कतार में डालें? बिना चुनी पार्टियों को नहीं जाएगी।')))return;
+    return _vnNow.apply(this,arguments)}}
+/* manual open of an unselected party asks first */
+var _vnOpenSel=window.vnOpen;
+if(typeof _vnOpenSel==='function'){
+  window.vnOpen=function(id){
+    if(vsSel()!==null&&!vsIsSel(id)){
+      var p=(D.parties||[]).find(function(x){return x.id===id});
+      if(!confirm(T((p?p.name:'This party')+' is not selected. Send voice note anyway?',''+(p?p.name:'यह पार्टी')+' चुनी हुई नहीं है। फिर भी आवाज़ संदेश भेजें?')))return;
+    }
+    return _vnOpenSel.apply(this,arguments)}}
+window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
+
+})();
+</script>
+
 </body>
 </html>
