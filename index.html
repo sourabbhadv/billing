@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v52 (1.51) voice queue exact error + sender status; phone base v51 unchanged otherwise -->
+<!-- Lazy Billing v53 (1.52) voice queue exact error + sender status; phone base v51 unchanged otherwise -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v52 (1.51)';window.LB_VERSION='v52 (1.51)';
+var APPV='Lazy Billing v53 (1.52)';window.LB_VERSION='v53 (1.52)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23170,7 +23170,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v52 (1.51)';
+   d.textContent='Lazy Billing v53 (1.52)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23607,6 +23607,95 @@ window.__vn36={screen:screen,counts:counts,state:ST,paint:paint};
  }
  setTimeout(paintStatus,600);
  window.__lbAiFixV37={keyState:keyState,cancel:cancelAi,error:showErr,paint:paintStatus};
+})();
+</script>
+
+<script id="voice-queue-direct-v53">
+/* v53: iOS confirm OK -> nothing. Supabase-js insert can hang silently
+   (auth lock) with no row and no error. Voice rows now go by direct REST
+   with a 20s timeout + visible queueing toast; every failure throws an
+   exact reason the existing catch/alert shows. Sync throws in the confirm
+   handlers are also caught and shown instead of dying silently. */
+(function(){
+'use strict';
+function hi(){try{return window.lbHi&&lbHi()}catch(e){return false}}
+function T(en,hn){return hi()?hn:en}
+function toast(t){try{if(typeof obToast==='function')obToast(t)}catch(e){}}
+function token(){
+  try{if(window.__sbSess&&window.__sbSess.access_token)return window.__sbSess.access_token}catch(e){}
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+    if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k)||'null');
+      var t=v&&(v.access_token||(v.currentSession&&v.currentSession.access_token));
+      if(t)return t}}}catch(e){}
+  return '';
+}
+function directInsert(rows){
+  var tok=token();
+  if(!tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google (owner account), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google से प्रवेश करके फिर दबाएँ।')));
+  if(typeof SUPA_URL==='undefined'||typeof SUPA_KEY==='undefined')
+    return Promise.reject(new Error('Supabase address missing in app.'));
+  toast(T('Queueing '+rows.length+' voice note(s)…','कतार में डाला जा रहा है…'));
+  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
+  var timer=ctl?setTimeout(function(){try{ctl.abort()}catch(e){}},20000):null;
+  return fetch(SUPA_URL+'/rest/v1/outbox?select=id,status,error,phone,kind,created_at',{
+    method:'POST',
+    headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+tok,
+      'Content-Type':'application/json','Prefer':'return=representation'},
+    body:JSON.stringify(rows),
+    signal:ctl?ctl.signal:undefined
+  }).then(function(r){
+    if(timer)clearTimeout(timer);
+    return r.text().then(function(txt){
+      var data=null;try{data=JSON.parse(txt)}catch(e){}
+      if(!r.ok){
+        var m=(data&&(data.message||data.hint||data.details))||txt||('HTTP '+r.status);
+        throw new Error('Outbox insert failed: '+m+' [HTTP '+r.status+']');
+      }
+      if(!Array.isArray(data)||data.length<rows.length)
+        throw new Error(T('Outbox did not accept the message (no row returned). Sign in with the owner account and try again.','कतार ने संदेश स्वीकार नहीं किया। मालिक खाते से प्रवेश करके फिर कोशिश करें।'));
+      return {data:data};
+    });
+  },function(e){
+    if(timer)clearTimeout(timer);
+    if(e&&e.name==='AbortError')
+      throw new Error(T('Queue timed out after 20 seconds — check internet and tap Auto send again. Nothing was queued.','20 सेकंड में कतार नहीं हुई — इंटरनेट देखकर फिर दबाएँ। कुछ कतार में नहीं गया।'));
+    throw new Error(T('Could not reach the queue: ','कतार तक नहीं पहुँच पाए: ')+String((e&&e.message)||e));
+  });
+}
+var _prev=(typeof window.obAdd==='function')?window.obAdd:null;
+function vnObAdd(list){
+  try{
+    if(Array.isArray(list)&&list.length&&list.every(function(r){return r&&r.kind==='voice'})){
+      if(typeof PLAN!=='undefined'&&PLAN.owner&&!PLAN.owner())
+        return Promise.reject(new Error(T('Automatic WhatsApp is not available on this account. Sign in with the owner account.','अपने आप WhatsApp इस खाते पर उपलब्ध नहीं है। मालिक खाते से प्रवेश करें।')));
+      /* keep selection enforcement: unselected parties never queued */
+      try{var sel=(typeof PS==='function')?PS().vnSel:null;
+        if(sel&&typeof sel==='object'){
+          var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+          list=list.filter(function(r){return ok[r.phone]});
+          if(!list.length)return Promise.resolve({data:[],filtered:1});
+        }}catch(e){}
+      return directInsert(list);
+    }
+  }catch(e){return Promise.reject(e)}
+  if(_prev)return _prev.apply(this,arguments);
+  return Promise.reject(new Error('Auto sender is not ready. Sign in and try again.'));
+}
+vnObAdd.__v53=1;
+window.obAdd=vnObAdd;try{obAdd=vnObAdd}catch(e){}
+/* confirm handlers: never die silently on a synchronous throw */
+['__vsQueueSelected','__vn36AutoOne','__vn36SendSelected'].forEach(function(nm){
+  var f=window[nm];if(typeof f!=='function')return;
+  window[nm]=function(){
+    try{return f.apply(this,arguments)}
+    catch(e){
+      var msg=String((e&&e.message)||e);
+      alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+msg);
+      return Promise.reject(e);
+    }
+  };
+});
+window.__vnDirect={insert:directInsert};
 })();
 </script>
 </body>
