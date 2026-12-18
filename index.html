@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v69 (1.68) cross-device desktop outbox + shell auto-update -->
+<!-- Lazy Billing v70 (1.69) auto WhatsApp toggles fix: payment-in queue -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v69 (1.68)';window.LB_VERSION='v69 (1.68)';
+var APPV='Lazy Billing v70 (1.69)';window.LB_VERSION='v70 (1.69)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -6921,7 +6921,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   var self=this,args=arguments,b,p,auto;
   try{
    b=bl(no);p=b&&P(b.pid);
-   auto=!!(p&&PS().autoWA&&awOn('bill')&&obOk()&&phone(p).length>=10);
+   auto=!!(p&&PS().autoWA&&PS().billPic!==0&&awOn('bill')&&obOk()&&phone(p).length>=10);
   }catch(e){auto=false}
   if(!auto)return old.apply(self,args);
   try{
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v69 (1.68)';
+   d.textContent='Lazy Billing v70 (1.69)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24398,6 +24398,122 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    document.head.appendChild(st);
    setInterval(function(){try{document.body.classList.toggle('lb-dpro',!isOwner()&&isPro())}catch(e){}},1500);
  }catch(e){}
+})();
+</script>
+
+<script id="auto-wa-v70">
+/* v70: AUTO WHATSAPP TOGGLE AUDIT FIX.
+   Root cause (Payment-In): an older "Open WhatsApp after saving" gate
+   (PS().wa_auto, default OFF) answered the payment-save confirm with NO
+   before the Automatic WhatsApp receipt switch was ever consulted, so
+   payWA() never ran and nothing queued. Also: message-kind was guessed
+   from text (custom templates misclassified), purchase docs never
+   auto-queued, payment custom templates were overridden, phone numbers
+   with 0/091 prefix were not normalized, double-save could double-queue. */
+(function(){
+ function norm(v){var d=String(v||'').replace(/\D/g,'');
+  if(/^0?91[6-9]\d{9}$/.test(d))d=d.replace(/^0/,'');
+  else if(/^0[6-9]\d{9}$/.test(d))d='91'+d.slice(1);
+  else if(/^[6-9]\d{9}$/.test(d))d='91'+d;
+  return d}
+ window.__awNorm=norm;
+ function autoOn(k){try{return !!(PS().autoWA&&awOn(k))}catch(e){return false}}
+ /* 1) Payment/bill save confirm: Automatic WhatsApp switch wins. */
+ var _cf=window.confirm;
+ window.confirm=function(m){
+  var s=String(m||'');
+  if(/^(Saved\.|Payment saved\.) Send .*WhatsApp\?$/.test(s)||/^पेमेंट सेव हो गया। WhatsApp पर संदेश भेजें\?$/.test(s)){
+   if(autoOn('receipt')){
+    if(typeof obOk==='function'&&!obOk()){try{obToast('Auto message not sent: sign in first, then save again.')}catch(e){}return false}
+    return true; /* payWA/openWA below queues exactly once */
+   }
+   if(PS().autoWA&&!awOn('receipt'))return false; /* receipt OFF = no queue, no surprise manual open */
+  }
+  return _cf.apply(window,arguments);
+ };
+ /* 2) Explicit kind tagging + normalized phone + dedupe in openWA. */
+ var hint=null,recent={};
+ function tag(name,k){var o=window[name];if(typeof o!=='function')return;
+  var w=function(){var prev=hint;hint=typeof k==='function'?k.apply(null,arguments):k;
+   try{return o.apply(this,arguments)}finally{hint=prev}};
+  window[name]=w;try{eval(name+'=w')}catch(e){}}
+ tag('wa','bill');tag('waRem','dispatch');tag('remindP','reminder');tag('remind','reminder');tag('stmtWA','stmt');
+ tag('docWA',function(id){var d=(typeof docById==='function')?docById(id):null;
+  return d&&(d.t==='pur'||d.t==='pret')?'other':'other'});
+ tag('payWA','receipt');tag('rpSharePay','receipt');
+ var _ow=openWA;
+ openWA=function(p,text){
+  var k=hint||(typeof awKind==='function'?awKind(text):'other');
+  var upd=/^\*Updated (invoice|copy|payment)\*/.test(String(text||''));
+  if(upd)k='upd';
+  if(autoOn(k)&&typeof obOk==='function'&&obOk()&&p&&!/attached/i.test(text||'')){
+   var ph=norm(phone(p));
+   if(ph.length<10){try{obToast('Auto message not sent: this party has no valid phone number.')}catch(e){}return}
+   var key=ph+'|'+k+'|'+String(text||''),now=Date.now();
+   if(recent[key]&&now-recent[key]<15000)return; /* exactly one queue */
+   recent[key]=now;
+   obAdd([{phone:ph,party_name:p.name||'',message:text,kind:'msg'}])
+    .then(function(){try{obToast('Added to Outbox. It will be sent automatically.')}catch(e){}})
+    .catch(function(e){delete recent[key];
+     alert('Could not add to Outbox ('+((e&&e.message)||e)+'). Opening WhatsApp instead.');
+     _ow(p,text)});
+   return;
+  }
+  _ow(p,text);
+ };
+ try{window.openWA=openWA}catch(e){}
+ /* 3) Custom payment templates actually apply (default keeps discount breakdown). */
+ var _pay=window.payWA;
+ if(typeof _pay==='function'&&typeof window.msgFill==='function'){
+  var pw=function(id){
+   var x=D.pays.find(function(q){return q.id===id}),p=x&&P(x.pid);
+   if(!x||!p)return _pay.apply(this,arguments);
+   var key=x.ret?'saleReturn':(x.out?'paymentOut':'paymentIn');
+   var custom=D.msgTemplates&&typeof D.msgTemplates[key]==='string'&&D.msgTemplates[key].trim();
+   /* only override when user really customised (msgFill falls back to default otherwise,
+      but default template would lose discount/return breakdown, so keep _pay then) */
+   if(custom&&custom.indexOf('{{')>=0&&!(/We have received your payment|We have paid you|Your returned items|आपका ₹\{\{amount\}\} का भुगतान|हमने आपको ₹\{\{amount\}\}|आपका लौटाया सामान/.test(custom))){
+    var prev=hint;hint='receipt';
+    try{openWA(p,window.msgFill(key,{partyName:p.name,businessName:D.shop,amount:String(x.amt),
+      balance:String(Math.max(bal(p),0)),items:(x.lines||[]).map(function(l){return '• '+l.name+': '+l.qty+' '+l.unit}).join('\n')}))}
+    finally{hint=prev}
+    return;
+   }
+   return _pay.apply(this,arguments);
+  };
+  window.payWA=pw;try{payWA=pw}catch(e){}
+ }
+ /* 4) Purchase / purchase-return docs auto-queue under Estimate/order/challan switch. */
+ var _sd=window.saveDoc;
+ if(typeof _sd==='function'){
+  var sw2=function(){
+   var n0=D.docs.length,e0=(typeof ddraft!=='undefined'&&ddraft)?ddraft.edit:null,
+       d0=e0&&typeof docById==='function'?docById(e0):null,s0=d0?JSON.stringify(d0):'';
+   var r=_sd.apply(this,arguments);
+   try{
+    if(D.docs.length>n0){var d=D.docs[D.docs.length-1];
+     if(d&&(d.t==='pur'||d.t==='pret')){var p=P(d.pid);
+      if(autoOn('other')&&p&&norm(phone(p)).length>=10)docWA(d.id)}}
+    else if(d0&&(d0.t==='pur'||d0.t==='pret')&&JSON.stringify(docById(e0))!==s0){
+     var p2=P(d0.pid);
+     if(autoOn('upd')&&p2&&norm(phone(p2)).length>=10){
+      var prev=hint;hint='upd';
+      try{docWA(d0.id)}finally{hint=prev}
+     }}
+   }catch(e){}
+   return r;
+  };
+  window.saveDoc=sw2;try{saveDoc=sw2}catch(e){}
+ }
+ /* 5) Master switch OFF stops scheduled auto reminders too (manual button still works). */
+ var _ar=window.arRun;
+ if(typeof _ar==='function'){
+  var aw2=function(force,quiet){
+   if(!force&&!(PS()&&PS().autoWA))return Promise.resolve();
+   return _ar.apply(this,arguments)};
+  window.arRun=aw2;try{arRun=aw2}catch(e){}
+ }
+ window.__aw70={norm:norm,autoOn:autoOn};
 })();
 </script>
 </body>
