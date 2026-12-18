@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v53 (1.52) voice queue exact error + sender status; phone base v51 unchanged otherwise -->
+<!-- Lazy Billing v54 (1.53) voice queue visible steps + token refresh + hard timeout; phone base v51 unchanged otherwise -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v53 (1.52)';window.LB_VERSION='v53 (1.52)';
+var APPV='Lazy Billing v54 (1.53)';window.LB_VERSION='v54 (1.53)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23170,7 +23170,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v53 (1.52)';
+   d.textContent='Lazy Billing v54 (1.53)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23696,6 +23696,262 @@ window.obAdd=vnObAdd;try{obAdd=vnObAdd}catch(e){}
   };
 });
 window.__vnDirect={insert:directInsert};
+})();
+</script>
+<script id="voice-queue-steps-v54">
+/* v54: voice SEND AUTOMATICALLY on real iPhone = confirm OK, then NOTHING
+   visible (footer v53 confirmed). Every old path could die/hang silently:
+   session race (__sbSess null), owner check, supabase-js lock, fetch hang.
+   This replaces the three confirm handlers with one self-contained flow:
+   visible step panel at every step, sign-in email read from the token
+   itself, token refresh if expired, direct REST via fetch with a hard
+   Promise.race timeout, XHR fallback, exact final alert either way. */
+(function(){
+'use strict';
+function hi(){try{return window.lbHi&&lbHi()}catch(e){return false}}
+function T(en,hn){return hi()?hn:en}
+function esc(s){return String(s==null?'':s).replace(/[&<>\"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+/* ---- visible step panel (alerts/toasts can be missed on iOS) ---- */
+var panel=null,lines=[];
+function showPanel(){
+  if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);
+  lines=[];
+  panel=document.createElement('div');
+  panel.id='vn54panel';
+  panel.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0a1633;color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.45);font-size:15px;line-height:1.55;max-width:560px;margin:0 auto';
+  panel.innerHTML='<b style="font-size:16px">'+T('Sending voice note automatically…','आवाज़ संदेश अपने आप भेजा जा रहा है…')+'</b><div id="vn54steps" style="margin-top:8px"></div>'
+    +'<button type="button" id="vn54close" style="display:none;margin-top:12px;width:100%;padding:13px;font-size:15px;font-weight:800;border:0;border-radius:12px;background:#fff;color:#0a1633;cursor:pointer">'+T('Close','बंद करें')+'</button>';
+  document.body.appendChild(panel);
+  var c=document.getElementById('vn54close');
+  if(c)c.onclick=function(){if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);panel=null};
+}
+function step(txt,bad){
+  lines.push('<div style="color:'+(bad?'#ff9d9d':'#c9f2d8')+'">'+(bad?'✕ ':'✓ ')+esc(txt)+'</div>');
+  var el=document.getElementById('vn54steps');if(el)el.innerHTML=lines.join('');
+}
+function finishPanel(ok){
+  var c=document.getElementById('vn54close');if(c)c.style.display='block';
+  if(ok)setTimeout(function(){if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);panel=null},6000);
+}
+/* ---- session / token (read the token itself; __sbSess can lag on iOS) ---- */
+function storedAuth(){
+  try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+    if(/^sb-.*-auth-token$/.test(k)){var v=JSON.parse(localStorage.getItem(k)||'null');
+      var s=v&&(v.access_token?v:(v.currentSession||null));
+      if(s&&s.access_token)return{key:k,sess:s}}}}catch(e){}
+  return null;
+}
+function jwtPayload(tok){
+  try{var p=tok.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    while(p.length%4)p+='=';
+    return JSON.parse(decodeURIComponent(escape(atob(p))))}catch(e){return{}}
+}
+function sessionInfo(){
+  var tok='',email='';
+  try{if(window.__sbSess&&window.__sbSess.access_token){tok=window.__sbSess.access_token;
+    email=String((window.__sbSess.user&&window.__sbSess.user.email)||'').toLowerCase()}}catch(e){}
+  var st=storedAuth();
+  if(!tok&&st)tok=st.sess.access_token;
+  if(tok&&!email)email=String(jwtPayload(tok).email||'').toLowerCase();
+  return{tok:tok,email:email,stored:st};
+}
+function ownerEmail(){
+  try{if(typeof CFG!=='undefined'&&CFG.OWNER)return String(CFG.OWNER).toLowerCase()}catch(e){}
+  return 'chandwanisourabh@gmail.com'; /* CFG.OWNER in plan-gate (not global) */
+}
+function withTimeout(p,ms,msg){
+  return Promise.race([p,new Promise(function(_,rej){
+    setTimeout(function(){rej(new Error(msg))},ms)})]);
+}
+function refreshToken(info){
+  var rt=info.stored&&info.stored.sess&&info.stored.sess.refresh_token;
+  if(!rt)return Promise.reject(new Error(T('Sign-in expired and no refresh token. Sign out and sign in again with Google, then tap SEND AUTOMATICALLY.','प्रवेश समाप्त हो गया। बाहर निकलकर Google से फिर प्रवेश करें, फिर दबाएँ।')));
+  step(T('Sign-in token expired — refreshing…','प्रवेश टोकन समाप्त — नया लिया जा रहा है…'));
+  return withTimeout(fetch(SUPA_URL+'/auth/v1/token?grant_type=refresh_token',{
+    method:'POST',headers:{'apikey':SUPA_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({refresh_token:rt})
+  }).then(function(r){return r.text().then(function(txt){
+    var d=null;try{d=JSON.parse(txt)}catch(e){}
+    if(!r.ok||!d||!d.access_token)throw new Error(T('Could not refresh sign-in: ','प्रवेश नया नहीं हो सका: ')+((d&&(d.msg||d.message||d.error_description))||txt||('HTTP '+r.status)));
+    try{var v=JSON.parse(localStorage.getItem(info.stored.key)||'null');
+      if(v&&v.currentSession){v.currentSession=d}else{v=d}
+      localStorage.setItem(info.stored.key,JSON.stringify(v))}catch(e){}
+    try{window.__sbSess=d}catch(e){}
+    return d.access_token;
+  })}),15000,T('Refreshing sign-in timed out (15s). Check internet and try again.','प्रवेश नया करने में समय लग गया (15 सेकंड)। इंटरनेट देखकर फिर कोशिश करें।'));
+}
+/* ---- insert: fetch with hard timeout, XHR fallback ---- */
+function xhrInsert(rows,tok){
+  return new Promise(function(res,rej){
+    var x=new XMLHttpRequest();
+    x.open('POST',SUPA_URL+'/rest/v1/outbox?select=id,status,error,phone,kind,created_at',true);
+    x.setRequestHeader('apikey',SUPA_KEY);
+    x.setRequestHeader('Authorization','Bearer '+tok);
+    x.setRequestHeader('Content-Type','application/json');
+    x.setRequestHeader('Prefer','return=representation');
+    x.timeout=15000;
+    x.onload=function(){
+      var d=null;try{d=JSON.parse(x.responseText)}catch(e){}
+      if(x.status>=200&&x.status<300){
+        if(!Array.isArray(d)||d.length<rows.length)
+          return rej(new Error(T('Outbox did not accept the message (no row returned).','कतार ने संदेश स्वीकार नहीं किया।')));
+        return res({data:d});
+      }
+      rej(new Error('Outbox insert failed: '+((d&&(d.message||d.hint||d.details))||x.responseText||('HTTP '+x.status))+' [HTTP '+x.status+']'));
+    };
+    x.onerror=function(){rej(new Error(T('Network error reaching the queue. Check internet.','कतार तक नेटवर्क नहीं पहुँचा। इंटरनेट देखें।')))};
+    x.ontimeout=function(){rej(new Error(T('Queue timed out (15s). Nothing was queued — tap Auto send again.','कतार में समय लग गया (15 सेकंड)। कुछ नहीं गया — फिर दबाएँ।')))};
+    x.send(JSON.stringify(rows));
+  });
+}
+function insertRows(rows,tok){
+  var viaFetch;
+  try{
+    viaFetch=withTimeout(fetch(SUPA_URL+'/rest/v1/outbox?select=id,status,error,phone,kind,created_at',{
+      method:'POST',
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+tok,
+        'Content-Type':'application/json','Prefer':'return=representation'},
+      body:JSON.stringify(rows)
+    }).then(function(r){return r.text().then(function(txt){
+      var d=null;try{d=JSON.parse(txt)}catch(e){}
+      if(!r.ok)throw new Error('Outbox insert failed: '+((d&&(d.message||d.hint||d.details))||txt||('HTTP '+r.status))+' [HTTP '+r.status+']');
+      if(!Array.isArray(d)||d.length<rows.length)
+        throw new Error(T('Outbox did not accept the message (no row returned).','कतार ने संदेश स्वीकार नहीं किया।'));
+      return{data:d};
+    })}),15000,'__vn54timeout__');
+  }catch(e){viaFetch=Promise.reject(e)}
+  return viaFetch.catch(function(e){
+    var m=String((e&&e.message)||e);
+    if(/Outbox insert failed|did not accept/.test(m))throw e; /* server answered: exact */
+    step(T('First try did not reach the queue — trying again…','पहली कोशिश कतार तक नहीं पहुँची — फिर कोशिश हो रही है…'));
+    return xhrInsert(rows,tok);
+  });
+}
+/* ---- selection (same rules: only ticked parties, ever) ---- */
+function balOf(p){try{return bal(p)}catch(e){return +p.open||0}}
+function pending(){return (D.parties||[]).filter(function(p){return !p.x&&p.phone&&balOf(p)>0.009})}
+function selectedParties(){
+  var sel=null;try{sel=PS().vnSel}catch(e){}
+  var all=pending();
+  if(!sel||typeof sel!=='object')return all;
+  return all.filter(function(p){return sel[p.id]});
+}
+function queueParties(parties){
+  showPanel();
+  var names=parties.map(function(p){return p.name});
+  step(T('Selected: ','चुनी हुई: ')+names.join(', '));
+  var info=sessionInfo();
+  if(!info.tok){
+    var e1=new Error(T('Not signed in. Sign in with Google (owner account), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google (मालिक खाता) से प्रवेश करके फिर दबाएँ।'));
+    step(e1.message,true);finishPanel(false);
+    parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',e1.message)}catch(e){}});
+    alert(e1.message);return Promise.reject(e1);
+  }
+  step(T('Signed in: ','प्रवेश है: ')+(info.email||T('(email not readable)','(ईमेल नहीं पढ़ा गया)')));
+  var own=ownerEmail();
+  if(own&&info.email&&info.email!==own){
+    var e2=new Error(T('Automatic WhatsApp works only on the owner account ('+own+'). You are signed in as '+info.email+'. Sign in with the owner account, then tap SEND AUTOMATICALLY again.',
+      'अपने आप WhatsApp केवल मालिक खाते ('+own+') पर चलता है। आप '+info.email+' से प्रवेश हैं। मालिक खाते से प्रवेश करके फिर दबाएँ।'));
+    step(e2.message,true);finishPanel(false);
+    parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',e2.message)}catch(e){}});
+    alert(e2.message);return Promise.reject(e2);
+  }
+  var rows;
+  try{
+    rows=parties.map(function(p){
+      var s=(window.__vn&&__vn.script)?__vn.script(p):null;
+      return{phone:phone(p),party_name:p.name,kind:'voice',
+        message:s?s.wa:'',media_url:(s&&__vn.ttsUrl)?__vn.ttsUrl(s):''};
+    });
+  }catch(e){
+    var e3=new Error(T('Could not make the voice message: ','आवाज़ संदेश नहीं बन सका: ')+String((e&&e.message)||e));
+    step(e3.message,true);finishPanel(false);alert(e3.message);return Promise.reject(e3);
+  }
+  if(rows.some(function(r){return !r.media_url||!r.phone})){
+    var e4=new Error(T('Voice audio link could not be made for a selected party. Nothing was queued.','चुनी हुई पार्टी के लिए आवाज़ लिंक नहीं बन सका। कुछ कतार में नहीं गया।'));
+    step(e4.message,true);finishPanel(false);alert(e4.message);return Promise.reject(e4);
+  }
+  step(T('Voice message ready for '+rows.length+' part'+(rows.length===1?'y':'ies')+'. Putting in queue…',
+         rows.length+' पार्टियों का आवाज़ संदेश तैयार। कतार में डाला जा रहा है…'));
+  var exp=+jwtPayload(info.tok).exp||0;
+  var tokP=(exp&&exp*1000<Date.now()+30000)?refreshToken(info):Promise.resolve(info.tok);
+  return tokP.then(function(tok){
+    return insertRows(rows,tok).catch(function(e){
+      if(/HTTP 401|JWT expired/i.test(String((e&&e.message)||e))){
+        step(T('Sign-in was rejected — refreshing and retrying once…','प्रवेश अस्वीकार हुआ — नया लेकर एक बार फिर कोशिश…'));
+        return refreshToken(sessionInfo()).then(function(t2){return insertRows(rows,t2)});
+      }
+      throw e;
+    });
+  }).then(function(r){
+    parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'queued','auto sender')}catch(e){}});
+    step(T('Done — in Waiting queue. Auto sender will send, then it moves to Sent.',
+           'हो गया — कतार में है। अपने आप भेजने वाला भेजेगा, फिर भेजा हुआ में आएगा।'));
+    finishPanel(true);
+    alert(T('Done. '+parties.length+' voice note(s) are in Waiting — auto sender will send them, then they move to Sent.',
+            'हो गया। '+parties.length+' आवाज़ संदेश कतार में हैं — अपने आप भेजने वाला भेज देगा।'));
+    try{if(typeof window.__vn36GoWaiting==='function')window.__vn36GoWaiting()}catch(e){}
+    return r;
+  }).catch(function(e){
+    var msg=String((e&&e.message)||e);
+    if(msg==='__vn54timeout__')msg=T('Queue timed out (15s). Nothing was queued — check internet and tap Auto send again.','कतार में समय लग गया (15 सेकंड)। कुछ नहीं गया — इंटरनेट देखकर फिर दबाएँ।');
+    parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',msg)}catch(x){}});
+    step(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+msg,true);
+    finishPanel(false);
+    alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+msg);
+    throw e;
+  });
+}
+function confirmAndQueue(parties){
+  if(!parties.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
+  var names=parties.map(function(p){return p.name});
+  if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
+                'चुनी हुई '+parties.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
+    +names.map(function(n,i){return(i+1)+'. '+n}).join('\n')
+    +T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।')))return;
+  return queueParties(parties);
+}
+/* replace the three confirm handlers outright (old wrappers bypassed) */
+window.__vn36SendSelected=function(){try{return confirmAndQueue(selectedParties())}
+  catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}};
+window.__vsQueueSelected=window.__vn36SendSelected;
+window.__vn36Queue=window.__vn36SendSelected;
+window.__vn36AutoOne=function(pid){
+  try{
+    var p=(D.parties||[]).find(function(x){return x.id===pid});
+    if(!p)return alert(T('Party not found.','पार्टी नहीं मिली।'));
+    if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
+                  p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।')))return;
+    /* tick this party so selection rules never drop it */
+    try{var sel=PS().vnSel;if(sel&&typeof sel==='object'&&!sel[pid]){sel[pid]=1;PS().vnSel=sel;save()}}catch(e){}
+    return queueParties([p]);
+  }catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
+};
+/* scheduled/other voice queueing (vnNow etc.) uses the same hard-timeout insert */
+var _prevObAdd=(typeof window.obAdd==='function')?window.obAdd:null;
+function vn54ObAdd(list){
+  if(Array.isArray(list)&&list.length&&list.every(function(r){return r&&r.kind==='voice'})){
+    var sel=null;try{sel=PS().vnSel}catch(e){}
+    if(sel&&typeof sel==='object'){
+      var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+      list=list.filter(function(r){return ok[r.phone]});
+      if(!list.length)return Promise.resolve({data:[],filtered:1});
+    }
+    var info=sessionInfo();
+    if(!info.tok)return Promise.reject(new Error(T('Not signed in. Sign in with Google (owner account) first.','प्रवेश नहीं है। पहले Google (मालिक खाता) से प्रवेश करें।')));
+    var own=ownerEmail();
+    if(own&&info.email&&info.email!==own)
+      return Promise.reject(new Error(T('Automatic WhatsApp is not available on this account ('+info.email+'). Sign in with the owner account.','अपने आप WhatsApp इस खाते ('+info.email+') पर उपलब्ध नहीं है। मालिक खाते से प्रवेश करें।')));
+    var exp=+jwtPayload(info.tok).exp||0;
+    var tokP=(exp&&exp*1000<Date.now()+30000)?refreshToken(info):Promise.resolve(info.tok);
+    return tokP.then(function(tok){return insertRows(list,tok)});
+  }
+  if(_prevObAdd)return _prevObAdd.apply(this,arguments);
+  return Promise.reject(new Error('Auto sender is not ready. Sign in and try again.'));
+}
+vn54ObAdd.__v54=1;
+window.obAdd=vn54ObAdd;try{obAdd=vn54ObAdd}catch(e){}
+window.__vn54={queue:queueParties,selected:selectedParties,session:sessionInfo};
 })();
 </script>
 </body>
