@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v56 (1.55) clear voice selection after queue success; phone base unchanged otherwise -->
+<!-- Lazy Billing v57 (1.56) voice note Hindi/English language toggle -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v56 (1.55)';window.LB_VERSION='v56 (1.55)';
+var APPV='Lazy Billing v57 (1.56)';window.LB_VERSION='v57 (1.56)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22075,6 +22075,11 @@ window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
 (function(){
 'use strict';
 function hi(){try{return !!(window.lbHi&&lbHi())}catch(e){return false}}
+function vnLang(){try{var l=(typeof PS==='function'&&PS().vn)?PS().vn.lang:null;if(l==='hi'||l==='en')return l}catch(e){}return hi()?'hi':'en'}
+window.vnLangGet=vnLang;
+window.vnLangSet=function(l){if(l!=='hi'&&l!=='en')return;try{var p=PS();p.vn=Object.assign({},p.vn||{},{lang:l});save()}catch(e){}
+ try{vnPaint()}catch(e){} try{if(window.__vn36&&__vn36.paint)__vn36.paint()}catch(e){}};
+window.vnLangModal=function(l){var id=CUR&&CUR.p&&CUR.p.id;window.vnLangSet(l);if(id)window.vnOpen(id)};
 function pro(){try{return !!(window.PLAN&&(PLAN.pro()||PLAN.trial()||PLAN.owner()))}catch(e){return false}}
 function owner(){try{return !!(window.PLAN&&PLAN.owner())}catch(e){return false}}
 function T(en,hn){return hi()?hn:en}
@@ -22092,24 +22097,25 @@ function wordsEn(n){n=Math.floor(Math.abs(n));if(n<20)return EN1[n];if(n<100)ret
  var u=[[10000000,'crore'],[100000,'lakh'],[1000,'thousand'],[100,'hundred']];
  for(var i=0;i<u.length;i++){if(n>=u[i][0]){var q=Math.floor(n/u[i][0]),r=n%u[i][0];
   return wordsEn(q)+' '+u[i][1]+(r?' '+wordsEn(r):'')}}return EN1[n]}
-function amtWords(b){var rs=Math.floor(b),ps=Math.round((b-rs)*100);if(ps===100){rs++;ps=0}
- if(hi())return wordsHi(rs)+' रुपये'+(ps?' और '+wordsHi(ps)+' पैसे':'');
+function amtWords(b,useHi){var rs=Math.floor(b),ps=Math.round((b-rs)*100);if(ps===100){rs++;ps=0}
+ if(useHi)return wordsHi(rs)+' रुपये'+(ps?' और '+wordsHi(ps)+' पैसे':'');
  return wordsEn(rs)+' rupees'+(ps?' and '+wordsEn(ps)+' paise':'')}
 
 /* ---------- the spoken script + matching WhatsApp text ---------- */
 function clip(s,n){s=String(s||'').trim();return s.length>n?s.slice(0,n).trim():s}
 function vnScript(p){
- var b=bal(p),shop=clip((window.D&&D.shop)||'',40),name=clip(p.name,40),aw=amtWords(b),speak;
- if(hi())speak='नमस्ते '+name+' जी, मैं '+shop+' से बोल रहा हूँ। आपके खाते में '+aw+' बाकी हैं। कृपया अपनी सुविधा से भुगतान कर दीजिए। आपका बहुत-बहुत धन्यवाद।';
+ var useHi=vnLang()==='hi';
+ var b=bal(p),shop=clip((window.D&&D.shop)||'',40),name=clip(p.name,40),aw=amtWords(b,useHi),speak;
+ if(useHi)speak='नमस्ते '+name+' जी, मैं '+shop+' से बोल रहा हूँ। आपके खाते में '+aw+' बाकी हैं। कृपया अपनी सुविधा से भुगतान कर दीजिए। आपका बहुत-बहुत धन्यवाद।';
  else speak='Namaste '+name+', this is '+shop+'. A gentle reminder: '+aw+' is pending in your account. Please pay at your convenience. Thank you very much.';
  if(speak.length>190){ /* Google TTS takes ~200 chars per request: shorten, keep name+amount+shop */
   name=clip(name,22);shop=clip(shop,26);
-  speak=hi()?('नमस्ते '+name+' जी, मैं '+shop+' से बोल रहा हूँ। आपके खाते में '+aw+' बाकी हैं। कृपया भुगतान कर दीजिए। धन्यवाद।')
+  speak=useHi?('नमस्ते '+name+' जी, मैं '+shop+' से बोल रहा हूँ। आपके खाते में '+aw+' बाकी हैं। कृपया भुगतान कर दीजिए। धन्यवाद।')
             :('Namaste '+name+', this is '+shop+'. '+aw+' is pending in your account. Please pay at your convenience. Thank you.');}
- var wa=hi()?('🙏 नमस्ते '+p.name+',\nविनम्र याद दिलाना है: '+(D.shop||'')+' के पास आपके खाते में '+money(b)+' बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!')
+ var wa=useHi?('🙏 नमस्ते '+p.name+',\nविनम्र याद दिलाना है: '+(D.shop||'')+' के पास आपके खाते में '+money(b)+' बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!')
            :('🙏 Namaste '+p.name+',\na gentle reminder: '+money(b)+' is pending in your account with '+(D.shop||'')+'. Please pay at your convenience. Thank you!');
  try{if(typeof lbWaFoot==='function')wa=lbWaFoot(wa)}catch(e){}
- return {bal:b,speak:speak,wa:wa,hi:hi()}}
+ return {bal:b,speak:speak,wa:wa,hi:useHi,lang:useHi?'hi':'en'}}
 function vnTtsUrl(s){return 'https://lazy-tts.chandwanisourabh.workers.dev/tts?tl='+(s.hi?'hi':'en-IN')+'&q='+encodeURIComponent(s.speak)}
 
 /* ---------- preview voices ---------- */
@@ -22145,6 +22151,9 @@ window.vnOpen=function(id){
  o.innerHTML='<div style="background:var(--k26,#fff);color:var(--k61,#1f2437);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px))">'
   +'<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">'+T('Send voice note','आवाज़ संदेश भेजें')+'</b><span onclick="vnClose()" style="font-size:26px;line-height:1;cursor:pointer;padding:0 4px">✕</span></div>'
   +'<div class="mu" style="margin:4px 0 10px">'+esc2(p.name)+' · '+money(s.bal)+(p.phone?' · '+esc2(p.phone):' · '+T('no phone number saved','फ़ोन नंबर नहीं है'))+'</div>'
+  +'<div style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><b style="font-size:14px">'+T('Voice language','आवाज़ की भाषा')+':</b>'
+  +'<button type="button" onclick="vnLangModal(\'hi\')" style="flex:1;padding:12px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;border:1.5px solid #006b6b;'+(s.hi?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">हिंदी</button>'
+  +'<button type="button" onclick="vnLangModal(\'en\')" style="flex:1;padding:12px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;border:1.5px solid #006b6b;'+(!s.hi?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">English</button></div>'
   +'<div style="background:var(--k151,#f0f3f7);border-radius:10px;padding:12px;line-height:1.55">“'+esc2(s.speak)+'”</div>'
   +'<audio id="vn_audio" controls style="display:none;width:100%;margin:10px 0 0"></audio>'
   +'<button class="s" style="'+btn+'" onclick="vnPrev(1)">▶ '+T('Hear preview','पहले सुनें')+'</button>'
@@ -22235,7 +22244,7 @@ window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
 var VN_DAYS=[1,2,3,5,7,10,15,30];
 function VN(){var a=(typeof PS==='function'?PS().vn:null)||{};
  return {on:a.on?1:0,days:Array.isArray(a.days)?a.days:[3,7,15],rep:a.rep==null?7:+a.rep,
-  min:a.min==null?1:+a.min,from:a.from==null?10:+a.from,to:a.to==null?19:+a.to,cap:+a.cap||20}}
+  min:a.min==null?1:+a.min,from:a.from==null?10:+a.from,to:a.to==null?19:+a.to,cap:+a.cap||20,lang:(a.lang==='hi'||a.lang==='en')?a.lang:vnLang()}}
 function vnSet(k,v){var p=PS();p.vn=Object.assign({},p.vn||{});p.vn[k]=v;save();vnPaint()}
 window.vnSet=vnSet;
 window.vnDay=function(d){var a=VN().days.slice(),i=a.indexOf(d);
@@ -22248,7 +22257,11 @@ function vnHtml(){
   +'<div class="mu" style="margin:2px 0 4px">'+T('A short, respectful voice note with the party’s name, balance and your shop name. Free — no paid calling service. On a party’s page, press “Send voice note” any time.',
      'पार्टी के नाम, बकाया और आपकी दुकान के नाम के साथ छोटा, सम्मान भरा आवाज़ संदेश। बिल्कुल मुफ़्त — कोई पैसे वाली कॉल सेवा नहीं। किसी भी पार्टी के पृष्ठ पर “आवाज़ संदेश भेजें” कभी भी दबाएँ।')+'</div>';
  if(!pro())return h+'<div class="mu">'+T('This is a Pro feature.','यह प्रो सुविधा है।')+'</div><button class="b" style="margin-top:8px" onclick="nav(\'plan\')">'+T('See Pro plan','प्रो योजना देखें')+'</button>';
- h+='<div class="setrow first"><div class="t"><b>'+T('Queue voice reminders automatically','आवाज़ वाली याद अपने आप कतार में डालें')+'</b>'
+ h+='<div class="setrow first"><div class="t"><b>'+T('Voice language','आवाज़ की भाषा')+'</b>'
+  +'<span class="mu">'+T('The voice note and written reminder will be sent in this language.','आवाज़ संदेश और लिखी याद इसी भाषा में जाएगी।')+'</span></div>'
+  +'<div style="display:flex;gap:8px"><button type="button" class="archip'+(a.lang==='hi'?' on':'')+'" onclick="vnLangSet(\'hi\')">हिंदी</button>'
+  +'<button type="button" class="archip'+(a.lang==='en'?' on':'')+'" onclick="vnLangSet(\'en\')">English</button></div></div>';
+ h+='<div class="setrow"><div class="t"><b>'+T('Queue voice reminders automatically','आवाज़ वाली याद अपने आप कतार में डालें')+'</b>'
   +'<span class="mu">'+T('Checked while this app is open. The auto sender then sends them on WhatsApp.','जब यह ऐप खुला हो तब जाँच होती है। फिर अपने आप भेजने वाला व्हाट्सऐप पर भेज देता है।')+'</span></div>'
   +sw2(!!a.on,"vnSet('on',this.checked?1:0)")+'</div>';
  h+='<div class="'+(a.on?'':'dis')+'">';
@@ -23170,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v56 (1.55)';
+   d.textContent='Lazy Billing v57 (1.56)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23288,6 +23301,10 @@ function screen(){
   +'<h2>'+T('WhatsApp Voice Note','व्हाट्सएप आवाज़ संदेश')+'</h2>'
   +'<div class="mu">'+T('Balance reminder in your voice message. Free.','बकाया की याद आवाज़ संदेश में। मुफ़्त।')+'</div>'
   +'<div class="steps"><span>1. '+T('Select parties','पार्टी चुनें')+'</span><span>2. '+T('Tap SEND AUTOMATICALLY below','नीचे अपने आप भेजें दबाएँ')+'</span><span>3. '+T('Check Sent list','भेजी सूची देखें')+'</span></div>'
+  +(function(){var l=(window.vnLangGet?vnLangGet():'en');var bs='flex:1;padding:13px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;border:1.5px solid #006b6b;';
+     return '<div style="display:flex;gap:8px;align-items:center;margin:10px 0"><b style="font-size:14px;white-space:nowrap">'+T('Voice language','आवाज़ की भाषा')+':</b>'
+     +'<button type="button" onclick="vnLangSet(\'hi\')" style="'+bs+(l==='hi'?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">हिंदी</button>'
+     +'<button type="button" onclick="vnLangSet(\'en\')" style="'+bs+(l==='en'?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">English</button></div>'})()
   +'<div class="vn36tabs">'
   +tab('pending',T('Pending','बाकी है'),c.pending)
   +tab('queue',T('Waiting','कतार में'),c.queue)
@@ -23929,6 +23946,7 @@ function confirmAndQueue(parties){
   var names=parties.map(function(p){return p.name});
   showPanel();
   step(T('Selected: ','चुनी हुई: ')+names.join(', '));
+  step(T('Voice language: ','आवाज़ की भाषा: ')+((window.vnLangGet&&vnLangGet()==='hi')?'हिंदी':'English'));
   step(T('Waiting for your OK…','आपके OK का इंतज़ार…'));
   setTimeout(function(){
     if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
