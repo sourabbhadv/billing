@@ -1,6 +1,30 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v40 (1.39) stray cross fix -->
-<html lang="en"><head><meta charset="utf-8"><style id="splash-css">
+<!-- Lazy Billing v41 (1.40) desktop Drive OAuth fix -->
+<html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
+(function(){if(location.protocol!=='app:')return;
+function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
+try{var hp=params(location.hash),saved='';try{saved=localStorage.getItem('lazyDriveState')||''}catch(e){}
+if(saved&&hp.state===saved&&(hp.access_token||hp.error)){try{localStorage.removeItem('lazyDriveState')}catch(e){}
+if(hp.access_token){var exp=Date.now()+(+hp.expires_in||3600)*1000,rec=JSON.stringify({t:hp.access_token,e:exp,w:''});try{localStorage.setItem('gdTok',rec);localStorage.setItem('lvTok',rec);localStorage.setItem('gdLinked','1')}catch(e){}window.__lazyDriveReturned=true}
+try{history.replaceState(null,'',location.pathname)}catch(e){}}}catch(e){}
+var pending=null;
+window.__lazyDriveCallback=function(p){if(!pending)return false;var cfg=pending.cfg,state=pending.state;pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}
+if(!p||p.state!==state){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
+if(p.error||!p.access_token){if(cfg.error_callback)cfg.error_callback({type:'popup_closed'});return true}
+cfg.callback({access_token:p.access_token,expires_in:p.expires_in||3600,scope:p.scope||cfg.scope,token_type:p.token_type||'Bearer'});return true};
+window.google=window.google||{};window.google.accounts=window.google.accounts||{};
+window.google.accounts.oauth2={initTokenClient:function(cfg){return{requestAccessToken:function(opts){opts=opts||{};
+var state='ld'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+pending={cfg:cfg,state:state};try{localStorage.setItem('lazyDriveState',state)}catch(e){}
+var q=['client_id='+encodeURIComponent(cfg.client_id),'redirect_uri='+encodeURIComponent('https://app.lazybilling.in/drive-callback.html'),'response_type=token','scope='+encodeURIComponent(cfg.scope||'https://www.googleapis.com/auth/drive.file'),'state='+encodeURIComponent(state),'include_granted_scopes=true'];
+var prompt=opts.prompt||'';if(prompt)q.push('prompt='+encodeURIComponent(prompt));
+if(cfg.login_hint)q.push('login_hint='+encodeURIComponent(cfg.login_hint));
+var win=window.open('https://accounts.google.com/o/oauth2/v2/auth?'+q.join('&'),'lazyDriveAuth','width=520,height=680');
+if(!win){pending=null;if(cfg.error_callback)cfg.error_callback({type:'popup_failed_to_open'});return}
+var iv=setInterval(function(){if(win.closed){clearInterval(iv);setTimeout(function(){if(pending&&pending.state===state){pending=null;try{localStorage.removeItem('lazyDriveState')}catch(e){}if(cfg.error_callback)cfg.error_callback({type:'popup_closed'})}},1500)}},1000);
+}}},revoke:function(token,cb){try{fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(token),{method:'POST'}).then(function(){cb&&cb()}).catch(function(){cb&&cb()})}catch(e){cb&&cb()}}};
+})();
+</script><style id="splash-css">
 html[data-theme=classic]{background:#071631}html[data-theme=neon]{background:#070d1c}html[data-theme=green]{background:#0c2a1e}html[data-theme=glass]{background:#dce8ff}
 #sbSplash{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#071631;color:#fff;opacity:1;transition:opacity .4s ease,transform .4s ease;--sa:#4da3ff;-webkit-tap-highlight-color:transparent}
 html[data-theme=neon] #sbSplash{background:#070d1c;--sa:#22d3ee}
@@ -3654,7 +3678,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v40 (1.39)';window.LB_VERSION='v40 (1.39)';
+var APPV='Lazy Billing v41 (1.40)';window.LB_VERSION='v41 (1.40)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23132,7 +23156,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v40 (1.39)';
+   d.textContent='Lazy Billing v41 (1.40)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
