@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v54 (1.53) voice queue visible steps + token refresh + hard timeout; phone base v51 unchanged otherwise -->
+<!-- Lazy Billing v55 (1.54) voice button direct new handler, old handlers removed; phone base v51 unchanged otherwise -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v54 (1.53)';window.LB_VERSION='v54 (1.53)';
+var APPV='Lazy Billing v55 (1.54)';window.LB_VERSION='v55 (1.54)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22943,7 +22943,7 @@ function vsHtml(){
     +'<button type="button" class="s" style="padding:8px 12px" onclick="__vsAll()">'+T('Select all','सभी चुनें')+'</button>'
     +'<button type="button" class="s" style="padding:8px 12px" onclick="__vsNone()">'+T('Select none','कोई नहीं')+'</button>'
     +'<b>'+(window.__vnSel?__vnSel.count():0)+' '+T('selected','चुनी हुई')+'</b>'
-    +'<button type="button" class="b" style="padding:9px 12px;margin-left:auto" onclick="__vsQueueSelected()">'+T('Queue selected','चुनी हुई कतार में डालें')+'</button></div>'
+    +'<button type="button" class="b" style="padding:9px 12px;margin-left:auto" onclick="return __vn55SendSelected(event)">'+T('Queue selected','चुनी हुई कतार में डालें')+'</button></div>'
     +'<div class="mu">'+T('Only selected parties get voice notes. Unselected parties are never sent.','केवल चुनी हुई पार्टियों को आवाज़ संदेश जाएगा। बिना चुनी पार्टियों को कभी नहीं भेजा जाएगा।')+'</div>'
     +'<div class="vnsearch-list">'+vsListHtml()+'</div></div>';
 }
@@ -23102,7 +23102,7 @@ window.__vsToggle=function(pid,on){
 };
 window.__vsAll=function(){vsSetSel(null);vsPaintList();vhPaint()};
 window.__vsNone=function(){vsSetSel({});vsPaintList();vhPaint()};
-window.__vsQueueSelected=function(){
+window.__vnOldQueueSelectedDisabled=function(){
   var ids=vsPendingIds().filter(function(id){return vsIsSel(id)});
   if(!ids.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
   var names=ids.map(function(id){var p=D.parties.find(function(x){return x.id===id});return p?p.name:''});
@@ -23170,7 +23170,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v54 (1.53)';
+   d.textContent='Lazy Billing v55 (1.54)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23264,7 +23264,7 @@ function pendingHtml(){
    +'<span class="nm"><b>'+esc2(p.name)+'</b><br><span class="mu">'+(p.phone?esc2(p.phone):T('No phone number — add phone first','फ़ोन नंबर नहीं — पहले फ़ोन जोड़ें'))+'</span><br>'
    +(last?chip(last.status)+' <span class="mu">'+fmt(last.t)+'</span>':chip('pending'))+'</span>'
    +'<b class="red" style="font-size:16px">'+money(x.bal)+'</b>'
-   +(p.phone?'<span style="display:flex;flex-direction:column;gap:4px;align-items:stretch;margin-left:auto"><button type="button" class="b vn36send" style="background:#128c4a" onclick="event.preventDefault();__vn36AutoOne(\''+p.id+'\')">'+T('Auto send','अपने आप भेजें')+'</button><a href="#" onclick="event.preventDefault();vnOpen(\''+p.id+'\')" style="font-size:12.5px;color:#006b6b;text-align:center">'+T('Manual','खुद भेजें')+'</a></span>':'')
+   +(p.phone?'<span style="display:flex;flex-direction:column;gap:4px;align-items:stretch;margin-left:auto"><button type="button" class="b vn36send" style="background:#128c4a" onclick="return __vn55AutoOne(event,\''+p.id+'\')">'+T('Auto send','अपने आप भेजें')+'</button><a href="#" onclick="event.preventDefault();vnOpen(\''+p.id+'\')" style="font-size:12.5px;color:#006b6b;text-align:center">'+T('Manual','खुद भेजें')+'</a></span>':'')
    +'</label>'}).join('');
  h+=''
   +(totalRows>ST.show?'<button type="button" class="s" style="width:100%;padding:15px;margin-top:10px;font-size:16px" onclick="__vn36More()">'+T('Show more','और दिखाएँ')+' ('+ST.show+' / '+totalRows+')</button>':'');
@@ -23278,7 +23278,7 @@ function histHtml(st){
    +(x.err?'<br><span style="color:#9e1b1b;font-size:13px;font-weight:700">'+T('Exact reason: ','सही कारण: ')+esc2(x.err)+'</span>':'')
    +(st==='queued'&&!x.err?'<br><span class="mu" style="font-size:13px">'+T('Sender has not finished it yet. This list checks every few seconds.','भेजने वाले ने अभी पूरा नहीं किया। यह सूची हर कुछ सेकंड में जाँचती है।')+'</span>':'')+'</span>'
    +'<b style="font-size:16px">'+money(x.bal||0)+'</b>'
-   +(st==='failed'?'<button type="button" class="b vn36send" style="background:#128c4a" onclick="__vn36AutoOne(\''+x.pid+'\')">'+T('Auto send again','फिर अपने आप भेजें')+'</button>':'')
+   +(st==='failed'?'<button type="button" class="b vn36send" style="background:#128c4a" onclick="return __vn55AutoOne(event,\''+x.pid+'\')">'+T('Auto send again','फिर अपने आप भेजें')+'</button>':'')
    +(st==='queued'?'<button type="button" class="s vn36send" onclick="__vn36Unqueue('+x.t+',\''+x.pid+'\')">'+T('Remove','हटाएँ')+'</button>':'')
    +'</div>'}).join('')}
 function screen(){
@@ -23298,7 +23298,7 @@ function screen(){
   +(ST.tab==='pending'?'<div class="vn36sticky" id="vn36bar"><b style="font-size:15px;width:100%">'+selCount()+' '+T('selected — only these will get it','चुनी हुई — केवल इन्हीं को जाएगा')+'</b>'
    +'<div id="vn36names" style="width:100%;font-size:13.5px;line-height:1.35;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(namesLine())+'</div>'
    +'<button type="button" id="vn36savebtn" style="padding:14px 10px;font-size:14.5px;font-weight:800;border-radius:14px;background:#fff!important;color:#0a1633!important;border:0;white-space:nowrap;cursor:pointer;font-family:inherit" onclick="__vn36SaveSel()">'+T('Save selection','चुनाव सहेजें')+'</button>'
-   +'<button type="button" id="vn36autobtn" style="flex:1;min-width:0;padding:15px 8px;font-size:15.5px;font-weight:900;background:#128c4a!important;color:#fff!important;border:0;border-radius:14px;cursor:pointer;font-family:inherit;line-height:1.25" onclick="__vn36SendSelected()">▶ '+T('SEND AUTOMATICALLY','अपने आप भेजें')+' ('+selCount()+')</button>'
+   +'<button type="button" id="vn36autobtn" style="flex:1;min-width:0;padding:15px 8px;font-size:15.5px;font-weight:900;background:#128c4a!important;color:#fff!important;border:0;border-radius:14px;cursor:pointer;font-family:inherit;line-height:1.25" onclick="return __vn55SendSelected(event)">▶ '+T('SEND AUTOMATICALLY','अपने आप भेजें')+' ('+selCount()+')</button>'
    +'<div id="vn36saved" style="width:100%;font-size:13px;opacity:.92">'+(function(){try{var t=PS().vnSelSavedAt;return t?T('Selection saved ','चुनाव सहेजा गया ')+fmt(t)+' · ':''}catch(e){return ''}})()
    +T('WhatsApp will NOT open. Auto sender sends it. See Waiting, then Sent.','WhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेजेगा। कतार में, फिर भेजा हुआ देखें।')+'</div></div>':'')
   +'<div style="margin-top:18px"><button type="button" class="s" onclick="nav(\'set\')">'+T('Schedule settings (auto send days/time)','समय की सेटिंग (अपने आप भेजने का दिन/समय)')+'</button></div>'
@@ -23368,7 +23368,7 @@ window.__vn36SaveSel=function(){
   setTimeout(function(){var b2=document.getElementById('vn36savebtn');if(b2)b2.textContent=T('Save selection','चुनाव सहेजें')},2000)}};
 window.__vn36All=function(){try{delete PS().vnSel;save()}catch(e){} paint()};
 window.__vn36None=function(){try{PS().vnSel={};save()}catch(e){} paint()};
-window.__vn36SendSelected=function(){
+window.__vnOldSendSelectedDisabled=function(){
  var ids=pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)});
  if(!ids.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
  if(typeof window.__vsQueueSelected==='function'){var pr=window.__vsQueueSelected();
@@ -23376,7 +23376,7 @@ window.__vn36SendSelected=function(){
   else setTimeout(function(){ST.tab='queue';paint();syncOutbox()},900)}
  else alert(T('Auto sender is not ready. Sign in and try again.','अपने आप भेजने वाला तैयार नहीं। प्रवेश करके फिर कोशिश करें।'))};
 window.__vn36GoWaiting=function(){ST.tab='queue';if(window.pg!=='vn'){window.vn36Open()}paint();syncOutbox()};
-window.__vn36AutoOne=function(pid){
+window.__vnOldAutoOneDisabled=function(pid){
  var x=pendingParties().find(function(y){return y.p.id===pid});if(!x)return;
  var p=x.p;
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति: कतार में, फिर भेजा हुआ।')))return;
@@ -23391,7 +23391,7 @@ window.__vn36AutoOne=function(pid){
    ST.tab='queue';paint();syncOutbox()})
  .catch(function(e){var msg=String((e&&e.message)||e);if(window.__vnHist)__vnHist.mark(pid,'failed','queue',msg);
    alert(T('Could not auto send. Exact reason: ','अपने आप नहीं भेजा जा सका। सही कारण: ')+msg);ST.tab='failed';paint()})};
-window.__vn36Queue=function(){if(typeof window.__vsQueueSelected==='function'){window.__vsQueueSelected();
+window.__vnOldQueueDisabled=function(){if(typeof window.__vsQueueSelected==='function'){window.__vsQueueSelected();
   setTimeout(function(){ST.tab='queue';paint()},600)}
  else alert(T('Queue is not ready. Use Send now.','कतार तैयार नहीं। अभी भेजें इस्तेमाल करें।'))};
 window.__vn36Unqueue=function(t,pid){try{var p=PS();p.vnHist=(p.vnHist||[]).filter(function(x){return !(x.t===t&&x.pid===pid&&x.status==='queued')});save()}catch(e){} paint()};
@@ -23684,7 +23684,7 @@ function vnObAdd(list){
 vnObAdd.__v53=1;
 window.obAdd=vnObAdd;try{obAdd=vnObAdd}catch(e){}
 /* confirm handlers: never die silently on a synchronous throw */
-['__vsQueueSelected','__vn36AutoOne','__vn36SendSelected'].forEach(function(nm){
+[].forEach(function(nm){/* v55: old confirm handlers removed, not wrapped */
   var f=window[nm];if(typeof f!=='function')return;
   window[nm]=function(){
     try{return f.apply(this,arguments)}
@@ -23698,7 +23698,7 @@ window.obAdd=vnObAdd;try{obAdd=vnObAdd}catch(e){}
 window.__vnDirect={insert:directInsert};
 })();
 </script>
-<script id="voice-queue-steps-v54">
+<script id="voice-queue-direct-v55">
 /* v54: voice SEND AUTOMATICALLY on real iPhone = confirm OK, then NOTHING
    visible (footer v53 confirmed). Every old path could die/hang silently:
    session race (__sbSess null), owner check, supabase-js lock, fetch hang.
@@ -23717,20 +23717,20 @@ function showPanel(){
   if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);
   lines=[];
   panel=document.createElement('div');
-  panel.id='vn54panel';
+  panel.id='vn55panel';
   panel.style.cssText='position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;background:#0a1633;color:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.45);font-size:15px;line-height:1.55;max-width:560px;margin:0 auto';
-  panel.innerHTML='<b style="font-size:16px">'+T('Sending voice note automatically…','आवाज़ संदेश अपने आप भेजा जा रहा है…')+'</b><div id="vn54steps" style="margin-top:8px"></div>'
-    +'<button type="button" id="vn54close" style="display:none;margin-top:12px;width:100%;padding:13px;font-size:15px;font-weight:800;border:0;border-radius:12px;background:#fff;color:#0a1633;cursor:pointer">'+T('Close','बंद करें')+'</button>';
+  panel.innerHTML='<b style="font-size:16px">'+T('Sending voice note automatically…','आवाज़ संदेश अपने आप भेजा जा रहा है…')+'</b><div id="vn55steps" style="margin-top:8px"></div>'
+    +'<button type="button" id="vn55close" style="display:none;margin-top:12px;width:100%;padding:13px;font-size:15px;font-weight:800;border:0;border-radius:12px;background:#fff;color:#0a1633;cursor:pointer">'+T('Close','बंद करें')+'</button>';
   document.body.appendChild(panel);
-  var c=document.getElementById('vn54close');
+  var c=document.getElementById('vn55close');
   if(c)c.onclick=function(){if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);panel=null};
 }
 function step(txt,bad){
   lines.push('<div style="color:'+(bad?'#ff9d9d':'#c9f2d8')+'">'+(bad?'✕ ':'✓ ')+esc(txt)+'</div>');
-  var el=document.getElementById('vn54steps');if(el)el.innerHTML=lines.join('');
+  var el=document.getElementById('vn55steps');if(el)el.innerHTML=lines.join('');
 }
 function finishPanel(ok){
-  var c=document.getElementById('vn54close');if(c)c.style.display='block';
+  var c=document.getElementById('vn55close');if(c)c.style.display='block';
   if(ok)setTimeout(function(){if(panel&&panel.parentNode)panel.parentNode.removeChild(panel);panel=null},6000);
 }
 /* ---- session / token (read the token itself; __sbSess can lag on iOS) ---- */
@@ -23818,7 +23818,7 @@ function insertRows(rows,tok){
       if(!Array.isArray(d)||d.length<rows.length)
         throw new Error(T('Outbox did not accept the message (no row returned).','कतार ने संदेश स्वीकार नहीं किया।'));
       return{data:d};
-    })}),15000,'__vn54timeout__');
+    })}),15000,'__vn55timeout__');
   }catch(e){viaFetch=Promise.reject(e)}
   return viaFetch.catch(function(e){
     var m=String((e&&e.message)||e);
@@ -23836,10 +23836,10 @@ function selectedParties(){
   if(!sel||typeof sel!=='object')return all;
   return all.filter(function(p){return sel[p.id]});
 }
-function queueParties(parties){
-  showPanel();
+function queueParties(parties,keepPanel){
+  if(!keepPanel)showPanel();
   var names=parties.map(function(p){return p.name});
-  step(T('Selected: ','चुनी हुई: ')+names.join(', '));
+  if(!keepPanel)step(T('Selected: ','चुनी हुई: ')+names.join(', '));
   var info=sessionInfo();
   if(!info.tok){
     var e1=new Error(T('Not signed in. Sign in with Google (owner account), then tap SEND AUTOMATICALLY again.','प्रवेश नहीं है। Google (मालिक खाता) से प्रवेश करके फिर दबाएँ।'));
@@ -23894,7 +23894,7 @@ function queueParties(parties){
     return r;
   }).catch(function(e){
     var msg=String((e&&e.message)||e);
-    if(msg==='__vn54timeout__')msg=T('Queue timed out (15s). Nothing was queued — check internet and tap Auto send again.','कतार में समय लग गया (15 सेकंड)। कुछ नहीं गया — इंटरनेट देखकर फिर दबाएँ।');
+    if(msg==='__vn55timeout__')msg=T('Queue timed out (15s). Nothing was queued — check internet and tap Auto send again.','कतार में समय लग गया (15 सेकंड)। कुछ नहीं गया — इंटरनेट देखकर फिर दबाएँ।');
     parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'failed','queue',msg)}catch(x){}});
     step(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+msg,true);
     finishPanel(false);
@@ -23905,31 +23905,45 @@ function queueParties(parties){
 function confirmAndQueue(parties){
   if(!parties.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
   var names=parties.map(function(p){return p.name});
-  if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
-                'चुनी हुई '+parties.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
-    +names.map(function(n,i){return(i+1)+'. '+n}).join('\n')
-    +T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।')))return;
-  return queueParties(parties);
+  showPanel();
+  step(T('Selected: ','चुनी हुई: ')+names.join(', '));
+  step(T('Waiting for your OK…','आपके OK का इंतज़ार…'));
+  setTimeout(function(){
+    if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
+                  'चुनी हुई '+parties.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
+      +names.map(function(n,i){return(i+1)+'. '+n}).join('\n')
+      +T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।'))){
+      step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false);return;
+    }
+    queueParties(parties,true);
+  },60);
+  return true;
 }
 /* replace the three confirm handlers outright (old wrappers bypassed) */
-window.__vn36SendSelected=function(){try{return confirmAndQueue(selectedParties())}
-  catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}};
-window.__vsQueueSelected=window.__vn36SendSelected;
-window.__vn36Queue=window.__vn36SendSelected;
-window.__vn36AutoOne=function(pid){
+try{delete window.__vn36SendSelected;delete window.__vsQueueSelected;delete window.__vn36AutoOne;delete window.__vn36Queue}catch(e){}
+window.__vn55SendSelected=function(ev){
+  try{if(ev){ev.preventDefault();ev.stopPropagation()}}catch(e){}
+  try{return confirmAndQueue(selectedParties())}
+  catch(e){showPanel();step(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e),true);finishPanel(false);
+    alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
+  return false;
+};
+window.__vn55AutoOne=function(ev,pid){
+  try{if(ev){ev.preventDefault();ev.stopPropagation()}}catch(e){}
   try{
     var p=(D.parties||[]).find(function(x){return x.id===pid});
     if(!p)return alert(T('Party not found.','पार्टी नहीं मिली।'));
+    showPanel();step(T('Selected: ','चुनी हुई: ')+p.name);
     if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
                   p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।')))return;
     /* tick this party so selection rules never drop it */
     try{var sel=PS().vnSel;if(sel&&typeof sel==='object'&&!sel[pid]){sel[pid]=1;PS().vnSel=sel;save()}}catch(e){}
-    return queueParties([p]);
+    return queueParties([p],true);
   }catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
 };
 /* scheduled/other voice queueing (vnNow etc.) uses the same hard-timeout insert */
 var _prevObAdd=(typeof window.obAdd==='function')?window.obAdd:null;
-function vn54ObAdd(list){
+function vn55ObAdd(list){
   if(Array.isArray(list)&&list.length&&list.every(function(r){return r&&r.kind==='voice'})){
     var sel=null;try{sel=PS().vnSel}catch(e){}
     if(sel&&typeof sel==='object'){
@@ -23949,9 +23963,9 @@ function vn54ObAdd(list){
   if(_prevObAdd)return _prevObAdd.apply(this,arguments);
   return Promise.reject(new Error('Auto sender is not ready. Sign in and try again.'));
 }
-vn54ObAdd.__v54=1;
-window.obAdd=vn54ObAdd;try{obAdd=vn54ObAdd}catch(e){}
-window.__vn54={queue:queueParties,selected:selectedParties,session:sessionInfo};
+vn55ObAdd.__v55=1;
+window.obAdd=vn55ObAdd;try{obAdd=vn55ObAdd}catch(e){}
+window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
 })();
 </script>
 </body>
