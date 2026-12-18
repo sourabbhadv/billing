@@ -39,7 +39,7 @@ function createEngine(opts) {
   fs.mkdirSync(dir, { recursive: true });
   const qFile = path.join(dir, 'wa-queue.json');
   const sFile = path.join(dir, 'wa-settings.json');
-  let settings = { consent: false, paused: true, dailyCap: 100, minDelaySec: 20, maxDelaySec: 60, typing: true };
+  let settings = { consent: false, paused: true, dailyCap: 100, minDelaySec: 20, maxDelaySec: 60, typing: true, autoStart: true, linkedAccount: '' };
   let store = { items: [], sentLedger: {}, sentToday: { date: today(), count: 0 } };
   try { settings = { ...settings, ...JSON.parse(fs.readFileSync(sFile, 'utf8')) }; } catch {}
   try { store = { ...store, ...JSON.parse(fs.readFileSync(qFile, 'utf8')) }; } catch {}
@@ -56,7 +56,7 @@ function createEngine(opts) {
     qrDataUrl: null, phone: null, lastError: null,
     transport: opts.transport || null,
     onChange: opts.onChange || (() => {}),
-    _processing: false, _timer: null,
+    _processing: false, _timer: null, _autoStarting: false, _autoFailedAt: 0,
     cloud: { accessToken: '', userId: '', lastBeatAt: 0, lastClaimAt: 0, lastError: null },
     deviceId: (() => {
       const f = path.join(dir, 'wa-device.json');
@@ -70,7 +70,7 @@ function createEngine(opts) {
       const changed = this.cloud.accessToken !== (c.accessToken || '');
       this.cloud.accessToken = c.accessToken || '';
       this.cloud.userId = c.userId || '';
-      if (changed) this.kick();
+      if (changed) { this.kick(); this.maybeAutoStart(); }
     },
     async _sb(pathname, body, extraHeaders) {
       const res = await fetch(SUPA_URL + pathname, {
@@ -122,10 +122,49 @@ function createEngine(opts) {
       /* Owner is derived here from the exact signed-in email, never from a
          stale boolean: account switch / sign-out clears it immediately. */
       const email = String(p.email || '').trim().toLowerCase();
+      const prevEmail = this.plan.email || '';
       this.plan = { owner: isOwnerEmail(email), pro: !!p.pro, signedIn: !!p.signedIn && !!email, email };
       if (this.plan.owner && this.status !== 'connected') this.status = 'disabled_owner';
       else if (!this.plan.owner && this.status === 'disabled_owner') this.status = 'disconnected';
-      this.emit(); this.kick();
+      /* Account switch / sign-out: drop the live socket (session kept) so
+         one account's WhatsApp never sends under another account. The
+         next poll re-evaluates auto-start for the new account only. */
+      if (prevEmail && prevEmail !== email
+          && ['connected', 'connecting', 'qr'].includes(this.status)) {
+        const t = this.transport;
+        this.status = this.plan.owner ? 'disabled_owner' : 'disconnected';
+        this.phone = null; this.qrDataUrl = null;
+        if (t) Promise.resolve(t.disconnect(false)).catch(() => {});
+        this.emit(); return;
+      }
+      this.emit(); this.kick(); this.maybeAutoStart();
+    },
+    hasSavedSession() {
+      try {
+        if (this.transport && this.transport.hasSavedSession) return !!this.transport.hasSavedSession();
+      } catch { return false; }
+      return false;
+    },
+    /* Auto-start on app launch / login restore: a previously QR-linked
+       session reconnects in the background, no Help > Connect click.
+       Respects explicit Disconnect (autoStart=false), Pause, consent off,
+       logged-out session, owner cloud account, and account binding. */
+    maybeAutoStart() {
+      if (this._autoStarting) return false;
+      if (!this.allowed() || !settings.consent || settings.paused) return false;
+      if (settings.autoStart === false) return false;
+      if (this.status !== 'disconnected') return false;
+      if (!this.transport || !this.hasSavedSession()) return false;
+      const bound = String(settings.linkedAccount || '').trim().toLowerCase();
+      if (bound && bound !== this.plan.email) return false;
+      if (Date.now() - this._autoFailedAt < 60000) return false; // failed attempt: don't hammer every poll
+      if (!bound && this.plan.email) { settings.linkedAccount = this.plan.email; save(); }
+      this._autoStarting = true;
+      Promise.resolve(this.connect({ auto: true }))
+        .then((r) => { if (r && r.ok === false) this._autoFailedAt = Date.now(); })
+        .catch(() => { this._autoFailedAt = Date.now(); })
+        .finally(() => { this._autoStarting = false; });
+      return true;
     },
     emit() { this.onChange(this.snapshot()); },
     snapshot() {
@@ -145,7 +184,7 @@ function createEngine(opts) {
       settings.dailyCap = Math.max(1, Math.min(500, settings.dailyCap | 0 || 100));
       settings.minDelaySec = Math.max(5, settings.minDelaySec | 0 || 20);
       settings.maxDelaySec = Math.max(settings.minDelaySec, settings.maxDelaySec | 0 || 60);
-      save(); this.emit(); this.kick();
+      save(); this.emit(); this.kick(); this.maybeAutoStart();
     },
     enqueue(input) {
       const phone = normalizePhone(input.phone);
@@ -172,8 +211,22 @@ function createEngine(opts) {
       save(); this.emit(); this.kick();
       return { ok: true };
     },
-    async connect() {
+    async connect(opts) {
+      const auto = !!(opts && opts.auto);
+      if (['connected', 'connecting', 'qr'].includes(this.status)) return { ok: true, already: true };
       if (this.plan.owner) { this.status = 'disabled_owner'; this.emit(); return { ok: false, error: 'Owner account uses the Google Cloud sender.' }; }
+      const bound = String(settings.linkedAccount || '').trim().toLowerCase();
+      if (bound && this.plan.email && bound !== this.plan.email) {
+        this.lastError = 'WhatsApp on this computer is linked to another Lazy Billing account. Logout / unlink it first to use it with this account.';
+        this.emit(); return { ok: false, error: this.lastError };
+      }
+      if (!auto) {
+        /* Manual Connect = user wants it on: re-enable auto-start and bind
+           the session to the signed-in account. */
+        settings.autoStart = true;
+        if (this.plan.email) settings.linkedAccount = this.plan.email;
+        save();
+      }
       /* QR linking visible for any non-owner signed-in ID; sending still gated in _process. */
       if (!this.transport) { this.status = 'unavailable'; this.lastError = 'WhatsApp engine (Baileys) not available in this build.'; this.emit(); return { ok: false, error: this.lastError }; }
       this.status = 'connecting'; this.emit();
@@ -181,6 +234,11 @@ function createEngine(opts) {
       return { ok: true };
     },
     async disconnect(logout) {
+      /* Explicit Disconnect/Logout is respected across restarts: no
+         auto-start until the user presses Connect again. */
+      settings.autoStart = false;
+      if (logout) settings.linkedAccount = '';
+      save();
       if (this.transport) { try { await this.transport.disconnect(logout); } catch {} }
       this.status = logout ? 'logged_out' : 'disconnected'; this.phone = null; this.qrDataUrl = null; this.emit();
     },
@@ -274,7 +332,14 @@ function createBaileysTransport(authDir) {
   const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = baileys;
   let sock = null, engineRef = null, reconnects = 0;
   return {
+    hasSavedSession() {
+      try {
+        const creds = JSON.parse(fs.readFileSync(path.join(authDir, 'creds.json'), 'utf8'));
+        return !!(creds && creds.me && creds.me.id);
+      } catch { return false; }
+    },
     async connect(engine) {
+      if (sock) return; // already connecting/connected: never double-socket
       engineRef = engine;
       const { state, saveCreds } = await useMultiFileAuthState(authDir);
       sock = makeWASocket({ auth: state, printQRInTerminal: false,
@@ -292,6 +357,7 @@ function createBaileysTransport(authDir) {
           engine.emit(); engine.kick();
         }
         if (u.connection === 'close') {
+          sock = null;
           const code = u.lastDisconnect && u.lastDisconnect.error && u.lastDisconnect.error.output
             ? u.lastDisconnect.error.output.statusCode : null;
           engine.phone = null;

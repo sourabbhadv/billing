@@ -525,11 +525,13 @@ function initWa() {
       // refreshed by this poll; never logged or written to disk.
       waEngine.setCloud({ accessToken: p.accessToken, userId: p.userId });
     } catch {
-      waEngine.setPlan({ email: '', pro: false, signedIn: false });
-      waEngine.setCloud({ accessToken: '', userId: '' });
+      /* Transient renderer/navigation error: keep last known plan/cloud.
+         Real sign-out is seen by a successful poll returning no session;
+         clearing here would kill the sender on every page reload. */
     }
   };
   setInterval(pollWaPlan, 3000); setTimeout(pollWaPlan, 1500);
+  if (waEngine.maybeAutoStart) waEngine.maybeAutoStart(); // no-op until login restore poll sets the plan
 }
 function openWaWindow() {
   if (pollWaPlan) pollWaPlan(); // fresh exact-email check before showing QR/owner block
