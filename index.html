@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v71 (1.70) voice note route fix: non-owner IDs send via own desktop sender -->
+<!-- Lazy Billing v72 (1.71) desktop Deliveries alignment fix -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3012,7 +3012,7 @@ function vDH(){
 
  dhAuto=(!dhSel&&cur)?cur.id:null;
  var h=(sel?'':'<button class="s dhbk" onclick="nav(\'home\')">← Back</button>')
-  +'<div class="dxdesk" style="margin:6px 0"><h2 style="font-size:20px;margin:0">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('h',pdList().length));
+  +'<div class="pdhead"><div class="dxdesk"><h2 style="font-size:20px">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('h',pdList().length))+'<button class="s pdback dxdesk" onclick="nav(\'home\')">← Back</button></div>';
  var Lt='<div class="dxst" style="margin:0 0 12px"><div><span>Dispatches</span><b>'+L.length+'</b></div><div><span>Last dispatch</span><b>'+(L.length?dt(L[0].d):'-')+'</b></div></div>'
   +'<div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(dhQ)+'" oninput="dhSearch(this.value)">'+perUI('dh')+'</div><div id="dhl">'+dhRows()+'</div>';
  var R=cur?(dhEd?dhForm(cur):dhView(cur)):'<div class="dxc dxm dxdesk">Click a dispatch to see its details</div>';
@@ -3114,7 +3114,26 @@ var pdSel=null,pdQ='';
 '.pdrow .pdit{display:block;color:var(--k67,#7b8194);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.pdrow .pdold{color:var(--k108,#d92d3a);font-weight:600}'+
 '@media(max-width:899px){.pdhm{display:none}}'+
-'@media(min-width:900px){.pdsp{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}.pdsp .dx{grid-template-columns:minmax(0,1fr) 310px}.pdsp>.pdlc{position:sticky;top:12px}.pdl{max-height:calc(100vh - 250px);overflow-y:auto;padding-right:2px}}';
+'.pdhead{display:block}.pdsearch{display:block}@media(max-width:899px){.pdsearch.pdhm{display:none}}'+
+'@media(min-width:900px){'
++'.pdhead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 10px}'
++'.pdhead .dxdesk{margin:0!important}.pdhead h2{margin:0!important}'
++'.pdhead .pdtabs{margin:0}.pdhead .pdback{flex:none}'
++'.pdsearch{display:flex;align-items:center;gap:14px;margin:0 0 10px}'
++'.pdsearch .dhfilt{width:350px;flex:none;margin:0}.pdsearch .dhfilt input{height:44px;margin:0;width:100%}'
++'.pdsearch .pdcnt{margin:0}'
++'.pdsp{display:grid;grid-template-columns:350px minmax(0,1fr);gap:16px;align-items:start}'
++'.pdsp .dx{grid-template-columns:minmax(0,1fr) 310px}'
++'.pdsp>.pdlc{position:sticky;top:12px;min-width:0}'
++'.pdl{max-height:calc(100vh - 235px);overflow-y:auto;padding-right:2px;scrollbar-gutter:stable}'
++'.pdsp>.pddet{position:sticky;top:12px;min-width:0;max-height:calc(100vh - 24px);overflow-y:auto;padding-right:2px;scrollbar-gutter:stable}'
++'.pdsp .dhbk,.pdsp .dx2back{display:none!important}'
++'.pdsp .dx2hero{margin:0 0 12px;padding:14px 16px;border-radius:14px}'
++'#v .pdsp .dx2hero h2{font-size:21px;color:#fff!important;margin:4px 0 2px}'
++'.pdsp .dx2sum{margin-top:10px}.pdsp .dx2sum div{padding:8px 12px}.pdsp .dx2sum b{font-size:18px}'
++'.pdrow.on{background:var(--lx-tint,#e8f0fe);box-shadow:inset 4px 0 0 var(--lx-at,#1a56b8)}'
++'.pdrow.on .dxtm b{color:var(--lx-at,#1a56b8)}'
++'}';
 document.head.appendChild(st)})();
 function pdList(){return D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})}).sort(function(a,b){return (+a.date||0)-(+b.date||0)||a.no-b.no})}
 function pdLeft(b){return b.lines.filter(function(l){return rem(l)>0})}
@@ -3140,13 +3159,14 @@ function vPD(){
  var L=pdList(),cur=pdCur(L),sel=!!(pdSel!=null&&cur&&cur.no===pdSel);
  if(cur&&pdSel==null)pdSel=cur.no;
  openB=cur?cur.no:null;
- var h='<div class="dxdesk" style="margin:6px 0"><h2 style="font-size:20px;margin:0">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('p',L.length));
- var left='<div class="pdlc'+(sel?' pdhm':'')+'"><div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(pdQ)+'" oninput="pdSearch(this.value)"></div>'
-  +'<div class="pdcnt">'+L.length+' bill'+(L.length===1?'':'s')+' waiting for delivery · oldest first</div><div class="pdl" id="pdl">'+pdRows(L,cur)+'</div></div>';
+ var h='<div class="pdhead"><div class="dxdesk"><h2 style="font-size:20px">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('p',L.length))+'<button class="s pdback dxdesk" onclick="nav(\'home\')">← Back</button></div>'
+  +'<div class="pdsearch'+(sel?' pdhm':'')+'"><div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(pdQ)+'" oninput="pdSearch(this.value)"></div>'
+  +'<div class="pdcnt">'+L.length+' bill'+(L.length===1?'':'s')+' waiting for delivery · oldest first</div></div>';
+ var left='<div class="pdlc'+(sel?' pdhm':'')+'"><div class="pdl" id="pdl">'+pdRows(L,cur)+'</div></div>';
  var R='<div class="dxc dxm dxdesk">Nothing pending. All goods have been sent.</div>';
  if(cur){var d=vDispatch();d=d.replace(/^<button class="s dxback"[^>]*>← Back<\/button>/,'');
   R='<button class="s dxback dhbk" onclick="pdBack()">← Back</button>'+d}
- return h+'<div class="pdsp">'+left+'<div>'+R+'</div></div>'}
+ return h+'<div class="pdsp">'+left+'<div class="pddet">'+R+'</div></div>'}
 var _vPpd=vPage;vPage=function(){return pg==='pd'?vPD():_vPpd()};
 var _bnPd=buildNav;buildNav=function(){_bnPd();if(pg==='pd'){var b=document.querySelector('nav button');if(b)b.className='on'}};
 var _mbPd=mBar;mBar=function(){_mbPd();if(pg!=='pd')return;
@@ -3683,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v71 (1.70)';window.LB_VERSION='v71 (1.70)';
+var APPV='Lazy Billing v72 (1.71)';window.LB_VERSION='v72 (1.71)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -19147,7 +19167,7 @@ css.textContent=
 +'.dx2 .card{background:var(--card,#fff);color:var(--tx,#17202b);border:1px solid var(--bd,#d7e3e0);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 10px rgba(10,22,51,.06)}'
 +'.dx2hero{background:linear-gradient(100deg,#0a1633,#006b6b);color:#fff;border-radius:18px;padding:18px;margin:12px 0}'
 +'.dx2hero .k{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}'
-+'.dx2hero h2{margin:4px 0 2px;font-size:24px}.dx2hero .m{opacity:.9;font-size:14px}'
++'#v .dx2hero h2{margin:4px 0 2px;font-size:24px;color:#fff!important}'+'.dx2hero .m{opacity:.9;font-size:14px}'
 +'.dx2sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}'
 +'.dx2sum div{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px 12px}'
 +'.dx2sum span{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.85}'
@@ -23184,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v71 (1.70)';
+   d.textContent='Lazy Billing v72 (1.71)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
