@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v67 (1.66) desktop QR button app protocol -->
+<!-- Lazy Billing v69 (1.68) cross-device desktop outbox + shell auto-update -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v67 (1.66)';window.LB_VERSION='v65 (1.64)';
+var APPV='Lazy Billing v69 (1.68)';window.LB_VERSION='v69 (1.68)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v67 (1.66)';
+   d.textContent='Lazy Billing v69 (1.68)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24265,6 +24265,139 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
  if(typeof r==='function')window.render=function(){var x=r.apply(this,arguments);setTimeout(paint,40);return x};
  setInterval(paint,600); setTimeout(paint,300);
  window.__v64={paintCheckUpdate:paint};
+})();
+</script>
+<script id="desktop-outbox-v69">
+/* v69: CROSS-DEVICE DESKTOP OUTBOX.
+   Owner account: unchanged cloud sender route (previous obAdd).
+   Non-owner Pro: phone/desktop queues into Supabase desktop_outbox; the
+   desktop app with the SAME signed-in ID claims and sends from its own
+   QR-linked WhatsApp number. Never touches the owner's outbox table. */
+(function(){
+ function T(en,hi){try{return (document.documentElement.classList.contains('hi')||localStorage.getItem('sbLang')==='hi')?hi:en}catch(e){return en}}
+ function esc2(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function isOwner(){try{return !!(window.PLAN&&PLAN.owner())}catch(e){return false}}
+ function isPro(){try{return !!(window.PLAN&&PLAN.pro())}catch(e){return false}}
+ function hash(s){var h1=5381,h2=52711;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=((h1*33)^c)>>>0;h2=((h2*31)^c)>>>0}return h1.toString(36)+h2.toString(36)+s.length.toString(36)}
+ function cid(r){
+   if(r.client_msg_id||r.cid)return String(r.client_msg_id||r.cid);
+   var bucket=Math.floor(Date.now()/60000);
+   return 'd:'+hash([r.phone||'',r.kind||'msg',r.message||'',r.media_url||'',bucket].join('|'));
+ }
+ var prev=(typeof window.obAdd==='function')?window.obAdd:null;
+ function desktopAdd(list){
+   if(!Array.isArray(list)||!list.length)return Promise.resolve({data:[]});
+   /* Voice selected-only rule stays: unselected parties never queued. */
+   if(list.every(function(r){return r&&r.kind==='voice'})){
+     try{
+       var sel=(typeof PS==='function')?PS().vnSel:null;
+       if(sel&&typeof sel==='object'){
+         var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+         list=list.filter(function(r){return ok[r.phone]});
+         if(!list.length)return Promise.resolve({data:[],filtered:1});
+       }
+     }catch(e){}
+   }
+   if(!(window.SB&&SB.from&&window.__sbSess&&window.__sbSess.user))
+     return Promise.reject(new Error(T('Not signed in. Sign in with the same ID on phone and desktop first.','प्रवेश नहीं है। पहले फ़ोन और कंप्यूटर पर एक ही आईडी से प्रवेश करें।')));
+   var rows=list.map(function(r){
+     return {
+       phone:String(r.phone||''),party_name:r.party_name||null,
+       message:String(r.message||''),kind:r.kind||'msg',
+       campaign:r.campaign||null,media_url:r.media_url||null,
+       send_after:r.send_after||new Date().toISOString(),
+       client_msg_id:cid(r)
+     };
+   });
+   return Promise.resolve(SB.from('desktop_outbox')
+     .upsert(rows,{onConflict:'owner,client_msg_id',ignoreDuplicates:true}))
+   .then(function(r){
+     if(r&&r.error)throw new Error(T('Desktop Outbox is not ready yet: ','डेस्कटॉप आउटबॉक्स अभी तैयार नहीं है: ')+(r.error.message||r.error.code||'insert failed'));
+     var ids=rows.map(function(x){return x.client_msg_id});
+     return SB.from('desktop_outbox').select('id,status,error,phone,kind,client_msg_id,created_at').in('client_msg_id',ids);
+   }).then(function(r){
+     if(r&&r.error)throw new Error(r.error.message||'Desktop Outbox check failed');
+     if(!r||!r.data||r.data.length<rows.length)
+       throw new Error(T('Desktop Outbox did not accept the message. Check sign-in and try again.','डेस्कटॉप आउटबॉक्स ने संदेश नहीं लिया। प्रवेश जाँचकर फिर कोशिश करें।'));
+     return r;
+   });
+ }
+ window.obAdd=function(list){
+   if(isOwner()){ if(prev)return prev.apply(this,arguments); return Promise.reject(new Error('Auto sender is not ready.')); }
+   if(!isPro())return Promise.reject(new Error(T('Automatic WhatsApp is a Pro feature.','अपने आप WhatsApp प्रो सुविधा है।')));
+   return desktopAdd(list);
+ };
+ try{obAdd=window.obAdd}catch(e){}
+ window.__desktopOutboxAdd=desktopAdd;
+
+ /* ----- Outbox page for non-owner Pro: desktop status + queue ----- */
+ var prevOut=(typeof window.vOutbox==='function')?window.vOutbox:null;
+ function statusHtml(beat){
+   if(!beat)return '<b>'+T('Desktop sender not seen yet','डेस्कटॉप सेंडर अभी नहीं दिखा')+'</b><div class="mu" style="margin-top:4px">'
+     +T('Open Lazy Billing on your computer with the same ID, link WhatsApp by QR in Settings &gt; WhatsApp &gt; Auto Sender, and keep the computer on. Bills queued from this phone will send from there.',
+        'अपने कंप्यूटर पर एक ही आईडी से Lazy Billing खोलें, सेटिंग &gt; WhatsApp &gt; ऑटो सेंडर में QR से WhatsApp जोड़ें और कंप्यूटर चालू रखें। इस फ़ोन से कतार में डाले बिल वहीं से जाएँगे।')+'</div>';
+   var age=Math.max(0,Math.round((Date.now()-new Date(beat.seen).getTime())/1000));
+   var online=age<90;
+   var wa=beat.wa_status==='connected'
+     ? T('WhatsApp connected','WhatsApp जुड़ा है')+(beat.wa_phone?' ('+esc2(beat.wa_phone)+')':'')
+     : T('WhatsApp not connected on desktop','डेस्कटॉप पर WhatsApp नहीं जुड़ा');
+   return '<b>'+(online?T('Desktop sender online','डेस्कटॉप सेंडर चालू है'):T('Desktop sender offline','डेस्कटॉप सेंडर बंद है'))+'</b>'
+     +'<div class="mu" style="margin-top:4px">'+wa
+     +(beat.paused?' · '+T('sending paused on desktop','डेस्कटॉप पर भेजना रुका है'):'')
+     +' · '+T('last seen','आख़िरी बार दिखा')+' '+age+'s '+T('ago','पहले')+'</div>';
+ }
+ function rowsHtml(rows){
+   if(!rows||!rows.length)return '<div class="mu">'+T('Nothing queued yet. Save a bill on this phone and it will appear here, then send from your desktop WhatsApp.','अभी कुछ कतार में नहीं है। इस फ़ोन पर बिल बनाएँ, वह यहाँ दिखेगा और फिर आपके डेस्कटॉप WhatsApp से जाएगा।')+'</div>';
+   var label={pending:T('Waiting','इंतज़ार में'),sending:T('Sending','भेज रहे हैं'),sent:T('Sent','भेज दिया'),failed:T('Failed','असफल'),uncertain:T('Check','जाँचें'),cancelled:T('Cancelled','रद्द')};
+   return rows.map(function(r){
+     var act='';
+     if(r.status==='failed'||r.status==='uncertain')act=' <button class="s" onclick="window.__dObAct(\''+r.id+'\',\'retry\')">'+T('Retry','फिर कोशिश')+'</button>';
+     if(r.status==='pending')act=' <button class="s" onclick="window.__dObAct(\''+r.id+'\',\'cancel\')">'+T('Cancel','रद्द करें')+'</button>';
+     return '<div style="padding:10px 0;border-bottom:1px solid var(--bd,#e5eaf2)"><b>'+esc2(label[r.status]||r.status)+'</b> · '+esc2(r.party_name||r.phone)
+       +'<div class="mu" style="margin-top:2px">'+esc2(String(r.message||'').slice(0,140))+'</div>'
+       +(r.error?'<div class="mu" style="color:#c0392b">'+esc2(r.error)+'</div>':'')+act+'</div>';
+   }).join('');
+ }
+ window.__dObAct=function(id,a){
+   var q=(a==='retry')
+     ? SB.from('desktop_outbox').update({status:'pending',error:null,attempts:0,send_after:new Date().toISOString()}).eq('id',id)
+     : SB.from('desktop_outbox').update({status:'cancelled'}).eq('id',id).eq('status','pending');
+   Promise.resolve(q).then(function(){window.__dObLoad()});
+ };
+ window.__dObLoad=function(){
+   var box=document.getElementById('dObBox');if(!box)return;
+   if(!(window.SB&&SB.from&&window.__sbSess)){box.innerHTML='<div class="mu">'+T('Sign in first.','पहले प्रवेश करें।')+'</div>';return}
+   Promise.all([
+     SB.from('desktop_sender_beat').select('*').order('seen',{ascending:false}).limit(1),
+     SB.from('desktop_outbox').select('*').order('created_at',{ascending:false}).limit(50)
+   ]).then(function(res){
+     var beat=res[0]&&res[0].data&&res[0].data[0];
+     var err=(res[0]&&res[0].error)||(res[1]&&res[1].error);
+     if(err){box.innerHTML='<b>'+T('Desktop Outbox is not ready yet','डेस्कटॉप आउटबॉक्स अभी तैयार नहीं है')+'</b><div class="mu" style="margin-top:4px">'+esc2(err.message||err.code||'')+'</div>';return}
+     box.innerHTML='<div class="card" style="margin-bottom:12px">'+statusHtml(beat)+'</div>'
+       +'<div class="card"><b>'+T('Queue','कतार')+'</b><div style="margin-top:6px">'+rowsHtml(res[1].data)+'</div></div>';
+   }).catch(function(e){box.innerHTML='<div class="mu">'+esc2(e&&e.message||e)+'</div>'});
+ };
+ window.vOutbox=function(){
+   if(isOwner())return prevOut?prevOut.apply(this,arguments):'';
+   if(!isPro())return '<div class="card" style="max-width:600px"><b>Automatic WhatsApp</b><div class="mu" style="margin-top:6px">'
+     +T('This is a Pro feature. With Pro, bills from this phone send automatically from your desktop WhatsApp.','यह प्रो सुविधा है। प्रो के साथ इस फ़ोन के बिल आपके डेस्कटॉप WhatsApp से अपने आप जाएँगे।')+'</div></div>';
+   setTimeout(function(){window.__dObLoad()},0);
+   return '<h2 style="font-size:20px;margin:6px 0">WhatsApp Outbox</h2>'
+     +'<div style="max-width:700px"><div class="mu" style="margin-bottom:12px">'
+     +T('Bills queued on this phone send from your desktop WhatsApp (same ID). Keep the computer on.','इस फ़ोन से कतार में डाले बिल आपके डेस्कटॉप WhatsApp से जाएँगे (एक ही आईडी)। कंप्यूटर चालू रखें।')
+     +' <button class="s" onclick="window.__dObLoad()">'+T('Refresh','ताज़ा करें')+'</button></div>'
+     +'<div id="dObBox"><div class="mu">'+T('Loading…','लोड हो रहा है…')+'</div></div></div>';
+ };
+ try{vOutbox=window.vOutbox}catch(e){}
+
+ /* Show the Outbox nav button to non-owner Pro users too. */
+ try{
+   var st=document.createElement('style');
+   st.textContent='body.lb-dpro nav button[data-out]{display:block!important}';
+   document.head.appendChild(st);
+   setInterval(function(){try{document.body.classList.toggle('lb-dpro',!isOwner()&&isPro())}catch(e){}},1500);
+ }catch(e){}
 })();
 </script>
 </body>

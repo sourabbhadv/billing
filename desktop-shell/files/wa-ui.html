@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>WhatsApp Sender — Lazy Billing</title>
+<style>
+body{font-family:system-ui,Segoe UI,Roboto,sans-serif;margin:0;background:#0b1f3a;color:#eef4ff}
+.wrap{max-width:640px;margin:0 auto;padding:20px}
+.card{background:#12294d;border:1px solid #1e3a66;border-radius:14px;padding:16px;margin:14px 0}
+h1{font-size:20px;margin:4px 0} h2{font-size:15px;margin:0 0 10px}
+button{background:#12b76a;color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;border:1px solid #3a5a8c;color:#cfe2ff}
+button:disabled{opacity:.45;cursor:not-allowed}
+input[type=number],input[type=text]{background:#0b1f3a;border:1px solid #3a5a8c;color:#fff;border-radius:8px;padding:7px;width:90px}
+.warn{background:#3a2410;border:1px solid #8c5a1e;border-radius:10px;padding:12px;font-size:13.5px;line-height:1.5}
+.mut{color:#9db8dd;font-size:13px} .ok{color:#2ee59d;font-weight:700} .bad{color:#ff8a8a;font-weight:700}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.item{border-top:1px solid #1e3a66;padding:8px 0;font-size:13px}
+label{font-size:13.5px}
+</style></head><body><div class="wrap">
+<h1>WhatsApp Auto Sender</h1>
+<div class="mut">Send bills from <b>your own</b> WhatsApp number, linked to this computer. Works only while this app is open.</div>
+<div id="lock" class="card" style="display:none"></div>
+<div id="main">
+  <div class="card"><h2>Connection</h2>
+    <div id="status">…</div>
+    <div id="qr" style="margin:12px 0"></div>
+    <div class="row">
+      <button id="connect">Connect my WhatsApp</button>
+      <button id="disconnect" class="ghost">Disconnect</button>
+      <button id="logout" class="ghost">Logout / unlink</button>
+    </div>
+    <div class="mut">On your phone: WhatsApp → Settings → Linked devices → Link a device → scan the QR.</div>
+  </div>
+  <div class="warn"><b>Ban risk — please read.</b> This uses an unofficial linked-device
+  connection, not the official WhatsApp Business API. WhatsApp can restrict or permanently
+  ban a number that sends bulk or unwanted messages. Use only for your own customers who
+  expect your bills, keep delays and daily limits, and stop if WhatsApp warns you.
+  Lazy Billing is not responsible if your number is restricted.
+    <div class="row"><label><input type="checkbox" id="consent"> I understand the risk and want to enable the desktop sender on my own number.</label></div>
+  </div>
+  <div class="card"><h2>Sending controls</h2>
+    <div class="row"><button id="pause">Start sending</button><span id="today" class="mut"></span></div>
+    <div class="row"><label>Daily cap <input type="number" id="cap" min="1" max="500"></label>
+    <label>Delay between messages (sec) <input type="number" id="mind" min="5"> – <input type="number" id="maxd" min="5"></label>
+    <label><input type="checkbox" id="typing"> Show “typing…”</label>
+    <button id="save" class="ghost">Save</button></div>
+  </div>
+  <div class="card"><h2>Queue</h2><div id="counts" class="mut"></div><div id="items"></div>
+    <div class="row"><input type="text" id="tphone" placeholder="Test number" style="width:150px">
+    <button id="test" class="ghost">Queue a test message</button></div>
+  </div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id); let S=null;
+function render(s){ S=s;
+  const lock=$('lock');
+  if(s.plan&&s.plan.owner){lock.style.display='block';$('main').style.display='none';
+    lock.innerHTML='<b>Owner account:</b> your messages already go through the Google Cloud sender. The desktop sender stays disabled on this account so nothing is ever sent twice.';return;}
+  if(s.status==='locked'){lock.style.display='block';$('main').style.display='none';
+    lock.innerHTML='<b>Pro feature.</b> Sign in with a Pro account in the main Lazy Billing window, then reopen this page.';return;}
+  lock.style.display='none';$('main').style.display='block';
+  const st={connected:'<span class="ok">Connected</span>'+(s.phone?' — +'+s.phone:''),
+    qr:'Scan the QR code with WhatsApp on your phone',connecting:'Connecting…',
+    disconnected:'Not connected',logged_out:'Logged out — connect again to link',
+    unavailable:'<span class="bad">WhatsApp engine unavailable in this build</span>'}[s.status]||s.status;
+  $('status').innerHTML=st+(s.lastError?'<div class="bad">'+s.lastError+'</div>':'');
+  $('qr').innerHTML=s.qrDataUrl?'<img src="'+s.qrDataUrl+'" width="260" style="background:#fff;padding:8px;border-radius:10px">':'';
+  $('consent').checked=!!s.settings.consent;
+  $('connect').disabled=s.status==='connected'||s.status==='connecting'||s.status==='qr';
+  $('pause').textContent=s.settings.paused?'Start sending':'Pause sending';
+  $('today').textContent='Sent today: '+s.sentToday+' / '+s.settings.dailyCap;
+  if(document.activeElement.tagName!=='INPUT'){
+    $('cap').value=s.settings.dailyCap;$('mind').value=s.settings.minDelaySec;
+    $('maxd').value=s.settings.maxDelaySec;$('typing').checked=!!s.settings.typing;}
+  $('counts').textContent=Object.entries(s.counts).map(([k,v])=>k+': '+v).join('  ·  ')||'Queue is empty';
+  $('items').innerHTML=s.items.map(i=>'<div class="item"><b>'+i.status+'</b> · +'+i.phone+
+    (i.party_name?' · '+i.party_name:'')+'<div class="mut">'+String(i.message).slice(0,120)+'</div>'+
+    (i.error?'<div class="bad">'+i.error+'</div>':'')+
+    (i.status==='pending'?' <button class="ghost" onclick="act(\''+i.client_msg_id+'\',\'cancel\')">Cancel</button>':'')+
+    (i.status==='failed'||i.status==='uncertain'?' <button class="ghost" onclick="act(\''+i.client_msg_id+'\',\'retry\')">Resend</button>':'')+
+    (i.status==='uncertain'?' <button class="ghost" onclick="act(\''+i.client_msg_id+'\',\'markSent\')">Mark sent</button> <span class="mut">Check the chat first — it may already have been delivered.</span>':'')+
+    '</div>').join('');
+}
+window.act=(cid,a)=>waDesktop.act(cid,a);
+$('consent').onchange=e=>waDesktop.updateSettings({consent:e.target.checked});
+$('connect').onclick=()=>waDesktop.connect();
+$('disconnect').onclick=()=>waDesktop.disconnect(false);
+$('logout').onclick=()=>{if(confirm('Unlink this computer from WhatsApp?'))waDesktop.disconnect(true);};
+$('pause').onclick=()=>waDesktop.updateSettings({paused:!S.settings.paused});
+$('save').onclick=()=>waDesktop.updateSettings({dailyCap:+$('cap').value,minDelaySec:+$('mind').value,maxDelaySec:+$('maxd').value,typing:$('typing').checked});
+$('test').onclick=()=>{const p=$('tphone').value.trim();if(p)waDesktop.enqueueTest(p,'Test message from Lazy Billing desktop sender.');};
+waDesktop.onState(render); waDesktop.getState().then(render);
+</script></body></html>

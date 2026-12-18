@@ -1,0 +1,359 @@
+'use strict';
+/* Lazy Billing desktop WhatsApp sender (opt-in, Pro, non-owner only).
+ * Separate from the owner's Google Cloud sender: never touches the Supabase
+ * `outbox` / `sender_beat` / `wa_link` tables.
+ * Cross-device queue: the same signed-in ID on phone queues bills into
+ * Supabase `desktop_outbox`; this desktop claims them (desktop_claim RPC,
+ * lease + fencing token), sends from its own QR-linked WhatsApp number and
+ * acks/fails back. Heartbeat goes to `desktop_sender_beat` so the phone can
+ * show whether the desktop sender is online. Local test queue still works.
+ * Transport: Baileys linked-device session held in userData/wa-auth.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const today = () => new Date().toISOString().slice(0, 10);
+/* Exact owner only: this one email uses the Google Cloud sender.
+   Every other signed-in email (incl. similar-looking ones) is non-owner
+   and gets the desktop QR sender. Never prefix/substring match. */
+const OWNER_EMAIL = 'chandwanisourabh@gmail.com';
+const isOwnerEmail = (e) => String(e || '').trim().toLowerCase() === OWNER_EMAIL;
+/* Indian numbers: 10-digit mobile (6-9...) gets 91; 0/091 prefixes dropped.
+   Already-international numbers (91+10 or other country) stay as-is. */
+const normalizePhone = (v) => {
+  let d = String(v || '').replace(/\D/g, '');
+  if (/^0?91[6-9]\d{9}$/.test(d)) d = d.replace(/^0/, '');
+  else if (/^0[6-9]\d{9}$/.test(d)) d = '91' + d.slice(1);
+  else if (/^[6-9]\d{9}$/.test(d)) d = '91' + d;
+  return d;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Supabase publishable (public) key — same one the web app ships. Row access
+   is enforced by RLS (owner = auth.uid()) with the user's access token. */
+const SUPA_URL = process.env.LAZY_SUPA_URL || 'https://bdyirqnmorubgnoeakms.supabase.co';
+const SUPA_KEY = 'sb_publishable_bNh96eT7PkEFSMHyWCxaKw_Q0E9q3Ya';
+
+function createEngine(opts) {
+  const dir = opts.dir;
+  fs.mkdirSync(dir, { recursive: true });
+  const qFile = path.join(dir, 'wa-queue.json');
+  const sFile = path.join(dir, 'wa-settings.json');
+  let settings = { consent: false, paused: true, dailyCap: 100, minDelaySec: 20, maxDelaySec: 60, typing: true };
+  let store = { items: [], sentLedger: {}, sentToday: { date: today(), count: 0 } };
+  try { settings = { ...settings, ...JSON.parse(fs.readFileSync(sFile, 'utf8')) }; } catch {}
+  try { store = { ...store, ...JSON.parse(fs.readFileSync(qFile, 'utf8')) }; } catch {}
+  // Crash safety: in-flight at shutdown => uncertain, never auto-retried.
+  let changed = false;
+  for (const it of store.items) if (it.status === 'sending') { it.status = 'uncertain'; changed = true; }
+  const save = () => { fs.writeFileSync(qFile, JSON.stringify(store, null, 2)); fs.writeFileSync(sFile, JSON.stringify(settings, null, 2)); };
+  if (changed) save();
+
+  const engine = {
+    settings, store,
+    plan: { owner: false, pro: false, signedIn: false, email: '' },
+    status: 'disconnected', // disconnected|connecting|qr|connected|logged_out|unavailable|disabled_owner|locked
+    qrDataUrl: null, phone: null, lastError: null,
+    transport: opts.transport || null,
+    onChange: opts.onChange || (() => {}),
+    _processing: false, _timer: null,
+    cloud: { accessToken: '', userId: '', lastBeatAt: 0, lastClaimAt: 0, lastError: null },
+    deviceId: (() => {
+      const f = path.join(dir, 'wa-device.json');
+      try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); if (d.id) return d.id; } catch {}
+      const id = 'desktop-' + crypto.randomUUID();
+      try { fs.writeFileSync(f, JSON.stringify({ id })); } catch {}
+      return id;
+    })(),
+    setCloud(c) {
+      c = c || {};
+      const changed = this.cloud.accessToken !== (c.accessToken || '');
+      this.cloud.accessToken = c.accessToken || '';
+      this.cloud.userId = c.userId || '';
+      if (changed) this.kick();
+    },
+    async _sb(pathname, body, extraHeaders) {
+      const res = await fetch(SUPA_URL + pathname, {
+        method: 'POST',
+        headers: {
+          apikey: SUPA_KEY, Authorization: 'Bearer ' + this.cloud.accessToken,
+          'Content-Type': 'application/json', ...(extraHeaders || {}),
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15000),
+      });
+      const text = await res.text();
+      let data = null; try { data = text ? JSON.parse(text) : null; } catch {}
+      if (!res.ok) throw new Error('Supabase ' + res.status + ': '
+        + String((data && (data.message || data.hint)) || text).slice(0, 200));
+      return data;
+    },
+    async _heartbeat() {
+      if (!this.cloud.accessToken || !this.cloud.userId) return;
+      if (Date.now() - this.cloud.lastBeatAt < 20000) return;
+      this.cloud.lastBeatAt = Date.now();
+      try {
+        await this._sb('/rest/v1/desktop_sender_beat?on_conflict=owner,device', {
+          owner: this.cloud.userId, device: this.deviceId,
+          seen: new Date().toISOString(), wa_status: this.status,
+          wa_phone: this.phone || null, paused: !!settings.paused,
+        }, { Prefer: 'resolution=merge-duplicates' });
+      } catch (e) { this.cloud.lastError = String(e && e.message || e); }
+    },
+    /* Claim one cross-device row queued from phone/desktop of the same ID. */
+    async _claimCloud() {
+      if (!this.cloud.accessToken || !this.cloud.userId) return null;
+      await this._heartbeat();
+      try {
+        const rows = await this._sb('/rest/v1/rpc/desktop_claim',
+          { p_device: this.deviceId, p_limit: 1 });
+        this.cloud.lastClaimAt = Date.now();
+        this.cloud.lastError = null;
+        return Array.isArray(rows) && rows.length ? rows[0] : null;
+      } catch (e) {
+        this.cloud.lastError = String(e && e.message || e);
+        return null;
+      }
+    },
+
+    allowed() { return this.plan.signedIn && this.plan.pro && !this.plan.owner; },
+    setPlan(p) {
+      p = p || {};
+      /* Owner is derived here from the exact signed-in email, never from a
+         stale boolean: account switch / sign-out clears it immediately. */
+      const email = String(p.email || '').trim().toLowerCase();
+      this.plan = { owner: isOwnerEmail(email), pro: !!p.pro, signedIn: !!p.signedIn && !!email, email };
+      if (this.plan.owner && this.status !== 'connected') this.status = 'disabled_owner';
+      else if (!this.plan.owner && this.status === 'disabled_owner') this.status = 'disconnected';
+      this.emit(); this.kick();
+    },
+    emit() { this.onChange(this.snapshot()); },
+    snapshot() {
+      if (store.sentToday.date !== today()) store.sentToday = { date: today(), count: 0 };
+      return {
+        status: this.status,
+        phone: this.phone, qrDataUrl: this.qrDataUrl, lastError: this.lastError,
+        settings, plan: this.plan,
+        sentToday: store.sentToday.count,
+        cloud: { linked: !!this.cloud.accessToken, lastError: this.cloud.lastError },
+        items: store.items.slice(-100).reverse(),
+        counts: store.items.reduce((a, i) => ((a[i.status] = (a[i.status] || 0) + 1), a), {}),
+      };
+    },
+    updateSettings(patch) {
+      settings = { ...settings, ...patch };
+      settings.dailyCap = Math.max(1, Math.min(500, settings.dailyCap | 0 || 100));
+      settings.minDelaySec = Math.max(5, settings.minDelaySec | 0 || 20);
+      settings.maxDelaySec = Math.max(settings.minDelaySec, settings.maxDelaySec | 0 || 60);
+      save(); this.emit(); this.kick();
+    },
+    enqueue(input) {
+      const phone = normalizePhone(input.phone);
+      const message = String(input.message || '');
+      if (phone.length < 10 || !message) return { ok: false, error: 'phone/message required' };
+      const cid = input.client_msg_id || ('local:' + crypto.createHash('sha256')
+        .update(phone + '|' + (input.kind || 'msg') + '|' + message + '|' + Math.floor(Date.now() / 60000)).digest('hex').slice(0, 24));
+      if (store.sentLedger[cid] || store.items.some((i) => i.client_msg_id === cid)) {
+        return { ok: true, duplicate: true, client_msg_id: cid };
+      }
+      const item = { client_msg_id: cid, phone, party_name: input.party_name || '', message,
+        kind: input.kind || 'msg', media_url: input.media_url || null,
+        status: 'pending', attempts: 0, created_at: new Date().toISOString(),
+        sent_at: null, error: null, wa_msg_id: null };
+      store.items.push(item); save(); this.emit(); this.kick();
+      return { ok: true, duplicate: false, client_msg_id: cid };
+    },
+    act(cid, action) {
+      const it = store.items.find((i) => i.client_msg_id === cid);
+      if (!it) return { ok: false };
+      if (action === 'cancel' && it.status === 'pending') it.status = 'cancelled';
+      if (action === 'retry' && (it.status === 'failed' || it.status === 'uncertain')) { it.status = 'pending'; it.error = null; }
+      if (action === 'markSent' && it.status === 'uncertain') { it.status = 'sent'; it.sent_at = new Date().toISOString(); store.sentLedger[cid] = 'manual'; }
+      save(); this.emit(); this.kick();
+      return { ok: true };
+    },
+    async connect() {
+      if (this.plan.owner) { this.status = 'disabled_owner'; this.emit(); return { ok: false, error: 'Owner account uses the Google Cloud sender.' }; }
+      /* QR linking visible for any non-owner signed-in ID; sending still gated in _process. */
+      if (!this.transport) { this.status = 'unavailable'; this.lastError = 'WhatsApp engine (Baileys) not available in this build.'; this.emit(); return { ok: false, error: this.lastError }; }
+      this.status = 'connecting'; this.emit();
+      try { await this.transport.connect(this); } catch (e) { this.status = 'disconnected'; this.lastError = String(e && e.message || e); this.emit(); return { ok: false, error: this.lastError }; }
+      return { ok: true };
+    },
+    async disconnect(logout) {
+      if (this.transport) { try { await this.transport.disconnect(logout); } catch {} }
+      this.status = logout ? 'logged_out' : 'disconnected'; this.phone = null; this.qrDataUrl = null; this.emit();
+    },
+    kick() { if (!this._processing) this._process(); },
+    stopProcessing() { /* loop checks gates each iteration */ },
+    async _process() {
+      this._processing = true;
+      try {
+        while (true) {
+          if (!this.allowed() || !settings.consent || settings.paused || this.status !== 'connected' || !this.transport) break;
+          if (store.sentToday.date !== today()) store.sentToday = { date: today(), count: 0 };
+          if (store.sentToday.count >= settings.dailyCap) break;
+          let it = store.items.find((i) => i.status === 'pending');
+          let cloudRow = null;
+          if (!it) {
+            cloudRow = await this._claimCloud();
+            if (!cloudRow) break;
+            it = {
+              client_msg_id: cloudRow.client_msg_id, phone: normalizePhone(cloudRow.phone),
+              party_name: cloudRow.party_name || '', message: cloudRow.message,
+              kind: cloudRow.kind || 'msg', media_url: cloudRow.media_url || null,
+              status: 'sending', attempts: cloudRow.attempts || 1,
+              created_at: cloudRow.created_at, sent_at: null, error: null, wa_msg_id: null,
+            };
+            if (store.sentLedger[it.client_msg_id]) {
+              // Already sent by this desktop; ack again, never duplicate.
+              try {
+                await this._sb('/rest/v1/rpc/desktop_ack', {
+                  p_id: cloudRow.id, p_token: cloudRow.claim_token,
+                  p_wa_msg_id: store.sentLedger[it.client_msg_id],
+                });
+              } catch {}
+              continue;
+            }
+            store.items.push(it); save(); this.emit();
+          }
+          if (store.sentLedger[it.client_msg_id]) { it.status = 'sent'; it.wa_msg_id = store.sentLedger[it.client_msg_id]; save(); this.emit(); continue; }
+          it.status = 'sending'; it.attempts++; save(); this.emit();
+          try {
+            if (settings.typing && this.transport.typing) { await this.transport.typing(it.phone); await sleep(1500 + Math.random() * 2000); }
+            const waId = await this.transport.send(it);
+            it.status = 'sent'; it.sent_at = new Date().toISOString(); it.wa_msg_id = waId || null; it.error = null;
+            store.sentLedger[it.client_msg_id] = waId || 'sent';
+            store.sentToday.count++;
+            if (cloudRow) {
+              try {
+                await this._sb('/rest/v1/rpc/desktop_ack', {
+                  p_id: cloudRow.id, p_token: cloudRow.claim_token, p_wa_msg_id: waId || 'sent',
+                });
+              } catch (ackErr) { this.cloud.lastError = String(ackErr && ackErr.message || ackErr); }
+            }
+          } catch (e) {
+            it.error = String(e && e.message || e);
+            if (cloudRow) {
+              it.status = it.attempts >= 3 ? 'failed' : 'pending';
+              try {
+                await this._sb('/rest/v1/rpc/desktop_fail', {
+                  p_id: cloudRow.id, p_token: cloudRow.claim_token,
+                  p_error: it.error.slice(0, 500), p_uncertain: false,
+                });
+              } catch {}
+            } else {
+              it.status = it.attempts >= 3 ? 'failed' : 'pending';
+              if (it.status === 'pending') await sleep(30000);
+            }
+          }
+          save(); this.emit();
+          const gap = settings.minDelaySec + Math.random() * (settings.maxDelaySec - settings.minDelaySec);
+          await sleep(gap * 1000);
+        }
+      } finally { this._processing = false; }
+    },
+  };
+  return engine;
+}
+
+/* Real Baileys transport. Returns null if the library cannot load. */
+function createBaileysTransport(authDir) {
+  let baileys, QRCode;
+  try { baileys = require('@whiskeysockets/baileys'); QRCode = require('qrcode'); }
+  catch {
+    // OTA shell runs from userData, outside the asar: load the bundled
+    // node_modules from the resource root the boot loader recorded.
+    try {
+      const root = global.__lazyResourceRoot;
+      if (!root) return null;
+      baileys = require(require('path').join(root, 'node_modules', '@whiskeysockets', 'baileys'));
+      QRCode = require(require('path').join(root, 'node_modules', 'qrcode'));
+    } catch { return null; }
+  }
+  const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = baileys;
+  let sock = null, engineRef = null, reconnects = 0;
+  return {
+    async connect(engine) {
+      engineRef = engine;
+      const { state, saveCreds } = await useMultiFileAuthState(authDir);
+      sock = makeWASocket({ auth: state, printQRInTerminal: false,
+        browser: ['Lazy Billing Desktop', 'Desktop', '1.0.0'] });
+      sock.ev.on('creds.update', saveCreds);
+      sock.ev.on('connection.update', async (u) => {
+        if (u.qr) {
+          engine.status = 'qr';
+          try { engine.qrDataUrl = await QRCode.toDataURL(u.qr, { width: 280 }); } catch { engine.qrDataUrl = null; }
+          engine.emit();
+        }
+        if (u.connection === 'open') {
+          reconnects = 0; engine.status = 'connected'; engine.qrDataUrl = null;
+          engine.phone = sock.user && sock.user.id ? String(sock.user.id).split(':')[0].split('@')[0] : null;
+          engine.emit(); engine.kick();
+        }
+        if (u.connection === 'close') {
+          const code = u.lastDisconnect && u.lastDisconnect.error && u.lastDisconnect.error.output
+            ? u.lastDisconnect.error.output.statusCode : null;
+          engine.phone = null;
+          if (code === DisconnectReason.loggedOut) { engine.status = 'logged_out'; engine.emit(); return; }
+          engine.status = 'connecting'; engine.emit();
+          if (reconnects++ < 10) setTimeout(() => this.connect(engine).catch(() => {}), Math.min(60000, 3000 * reconnects));
+          else { engine.status = 'disconnected'; engine.lastError = 'Reconnect failed. Press Connect again.'; engine.emit(); }
+        }
+      });
+    },
+    async typing(phone) { if (sock) await sock.sendPresenceUpdate('composing', normalizePhone(phone) + '@s.whatsapp.net'); },
+    async send(item) {
+      if (!sock) throw new Error('WhatsApp not connected');
+      const jid = normalizePhone(item.phone) + '@s.whatsapp.net';
+      const isVoice = item.kind === 'voice' || /translate_tts|\.mp3(\?|$)/i.test(item.media_url || '');
+      if (isVoice && item.media_url) {
+        // WhatsApp PTT voice notes must be OGG/Opus. TTS gives MP3, and
+        // sending MP3 with ptt:true fails / never plays on many clients.
+        // Convert with ffmpeg when available; else send MP3 as a normal
+        // audio file (ptt:false) so it at least delivers.
+        let sent = null, lastErr = null;
+        try {
+          const { execFile } = require('child_process');
+          const os = require('os');
+          const mp3 = path.join(os.tmpdir(), 'lb-voice-' + Date.now() + '.mp3');
+          const ogg = mp3.replace(/\.mp3$/, '.ogg');
+          const buf = Buffer.from(await (await fetch(item.media_url)).arrayBuffer());
+          if (buf.length < 1000) throw new Error('voice audio empty (' + buf.length + ' bytes)');
+          fs.writeFileSync(mp3, buf);
+          await new Promise((res, rej) => execFile('ffmpeg',
+            ['-y', '-v', 'error', '-i', mp3, '-c:a', 'libopus', '-b:a', '32k', '-ar', '48000', '-ac', '1', ogg],
+            (e) => e ? rej(e) : res()));
+          sent = await sock.sendMessage(jid, {
+            audio: fs.readFileSync(ogg), mimetype: 'audio/ogg; codecs=opus', ptt: true,
+          });
+          try { fs.unlinkSync(mp3); fs.unlinkSync(ogg); } catch {}
+        } catch (e) { lastErr = e; }
+        if (!sent) {
+          try {
+            sent = await sock.sendMessage(jid, {
+              audio: { url: item.media_url }, mimetype: 'audio/mpeg', ptt: false,
+            });
+          } catch (e2) {
+            throw new Error('voice send failed: ' + ((lastErr && lastErr.message) || '') + ' / ' + e2.message);
+          }
+        }
+        if (item.message) await sock.sendMessage(jid, { text: item.message });
+        return sent && sent.key ? sent.key.id : null;
+      }
+      const content = item.media_url
+        ? { image: { url: item.media_url }, caption: item.message }
+        : { text: item.message };
+      const res = await sock.sendMessage(jid, content);
+      return res && res.key ? res.key.id : null;
+    },
+    async disconnect(logout) {
+      if (!sock) return;
+      try { if (logout) await sock.logout(); else sock.end(undefined); } catch {}
+      sock = null;
+      if (logout) fs.rmSync(authDir, { recursive: true, force: true });
+    },
+  };
+}
+
+module.exports = { createEngine, createBaileysTransport, normalizePhone };
