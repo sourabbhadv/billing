@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v46 (1.45) voice auto-send sticky bar -->
+<!-- Lazy Billing v47 (1.46) voice auto-send sticky bar -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -45,7 +45,7 @@ html[data-theme=glass] #sbSplash{background:#dce8ff;color:#12306b;--sa:#2f6fe0}
 @keyframes sbBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 @keyframes sbUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes sbSlide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
-@media(prefers-reduced-motion:reduce){#sbSplash *{animation:none!important}#sbSplash{transition:opacity .2s}}
+@keyframes sbSplashKill{to{opacity:0;visibility:hidden;pointer-events:none}}#sbSplash{animation:sbSplashKill .4s ease 3s forwards}@media(prefers-reduced-motion:reduce){#sbSplash *{animation:none!important}#sbSplash{animation:sbSplashKill .2s ease 3s forwards}}
 </style><link rel="apple-touch-startup-image" href="startup-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><script id="idle-timers">(function(){var si=window.setInterval;window.setInterval=function(f,t){if(typeof f==="function"&&t<=2500){var a=[].slice.call(arguments,2);return si.call(window,function(){if(document.hidden)return;return f.apply(this,a)},t)}return si.apply(window,arguments)}})();</script>
 <script id="early-boot-failsafe">
 /* Earliest boot failsafe: splash can never stick, even if later scripts hang.
@@ -225,7 +225,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
 <meta name="apple-mobile-web-app-title" content="Lazy Billing">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){try{r.update()}catch(e){}}).catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){});if(window.caches)caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k)})}).catch(function(){})})}</script>
 <script id="acct-guard">
 /* ACCOUNT GUARD: data kept on this device belongs to ONE account (its owner).
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
@@ -3695,7 +3695,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v46 (1.45)';window.LB_VERSION='v46 (1.45)';
+var APPV='Lazy Billing v47 (1.46)';window.LB_VERSION='v47 (1.46)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23196,7 +23196,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v45 (1.44)';
+   d.textContent='Lazy Billing v47 (1.46)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
