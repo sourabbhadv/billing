@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v51 (1.50) live-sync offline merge: edit time stamped when edited, not when synced; Drive bill numbers kept -->
+<!-- Lazy Billing v52 (1.51) voice queue exact error + sender status; phone base v51 unchanged otherwise -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3276,7 +3276,7 @@ var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
  tpl:'🙏 Namaste {name},\na gentle reminder: {amount} is pending in your account with {shop}.\nPlease pay at your convenience. Thank you!'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
-function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list)).then(function(r){if(r&&r.error)throw r.error;return r})}
+function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,error,phone,kind,created_at')).then(function(r){if(r&&r.error)throw new Error((r.error.message||'Outbox insert failed')+(r.error.code?' ['+r.error.code+']':''));if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Sign in with the owner account and try again.');return r})}
 /* what kind of message is this? (used for the per-type auto-send switches) */
 var AW_TYPES=[
  ['bill','Sale bill','Bill details sent to a customer'],
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v51 (1.50)';window.LB_VERSION='v51 (1.50)';
+var APPV='Lazy Billing v52 (1.51)';window.LB_VERSION='v52 (1.51)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22969,10 +22969,10 @@ window.__vnSearch={rows:vsRows,state:VS};
 /* ================= VOICE-NOTE HISTORY / STATUS ================= */
 var VH={filter:'all',lastPid:null,attempt:null};
 function vhHist(){try{var ps=PS();ps.vnHist=Array.isArray(ps.vnHist)?ps.vnHist:[];return ps.vnHist}catch(e){return[]}}
-function vhMark(pid,status,via){
+function vhMark(pid,status,via,err){
   var p=(D.parties||[]).find(function(x){return x.id===pid});if(!p)return;
   var h=vhHist();
-  h.unshift({pid:pid,name:p.name,phone:p.phone||'',bal:Math.round(bal(p)),t:Date.now(),status:status,via:via||''});
+  h.unshift({pid:pid,name:p.name,phone:p.phone||'',bal:Math.round(bal(p)),t:Date.now(),status:status,via:via||'',err:err?String(err):''});
   if(h.length>200)h.length=200;
   try{save()}catch(e){}
   vhPaint();
@@ -23116,13 +23116,14 @@ window.__vsQueueSelected=function(){
     var s=(window.__vn&&__vn.script)?__vn.script(p):null;
     return {phone:phone(p),party_name:p.name,kind:'voice',
       message:s?s.wa:'',media_url:s&&__vn.ttsUrl?__vn.ttsUrl(s):''}});
-  obAdd(rows).then(function(){
+  return obAdd(rows).then(function(r){
     ids.forEach(function(id){vhMark(id,'queued','selected queue')});
-    alert(T('Done. '+ids.length+' voice notes are in Waiting — auto sender will send them, then they move to Sent.',''+ids.length+' पार्टियों के आवाज़ संदेश कतार में डाल दिए।'));
-    vhPaint();
+    alert(T('Done. '+ids.length+' voice notes are in Waiting — auto sender will send them, then they move to Sent. If it stays in Waiting, open Waiting to see the exact reason.',''+ids.length+' पार्टियों के आवाज़ संदेश कतार में डाल दिए। कतार में रुके तो वहीं सही कारण दिखेगा।'));
+    vhPaint();return r;
   }).catch(function(e){
-    ids.forEach(function(id){vhMark(id,'failed','queue')});
-    alert(T('Could not queue: ','कतार में नहीं डाला जा सका: ')+((e&&e.message)||e))});
+    var msg=String((e&&e.message)||e);
+    ids.forEach(function(id){vhMark(id,'failed','queue',msg)});
+    alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+msg);throw e});
 };
 /* enforcement: auto schedule / queue can never send to unselected */
 if(typeof window.obAdd==='function'&&!window.obAdd.__vsel){
@@ -23169,7 +23170,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v51 (1.50)';
+   d.textContent='Lazy Billing v52 (1.51)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23273,7 +23274,9 @@ function histHtml(st){
  if(!rows.length)return emptyMsg();
  return rows.slice(0,ST.show).map(function(x){
   return '<div class="vn36row"><span class="nm"><b>'+esc2(x.name)+'</b><br><span class="mu">'
-   +esc2(x.phone||'')+' · '+fmt(x.t)+(x.via?' · '+esc2(x.via):'')+'</span><br>'+chip(st)+'</span>'
+   +esc2(x.phone||'')+' · '+fmt(x.t)+(x.via?' · '+esc2(x.via):'')+'</span><br>'+chip(st)
+   +(x.err?'<br><span style="color:#9e1b1b;font-size:13px;font-weight:700">'+T('Exact reason: ','सही कारण: ')+esc2(x.err)+'</span>':'')
+   +(st==='queued'&&!x.err?'<br><span class="mu" style="font-size:13px">'+T('Sender has not finished it yet. This list checks every few seconds.','भेजने वाले ने अभी पूरा नहीं किया। यह सूची हर कुछ सेकंड में जाँचती है।')+'</span>':'')+'</span>'
    +'<b style="font-size:16px">'+money(x.bal||0)+'</b>'
    +(st==='failed'?'<button type="button" class="b vn36send" style="background:#128c4a" onclick="__vn36AutoOne(\''+x.pid+'\')">'+T('Auto send again','फिर अपने आप भेजें')+'</button>':'')
    +(st==='queued'?'<button type="button" class="s vn36send" onclick="__vn36Unqueue('+x.t+',\''+x.pid+'\')">'+T('Remove','हटाएँ')+'</button>':'')
@@ -23304,13 +23307,28 @@ var _syncAt=0;
 function syncOutbox(){var now=Date.now();if(now-_syncAt<4000)return;_syncAt=now;
  try{if(typeof obOk!=='function'||!obOk()||typeof SB==='undefined'||!SB.from)return;
   var queued=hist().filter(function(x){return x.status==='queued'});if(!queued.length)return;
-  Promise.resolve(SB.from('outbox').select('phone,party_name,status,created_at,sent_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200))
-  .then(function(r){if(!r||r.error||!r.data)return;var changed=false;
+  Promise.all([
+    Promise.resolve(SB.from('outbox').select('phone,party_name,status,error,created_at,sent_at').eq('kind','voice').order('created_at',{ascending:false}).limit(200)),
+    Promise.resolve(SB.from('wa_link').select('status,paused,phone,error,updated_at').maybeSingle()).catch(function(){return null}),
+    Promise.resolve(SB.from('sender_beat').select('*')).catch(function(){return null})
+  ]).then(function(all){var r=all[0];if(!r||r.error||!r.data)return;var changed=false;
+    var wl=all[1]&&!all[1].error?all[1].data:null;
+    var beats=(all[2]&&!all[2].error&&all[2].data)||[];
+    var beatOn=beats.some(function(b){return Date.now()-new Date(b.seen).getTime()<180000});
+    var waitReason='';
+    if(wl&&wl.paused)waitReason=T('Auto sender is PAUSED. Press Start sending in WhatsApp Outbox.','अपने आप भेजने वाला रुका हुआ है। WhatsApp Outbox में Start sending दबाएँ।');
+    else if(wl&&wl.status&&wl.status!=='connected')waitReason=T('WhatsApp sender status: ','WhatsApp भेजने वाले की स्थिति: ')+wl.status+(wl.error?' — '+wl.error:'');
+    else if(wl&&wl.updated_at&&Date.now()-new Date(wl.updated_at).getTime()>180000&&!beatOn)waitReason=T('Sender program looks OFFLINE (no heartbeat for 3+ minutes). Queued notes will go when it starts.','भेजने वाला कार्यक्रम बंद लग रहा है (3 मिनट से कोई संकेत नहीं)। चालू होते ही कतार वाले संदेश जाएँगे।');
     queued.forEach(function(h){var row=r.data.find(function(o){
       return String(o.phone||'').slice(-10)===String(h.phone||'').slice(-10)
-        &&new Date(o.created_at).getTime()>=h.t-300000
-        &&(o.status==='sent'||o.status==='failed')});
-     if(row){h.status=row.status;h.via='auto sender';changed=true}});
+        &&new Date(o.created_at).getTime()>=h.t-300000});
+     if(!row){var nr=T('No queue row found for this party. It was not accepted by the Outbox — tap Auto send again.','इस पार्टी की कतार पंक्ति नहीं मिली। Outbox ने स्वीकार नहीं किया — फिर अपने आप भेजें दबाएँ।');
+       if(h.err!==nr){h.err=nr;changed=true}return}
+     if(row.status==='sent'||row.status==='failed'){
+       if(h.status!==row.status||h.err!==(row.error||'')){h.status=row.status;h.via='auto sender';h.err=row.error||'';changed=true}
+     }else{
+       var wr=row.error||waitReason||(row.status==='sending'?T('Sender picked it up and is sending now.','भेजने वाले ने उठा लिया है, अभी भेज रहा है।'):T('Waiting for sender to pick it up (status: ','भेजने वाले के उठाने की प्रतीक्षा है (स्थिति: ')+row.status+').');
+       if(h.err!==wr){h.err=wr;changed=true}}});
     if(changed){try{save()}catch(e){} if(window.pg==='vn')paint()}})
   .catch(function(){})}catch(e){}}
 function posBar(){var bar=document.getElementById('vn36bar');if(!bar)return;
@@ -23353,8 +23371,9 @@ window.__vn36None=function(){try{PS().vnSel={};save()}catch(e){} paint()};
 window.__vn36SendSelected=function(){
  var ids=pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)});
  if(!ids.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
- if(typeof window.__vsQueueSelected==='function'){window.__vsQueueSelected();
-  setTimeout(function(){ST.tab='queue';paint();syncOutbox()},900)}
+ if(typeof window.__vsQueueSelected==='function'){var pr=window.__vsQueueSelected();
+  if(pr&&pr.then)pr.then(function(){ST.tab='queue';paint();syncOutbox()}).catch(function(){paint()});
+  else setTimeout(function(){ST.tab='queue';paint();syncOutbox()},900)}
  else alert(T('Auto sender is not ready. Sign in and try again.','अपने आप भेजने वाला तैयार नहीं। प्रवेश करके फिर कोशिश करें।'))};
 window.__vn36GoWaiting=function(){ST.tab='queue';if(window.pg!=='vn'){window.vn36Open()}paint();syncOutbox()};
 window.__vn36AutoOne=function(pid){
@@ -23370,8 +23389,8 @@ window.__vn36AutoOne=function(pid){
  .then(function(){if(window.__vnHist)__vnHist.mark(pid,'queued','auto sender');
    alert(T('Done. '+p.name+' is in Waiting — auto sender will send it, then it moves to Sent.','हो गया। '+p.name+' कतार में है — अपने आप भेजने वाला भेज देगा, फिर भेजा हुआ में आएगा।'));
    ST.tab='queue';paint();syncOutbox()})
- .catch(function(e){if(window.__vnHist)__vnHist.mark(pid,'failed','queue');
-   alert(T('Could not auto send: ','अपने आप नहीं भेजा जा सका: ')+((e&&e.message)||e));paint()})};
+ .catch(function(e){var msg=String((e&&e.message)||e);if(window.__vnHist)__vnHist.mark(pid,'failed','queue',msg);
+   alert(T('Could not auto send. Exact reason: ','अपने आप नहीं भेजा जा सका। सही कारण: ')+msg);ST.tab='failed';paint()})};
 window.__vn36Queue=function(){if(typeof window.__vsQueueSelected==='function'){window.__vsQueueSelected();
   setTimeout(function(){ST.tab='queue';paint()},600)}
  else alert(T('Queue is not ready. Use Send now.','कतार तैयार नहीं। अभी भेजें इस्तेमाल करें।'))};
