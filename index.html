@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v55 (1.54) voice button direct new handler, old handlers removed; phone base v51 unchanged otherwise -->
+<!-- Lazy Billing v56 (1.55) clear voice selection after queue success; phone base unchanged otherwise -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v55 (1.54)';window.LB_VERSION='v55 (1.54)';
+var APPV='Lazy Billing v56 (1.55)';window.LB_VERSION='v56 (1.55)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23170,7 +23170,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v55 (1.54)';
+   d.textContent='Lazy Billing v56 (1.55)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23836,6 +23836,27 @@ function selectedParties(){
   if(!sel||typeof sel!=='object')return all;
   return all.filter(function(p){return sel[p.id]});
 }
+function clearQueuedSelection(parties){
+  try{
+    var sel=PS().vnSel;
+    if(!sel||typeof sel!=='object'){sel={};pending().forEach(function(p){sel[p.id]=1})}
+    parties.forEach(function(p){delete sel[p.id]});
+    PS().vnSel=sel;
+    if(!Object.keys(sel).length)delete PS().vnSelSavedAt;
+    save();
+    var n=Object.keys(sel).length;
+    var bb=document.querySelector('#vn36bar b');
+    if(bb)bb.textContent=n+' '+T('selected — only these will get it','चुनी हुई — केवल इन्हीं को जाएगा');
+    var sb=document.getElementById('vn36autobtn');
+    if(sb)sb.textContent='▶ '+T('SEND AUTOMATICALLY','अपने आप भेजें')+' ('+n+')';
+    if(!n){var nm=document.getElementById('vn36names');if(nm)nm.textContent='';
+      var sv=document.getElementById('vn36saved');
+      if(sv)sv.textContent=T('WhatsApp will NOT open. Auto sender sends it. See Waiting, then Sent.','WhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेजेगा। कतार में, फिर भेजा हुआ देखें।');}
+    document.querySelectorAll('.vn36 input[type=checkbox]').forEach(function(cb){
+      var oc=cb.getAttribute('onchange')||'';
+      parties.forEach(function(p){if(oc.indexOf("'"+p.id+"'")>=0)cb.checked=false})});
+  }catch(e){}
+}
 function queueParties(parties,keepPanel){
   if(!keepPanel)showPanel();
   var names=parties.map(function(p){return p.name});
@@ -23884,6 +23905,7 @@ function queueParties(parties,keepPanel){
       throw e;
     });
   }).then(function(r){
+    clearQueuedSelection(parties);
     parties.forEach(function(p){try{if(window.__vnHist)__vnHist.mark(p.id,'queued','auto sender')}catch(e){}});
     step(T('Done — in Waiting queue. Auto sender will send, then it moves to Sent.',
            'हो गया — कतार में है। अपने आप भेजने वाला भेजेगा, फिर भेजा हुआ में आएगा।'));
