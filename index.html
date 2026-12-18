@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v73 (1.72) non-owner transaction photo fix -->
+<!-- Lazy Billing v74 (1.73) sidebar Sale/Purchase toggle fix -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3703,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v73 (1.72)';window.LB_VERSION='v73 (1.72)';
+var APPV='Lazy Billing v74 (1.73)';window.LB_VERSION='v74 (1.73)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23204,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v73 (1.72)';
+   d.textContent='Lazy Billing v74 (1.73)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24714,6 +24714,102 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
   }
  }catch(e){}
  window.__txPhoto73={attach:attach,toJpeg:toJpeg};
+})();
+</script>
+
+<style id="sidebar-toggle-v74-style">
+@media(min-width:900px){
+ nav button.grp[aria-expanded="false"]::after{content:"\2304"!important}
+ nav button.grp[aria-expanded="true"]::after{content:"\2303"!important}
+}
+</style>
+<script id="sidebar-toggle-v74">
+/* v74: desktop sidebar Sale/Purchase are true accordions.
+   First click opens the list, second click on the same row closes it
+   (staying on the current page). Only one group open at a time.
+   Phone "More" Sale/Purchase rows already toggled; they now also get
+   correct aria-expanded. No other navigation behaviour changes. */
+(function(){
+ if(window.__sbTgl74)return;window.__sbTgl74=1;
+ var open=undefined,lastGrp=undefined;
+ function isGrp(k){try{return !!(window.GR&&GR[k])}catch(e){return k==='sale'||k==='pur'}}
+ function curGrp(){try{return (typeof grpOf==='function'&&typeof pg!=='undefined')?grpOf(pg):null}catch(e){return null}}
+ function syncRoute(){
+  var g=curGrp();
+  if(g!==lastGrp){lastGrp=g;open=(g&&isGrp(g))?g:null}
+  return g;
+ }
+ function decorate(){
+  try{
+   var g=syncRoute(),n=document.querySelector('nav');
+   if(n){
+    var subs=[].slice.call(n.querySelectorAll('button.sb'));
+    var show=!!(g&&isGrp(g)&&open===g);
+    subs.forEach(function(b,i){if(show)b.id='sb-sub-'+g+'-'+i;else b.remove()});
+    [].forEach.call(n.querySelectorAll('button'),function(b){
+     var m=/nav\('([a-z]+)'\)/.exec(b.getAttribute('onclick')||'');
+     if(!m||!isGrp(m[1])||b.classList.contains('sb'))return;
+     var k=m[1],exp=(open===k);
+     b.classList.add('grp');
+     b.setAttribute('data-nav-group',k);
+     b.setAttribute('aria-expanded',exp?'true':'false');
+     b.setAttribute('aria-haspopup','true');
+     if(exp&&show&&subs.length)b.setAttribute('aria-controls',subs.map(function(x){return x.id}).join(' '));
+     else b.removeAttribute('aria-controls');
+    });
+   }
+   [].forEach.call(document.querySelectorAll('.mg .mr'),function(r){
+    var m=/MX\.(sale|pur)=!MX\.\1/.exec(r.getAttribute('onclick')||'');
+    if(!m)return;
+    r.setAttribute('role','button');
+    r.setAttribute('tabindex','0');
+    r.setAttribute('data-nav-group',m[1]);
+    r.setAttribute('aria-expanded',(window.MX&&MX[m[1]])?'true':'false');
+   });
+  }catch(e){}
+ }
+ document.addEventListener('keydown',function(e){
+  var r=e.target&&e.target.closest?e.target.closest('.mg .mr[data-nav-group]'):null;
+  if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();r.click()}
+ });
+ var _bn=window.buildNav;
+ if(typeof _bn==='function'){
+  var bn74=function(){var r=_bn.apply(this,arguments);decorate();return r};
+  window.buildNav=bn74;try{buildNav=bn74}catch(e){}
+ }
+ var _rn=window.render;
+ if(typeof _rn==='function'){
+  var rn74=function(){var r=_rn.apply(this,arguments);decorate();return r};
+  window.render=rn74;try{render=rn74}catch(e){}
+ }
+ var _nav=window.nav;
+ if(typeof _nav==='function'){
+  var nav74=function(k){
+   if(isGrp(k)){
+    if(window.innerWidth>=900&&syncRoute()===k){
+     /* Same group row clicked again: toggle list only, stay on page,
+        keep sidebar + page scroll exactly where they are. */
+     open=(open===k)?null:k;
+     var n=document.querySelector('nav'),st=n?n.scrollTop:0,wy=window.scrollY;
+     if(typeof window.buildNav==='function')window.buildNav();else decorate();
+     n=document.querySelector('nav');
+     if(n)n.scrollTop=st;
+     window.scrollTo(0,wy);
+     var b=n&&n.querySelector('[data-nav-group="'+k+'"]');
+     if(b)try{b.focus({preventScroll:true})}catch(e){b.focus()}
+     return;
+    }
+    open=k;lastGrp=k;
+   }else{
+    var gg=null;try{gg=grpOf(k)}catch(e){}
+    if(gg&&isGrp(gg)){open=gg;lastGrp=gg}else{open=null;lastGrp=gg}
+   }
+   return _nav.apply(this,arguments);
+  };
+  window.nav=nav74;try{nav=nav74}catch(e){}
+ }
+ window.__sbTgl74State=function(){return{open:open,lastGrp:lastGrp}};
+ decorate();
 })();
 </script>
 </body>
