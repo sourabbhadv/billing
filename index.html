@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v64 (1.63) desktop Settings Check for Update -->
+<!-- Lazy Billing v65 (1.64) desktop QR button app protocol -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v64 (1.63)';window.LB_VERSION='v64 (1.63)';
+var APPV='Lazy Billing v65 (1.64)';window.LB_VERSION='v65 (1.64)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v64 (1.63)';
+   d.textContent='Lazy Billing v65 (1.64)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24027,12 +24027,16 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    [].forEach.call(body.querySelectorAll('button'),function(b){if(/^\u2190/.test(b.textContent.trim()))b.remove()});
    return parse(body.innerHTML).innerHTML;
  }
+ window.__lbOpenWaQr=function(){
+   if(window.lazyDesktop&&window.lazyDesktop.openWaSender){window.lazyDesktop.openWaSender();return;}
+   alert('QR kholne ke liye upar menu mein Help > WhatsApp Auto Sender dabayein.\n\nWahi window mein QR code dikhega, phone WhatsApp > Linked Devices se scan karein.');
+ };
  function waPage(){
    var auto='',voice='',tpl='',bill='';
    auto+='<div class="card" style="max-width:760px;border:2px solid #128c7e"><b style="font-size:17px">WhatsApp QR se link karein</b>'
      +'<div class="mu" style="margin:6px 0 10px">Apne number ka QR scan karke is computer se automatic WhatsApp bhejein. PC on rehna chahiye.</div>'
-     +(window.lazyDesktop&&window.lazyDesktop.openWaSender
-       ?'<button class="b" style="width:100%;padding:14px;font-size:16px" onclick="window.lazyDesktop.openWaSender()">QR Code Dikhao — WhatsApp Link Karo</button>'
+     +((location.protocol==='app:'||(window.lazyDesktop&&window.lazyDesktop.isDesktop))
+       ?'<button class="b" style="width:100%;padding:14px;font-size:16px" onclick="__lbOpenWaQr()">QR Code Dikhao — WhatsApp Link Karo</button>'
        :'<div class="mu">QR code Windows desktop app mein milega: Settings &gt; WhatsApp &gt; Auto Sender.</div>')
      +'</div>';
    try{auto+='<div class="card" id="aws" style="max-width:760px">'+awHtml()+'</div>'}catch(e){}
