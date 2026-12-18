@@ -3760,7 +3760,7 @@ function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localS
 /* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
 function sbHasLogin(){try{return !!window.__sbSess||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)})}catch(e){return !!window.__sbSess}}
 function sbWipe(){
-  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
+  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
    localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive');try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}}catch(e){}
 }
 function logoutNow(msg,all,note){
@@ -8486,17 +8486,21 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}catch(e){return Promise.resolve('')}}
  function trialEndLocal(){return (+LS('trEnd')||0)-(+LS('trOff')||0)}
  function trialOn(){return LS('trSt')==='active'&&trialEndLocal()>now()}
- function trialSync(){
+ var trErr='';
+ function trialSync(force){
   if(!window.SB||!SB.rpc||!window.__sbSess)return Promise.resolve(false);
   var s0=LS('trSt'),at=+LS('trAt')||0;
-  if(s0==='expired'||s0==='denied'){if(Date.now()-at<864e5)return Promise.resolve(false)}
-  else if(s0==='active'&&Date.now()-at<6*36e5)return Promise.resolve(false);
+  if(!force){
+   if((s0==='expired'||s0==='denied')&&Date.now()-at<36e5)return Promise.resolve(false);
+   if(s0==='active'&&trialEndLocal()>now()&&Date.now()-at<6*36e5)return Promise.resolve(false);}
   return Promise.all([trDevId(),trFp()]).then(function(a){return SB.rpc('start_trial',{p_dev:a[0],p_fp:a[1]})}).then(function(r){
-   if(!r||r.error){try{console.warn('trial',r&&r.error&&r.error.message)}catch(e){}return false}
-   var d=r.data||{};if(!d.status||d.status==='signin'||d.status==='bad_device')return false;
+   if(!r||r.error){trErr=(r&&r.error&&r.error.message)||'trial check failed';try{console.warn('trial',trErr)}catch(e){}return false}
+   var d=r.data||{};if(!d.status||d.status==='signin'||d.status==='bad_device'){trErr=d.status||'empty trial reply';return false}trErr='';
    var off=(+d.now_ms||Date.now())-Date.now(),was=LS('trSt'),wasEnd=LS('trEnd');
-   LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',d.ends_ms?String(d.ends_ms):'');
-   return was!==d.status||wasEnd!==(d.ends_ms?String(d.ends_ms):'')}).catch(function(){return false})}
+   var endMs=+d.ends_ms||0;
+   if(was==='active'&&+wasEnd>endMs&&d.status==='active')endMs=+wasEnd;
+   LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',endMs?String(endMs):'');
+   return was!==d.status||wasEnd!==(endMs?String(endMs):'')}).catch(function(e){trErr=String(e&&e.message||e);return false})}
  function lockMsg(){
   if(st.other)return 'Your account has a '+(DT==='m'?'Desktop':'Phone')+' plan. It does not work on a '+DTN.toLowerCase()+'. Buy the '+DTN+' plan to use this device.';
   var t='Free plan is sale billing only: create, edit, save, print and WhatsApp-share sale bills, with party/item add for billing. No sign-in is needed for billing. Everything beyond billing is Pro. ';
@@ -8603,6 +8607,22 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return '<div style="display:grid;grid-template-columns:1fr 54px 54px 54px;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:14px"><div>'+a+'</div><div style="text-align:center">'+c(f)+'</div><div style="text-align:center">'+c(p)+'</div><div style="text-align:center">'+c(u)+'</div></div>'}
  function rowP(a,f,p){function c(v){return v===1?tick(1):v===0?tick(0):'<span style="font-size:11px;line-height:1.2;display:block">'+v+'</span>'}
   return '<div style="display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:14px"><div>'+a+'</div><div style="text-align:center">'+c(f)+'</div><div style="text-align:center">'+c(p)+'</div></div>'}
+
+ function trialCard(cl){
+  var hi=(typeof LB_LANG==='function'&&LB_LANG()==='hi');
+  var T=hi?{on:'14 दिन का मुफ़्त ट्रायल चालू है',left:'दिन बाकी',ends:'ट्रायल खत्म होगा',all:'इस डिवाइस पर सभी सुविधाएँ खुली हैं।',start:'14 दिन का मुफ़्त ट्रायल',startD:'साइन इन करते ही इस डिवाइस पर 14 दिन के लिए सभी सुविधाएँ मुफ़्त खुल जाएँगी।',sign:'ट्रायल शुरू करने के लिए साइन इन करें',checking:'आपका 14 दिन का मुफ़्त ट्रायल शुरू हो रहा है…',retry:'ट्रायल फिर से जाँचें',ended:'14 दिन का मुफ़्त ट्रायल खत्म हो गया है',endedD:'इस डिवाइस का ट्रायल पूरा हो चुका है। सभी सुविधाओं के लिए प्लान चुनें। आपका डेटा सुरक्षित है।',err:'ट्रायल की जाँच नहीं हो पाई। इंटरनेट जाँचकर फिर कोशिश करें।'}
+          :{on:'14-day free trial is ON',left:'days left',ends:'Trial ends on',all:'Every feature is unlocked on this device.',start:'14-day free trial',startD:'Sign in and every feature unlocks free for 14 days on this device.',sign:'Sign in to start free trial',checking:'Starting your 14-day free trial…',retry:'Check trial again',ended:'14-day free trial has ended',endedD:'The trial on this device is over. Choose a plan to unlock everything. Your data is safe.',err:'Trial could not be checked. Check internet and try again.'};
+  var body='';
+  if(st.trial&&st.info){var left=Math.max(Math.ceil((st.info.e-now())/864e5),0);
+   body='<b style="font-size:16px">'+T.on+' · '+left+' '+T.left+'</b><div class="mu" style="margin-top:6px">'+T.all+'<br>'+T.ends+' <b>'+fmt(st.info.e)+'</b></div>'}
+  else if(LS('trSt')==='expired'||LS('trSt')==='denied'){
+   body='<b style="font-size:16px">'+T.ended+'</b><div class="mu" style="margin-top:6px">'+T.endedD+'</div>'}
+  else if(!window.__sbSess){
+   body='<b style="font-size:16px">'+T.start+'</b><div class="mu" style="margin-top:6px">'+T.startD+'</div><button class="b" style="margin-top:10px" onclick="loginBox()">'+T.sign+'</button>'}
+  else{
+   body='<b style="font-size:16px">'+T.start+'</b><div class="mu" style="margin-top:6px">'+(trErr?T.err:T.checking)+'</div><button class="b" style="margin-top:10px" onclick="trialRetry(this)">'+T.retry+'</button>'}
+  return '<div class="'+cl+'" style="max-width:600px;border:2px solid var(--k306,#f59e0b)">'+body+'</div>'}
+ window.trialRetry=function(btn){if(btn)btn.disabled=true;trialSync(true).then(function(){return check()}).then(function(){try{render()}catch(e){}})};
  function vPlan(){
   var m=isM(),cl=m?'mc':'card',h='',BS='display:block;width:100%;height:auto!important;min-height:70px;padding:12px 8px!important;line-height:1.35!important;border-radius:14px!important;white-space:normal;text-align:center';
   if(!m)h+='<h2 style="font-size:20px;margin:6px 0">Plan &amp; Upgrade</h2>';
@@ -8612,6 +8632,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   else if(st.mism){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">This license is for '+esc(st.info.n||'another account')+'</b><div class="mu" style="margin-top:6px">Sign in with the email it was made for ('+esc(st.info.m||'')+') to use your plan on this device.</div></div>'}
   else if(st.expired){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">Your plan ended on '+fmt(st.info.e)+'</b><div class="mu" style="margin-top:6px">Nothing is deleted. All your data is still on this device. Paid features are locked until you renew.</div></div>'}
   else h+='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">You are on the Free plan</b><div class="mu" style="margin-top:6px">'+lockMsg()+'</div></div>';
+  h+=trialCard(cl);
+  if(window.__sbSess&&!st.trial&&Date.now()-(+LS('trAt')||0)>60000&&!window.__trPlanChk){window.__trPlanChk=1;trialSync().then(function(ch){window.__trPlanChk=0;if(ch)check().then(function(){try{render()}catch(e){}})})}
   /* comparison */
   var P=CFG.PRICES;
   var cmp='<div class="'+cl+'" style="max-width:600px"><div style="display:grid;grid-template-columns:1fr 64px 64px;gap:4px;font-weight:600;font-size:12px;padding-bottom:4px"><div>What you get</div><div style="text-align:center">Free<br><span class="mu" style="font-size:11px">\u20B90</span></div><div style="text-align:center">Pro<br><span class="mu" style="font-size:11px">from '+(wasP('pro','m')?'<s>\u20B9'+wasP('pro','m')+'</s> ':'')+'\u20B9'+P.pro.m+'/mo</span></div></div>'+
