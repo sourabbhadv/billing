@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v45 (1.44) voice auto-send sticky bar -->
+<!-- Lazy Billing v46 (1.45) voice auto-send sticky bar -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -52,11 +52,11 @@ html[data-theme=glass] #sbSplash{background:#dce8ff;color:#12306b;--sa:#2f6fe0}
    CSS animation runs on the compositor, independent of the main thread. */
 (function(){try{var st=document.createElement('style');st.id='splash-kill-css';
 st.textContent='@keyframes sbSplashKill{to{opacity:0;visibility:hidden;pointer-events:none}}'
-+'#sbSplash{animation:sbSplashKill .4s ease 4.5s forwards}';
++'#sbSplash{animation:sbSplashKill .4s ease 2.8s forwards}';
 (document.head||document.documentElement).appendChild(st)}catch(e){}
 function kill(){try{var s=document.getElementById('sbSplash');if(s)s.remove()}catch(e){}}
 window.__killSplash=kill;
-setTimeout(kill,4000);setTimeout(kill,6000);
+setTimeout(kill,2800);setTimeout(kill,4000);setTimeout(kill,6000);document.addEventListener('click',function(e){try{if(e.target&&e.target.closest&&e.target.closest('#sbSplash'))kill()}catch(x){}},true);
 /* Capture an OAuth error return early (Supabase may clean the URL before
    late scripts run) but do NOT strip it here: Supabase must process the
    URL first. The friendly retry dialog is shown by acct-label-fix. */
@@ -70,7 +70,7 @@ window.__ezyAuthPrune=function(){try{localStorage.removeItem('sbCorrupt');localS
  try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/-code-verifier$/.test(k))ks.push(k)}
  ks.forEach(function(k){try{localStorage.removeItem(k)}catch(e){}})}catch(e){}
  try{localStorage.setItem('__ezyAuthProbe','1');localStorage.removeItem('__ezyAuthProbe');return true}catch(e){return false}};
-document.addEventListener('DOMContentLoaded',function(){setTimeout(kill,3500)});
+document.addEventListener('DOMContentLoaded',function(){setTimeout(kill,2200)});
 /* Auth hash watchdog: once the session is captured (or after 8s), strip
    access_token etc. from the URL so reload/second tab never reprocesses it.
    Route hashes (#/...) are preserved. */
@@ -126,6 +126,7 @@ var tries=0;var iv=setInterval(function(){tries++;
        +'<button id="lbRecReload" style="width:100%;padding:13px;border:1px solid rgba(255,255,255,.6);border-radius:12px;background:transparent;color:#fff;font-size:15px">Phir try karo / Try again</button></div>';
      (document.body||document.documentElement).appendChild(d);
      var sp=document.getElementById('sbSplash');if(sp)sp.remove();
+     var cb=document.createElement('button');cb.textContent='Cache saaf karke kholo / Clear cache and open';cb.style.cssText='width:100%;padding:13px;border:1px solid rgba(255,255,255,.6);border-radius:12px;background:transparent;color:#fff;font-size:15px;margin-top:8px';cb.onclick=function(){try{var done=function(){location.reload()};var ps=[];if('serviceWorker' in navigator)ps.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));if(window.caches)ps.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}));Promise.race([Promise.all(ps),new Promise(function(r){setTimeout(r,3000)})]).then(done,done)}catch(e){location.reload()}};d.querySelector('div').appendChild(cb);
      document.getElementById('lbRecReload').onclick=function(){location.reload()};
      document.getElementById('lbRecSafe').onclick=function(){
        try{sessionStorage.setItem('lbSafeMode','1');
@@ -134,7 +135,7 @@ var tries=0;var iv=setInterval(function(){tries++;
    }catch(e){}
  }
  document.addEventListener('DOMContentLoaded',function(){
-   setTimeout(recovery,7000);setTimeout(recovery,12000);
+   setTimeout(recovery,5000);setTimeout(recovery,9000);
    if(safe){['aiq','aisc'].forEach(function(id){var e=document.getElementById(id);if(e)e.remove()});
      try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}}
  });
@@ -224,7 +225,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
 <meta name="apple-mobile-web-app-title" content="Lazy Billing">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/(access_token|error_description|error_code|[?&#]code=)/.test(location.search+location.hash)){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){try{r.update()}catch(e){}}).catch(function(){})})}</script>
 <script id="acct-guard">
 /* ACCOUNT GUARD: data kept on this device belongs to ONE account (its owner).
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
@@ -242,6 +243,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
  function cover(){try{if(document.getElementById('acctov'))return;var o=document.createElement('div');o.id='acctov';o.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font:18px/1.4 sans-serif';o.textContent='Switching account\u2026 your shop data stays safe.';(document.body||document.documentElement).appendChild(o)}catch(e){}}
  function swap(newEm,oldOwner){
   if(busy)return Promise.resolve();busy=1;hold=1;cover();
+  setTimeout(function(){if(busy){busy=0;hold=0;try{var o=document.getElementById('acctov');if(o)o.remove()}catch(e){}}},9000); /* IDB hang can never freeze boot */
   var ls={};KEYS.forEach(function(k){var v=LS(k);if(v!==null)ls[k]=v});
   var newPark=null,d0;
   return idb().then(function(d){d0=d;
@@ -257,7 +259,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
     localStorage.setItem('sbOwner',newEm);try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}
    }catch(e){try{KEYS.forEach(function(k){localStorage.removeItem(k)});Object.keys(ls).forEach(function(k){localStorage.setItem(k,ls[k])})}catch(x){}throw e}finally{bypass=0}
    return run(d0,['snaps','kv'],'readwrite',function(t){var ss=t.objectStore('snaps');ss.clear();if(newPark&&newPark.snaps)newPark.snaps.forEach(function(x){ss.put(x)});t.objectStore('kv').delete('park:'+newEm)})})
-  .then(function(){location.reload()},function(){
+  .then(function(){try{sessionStorage.setItem('lbSwapDone',newEm)}catch(e){}location.reload()},function(){
    /* could not move the data safely: leave it untouched and sign this account out */
    hold=0;try{Object.keys(localStorage).forEach(function(k){if(/^sb-.*-auth-token/.test(k))localStorage.removeItem(k)})}catch(e){}
    try{alert('This phone or computer holds another account\u2019s data and it could not be switched safely. Nothing was deleted. You have been signed out.')}catch(e){}
@@ -269,6 +271,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
  window.acctCheck=function(email,cont){
   email=String(email||'').toLowerCase();if(!email)return false;
   if(busy)return true;
+  try{if(sessionStorage.getItem('lbSwapDone')===email)return false}catch(e){} /* one swap per session: no reload loop */
   var o=LS('sbOwner'),d0=readSb(),po=String((d0&&d0.ps&&d0.ps.owner)||'').toLowerCase();
   /* the data names its own owner: any OTHER account is switched away from it, whatever the saved tag says */
   if(po&&po!==email&&hasRows(d0)){swap(email,po);return true}
@@ -3692,7 +3695,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v45 (1.44)';window.LB_VERSION='v45 (1.44)';
+var APPV='Lazy Billing v46 (1.45)';window.LB_VERSION='v46 (1.45)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
