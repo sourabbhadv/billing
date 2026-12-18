@@ -732,38 +732,140 @@ function sbReady(ss){
  if(window.PLAN&&PLAN.fetchLicense)PLAN.fetchLicense().then(function(){try{render()}catch(e){}});
  else try{render()}catch(e){}
 }
+/* ---------- DESKTOP / LOCAL SIGN-IN ----------
+   Google OAuth cannot return to a file:// page or a plain localhost page:
+   Supabase only redirects to allow-listed https addresses, so the old
+   button just looked broken there. On those origins the Google button
+   opens the website sign-in in the system browser / a new tab, and the
+   email code below signs this desktop copy in directly (the code is
+   checked with Supabase over https, no redirect needed).
+   The Electron desktop app (app://lazybilling) is different: its main
+   process rewrites the OAuth return to the website address, intercepts
+   the session coming back, and replays it into the app, so Google
+   sign-in stays in-app there. Android (Capacitor, https://localhost)
+   and the website keep the original flow untouched. */
+var LB_WEB_SIGNIN='https://app.lazybilling.in/';
+function lbAuthNative(){try{var C=window.Capacitor;return !!(C&&((C.isNativePlatform&&C.isNativePlatform())||(C.getPlatform&&/^(android|ios)$/.test(C.getPlatform()))))}catch(e){return false}}
+function lbAuthLocal(){/* file / localhost desktop copy: not Android, not Electron */
+ if(lbAuthNative())return false;
+ if(location.protocol==='file:')return true;
+ return /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname||'')}
+function lbAuthHi(){try{if(window.LB_LANG)return LB_LANG()==='hi'}catch(e){}
+ try{return document.documentElement.lang==='hi'||document.documentElement.classList.contains('hi')||localStorage.getItem('sbUiLang')==='hi'}catch(e){return false}}
+function lbAuthT(en,hi){return lbAuthHi()?hi:en}
+function lbAuthSay(t,ok){var m=document.getElementById('lm');if(m){m.style.color=ok?'var(--gr,#1a7f37)':'var(--rd,#c62828)';m.textContent=t}}
+function lbAuthMark(){try{var c=document.getElementById('ltr');if(typeof sbMark==='function')sbMark(!c||!!c.checked)}catch(e){}}
 function loginBox(){
+ var old=document.getElementById('lgn');if(old)old.remove();
  var m=document.createElement('div');m.id='lgn';m.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px';
- m.innerHTML="<div class='card' style='width:100%;max-width:380px'><b>Sign in</b><p class='mu'>Sign in with your Google account to use your Pro plan.</p><div class='row' style='margin-top:8px;gap:8px'><button class='b' style='flex:1;padding:12px' onclick='googleAuth()'>Sign in with Google</button><button class='s' onclick='cancelLogin()'>Cancel</button></div><p class='mu' style='font-size:12px;margin:12px 0 0'>By signing in you agree to the <a href='https://sourabbhadv.github.io/billing/terms.html' target='_blank' rel='noopener'>Terms of Service</a> and the <a href='https://sourabbhadv.github.io/billing/privacy.html' target='_blank' rel='noopener'>Privacy Policy</a>.</p><div id='lm' style='margin-top:10px;color:var(--rd);font-size:14px'></div></div>";
+ if(lbAuthLocal()){
+  m.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:60;overflow-y:auto;padding:16px;box-sizing:border-box';
+  var T=lbAuthT;
+  m.innerHTML="<div class='card' style='width:100%;max-width:420px;margin:24px auto;box-sizing:border-box;padding:18px'>"
+   +"<b style='font-size:18px'>"+T('Sign in','साइन इन करें')+"</b>"
+   +"<p class='mu' style='margin:8px 0 0;line-height:1.5'>"+T('You are using Lazy Billing on this computer outside its website address, so Google sign-in cannot come back to this copy directly. Use the email code below to sign in here, or open the website to sign in with Google there.','आप इस कंप्यूटर पर Lazy Billing को उसकी वेबसाइट के पते से बाहर इस्तेमाल कर रहे हैं, इसलिए Google साइन-इन सीधे इस प्रति में वापस नहीं आ सकता। यहाँ साइन इन करने के लिए नीचे ईमेल कोड का इस्तेमाल करें, या वेबसाइट खोलकर वहाँ Google से साइन इन करें।')+"</p>"
+   +"<b style='display:block;margin-top:16px'>"+T('Sign in here with an email code','ईमेल कोड से यहाँ साइन इन करें')+"</b>"
+   +"<p class='mu' style='margin:6px 0 0;line-height:1.5'>"+T('Write the email you bought Pro with. We will email you a sign-in code and a link. Enter the code here to sign in on this computer. The link signs you in on the website instead.','वह ईमेल लिखें जिससे आपने प्रो खरीदा था। हम आपको साइन-इन कोड और लिंक ईमेल करेंगे। इस कंप्यूटर पर साइन इन करने के लिए कोड यहाँ डालें। लिंक आपको वेबसाइट पर साइन इन करेगा।')+"</p>"
+   +"<input id='le' type='email' autocomplete='email' inputmode='email' placeholder='"+T('Your email','आपका ईमेल')+"' style='width:100%;box-sizing:border-box;margin-top:10px;padding:12px'>"
+   +"<button class='b' id='lotpBtn' style='width:100%;padding:12px;margin-top:8px' onclick='emailOtpSend()'>"+T('Email me the code','मुझे कोड ईमेल करें')+"</button>"
+   +"<input id='loc' type='text' autocomplete='one-time-code' inputmode='numeric' placeholder='"+T('Code from the email','ईमेल में आया कोड')+"' style='width:100%;box-sizing:border-box;margin-top:10px;padding:12px'>"
+   +"<button class='b' style='width:100%;padding:12px;margin-top:8px' onclick='emailOtpVerify()'>"+T('Sign in with the code','कोड से साइन इन करें')+"</button>"
+   +"<b style='display:block;margin-top:16px'>"+T('Have a password for this email?','क्या इस ईमेल का पासवर्ड है?')+"</b>"
+   +"<p class='mu' style='margin:6px 0 0;line-height:1.5'>"+T('Most Google users have no password. Use the email code above instead.','अधिकतर Google उपयोगकर्ताओं का पासवर्ड नहीं होता। ऊपर ईमेल कोड का इस्तेमाल करें।')+"</p>"
+   +"<input id='lp' type='password' autocomplete='current-password' placeholder='"+T('Password','पासवर्ड')+"' style='width:100%;box-sizing:border-box;margin-top:10px;padding:12px'>"
+   +"<button class='s' style='width:100%;padding:12px;margin-top:8px' onclick='doAuth(0)'>"+T('Sign in with password','पासवर्ड से साइन इन करें')+"</button>"
+   +"<button class='s' style='width:100%;padding:12px;margin-top:16px' onclick='googleAuth()'>"+T('Open website to sign in with Google','Google से साइन इन करने के लिए वेबसाइट खोलें')+"</button>"
+   +"<p class='mu' style='margin:6px 0 0;line-height:1.5'>"+T('This opens app.lazybilling.in in your browser. Signing in there signs in the website copy. To sign in this desktop copy, use the email code above.','इससे आपके ब्राउज़र में app.lazybilling.in खुलेगा। वहाँ साइन इन करने से वेबसाइट वाली प्रति साइन इन होगी। इस कंप्यूटर वाली प्रति को साइन इन करने के लिए ऊपर ईमेल कोड का इस्तेमाल करें।')+"</p>"
+   +"<label style='display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:14px;cursor:pointer'><input type='checkbox' id='ltr' checked style='width:auto;margin:3px 0 0'><span><b>"+T('This is my own device','यह मेरा अपना डिवाइस है')+"</b> — "+T('keep me signed in.','मुझे साइन इन रखें।')+"<br><span class='mu'>"+T('Leave this unticked on a shared or public computer. You will then be signed out when you close the app or after 30 minutes of no use.','साझा या सार्वजनिक कंप्यूटर पर इसे बिना टिक किए छोड़ दें। तब ऐप बंद करने पर या 30 मिनट इस्तेमाल न करने पर आप साइन आउट हो जाएँगे।')+"</span></span></label>"
+   +"<button class='s' style='width:100%;padding:12px;margin-top:14px' onclick='cancelLogin()'>"+T('Cancel','रद्द करें')+"</button>"
+   +"<p class='mu' style='font-size:12px;margin:12px 0 0'>"+T("By signing in you agree to the <a href='https://sourabbhadv.github.io/billing/terms.html' target='_blank' rel='noopener'>Terms of Service</a> and the <a href='https://sourabbhadv.github.io/billing/privacy.html' target='_blank' rel='noopener'>Privacy Policy</a>.","साइन इन करके आप <a href='https://sourabbhadv.github.io/billing/terms.html' target='_blank' rel='noopener'>सेवा की शर्तों</a> और <a href='https://sourabbhadv.github.io/billing/privacy.html' target='_blank' rel='noopener'>गोपनीयता नीति</a> से सहमत होते हैं।")+"</p>"
+   +"<div id='lm' role='status' aria-live='polite' style='margin-top:10px;color:var(--rd);font-size:14px;line-height:1.5'></div></div>";
+ }else{
+  m.innerHTML="<div class='card' style='width:100%;max-width:380px'><b>Sign in</b><p class='mu'>Sign in with your Google account to use your Pro plan.</p><div class='row' style='margin-top:8px;gap:8px'><button class='b' style='flex:1;padding:12px' onclick='googleAuth()'>Sign in with Google</button><button class='s' onclick='cancelLogin()'>Cancel</button></div><p class='mu' style='font-size:12px;margin:12px 0 0'>By signing in you agree to the <a href='https://sourabbhadv.github.io/billing/terms.html' target='_blank' rel='noopener'>Terms of Service</a> and the <a href='https://sourabbhadv.github.io/billing/privacy.html' target='_blank' rel='noopener'>Privacy Policy</a>.</p><div id='lm' style='margin-top:10px;color:var(--rd);font-size:14px'></div></div>";
+ }
  document.body.appendChild(m);
- ['le','lp'].forEach(function(i){var x=document.getElementById(i);if(x)x.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doAuth(0)}})});
- var f=document.getElementById('le');if(f&&!f.value)try{f.focus()}catch(e){}
+ var le=document.getElementById('le'),lp=document.getElementById('lp'),loc=document.getElementById('loc');
+ if(le)le.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();emailOtpSend()}});
+ if(loc)loc.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();emailOtpVerify()}});
+ if(lp)lp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doAuth(0)}});
+ if(le&&!le.value)try{le.focus()}catch(e){}
 }
 function googleAuth(){
  var m=document.getElementById('lm');
  function say(t){if(m)m.textContent=t}
+ if(lbAuthLocal()){
+  /* A file / localhost copy can never receive the OAuth redirect, so do
+     not start a flow that is bound to fail: open the website sign-in in
+     the system browser / a new tab and say plainly what it does. */
+  lbAuthMark();
+  var w=null;try{w=window.open(LB_WEB_SIGNIN,'_blank')}catch(e){}
+  if(w){try{w.opener=null}catch(e){}
+   lbAuthSay(lbAuthT('The website sign-in has opened in your browser. Sign in with Google there. To sign in this desktop copy, use the email code above.','वेबसाइट साइन-इन आपके ब्राउज़र में खुल गया है। वहाँ Google से साइन इन करें। इस कंप्यूटर वाली प्रति को साइन इन करने के लिए ऊपर ईमेल कोड का इस्तेमाल करें।'),1)}
+  else lbAuthSay(lbAuthT('If the website did not open, please open app.lazybilling.in yourself and sign in with Google there. To sign in this desktop copy, use the email code above.','अगर वेबसाइट नहीं खुली, तो कृपया app.lazybilling.in खुद खोलकर वहाँ Google से साइन इन करें। इस कंप्यूटर वाली प्रति को साइन इन करने के लिए ऊपर ईमेल कोड का इस्तेमाल करें।'));
+  return}
  if(!SB)return say('Not connected. Check your internet and press Ctrl+F5.');
- if(!/^https?:$/.test(location.protocol))return say('Google sign-in only works when the app is opened from its website address, not from a saved file.');
+ if(!/^(https?|app):$/.test(location.protocol))return say('Google sign-in only works when the app is opened from its website address, not from a saved file.');
  try{var c=document.getElementById('ltr');sbMark(!!(c&&c.checked))}catch(e){}   /* the "own device" tick also counts for Google sign-in */
  try{var _st=+sessionStorage.getItem('ezyOauthStartAt')||0;
   if(Date.now()-_st<20000){say('Opening Google...');return}
   sessionStorage.setItem('ezyOauthStartAt',String(Date.now()))}catch(e){}
  try{window.__ezyAuthPrune&&window.__ezyAuthPrune()}catch(e){}
  say('Opening Google...');
+ /* app://lazybilling/index.html in the Electron desktop app: its main
+    process rewrites this return address to the website, intercepts the
+    session coming back, and replays it into the app. */
  Promise.resolve(SB.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})).then(function(r){if(r&&r.error)say('Problem: '+r.error.message)}).catch(function(x){say('Problem: '+((x&&x.message)||x))});
 }
+function lbAuthEmail(){
+ var e=document.getElementById('le'),v=e?e.value.trim():'';
+ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)?v:''}
+function emailOtpSend(){
+ var e=lbAuthEmail();
+ if(!e)return lbAuthSay(lbAuthT('Write your email address first.','पहले अपना ईमेल पता लिखें।'));
+ if(!SB||!SB.auth||!SB.auth.signInWithOtp)return lbAuthSay(lbAuthT('Not connected. Check your internet and try again.','कनेक्शन नहीं है। अपना इंटरनेट जाँचकर फिर कोशिश करें।'));
+ lbAuthMark();
+ var btn=document.getElementById('lotpBtn');if(btn)btn.disabled=true;
+ lbAuthSay(lbAuthT('Sending the email...','ईमेल भेजा जा रहा है...'),1);
+ /* The link in the email returns to the website; the code in the same
+    email is what signs this desktop copy in (see emailOtpVerify). */
+ Promise.resolve(SB.auth.signInWithOtp({email:e,options:{emailRedirectTo:LB_WEB_SIGNIN,shouldCreateUser:true}})).then(function(r){
+  if(btn)btn.disabled=false;
+  if(r&&r.error){var em=String(r.error.message||'');
+   return lbAuthSay(/rate|too many|seconds/i.test(em)?lbAuthT('Too many emails were sent. Please wait a little, then try again.','बहुत अधिक ईमेल भेजे गए हैं। कृपया थोड़ी देर रुककर फिर कोशिश करें।'):lbAuthT('Could not send the email: ','ईमेल नहीं भेजा जा सका: ')+em)}
+  try{localStorage.setItem('sbEml',e.toLowerCase())}catch(x){}
+  lbAuthSay(lbAuthT('Email sent to '+e+'. Enter the code from that email below to sign in here. The link in the email signs you in on the website instead.','ईमेल '+e+' पर भेज दिया गया है। यहाँ साइन इन करने के लिए उस ईमेल का कोड नीचे डालें। ईमेल का लिंक आपको वेबसाइट पर साइन इन करेगा।'),1);
+  var c=document.getElementById('loc');if(c)try{c.focus()}catch(x){}
+ }).catch(function(x){if(btn)btn.disabled=false;lbAuthSay(lbAuthT('Could not send the email: ','ईमेल नहीं भेजा जा सका: ')+((x&&x.message)||x))});
+}
+function emailOtpVerify(){
+ var e=lbAuthEmail(),cEl=document.getElementById('loc'),code=cEl?cEl.value.replace(/\s+/g,''):'';
+ if(!e)return lbAuthSay(lbAuthT('Write your email address first.','पहले अपना ईमेल पता लिखें।'));
+ if(!/^\d{6,10}$/.test(code))return lbAuthSay(lbAuthT('Write the code from the email.','ईमेल में आया कोड लिखें।'));
+ if(!SB||!SB.auth||!SB.auth.verifyOtp)return lbAuthSay(lbAuthT('Not connected. Check your internet and try again.','कनेक्शन नहीं है। अपना इंटरनेट जाँचकर फिर कोशिश करें।'));
+ lbAuthMark();
+ lbAuthSay(lbAuthT('Checking the code...','कोड जाँचा जा रहा है...'),1);
+ Promise.resolve(SB.auth.verifyOtp({email:e,token:code,type:'email'})).then(function(r){
+  if(r&&r.error){var em=String(r.error.message||'');
+   return lbAuthSay(/expired|invalid|token/i.test(em)?lbAuthT('That code is wrong or has expired. Send a new email and enter the newest code.','वह कोड गलत है या उसकी समय-सीमा खत्म हो गई है। नया ईमेल भेजकर सबसे नया कोड डालें।'):lbAuthT('Problem: ','समस्या: ')+em)}
+  if(!r.data||!r.data.session)return lbAuthSay(lbAuthT('Could not sign in. Send a new email and enter the newest code.','साइन इन नहीं हो सका। नया ईमेल भेजकर सबसे नया कोड डालें।'));
+  var x=document.getElementById('lgn');if(x)x.remove();sbReady(r.data.session);
+ }).catch(function(x){lbAuthSay(lbAuthT('Problem: ','समस्या: ')+((x&&x.message)||x))});
+}
 function doAuth(up){
- var e=document.getElementById('le').value.trim(),p=document.getElementById('lp').value,m=document.getElementById('lm');
- function say(t){m.textContent=t}
- if(!e||p.length<6)return say('Write your email and a password of 6 or more letters or numbers.');
- if(!SB)return say('Not connected. Check your internet and press Ctrl+F5.');
- say('Please wait...');
+ var eEl=document.getElementById('le'),pEl=document.getElementById('lp');
+ if(!eEl||!pEl){loginBox();return}
+ var e=eEl.value.trim(),p=pEl.value;
+ function say(t,ok){lbAuthSay(t,ok)}
+ if(!e||p.length<6)return say(lbAuthT('Write your email and a password of 6 or more letters or numbers.','अपना ईमेल और 6 या अधिक अक्षरों या अंकों का पासवर्ड लिखें।'));
+ if(!SB)return say(lbAuthT('Not connected. Check your internet and try again.','कनेक्शन नहीं है। अपना इंटरनेट जाँचकर फिर कोशिश करें।'));
+ say(lbAuthT('Please wait...','कृपया रुकें...'),1);
  var f=SB.auth.signInWithPassword({email:e,password:p});
  Promise.resolve(f).then(function(r){
-  if(r.error){var em=String(r.error.message||'');return say(/invalid login/i.test(em)?'Wrong email or password. If you normally use "Sign in with Google", press that button instead.':/not confirmed/i.test(em)?'This email is not confirmed yet. Open the confirmation email we sent, then sign in again.':'Problem: '+em)}
-  if(!r.data||!r.data.session)return say('Could not sign in. Check the email and password.');
+  if(r.error){var em=String(r.error.message||'');
+   return say(/invalid login/i.test(em)?lbAuthT('Wrong email or password. If you normally sign in with Google, use the email code above instead.','ईमेल या पासवर्ड गलत है। अगर आप आमतौर पर Google से साइन इन करते हैं, तो ऊपर ईमेल कोड का इस्तेमाल करें।'):/not confirmed/i.test(em)?lbAuthT('This email is not confirmed yet. Open the confirmation email we sent, then sign in again.','यह ईमेल अभी पक्का नहीं हुआ है। हमने जो पुष्टि ईमेल भेजा था उसे खोलें, फिर साइन इन करें।'):lbAuthT('Problem: ','समस्या: ')+em)}
+  if(!r.data||!r.data.session)return say(lbAuthT('Could not sign in. Check the email and password.','साइन इन नहीं हो सका। ईमेल और पासवर्ड जाँचें।'));
   var x=document.getElementById('lgn');if(x)x.remove();sbReady(r.data.session);
- }).catch(function(x){say('Problem: '+((x&&x.message)||x))});
+ }).catch(function(x){say(lbAuthT('Problem: ','समस्या: ')+((x&&x.message)||x))});
 }
 /* ---------- DISPATCH WITH QUANTITIES ---------- */
 var lastDisp=null;
@@ -3760,7 +3862,7 @@ function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localS
 /* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
 function sbHasLogin(){try{return !!window.__sbSess||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)})}catch(e){return !!window.__sbSess}}
 function sbWipe(){
-  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
+  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
    localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive');try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}}catch(e){}
 }
 function logoutNow(msg,all,note){
@@ -8486,21 +8588,17 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}catch(e){return Promise.resolve('')}}
  function trialEndLocal(){return (+LS('trEnd')||0)-(+LS('trOff')||0)}
  function trialOn(){return LS('trSt')==='active'&&trialEndLocal()>now()}
- var trErr='';
- function trialSync(force){
+ function trialSync(){
   if(!window.SB||!SB.rpc||!window.__sbSess)return Promise.resolve(false);
   var s0=LS('trSt'),at=+LS('trAt')||0;
-  if(!force){
-   if((s0==='expired'||s0==='denied')&&Date.now()-at<36e5)return Promise.resolve(false);
-   if(s0==='active'&&trialEndLocal()>now()&&Date.now()-at<6*36e5)return Promise.resolve(false);}
+  if(s0==='expired'||s0==='denied'){if(Date.now()-at<864e5)return Promise.resolve(false)}
+  else if(s0==='active'&&Date.now()-at<6*36e5)return Promise.resolve(false);
   return Promise.all([trDevId(),trFp()]).then(function(a){return SB.rpc('start_trial',{p_dev:a[0],p_fp:a[1]})}).then(function(r){
-   if(!r||r.error){trErr=(r&&r.error&&r.error.message)||'trial check failed';try{console.warn('trial',trErr)}catch(e){}return false}
-   var d=r.data||{};if(!d.status||d.status==='signin'||d.status==='bad_device'){trErr=d.status||'empty trial reply';return false}trErr='';
+   if(!r||r.error){try{console.warn('trial',r&&r.error&&r.error.message)}catch(e){}return false}
+   var d=r.data||{};if(!d.status||d.status==='signin'||d.status==='bad_device')return false;
    var off=(+d.now_ms||Date.now())-Date.now(),was=LS('trSt'),wasEnd=LS('trEnd');
-   var endMs=+d.ends_ms||0;
-   if(was==='active'&&+wasEnd>endMs&&d.status==='active')endMs=+wasEnd;
-   LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',endMs?String(endMs):'');
-   return was!==d.status||wasEnd!==(endMs?String(endMs):'')}).catch(function(e){trErr=String(e&&e.message||e);return false})}
+   LS('trSt',d.status);LS('trAt',String(Date.now()));LS('trOff',String(off));LS('trEnd',d.ends_ms?String(d.ends_ms):'');
+   return was!==d.status||wasEnd!==(d.ends_ms?String(d.ends_ms):'')}).catch(function(){return false})}
  function lockMsg(){
   if(st.other)return 'Your account has a '+(DT==='m'?'Desktop':'Phone')+' plan. It does not work on a '+DTN.toLowerCase()+'. Buy the '+DTN+' plan to use this device.';
   var t='Free plan is sale billing only: create, edit, save, print and WhatsApp-share sale bills, with party/item add for billing. No sign-in is needed for billing. Everything beyond billing is Pro. ';
@@ -8607,22 +8705,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return '<div style="display:grid;grid-template-columns:1fr 54px 54px 54px;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:14px"><div>'+a+'</div><div style="text-align:center">'+c(f)+'</div><div style="text-align:center">'+c(p)+'</div><div style="text-align:center">'+c(u)+'</div></div>'}
  function rowP(a,f,p){function c(v){return v===1?tick(1):v===0?tick(0):'<span style="font-size:11px;line-height:1.2;display:block">'+v+'</span>'}
   return '<div style="display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:4px;padding:8px 0;border-top:1px solid var(--k302,#e6e9f2);font-size:14px"><div>'+a+'</div><div style="text-align:center">'+c(f)+'</div><div style="text-align:center">'+c(p)+'</div></div>'}
-
- function trialCard(cl){
-  var hi=(typeof LB_LANG==='function'&&LB_LANG()==='hi');
-  var T=hi?{on:'14 दिन का मुफ़्त ट्रायल चालू है',left:'दिन बाकी',ends:'ट्रायल खत्म होगा',all:'इस डिवाइस पर सभी सुविधाएँ खुली हैं।',start:'14 दिन का मुफ़्त ट्रायल',startD:'साइन इन करते ही इस डिवाइस पर 14 दिन के लिए सभी सुविधाएँ मुफ़्त खुल जाएँगी।',sign:'ट्रायल शुरू करने के लिए साइन इन करें',checking:'आपका 14 दिन का मुफ़्त ट्रायल शुरू हो रहा है…',retry:'ट्रायल फिर से जाँचें',ended:'14 दिन का मुफ़्त ट्रायल खत्म हो गया है',endedD:'इस डिवाइस का ट्रायल पूरा हो चुका है। सभी सुविधाओं के लिए प्लान चुनें। आपका डेटा सुरक्षित है।',err:'ट्रायल की जाँच नहीं हो पाई। इंटरनेट जाँचकर फिर कोशिश करें।'}
-          :{on:'14-day free trial is ON',left:'days left',ends:'Trial ends on',all:'Every feature is unlocked on this device.',start:'14-day free trial',startD:'Sign in and every feature unlocks free for 14 days on this device.',sign:'Sign in to start free trial',checking:'Starting your 14-day free trial…',retry:'Check trial again',ended:'14-day free trial has ended',endedD:'The trial on this device is over. Choose a plan to unlock everything. Your data is safe.',err:'Trial could not be checked. Check internet and try again.'};
-  var body='';
-  if(st.trial&&st.info){var left=Math.max(Math.ceil((st.info.e-now())/864e5),0);
-   body='<b style="font-size:16px">'+T.on+' · '+left+' '+T.left+'</b><div class="mu" style="margin-top:6px">'+T.all+'<br>'+T.ends+' <b>'+fmt(st.info.e)+'</b></div>'}
-  else if(LS('trSt')==='expired'||LS('trSt')==='denied'){
-   body='<b style="font-size:16px">'+T.ended+'</b><div class="mu" style="margin-top:6px">'+T.endedD+'</div>'}
-  else if(!window.__sbSess){
-   body='<b style="font-size:16px">'+T.start+'</b><div class="mu" style="margin-top:6px">'+T.startD+'</div><button class="b" style="margin-top:10px" onclick="loginBox()">'+T.sign+'</button>'}
-  else{
-   body='<b style="font-size:16px">'+T.start+'</b><div class="mu" style="margin-top:6px">'+(trErr?T.err:T.checking)+'</div><button class="b" style="margin-top:10px" onclick="trialRetry(this)">'+T.retry+'</button>'}
-  return '<div class="'+cl+'" style="max-width:600px;border:2px solid var(--k306,#f59e0b)">'+body+'</div>'}
- window.trialRetry=function(btn){if(btn)btn.disabled=true;trialSync(true).then(function(){return check()}).then(function(){try{render()}catch(e){}})};
  function vPlan(){
   var m=isM(),cl=m?'mc':'card',h='',BS='display:block;width:100%;height:auto!important;min-height:70px;padding:12px 8px!important;line-height:1.35!important;border-radius:14px!important;white-space:normal;text-align:center';
   if(!m)h+='<h2 style="font-size:20px;margin:6px 0">Plan &amp; Upgrade</h2>';
@@ -8632,8 +8714,6 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   else if(st.mism){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">This license is for '+esc(st.info.n||'another account')+'</b><div class="mu" style="margin-top:6px">Sign in with the email it was made for ('+esc(st.info.m||'')+') to use your plan on this device.</div></div>'}
   else if(st.expired){h+='<div class="'+cl+'" style="max-width:600px"><b class="red">Your plan ended on '+fmt(st.info.e)+'</b><div class="mu" style="margin-top:6px">Nothing is deleted. All your data is still on this device. Paid features are locked until you renew.</div></div>'}
   else h+='<div class="'+cl+'" style="max-width:600px"><b style="font-size:16px">You are on the Free plan</b><div class="mu" style="margin-top:6px">'+lockMsg()+'</div></div>';
-  h+=trialCard(cl);
-  if(window.__sbSess&&!st.trial&&Date.now()-(+LS('trAt')||0)>60000&&!window.__trPlanChk){window.__trPlanChk=1;trialSync().then(function(ch){window.__trPlanChk=0;if(ch)check().then(function(){try{render()}catch(e){}})})}
   /* comparison */
   var P=CFG.PRICES;
   var cmp='<div class="'+cl+'" style="max-width:600px"><div style="display:grid;grid-template-columns:1fr 64px 64px;gap:4px;font-weight:600;font-size:12px;padding-bottom:4px"><div>What you get</div><div style="text-align:center">Free<br><span class="mu" style="font-size:11px">\u20B90</span></div><div style="text-align:center">Pro<br><span class="mu" style="font-size:11px">from '+(wasP('pro','m')?'<s>\u20B9'+wasP('pro','m')+'</s> ':'')+'\u20B9'+P.pro.m+'/mo</span></div></div>'+
