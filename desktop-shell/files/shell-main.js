@@ -87,7 +87,11 @@ function driveCallbackParams(url) {
     return (p.access_token || p.error) ? p : null;
   } catch { return null; }
 }
-function deliverDriveCallback(contents, isPopup, params) {
+function deliverDriveCallback(contents, popup, params) {
+  // Callers pass a boolean. Accept a predicate too so a future caller
+  // mismatch can never crash the main process on Drive return (v69 bug:
+  // boolean was called as isPopup() -> TypeError on every Drive callback).
+  const isPopupWindow = typeof popup === 'function' ? !!popup() : !!popup;
   authLog('drive-callback-intercepted', 'https://app.lazybilling.in/drive-callback.html');
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.executeJavaScript(
@@ -106,7 +110,10 @@ function deliverDriveCallback(contents, isPopup, params) {
     }).catch(() => {});
     mainWindow.focus();
   }
-  if (isPopup()) { const w = BrowserWindow.fromWebContents(contents); if (w) w.close(); }
+  if (isPopupWindow) {
+    const w = BrowserWindow.fromWebContents(contents);
+    if (w && w !== mainWindow && !w.isDestroyed()) w.close();
+  }
 }
 const guardedContents = new WeakSet();
 function isAuthHost(hostname) {
