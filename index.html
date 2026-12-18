@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v43 (1.42) voice auto-send sticky bar -->
+<!-- Lazy Billing v44 (1.43) voice auto-send sticky bar -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -230,7 +230,7 @@ html[data-theme=green] .vrh a{color:#b88a1e!important}}
    When another account signs in on the same device, the owner's data is moved aside (safe copy, nothing deleted)
    and the new account sees only its own data. When the owner signs in again, the data comes back. */
 (function(){
- var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdEmail','gdWho','gdAcct','gdWrongAcct','sbLic','bkLocalAt','bkFileDay','sbpw','ash_ai','ash_gemini_brain','sbEmptyAt'];
+ var KEYS=['sb','lvBase','lvFile','lvStamp','lvOn','lvTok','gdTok','lvOff','lvLim','lvUserOff','lvDevOk','gdFolder','gdDay','gdAt','gdErr','gdLinked','gdOn','gdUserOff','gdSkip','gdEmail','gdWho','gdAcct','gdWrongAcct','lazyDriveState','autoSyncWizardFor','sbLic','sbEml','bkLocalAt','bkFileDay','sbpw','ash_ai','ash_gemini_brain','sbEmptyAt'];
  var hold=0,bypass=0,busy=0,ask=window.confirm.bind(window);
  function LS(k){try{return localStorage.getItem(k)}catch(e){return null}}
  var _si=Storage.prototype.setItem;
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v43 (1.42)';window.LB_VERSION='v43 (1.42)';
+var APPV='Lazy Billing v44 (1.43)';window.LB_VERSION='v44 (1.43)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -3945,19 +3945,32 @@ function sbMark(trusted){try{localStorage.setItem('sbDec','1');if(trusted)localS
 /* FORCE LOGOUT: wipe the saved login first, never wait for the internet, then reload */
 function sbHasLogin(){try{return !!window.__sbSess||Object.keys(localStorage).some(function(k){return /^sb-.*-auth-token$/.test(k)})}catch(e){return !!window.__sbSess}}
 function sbWipe(){
-  try{Object.keys(localStorage).forEach(function(k){if(k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='trSt'||k==='trEnd'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k))localStorage.removeItem(k)});
-   localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');sessionStorage.removeItem('sbAlive');try{document.cookie='ash_ai_bk=; max-age=0; path=/; SameSite=Lax';document.cookie='ash_gb_bk=; max-age=0; path=/; SameSite=Lax'}catch(e){}}catch(e){}
+  /* Clean sign-out state for account switching: Supabase session (local AND
+     sessionStorage fallback), Drive tokens/state and OAuth guards are all
+     cleared, so the next sign-in (any ID) starts fresh. Shop data, its
+     owner tag and the device trial are preserved (parked per account). */
+  try{var kill=function(k){return k==='sbEml'||k==='sbDec'||k==='sbTrust'||k==='sbLast'||k==='sbLic'||k==='gdTok'||k==='lvTok'||k==='lvOn'||k==='gdWrongAcct'||k==='lazyDriveState'||k==='sbpw'||k==='ash_ai'||k==='ash_gemini_brain'||/^sb-.*-auth-token/.test(k)||/^sb-.*-code-verifier$/.test(k)};
+   Object.keys(localStorage).forEach(function(k){if(kill(k))localStorage.removeItem(k)});
+   Object.keys(sessionStorage).forEach(function(k){if(kill(k)||k==='sbAlive'||k==='ezyOauthStartAt'||k==='sbSwapGuard')sessionStorage.removeItem(k)});
+   localStorage.setItem('lvOff','1');localStorage.setItem('gdOn','0');
+   window.__gdTok=null;window.__sbSess=null;window.sbLive=0}catch(e){}
 }
 function logoutNow(msg,all,note){
  if(window.__sbLoggingOut)return;window.__sbLoggingOut=1;window.__sbSess=null;window.sbLive=0;
  var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:var(--k0,#101338);color:var(--k1,#fff);z-index:2147483647;display:flex;align-items:center;justify-content:center;font-size:18px;padding:20px;text-align:center';ov.textContent=msg||'Signing out…';document.body.appendChild(ov);
  try{flushSaves()}catch(e){}
  try{if(note)sessionStorage.setItem('sbMsg',note);localStorage.setItem('sbForceOut','1')}catch(e){}
- try{SB&&SB.auth.stopAutoRefresh();Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).catch(function(){})}catch(e){}
- sbWipe();
- setTimeout(function(){sbWipe();
+ var done=0,finish=function(){if(done)return;done=1;sbWipe();
   try{history.replaceState(null,'',location.pathname)}catch(e){}
-  location.reload()},1500)}
+  location.reload()};
+ try{SB&&SB.auth.stopAutoRefresh()}catch(e){}
+ sbWipe();
+ try{if(window.lazyDesktop&&lazyDesktop.clearAuthCookies)lazyDesktop.clearAuthCookies()}catch(e){}
+ /* Let Supabase finish removing its session (bounded), then wipe again:
+    reloading mid-signOut could resurrect the old account on next login. */
+ try{Promise.race([Promise.resolve(SB&&SB.auth.signOut({scope:all?'global':'local'})).catch(function(){}),
+   new Promise(function(r){setTimeout(r,2500)})]).then(finish)}catch(e){finish()}
+ setTimeout(finish,3000)}
 function sbOut(all){
  if(!sbHasLogin()){loginBox();return}
  logoutNow('Signing out…',all)}
@@ -23171,7 +23184,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v43 (1.42)';
+   d.textContent='Lazy Billing v44 (1.43)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
