@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v60 (1.59) voice note Hindi/English language toggle -->
+<!-- Lazy Billing v61 (1.60) phone Menu single WhatsApp hub row -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v60 (1.59)';window.LB_VERSION='v60 (1.59)';
+var APPV='Lazy Billing v61 (1.60)';window.LB_VERSION='v61 (1.60)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v60 (1.59)';
+   d.textContent='Lazy Billing v61 (1.60)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24103,6 +24103,68 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
      }
    });
  }
+})();
+</script>
+
+<script id="whatsapp-menu-hub-v61">
+/* v61: Phone Menu/More — ONE WhatsApp row (was: Outbox row + Voice Note row).
+   Opens a WhatsApp hub with separate buttons for each WhatsApp feature.
+   Desktop nav and Settings > WhatsApp (v59) are untouched. */
+(function(){
+ function T(en,hi){try{return (document.documentElement.classList.contains('hi')||localStorage.getItem('sbLang')==='hi')?hi:en}catch(e){return en}}
+ window.__waHubSettings=function(tab){
+   try{window.__waCur=tab||'auto'}catch(e){}
+   if(typeof window.sOpen==='function'){window.sOpen('wa');try{if(window.__waTab)window.__waTab(tab||'auto')}catch(e){}}
+   else if(typeof nav==='function')nav('set');
+ };
+ window.__waHubOpen=function(){
+   try{if(typeof leave==='function')leave()}catch(e){}
+   window.pg='wahub';try{pg='wahub'}catch(e){}
+   if(typeof render==='function')render();
+   window.scrollTo(0,0);
+ };
+ function hubBtn(title,sub,act){
+   return '<button type="button" onclick="'+act+'" style="display:block;width:100%;text-align:left;padding:16px;margin:0 0 10px;border:1px solid var(--bd,#dfe5ee);border-radius:14px;background:var(--k26,#fff);color:inherit;cursor:pointer">'
+     +'<span style="display:block;font-size:16.5px;font-weight:700">'+title+'</span>'
+     +'<span style="display:block;font-size:13px;opacity:.72;margin-top:3px">'+sub+'</span></button>';
+ }
+ function hubPage(){
+   return '<button class="s" onclick="nav(\'more\')">&larr; '+T('Back','वापस')+'</button>'
+    +'<h2 style="font-size:22px;margin:12px 0 4px">WhatsApp</h2>'
+    +'<div class="mu" style="margin:0 0 14px">'+T('All WhatsApp features are here. Choose one:','सारी WhatsApp सुविधाएँ यहीं हैं। एक चुनें:')+'</div>'
+    +hubBtn(T('Outbox & Auto Message','आउटबॉक्स और ऑटो संदेश'),T('Waiting / sent automatic messages','इंतज़ार में / भेजे गए ऑटो संदेश'),"nav('out')")
+    +hubBtn(T('Voice Note','आवाज़ संदेश'),T('Pending / Waiting / Sent balance reminders','बाकी / कतार / भेजे बकाया रिमाइंडर'),'window.vn36Open()')
+    +hubBtn(T('Auto Sender Settings','ऑटो सेंडर सेटिंग'),T('Automatic sending and payment reminders','ऑटो भेजना और पेमेंट रिमाइंडर'),"__waHubSettings('auto')")
+    +hubBtn(T('Voice Note Settings','आवाज़ संदेश सेटिंग'),T('Schedule, language and reminder rules','समय, भाषा और रिमाइंडर नियम'),"__waHubSettings('voice')")
+    +hubBtn(T('Message Templates','संदेश टेम्पलेट'),T('Transaction messages and offers','लेन-देन संदेश और ऑफ़र'),"__waHubSettings('tpl')")
+    +hubBtn(T('Bill Picture','बिल की फ़ोटो'),T('WhatsApp bill picture settings','WhatsApp बिल फ़ोटो सेटिंग'),"__waHubSettings('bill')");
+ }
+ var _vP=window.vPage;
+ if(typeof _vP==='function')window.vPage=function(){return window.pg==='wahub'?hubPage():_vP.apply(this,arguments)};
+ function groupMenu(){
+   try{
+     if(window.pg!=='more')return;
+     var rows=[].slice.call(document.querySelectorAll('.mr'));
+     var out=null;
+     rows.forEach(function(r){
+       var t=r.textContent||'';
+       if(r.hasAttribute('data-vn36row')||/WhatsApp Voice Note|व्हाट्सएप आवाज़ संदेश/.test(t)){r.remove();return}
+       if(!out&&(/WhatsApp Outbox/.test(t)||/व्हाट्सऐप आउटबॉक्स/.test(t)))out=r;
+     });
+     if(out&&!out.hasAttribute('data-wahubrow')){
+       out.setAttribute('data-wahubrow','1');
+       out.setAttribute('onclick','__waHubOpen()');
+       out.onclick=function(){window.__waHubOpen()};
+       var sp=out.querySelector('span');
+       if(sp)sp.textContent=T('WhatsApp','व्हाट्सऐप');
+     }
+   }catch(e){}
+ }
+ var _r=window.render;
+ if(typeof _r==='function')window.render=function(){var x=_r.apply(this,arguments);try{groupMenu()}catch(e){}return x};
+ setInterval(groupMenu,400);
+ try{groupMenu()}catch(e){}
+ window.__waHub={open:window.__waHubOpen,page:hubPage,group:groupMenu};
 })();
 </script>
 </body>
