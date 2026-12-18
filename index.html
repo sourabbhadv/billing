@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v59 (1.58) voice note Hindi/English language toggle -->
+<!-- Lazy Billing v60 (1.59) voice note Hindi/English language toggle -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3683,7 +3683,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v59 (1.58)';window.LB_VERSION='v59 (1.58)';
+var APPV='Lazy Billing v60 (1.59)';window.LB_VERSION='v60 (1.59)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23183,7 +23183,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v59 (1.58)';
+   d.textContent='Lazy Billing v60 (1.59)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24015,7 +24015,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    General page no longer carries the voice card. Phone + desktop. */
 (function(){
  var _vs=window.vSettings; if(typeof _vs!=='function')return;
- var _st=document.createElement('style');_st.textContent='@media(min-width:900px){.sset{flex-wrap:wrap}.ssbody{flex:1 1 55%;min-width:0}.sset>.vnset{flex:1 1 100%;order:3;max-width:none!important}.vnset .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.vnset input,.vnset select{width:100%;box-sizing:border-box}}';document.head.appendChild(_st);
+ var _st=document.createElement('style');_st.textContent='@media(min-width:900px){.sset{flex-wrap:wrap}.ssbody{flex:1 1 55%;min-width:0}.sset>.vnset{flex:1 1 100%;order:3;max-width:none!important}.vnset .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.vnset input,.vnset select{width:100%;box-sizing:border-box}}body[data-watab]:not([data-watab=voice]) .sset>.vnset{display:none!important}';document.head.appendChild(_st);
  function parse(html){return new DOMParser().parseFromString('<body>'+html+'</body>','text/html').body}
  function extract(tab,sel){
    var s0=sTab; sTab=tab; var html;
@@ -24028,19 +24028,38 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    return parse(body.innerHTML).innerHTML;
  }
  function waPage(){
-   var out='<h2 style="font-size:20px;margin:6px 0">WhatsApp</h2>'
-    +'<div class="mu" style="margin:0 0 12px">Auto sender, voice note, message templates and bill picture — sab WhatsApp settings yahi hain.</div>';
-   try{out+='<div class="card" id="aws" style="max-width:760px">'+awHtml()+'</div>'}catch(e){}
-   try{out+='<div class="card" id="arc" style="max-width:760px">'+arHtml()+'</div>'}catch(e){}
-   out+='<div class="card" style="max-width:760px"><b style="font-size:16px">WhatsApp Outbox</b>'
+   var auto='',voice='',tpl='',bill='';
+   try{auto+='<div class="card" id="aws" style="max-width:760px">'+awHtml()+'</div>'}catch(e){}
+   try{auto+='<div class="card" id="arc" style="max-width:760px">'+arHtml()+'</div>'}catch(e){}
+   auto+='<div class="card" style="max-width:760px"><b style="font-size:16px">WhatsApp Outbox</b>'
      +'<div class="mu" style="margin:4px 0 8px">Waiting / sent automatic messages dekhein.</div>'
      +'<button class="b" onclick="nav(\'out\')">Open Outbox</button></div>';
-   var voice=''; try{voice=extract('gen','.vnset')}catch(e){}
-   if(voice)out+=voice;
-   try{out+=extract('msg')}catch(e){}
-   try{out+='<div class="card" style="max-width:760px"><b style="font-size:16px">Bill picture (WhatsApp)</b>'+extract('bill')+'</div>'}catch(e){}
+   try{voice=extract('gen','.vnset')}catch(e){}
+   try{tpl=extract('msg')}catch(e){}
+   try{bill='<div class="card" style="max-width:760px"><b style="font-size:16px">Bill picture (WhatsApp)</b>'+extract('bill')+'</div>'}catch(e){}
+   var tabs=[['auto','Auto Sender'],['voice','Voice Note'],['tpl','Message Templates'],['bill','Bill Picture']];
+   var cur=window.__waCur||'auto';
+   var out='<h2 style="font-size:20px;margin:6px 0">WhatsApp</h2>'
+    +'<div class="mu" style="margin:0 0 12px">Sab WhatsApp settings yahi hain. Feature chunein:</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px">'
+    +tabs.map(function(t){return '<button class="s" data-wabtn="'+t[0]+'" style="padding:11px 16px;font-size:15px;'+(cur===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="__waTab(\''+t[0]+'\')">'+t[1]+'</button>'}).join('')
+    +'</div>'
+    +'<div data-wasec="auto" style="display:'+(cur==='auto'?'block':'none')+'">'+auto+'</div>'
+    +'<div data-wasec="voice" style="display:'+(cur==='voice'?'block':'none')+'">'+voice+'</div>'
+    +'<div data-wasec="tpl" style="display:'+(cur==='tpl'?'block':'none')+'">'+tpl+'</div>'
+    +'<div data-wasec="bill" style="display:'+(cur==='bill'?'block':'none')+'">'+bill+'</div>';
+   setTimeout(function(){try{document.body.dataset.watab=cur}catch(e){}},0);
    return parse(out).innerHTML;
  }
+ window.__waTab=function(k){
+   window.__waCur=k; document.body.dataset.watab=k;
+   [].forEach.call(document.querySelectorAll('[data-wasec]'),function(e){e.style.display=e.getAttribute('data-wasec')===k?'block':'none'});
+   [].forEach.call(document.querySelectorAll('[data-wabtn]'),function(e){
+     var on=e.getAttribute('data-wabtn')===k;
+     e.style.background=on?'var(--k60,#1a73e8)':''; e.style.color=on?'var(--k1,#fff)':'';
+   });
+   window.scrollTo(0,0);
+ };
  var _open=window.sOpen;
  window.sOpen=function(k){
    if(k==='wa'||k==='msg'||k==='bill'){
