@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v74 (1.73) sidebar Sale/Purchase toggle fix -->
+<!-- Lazy Billing v75 (1.74) GST returns export -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3703,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v74 (1.73)';window.LB_VERSION='v74 (1.73)';
+var APPV='Lazy Billing v75 (1.74)';window.LB_VERSION='v75 (1.74)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23204,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v74 (1.73)';
+   d.textContent='Lazy Billing v75 (1.74)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24812,5 +24812,268 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
  decorate();
 })();
 </script>
+<script id="gstr-export-v75">
+/* ===== GST RETURNS EXPORT (v75) — isolated, read-only. Reports only.
+   Makes a GSTR-1 JSON file + GSTR-3B summary CSV from existing bills/purchases.
+   Does NOT file anything, does NOT change any bill, tax, sync or WhatsApp code.
+   Prices in this app are GST-inclusive (same basis as the GST invoice add-on):
+   taxable = amount / (1 + rate/100), tax = amount - taxable. ===== */
+(function(){
+'use strict';
+var RX=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+function T(en,hi){try{return window.LB_T?LB_T(en,hi):en}catch(e){return en}}
+function r2(x){return Math.round((+x||0)*100)/100}
+function esc2(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function mny(x){return '₹'+r2(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function sellerGstin(){
+ try{var g=String((D.gst&&D.gst.gstin)||'').toUpperCase().replace(/\s+/g,'');if(g)return g;
+  var p=PS(),L=p.firms||[],f=L.find(function(x){return x&&x.gst&&x.gstOff!==true});
+  return f?String(f.gst).toUpperCase().replace(/\s+/g,''):''}catch(e){return ''}}
+function defRate(){var r=D.gst&&D.gst.def;return r==null||isNaN(+r)?18:+r}
+function itemOf(l){return (l.iid&&D.items.find(function(i){return i.id===l.iid}))||D.items.find(function(i){return String(i.name).toLowerCase()===String(l.name).toLowerCase()})||null}
+function lineTax(l,idx,b){
+ var s=b&&b.gs&&b.gs.l&&b.gs.l[idx];
+ if(s&&s.r!=null)return {r:+s.r||0,h:String(s.h||'')};
+ var i=itemOf(l);return {r:(i&&i.gst!=null&&i.gst!=='')?+i.gst:defRate(),h:String((i&&i.hsn)||'')}}
+var UQC={pcs:'PCS',pc:'PCS',piece:'PCS',pieces:'PCS',nos:'NOS',no:'NOS',box:'BOX',boxes:'BOX',bag:'BAG',bags:'BAG',kg:'KGS',kgs:'KGS',g:'GMS',gm:'GMS',ltr:'LTR',litre:'LTR',liter:'LTR',ml:'MLT',mtr:'MTR',meter:'MTR',metre:'MTR',sqft:'SQF','sq ft':'SQF','sq.ft':'SQF',sqm:'SQM','sq m':'SQM',set:'SET',pair:'PRS',dozen:'DOZ',roll:'ROL',pkt:'PAC',packet:'PAC',ton:'TON',unit:'UNT'};
+function uqc(u){return UQC[String(u||'').trim().toLowerCase()]||'OTH'}
+function prevMonth(){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+var GST={month:null,ack:false};
+function inMonth(ts,ym){var d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')===ym}
+function ddmmyyyy(ts){var d=new Date(ts);return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear()}
+/* split one document (bill/purchase) into rate rows; inter=true -> IGST else CGST+SGST */
+function docRows(doc,inter){
+ var sum=(doc.lines||[]).reduce(function(a,l){return a+(+l.amt||0)},0);
+ var k=sum>0?(+doc.total||0)/sum:1,byRate={},hsnRows=[];
+ (doc.lines||[]).forEach(function(l,idx){
+  var lt=lineTax(l,idx,doc),eff=(+l.amt||0)*k;
+  var tv=r2(eff/(1+lt.r/100)),tx=r2(r2(eff)-tv);
+  var row=byRate[lt.r]||(byRate[lt.r]={rt:lt.r,txval:0,iamt:0,camt:0,samt:0,csamt:0});
+  row.txval=r2(row.txval+tv);
+  if(inter)row.iamt=r2(row.iamt+tx);
+  else{var cg=r2(tx/2);row.camt=r2(row.camt+cg);row.samt=r2(row.samt+r2(tx-cg))}
+  hsnRows.push({hsn:lt.h,desc:String(l.name||''),uqc:uqc(l.unit),qty:+l.qty||0,rt:lt.r,txval:tv,
+   iamt:inter?tx:0,camt:inter?0:r2(tx/2),samt:inter?0:r2(tx-r2(tx/2)),csamt:0,eff:r2(eff)});
+ });
+ return {rates:Object.keys(byRate).map(function(r){return byRate[r]}).sort(function(a,b){return a.rt-b.rt}),hsn:hsnRows};
+}
+function compute(ym){
+ var sg=sellerGstin(),sc=sg.slice(0,2);
+ var out={ym:ym,gstin:sg,valid:RX.test(sg),b2b:{},b2cs:{},nil:{},hsnB2b:{},hsnB2c:{},
+  sales:0,saleCount:0,taxable:0,cgst:0,sgst:0,igst:0,nilAmt:0,invoiceValue:0,
+  itc:{cgst:0,sgst:0,igst:0,taxable:0,count:0},warnings:[],caRows:[]};
+ var warn={noHsn:{},badPartyGstin:{},largeB2c:0,saleRet:{n:0,amt:0},purRet:{n:0,amt:0},
+  otherDocs:0,cancelled:0,noSupplierGstin:{n:0,amt:0},zeroRate:0,dupInv:{}};
+ var seenInv={};
+ (D.bills||[]).forEach(function(b){
+  if(!inMonth(b.date,ym))return;
+  if(b.x){warn.cancelled++;return}
+  if(seenInv[b.no])warn.dupInv[b.no]=1;seenInv[b.no]=1;
+  var p=P(b.pid)||{},pg=String(p.gstin||'').toUpperCase().replace(/\s+/g,'');
+  var isB2b=RX.test(pg);
+  if(pg&&!isB2b)warn.badPartyGstin[p.name||('Bill '+b.no)]=pg;
+  var pos=isB2b?pg.slice(0,2):sc,inter=isB2b&&pos!==sc;
+  var dr=docRows(b,inter),val=r2(b.total);
+  out.sales=r2(out.sales+val);out.saleCount++;out.invoiceValue=r2(out.invoiceValue+val);
+  if(!isB2b&&val>100000)warn.largeB2c++;
+  var taxRows=[];
+  dr.rates.forEach(function(r){
+   if(r.rt===0){var key=isB2b?(inter?'INTERB2B':'INTRAB2B'):'INTRAB2C';
+     out.nil[key]=r2((out.nil[key]||0)+r.txval);out.nilAmt=r2(out.nilAmt+r.txval);warn.zeroRate++;return}
+   taxRows.push(r);out.taxable=r2(out.taxable+r.txval);
+   out.cgst=r2(out.cgst+r.camt);out.sgst=r2(out.sgst+r.samt);out.igst=r2(out.igst+r.iamt);
+  });
+  dr.hsn.forEach(function(h){
+   if(!h.hsn)warn.noHsn[h.desc]=1;
+   if(h.rt===0)return;
+   var bag=isB2b?out.hsnB2b:out.hsnB2c,key=h.hsn+'|'+h.rt+'|'+h.uqc;
+   var o=bag[key]||(bag[key]={hsn_sc:h.hsn,desc:h.desc.slice(0,100),uqc:h.uqc,qty:0,rt:h.rt,txval:0,iamt:0,camt:0,samt:0,csamt:0});
+   o.qty=r2(o.qty+h.qty);o.txval=r2(o.txval+h.txval);o.iamt=r2(o.iamt+h.iamt);
+   o.camt=r2(o.camt+h.camt);o.samt=r2(o.samt+h.samt);
+  });
+  if(isB2b){
+   var g=out.b2b[pg]||(out.b2b[pg]={ctin:pg,inv:[]});
+   g.inv.push({inum:String(b.no),idt:ddmmyyyy(b.date),val:val,pos:pos,rchrg:'N',inv_typ:'R',
+    itms:taxRows.map(function(r,i){return {num:i+1,itm_det:{rt:r.rt,txval:r.txval,iamt:r.iamt,camt:r.camt,samt:r.samt,csamt:0}}})});
+  }else{
+   taxRows.forEach(function(r){var key=sc+'|'+r.rt;
+    var o=out.b2cs[key]||(out.b2cs[key]={sply_ty:'INTRA',pos:sc,typ:'OE',rt:r.rt,txval:0,iamt:0,camt:0,samt:0,csamt:0});
+    o.txval=r2(o.txval+r.txval);o.camt=r2(o.camt+r.camt);o.samt=r2(o.samt+r.samt)});
+  }
+  out.caRows.push([ddmmyyyy(b.date),b.no,p.name||'',isB2b?pg:'',isB2b?'B2B':'B2C',pos,val,
+   r2(taxRows.reduce(function(a,r){return a+r.txval},0)),
+   r2(taxRows.reduce(function(a,r){return a+r.camt},0)),
+   r2(taxRows.reduce(function(a,r){return a+r.samt},0)),
+   r2(taxRows.reduce(function(a,r){return a+r.iamt},0))]);
+ });
+ (D.pays||[]).forEach(function(x){
+  if(x.x||!inMonth(x.date,ym))return;
+  if(x.ret){warn.saleRet.n++;warn.saleRet.amt=r2(warn.saleRet.amt+(+x.amt||0))}});
+ (D.docs||[]).forEach(function(d){
+  if(d.x||!inMonth(d.date,ym))return;
+  if(d.t==='pret'){warn.purRet.n++;warn.purRet.amt=r2(warn.purRet.amt+(+d.total||0));return}
+  if(d.t!=='pur'){warn.otherDocs++;return}
+  var p=P(d.pid)||{},pg=String(p.gstin||'').toUpperCase().replace(/\s+/g,'');
+  if(!RX.test(pg)){warn.noSupplierGstin.n++;warn.noSupplierGstin.amt=r2(warn.noSupplierGstin.amt+(+d.total||0));return}
+  var inter=pg.slice(0,2)!==sc,dr=docRows(d,inter);
+  out.itc.count++;
+  dr.rates.forEach(function(r){if(r.rt===0)return;
+   out.itc.taxable=r2(out.itc.taxable+r.txval);out.itc.cgst=r2(out.itc.cgst+r.camt);
+   out.itc.sgst=r2(out.itc.sgst+r.samt);out.itc.igst=r2(out.itc.igst+r.iamt)});
+ });
+ var W=out.warnings;
+ var noHsn=Object.keys(warn.noHsn);
+ if(noHsn.length)W.push(T('HSN code is missing for: ','इन सामानों का HSN कोड नहीं है: ')+noHsn.slice(0,8).join(', ')+(noHsn.length>8?' …':'')+T('. Add HSN in Items, or ask your CA.','। Items में HSN जोड़ें, या अपने CA से पूछें।'));
+ Object.keys(warn.badPartyGstin).forEach(function(n){W.push(T('GSTIN of ','')+n+T(' looks wrong, so the bill is counted as B2C.',' का GSTIN गलत लग रहा है, इसलिए बिल B2C में गिना गया है।'))});
+ if(warn.largeB2c)W.push(warn.largeB2c+T(' B2C bill(s) above ₹1,00,000. This app does not store the buyer state, so they are counted in your state. Ask your CA to check the place of supply.',' B2C बिल ₹1,00,000 से ऊपर के हैं। इस ऐप में खरीदार का राज्य नहीं होता, इसलिए वे आपके राज्य में गिने गए हैं। CA से place of supply जाँचने को कहें।'));
+ if(warn.saleRet.n)W.push(warn.saleRet.n+T(' sale return(s) of ',' बिक्री वापसी, कुल ')+mny(warn.saleRet.amt)+T(' are NOT included in this file. Your CA must add credit notes separately.',' इस फ़ाइल में शामिल नहीं हैं। CA को credit note अलग से जोड़ना होगा।'));
+ if(warn.purRet.n)W.push(warn.purRet.n+T(' purchase return(s) of ',' खरीद वापसी, कुल ')+mny(warn.purRet.amt)+T(' are NOT included. Input tax is shown before purchase returns.',' शामिल नहीं हैं। Input tax खरीद वापसी से पहले का दिखाया गया है।'));
+ if(warn.noSupplierGstin.n)W.push(warn.noSupplierGstin.n+T(' purchase(s) of ',' खरीद, कुल ')+mny(warn.noSupplierGstin.amt)+T(' have no supplier GSTIN, so their input tax is not counted.',' में supplier का GSTIN नहीं है, इसलिए उनका input tax नहीं गिना गया।'));
+ if(warn.zeroRate)W.push(T('Some items have 0% GST. They are shown as nil-rated in the file.','कुछ सामानों पर 0% GST है। वे फ़ाइल में nil-rated दिखाए गए हैं।'));
+ if(Object.keys(warn.dupInv).length)W.push(T('Duplicate bill number(s): ','दोहराए गए बिल नंबर: ')+Object.keys(warn.dupInv).join(', '));
+ if(warn.cancelled)W.push(warn.cancelled+T(' cancelled bill(s) are not included.',' रद्द बिल शामिल नहीं हैं।'));
+ if(warn.otherDocs)W.push(warn.otherDocs+T(' estimate/order/challan document(s) are not included, as they are not sale bills.',' estimate/order/challan शामिल नहीं हैं, क्योंकि वे बिक्री बिल नहीं हैं।'));
+ out.net={cgst:r2(Math.max(out.cgst-out.itc.cgst,0)),sgst:r2(Math.max(out.sgst-out.itc.sgst,0)),igst:r2(Math.max(out.igst-out.itc.igst,0))};
+ out.netTotal=r2(out.net.cgst+out.net.sgst+out.net.igst);
+ return out;
+}
+function hsnList(bag){return Object.keys(bag).sort().map(function(k,i){var o=bag[k];
+ return {num:i+1,hsn_sc:o.hsn_sc,desc:o.desc,uqc:o.uqc,qty:o.qty,rt:o.rt,txval:o.txval,iamt:o.iamt,camt:o.camt,samt:o.samt,csamt:0}})}
+function gstr1Json(c){
+ var fp=c.ym.slice(5,7)+c.ym.slice(0,4);
+ var j={gstin:c.gstin,fp:fp,gt:c.invoiceValue,cur_gt:c.invoiceValue};
+ var b2b=Object.keys(c.b2b).sort().map(function(k){return c.b2b[k]});
+ if(b2b.length)j.b2b=b2b;
+ var b2cs=Object.keys(c.b2cs).sort().map(function(k){return c.b2cs[k]});
+ if(b2cs.length)j.b2cs=b2cs;
+ var nilKeys=Object.keys(c.nil);
+ if(nilKeys.length)j.nil={inv:nilKeys.map(function(k){return {sply_ty:k,nil_amt:c.nil[k],expt_amt:0,ngsup_amt:0}})};
+ var hb=hsnList(c.hsnB2b),hc=hsnList(c.hsnB2c);
+ if(hb.length||hc.length)j.hsn={hsn_b2b:hb,hsn_b2c:hc};
+ return j;
+}
+function csvCell(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+function toCsv(rows){return '﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n')}
+function summary3bCsv(c){
+ return toCsv([
+  ['GSTR-3B summary (for CA / portal entry - not a portal upload file)'],
+  ['GSTIN',c.gstin],['Month',c.ym],[],
+  ['Outward supplies','Taxable value','CGST','SGST','IGST'],
+  ['Taxable sales',c.taxable,c.cgst,c.sgst,c.igst],
+  ['Nil-rated sales',c.nilAmt,0,0,0],[],
+  ['Input tax credit from purchases','Taxable value','CGST','SGST','IGST'],
+  ['Purchases with supplier GSTIN',c.itc.taxable,c.itc.cgst,c.itc.sgst,c.itc.igst],[],
+  ['Estimated tax payable (before returns and cross-utilisation)','','CGST','SGST','IGST'],
+  ['Net payable estimate','',c.net.cgst,c.net.sgst,c.net.igst],
+  ['Total net payable estimate',c.netTotal],[],
+  ['Note','This file is only a summary. It does not file the return. Sale/purchase returns are not included; see warnings in the app.']
+ ]);
+}
+function caCsv(c){
+ return toCsv([['Date','Bill No','Party','Party GSTIN','Type','Place of supply','Invoice value','Taxable value','CGST','SGST','IGST']]
+  .concat(c.caRows));
+}
+function download(name,text,type){
+ var blob=new Blob([text],{type:type||'application/octet-stream'});
+ if(window.saveFile){saveFile(name,blob);return}
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500);
+}
+function fileFor(kind){
+ var c=compute(GST.month||prevMonth()),fp=c.ym.slice(5,7)+c.ym.slice(0,4);
+ if(kind==='json')return {name:'GSTR1-'+fp+'.json',text:JSON.stringify(gstr1Json(c),null,2),type:'application/json'};
+ if(kind==='3b')return {name:'GSTR3B-summary-'+fp+'.csv',text:summary3bCsv(c),type:'text/csv'};
+ return {name:'GST-sales-'+fp+'.csv',text:caCsv(c),type:'text/csv'};
+}
+window.gstMonth=function(v){GST.month=v;GST.ack=false;render()};
+window.gstAck=function(v){GST.ack=!!v;render()};
+window.gstDownload=function(kind){var f=fileFor(kind);download(f.name,f.text,f.type)};
+window.gstShare=function(){
+ var f=fileFor('json');
+ try{
+  var file=new File([f.text],f.name,{type:f.type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   navigator.share({files:[file],title:'GSTR-1 file',text:T('GSTR-1 file for ','GSTR-1 फ़ाइल, महीना ')+(GST.month||prevMonth())}).catch(function(){});return}
+ }catch(e){}
+ download(f.name,f.text,f.type);
+ alert(T('File downloaded. Send it to your CA on WhatsApp or email.','फ़ाइल डाउनलोड हो गई। इसे WhatsApp या email से अपने CA को भेज दें।'));
+};
+function isFree(){try{return window.__decisionsFree?__decisionsFree():!(window.PLAN&&(PLAN.pro()||PLAN.trial()||PLAN.owner()))}catch(e){return false}}
+function pageHtml(){
+ if(isFree()&&window.PLAN&&PLAN.lockCard)
+  return PLAN.lockCard(T('GST Returns','GST रिटर्न'),
+   [T('Make the GSTR-1 file for your CA in one tap','एक tap में CA के लिए GSTR-1 फ़ाइल बनाएँ'),
+    T('See tax payable and input tax for the month','महीने का देय tax और input tax देखें')],
+   T('GST Returns','GST रिटर्न'));
+ if(!GST.month)GST.month=prevMonth();
+ var c=compute(GST.month);
+ if(!c.valid)return '<div class="card"><b>'+T('GST Returns','GST रिटर्न')+'</b><p class="mu">'
+  +T('Your GSTIN looks wrong. Please correct it in Settings, then come back here.','आपका GSTIN गलत लग रहा है। Settings में ठीक करके फिर यहाँ आएँ।')+'</p></div>';
+ var card=function(label,val){return '<div style="flex:1;min-width:130px;background:var(--ac2,#eef3ff);border-radius:10px;padding:12px">'
+  +'<div class="mu" style="font-size:12px">'+label+'</div><div style="font-size:19px;font-weight:700;margin-top:3px">'+val+'</div></div>'};
+ var h='<div class="card" style="max-width:760px">'
+  +'<h2 style="font-size:20px;margin:2px 0 4px">'+T('GST Returns','GST रिटर्न')+'</h2>'
+  +'<p class="mu" style="margin:0 0 14px">'+T('Choose the month, then make the file and send it to your CA. This only makes a file — it does not file the return.','महीना चुनें, फिर फ़ाइल बनाकर अपने CA को भेज दें। इससे सिर्फ़ फ़ाइल बनती है — रिटर्न file नहीं होता।')+'</p>'
+  +'<label class="mu" style="display:block;margin-bottom:4px">'+T('Month','महीना')+'</label>'
+  +'<input type="month" value="'+GST.month+'" onchange="gstMonth(this.value)" style="max-width:220px">'
+  +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px">'
+  +card(T('Sales','बिक्री')+' ('+c.saleCount+' '+T('bills','बिल')+')',mny(c.sales))
+  +card(T('GST on sales','बिक्री पर GST'),mny(r2(c.cgst+c.sgst+c.igst)))
+  +card(T('Input tax (purchase)','Input tax (खरीद)'),mny(r2(c.itc.cgst+c.itc.sgst+c.itc.igst)))
+  +card(T('Tax payable (estimate)','देय tax (अनुमान)'),mny(c.netTotal))
+  +'</div>'
+  +'<div class="mu" style="font-size:13px;margin:6px 0 2px">'
+  +T('Taxable value','कर योग्य मूल्य')+': '+mny(c.taxable)+' &nbsp;·&nbsp; CGST '+mny(c.cgst)+' &nbsp;·&nbsp; SGST '+mny(c.sgst)+' &nbsp;·&nbsp; IGST '+mny(c.igst)+'</div>';
+ if(c.warnings.length){
+  h+='<div style="background:#fff7e6;border:1px solid #f0d9a8;border-radius:10px;padding:12px;margin:14px 0">'
+   +'<b>'+T('Please check','कृपया जाँच लें')+'</b><ul style="margin:8px 0 4px;padding-left:18px">'
+   +c.warnings.map(function(w){return '<li style="margin:4px 0">'+esc2(w)+'</li>'}).join('')+'</ul>'
+   +'<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;margin-top:8px">'
+   +'<input type="checkbox" '+(GST.ack?'checked':'')+' onchange="gstAck(this.checked)" style="width:20px;height:20px;margin:0">'
+   +'<span>'+T('I have seen these points. Make the file.','मैंने ये बातें देख ली हैं। फ़ाइल बनाएँ।')+'</span></label></div>';
+ }
+ var dis=(c.warnings.length&&!GST.ack)||!c.saleCount;
+ h+='<button class="b" '+(dis?'disabled style="opacity:.45;width:100%;padding:14px;font-size:16px"':'style="width:100%;padding:14px;font-size:16px"')
+  +' onclick="gstDownload(\'json\')">'+T('Make GSTR-1 file','GSTR-1 फ़ाइल बनाएँ')+'</button>'
+  +'<button class="s" '+(dis?'disabled style="opacity:.45;width:100%;padding:12px;margin-top:8px"':'style="width:100%;padding:12px;margin-top:8px"')
+  +' onclick="gstShare()">'+T('Send file to CA','CA को फ़ाइल भेजें')+'</button>';
+ if(!c.saleCount)h+='<p class="mu" style="margin-top:10px">'+T('No sale bills in this month.','इस महीने में कोई बिक्री बिल नहीं है।')+'</p>';
+ h+='<div style="margin-top:16px;font-size:13px" class="mu">'
+  +T('More files:','और फ़ाइलें:')+' '
+  +'<a href="#" onclick="gstDownload(\'3b\');return false">'+T('GSTR-3B summary (CSV)','GSTR-3B सारांश (CSV)')+'</a> &nbsp;·&nbsp; '
+  +'<a href="#" onclick="gstDownload(\'ca\');return false">'+T('Sales list for CA (CSV)','CA के लिए बिक्री सूची (CSV)')+'</a></div>'
+  +'</div>';
+ return h;
+}
+/* Show the entry in Reports only when a GSTIN is set. Nothing else changes. */
+function syncEntry(){
+ try{
+  if(typeof RL==='undefined')return;
+  var has=!!sellerGstin(),found=false;
+  RL.forEach(function(g){g[1]=g[1].filter(function(x){if(x[0]==='gstr'){found=true;return has}return true})});
+  if(has&&!found)RL.push(['GST',[['gstr','GST Returns']]]);
+ }catch(e){}
+}
+if(typeof window.vReps==='function'){
+ var _vReps=window.vReps;
+ window.vReps=function(){syncEntry();
+  if(typeof rsel!=='undefined'&&rsel==='gstr'){
+   if(!sellerGstin()){rsel=null;return _vReps.apply(this,arguments)}
+   var back='<button class="s mob" onclick="rsel=null;render()">← '+T('Reports','रिपोर्ट')+'</button>';
+   /* desktop keeps its left report list; phone shows the page with a back button */
+   if(window.innerWidth>=900){
+    var L=RL.map(function(g){return '<h4>'+esc2(g[0].replace('reports','report'))+'</h4>'+g[1].map(function(x){
+     return '<a class="'+(x[0]==='gstr'?'on':'')+'" onclick="rsel=\''+x[0]+'\';render()">'+esc2(x[1])+'</a>'}).join('')}).join('');
+    return '<div class="rpw"><div class="rpl">'+L+'</div><div class="rpm">'+pageHtml()+'</div></div>';
+   }
+   return back+pageHtml();
+  }
+  return _vReps.apply(this,arguments)};
+}
+window.__gstExport={compute:compute,gstr1Json:gstr1Json,summary3bCsv:summary3bCsv,caCsv:caCsv,sellerGstin:sellerGstin};
+})();
+</script>
+
 </body>
 </html>
