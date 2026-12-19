@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v77 (1.76) GST returns export -->
+<!-- Lazy Billing v78 (1.77) GST returns export -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3703,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v77 (1.76)';window.LB_VERSION='v77 (1.76)';
+var APPV='Lazy Billing v78 (1.77)';window.LB_VERSION='v78 (1.77)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23204,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v77 (1.76)';
+   d.textContent='Lazy Billing v78 (1.77)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25119,30 +25119,67 @@ window.__gstExport={compute:compute,gstr1Json:gstr1Json,summary3bCsv:summary3bCs
 </script>
 
 <script>
-/* v77: phone Deliveries — Pending/History tabs hamesha dikhen.
-   Pehle bill select karte hi (sel && isM) tabs hide ho jate the,
-   isliye History button gaya hua lagta tha. Desktop untouched. */
+/* v78: phone Deliveries — Pending/History tabs kabhi gayab na hon.
+   v77 me list page ke original tabs sticky nahi the (scroll/click par upar
+   nikal jate the) aur bill-open par inserted tabs top:0 par BETA banner ke
+   neeche chhup sakte the. Ab tabs fixed bar me rehte hain
+   (body overflow-x:hidden sticky ko tod deta hai), banner ke neeche; koi re-render hata de toh observer +
+   interval turant wapas laga deta hai. Desktop untouched. */
 (function(){
  if(typeof window.render!=='function'||typeof window.pdTabs!=='function')return;
- var _render=window.render;
  var st=document.createElement('style');
- st.textContent='@media(max-width:899px){.lb-dtabs{position:sticky;top:0;z-index:30;background:var(--bg,#fff);padding:8px 0;margin:0 0 8px}.lb-dtabs .pdtabs{margin:0}}';
+ st.textContent='@media(max-width:899px){.lb-dtabs{height:65px;margin:0 0 8px}.lb-dtabs .pdtabs{position:fixed;left:10px;right:10px;top:8px;z-index:40;margin:0!important;background:var(--lx-tint,#eef2fb)!important;box-shadow:0 6px 18px -8px rgba(0,0,0,.35)}}';
  document.head.appendChild(st);
- window.render=function(){
-  var r=_render.apply(this,arguments);
+ var busy=false;
+ function topPx(){
+  var min=8,b=document.getElementById('lb-beta-banner');
+  if(b){var r=b.getBoundingClientRect();if(r.height>0)min=Math.round(r.bottom)+4}
+  var m=document.getElementById('mtop');
+  if(m){var mr=m.getBoundingClientRect();return Math.max(min,Math.round(mr.bottom)+6)}
+  return min;
+ }
+ function place(){var t=document.querySelector('#v > .lb-dtabs .pdtabs');if(t)t.style.top=topPx()+'px'}
+ function ensure(){
+  if(window.innerWidth>=900||(window.pg!=='pd'&&window.pg!=='dh')){
+   var old=document.querySelector('#v > .lb-dtabs');if(old)old.remove();return}
+  if(busy)return;
+  var v=document.getElementById('v');if(!v)return;
+  busy=true;
   try{
-   if(window.innerWidth<900&&(window.pg==='pd'||window.pg==='dh')){
-    var v=document.getElementById('v');
-    if(v&&!v.querySelector('.pdtabs')){
-     var d=document.createElement('div');
-     d.className='lb-dtabs';
-     d.innerHTML=pdTabs(pg==='dh'?'h':'p',pdList().length);
-     v.insertBefore(d,v.firstChild);
-    }
+   var wrap=v.querySelector(':scope > .lb-dtabs');
+   var tabs=v.querySelector('.pdtabs');
+   if(!wrap){
+    wrap=document.createElement('div');wrap.className='lb-dtabs';
+    if(tabs)wrap.appendChild(tabs);
+    else wrap.innerHTML=pdTabs(pg==='dh'?'h':'p',pdList().length);
+    v.insertBefore(wrap,v.firstChild);
+   }else if(!tabs){
+    wrap.innerHTML=pdTabs(pg==='dh'?'h':'p',pdList().length);
+   }else if(tabs.parentNode!==wrap){
+    wrap.appendChild(tabs);
+   }
+   var tb=wrap.querySelector('.pdtabs');if(tb)tb.style.top=topPx()+'px';
+   var btns=wrap.querySelectorAll('.pdtabs button');
+   if(btns.length>=2){
+    btns[0].classList.toggle('on',pg==='pd');
+    btns[1].classList.toggle('on',pg==='dh');
    }
   }catch(e){}
-  return r;
- };
+  busy=false;
+ }
+ var _render=window.render;
+ window.render=function(){var r=_render.apply(this,arguments);ensure();return r};
+ try{
+  new MutationObserver(function(){if(!busy)ensure()})
+   .observe(document.getElementById('v'),{childList:true,subtree:true});
+ }catch(e){}
+ setInterval(ensure,600);
+ window.addEventListener('scroll',place,{passive:true});
+ window.addEventListener('resize',function(){
+  if(window.innerWidth>=900){var w=document.querySelector('#v > .lb-dtabs');if(w)render()}
+  else ensure();
+ });
+ ensure();
 })();
 </script>
 </body>
