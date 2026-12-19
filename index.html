@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v82 (1.81) GST returns export -->
+<!-- Lazy Billing v83 (1.82) no phone-number suggestion list -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -458,7 +458,7 @@ function vBill2(){
  if(last){var lb=D.bills.find(function(x){return x.no===last});if(lb)h+='<div class="ok">Bill #'+lb.no+' saved. <button class="b" onclick="wa('+lb.no+')">Send text</button> <button class="b" onclick="shareBill('+lb.no+')">Send bill picture</button></div>'}
  var eb=draft.edit?bl(draft.edit):null,nextNo=(window.__realBills||D.bills).reduce(function(m,x){return Math.max(m,x.no)},0)+1;
  if(eb)h+='<div class="ok">Editing bill #'+eb.no+' <button class="s" onclick="draft={pid:\'\',name:\'\',phone:\'\',lines:[]};viewB='+eb.no+';render()">Cancel edit</button></div>';
- h+='<h2 style="font-size:20px;margin-top:4px">'+(eb?'Edit bill':'Sale')+'</h2><div class="card"><div class="split" style="grid-template-columns:1fr 1fr 220px;gap:10px"><div><input id="bn" list="pl" placeholder="Customer name *" autocomplete="off" value="'+esc(draft.name||'')+'" oninput="draft.name=this.value;fillP()"><datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist><div id="bb" class="mu"></div></div><div><input id="bph" type="tel" placeholder="Phone number" value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value"></div><div class="mu" style="text-align:right">Invoice No: <b>'+(eb?eb.no:nextNo)+'</b><br>Date: <b>'+(eb?dt(eb.date):new Date().toLocaleDateString('en-IN'))+'</b></div></div></div>';
+ h+='<h2 style="font-size:20px;margin-top:4px">'+(eb?'Edit bill':'Sale')+'</h2><div class="card"><div class="split" style="grid-template-columns:1fr 1fr 220px;gap:10px"><div><input id="bn" list="pl" placeholder="Customer name *" autocomplete="off" value="'+esc(draft.name||'')+'" oninput="draft.name=this.value;fillP()"><datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist><div id="bb" class="mu"></div></div><div><input id="bph" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone number" value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value"></div><div class="mu" style="text-align:right">Invoice No: <b>'+(eb?eb.no:nextNo)+'</b><br>Date: <b>'+(eb?dt(eb.date):new Date().toLocaleDateString('en-IN'))+'</b></div></div></div>';
  var tot=0,rows='';
  draft.lines.forEach(function(l,k){tot+=l.amt;rows+='<tr><td>'+(k+1)+'</td><td style="min-width:160px">'+elnIn(k,'name',l.name,'text')+'</td><td style="width:80px">'+elnIn(k,'qty',l.qty,'number')+'</td><td style="width:90px">'+elnIn(k,'unit',l.unit,'text')+'</td><td style="width:100px">'+elnIn(k,'rate',l.rate,'number')+'</td><td>'+money(l.amt)+'</td><td>'+sentCell(l,k)+'</td><td><button class="s" onclick="draft.lines.splice('+k+',1);render()">✕</button></td></tr>'});
  h+='<div class="card" style="overflow-x:auto"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table class="tbl"><tr><th>#</th><th>Item</th><th>Qty</th><th>Unit</th><th>Price/Unit</th><th>Amount</th><th>Sent</th><th></th></tr>'+rows+'<tr><td>+</td><td style="min-width:160px"><input id="bi" list="il" placeholder="Item name" autocomplete="off" oninput="fillI(this.value)"></td><td style="width:80px"><input id="bq" type="number" inputmode="decimal" placeholder="Qty" oninput="rowAmt()"></td><td style="width:90px"><input id="bu" placeholder="Unit"></td><td style="width:100px"><input id="br" type="number" inputmode="decimal" placeholder="Rate" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" style="width:90px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:84px;margin:0" oninput="bsType()"></td><td><button class="s addb" onclick="addLine2()">Add</button></td></tr></table></div>';
@@ -583,7 +583,7 @@ function setRate(id){var r=prompt('New default rate',I(id).rate);if(r!==null&&r!
 function fixQty(id){var r=prompt('Set correct stock quantity',I(id).qty);if(r!==null&&r!==''&&!isNaN(+r)){I(id).qty=+r;save();render()}}
 /* ---------- PARTIES ---------- */
 function vParty(){
- var h='<div class="card"><b>Add party</b><input id="pn" placeholder="Party name"><div class="g"><input id="pp" type="tel" placeholder="Phone (10 digit)"><input id="po" type="number" inputmode="decimal" placeholder="Opening balance"></div><button class="b" onclick="addParty()">Add party</button></div>';
+ var h='<div class="card"><b>Add party</b><input id="pn" placeholder="Party name"><div class="g"><input id="pp" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone (10 digit)"><input id="po" type="number" inputmode="decimal" placeholder="Opening balance"></div><button class="b" onclick="addParty()">Add party</button></div>';
  var tr=0;D.parties.forEach(function(p){var b=bal(p);if(b>0)tr+=b});h+='<input placeholder="Search party name" oninput="flt(this.value)">';
  h+='<div class="mu" style="margin:6px 2px">Total to receive: <b>'+money(tr)+'</b></div>';
  D.parties.forEach(function(p){h+='<div class="card row" data-n="'+esc(p.name.toLowerCase())+'" onclick="openP=\''+p.id+'\';render()"><span><b>'+esc(p.name)+'</b><br><span class="mu">'+esc(p.phone||'no phone')+'</span></span><span>'+balTxt(bal(p))+'</span></div>'});
@@ -1292,7 +1292,7 @@ function vDocView(){var d=docById(viewD);if(!d){viewD=null;return vPage()}
 function vDocForm(){var d=ddraft,c=DT[d.t],tot=0,rows='';
  d.lines.forEach(function(l,k){tot+=l.amt;rows+='<tr><td>'+(k+1)+'</td><td style="min-width:160px">'+delnIn(k,'name',l.name,'text','il4')+'</td><td style="width:90px">'+delnIn(k,'qty',l.qty,'number')+'</td><td style="width:90px">'+delnIn(k,'unit',l.unit,'text')+'</td><td style="width:110px">'+delnIn(k,'rate',l.rate,'number')+'</td><td style="text-align:right">'+money(l.amt)+'</td>'+(d.t==='pur'&&gdOn()?'<td style="min-width:150px">'+delnIn(k,'loc',l.loc||d.gd||'','text','gdl')+'</td>':'')+(d.t==='pur'&&bcOn()?'<td style="min-width:150px">'+bcCell(l,k)+'</td>':'')+(d.t==='pur'&&mrpOn()?'<td style="min-width:170px">'+mrpCell(l,k)+'</td>':'')+'<td><button class="s" onclick="ddraft.lines.splice('+k+',1);render()">✕</button></td></tr>'});
  setTimeout(docInfo,0);var no=d.edit?docById(d.edit).no:docNo(d.t);
- return '<button class="s" onclick="ddraft=null;sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(d.edit?'Edit ':'New ')+c.s+'</h2><div class="card">'+partyList('pl4')+'<div class="split" style="grid-template-columns:1fr 1fr 200px;gap:10px"><div><input id="dn" list="pl4" placeholder="'+c.pl+' name *" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()"><div id="dinfo" class="mu"></div></div><div><input id="dph" type="tel" placeholder="Phone number" value="'+esc(d.phone)+'" oninput="ddraft.phone=this.value"></div><div class="mu" style="text-align:right">No: <b>'+no+'</b><br>Date: <b>'+(d.edit?dt(docById(d.edit).date):new Date().toLocaleDateString('en-IN'))+'</b></div></div></div>'+
+ return '<button class="s" onclick="ddraft=null;sub=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+(d.edit?'Edit ':'New ')+c.s+'</h2><div class="card">'+partyList('pl4')+'<div class="split" style="grid-template-columns:1fr 1fr 200px;gap:10px"><div><input id="dn" list="pl4" placeholder="'+c.pl+' name *" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()"><div id="dinfo" class="mu"></div></div><div><input id="dph" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone number" value="'+esc(d.phone)+'" oninput="ddraft.phone=this.value"></div><div class="mu" style="text-align:right">No: <b>'+no+'</b><br>Date: <b>'+(d.edit?dt(docById(d.edit).date):new Date().toLocaleDateString('en-IN'))+'</b></div></div></div>'+
  (d.t==='pur'?gdDL():'')+'<div class="card" style="overflow-x:auto"><datalist id="il4">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table class="tbl"><tr><th>#</th><th>Item</th><th>Qty</th><th>Unit</th><th>'+(d.t==='pur'||d.t==='pret'?'Purchase price':'Price/Unit')+'</th><th>Amount</th>'+(d.t==='pur'&&gdOn()?'<th>Godown / Block</th>':'')+(d.t==='pur'&&bcOn()?'<th>Barcode</th>':'')+(d.t==='pur'&&mrpOn()?'<th>MRP</th>':'')+'<th></th></tr>'+rows+'<tr><td>+</td><td style="min-width:160px"><input id="dit" list="il4" placeholder="Item name" autocomplete="off" oninput="docFill(this.value)"></td><td style="width:80px"><input id="dqt" type="number" inputmode="decimal" placeholder="Qty"></td><td style="width:90px"><input id="dut" placeholder="Unit"></td><td style="width:100px"><input id="drt" type="number" inputmode="decimal" placeholder="Rate"></td><td id="dam" class="n" style="padding-right:12px"></td>'+(d.t==='pur'&&gdOn()?'<td style="min-width:150px"><input id="dlc" list="gdl" autocomplete="off" placeholder="'+(d.gd?'Same: '+esc(d.gd):'Godown / Block')+'"></td>':'')+(d.t==='pur'&&bcOn()?'<td></td>':'')+(d.t==='pur'&&mrpOn()?mrpEntry():'')+'<td><button class="s addb" onclick="addDocLine()">Add</button></td></tr></table></div>'+
  '<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div>'+(c.paid?'<input id="dpd" type="number" inputmode="decimal" placeholder="Paid now (optional)" value="'+esc(d.paid)+'" oninput="dkPaidInput(this)"><div id="dpdue" class="mu" style="margin:2px 2px 8px">Balance due: '+money(Math.max(tot-(+d.disc||0)-(+d.paid||0),0))+'</div>':'')+(d.t==='pur'?'<div class="mu" style="margin:2px 2px 8px">Stock goes up and the purchase price of each item is updated.</div>':d.t==='pret'?'<div class="mu" style="margin:2px 2px 8px">Stock goes down and the amount is taken off what you owe the supplier.</div>':'<div class="mu" style="margin:2px 2px 8px">No stock or balance change until it is converted to a Sale.</div>')+'<button class="b" style="width:100%" onclick="saveDoc()">'+(d.edit?'Save changes':'Save')+'</button></div>'}
 function docInfo(){var e=$('#dinfo'),d=ddraft;if(!e||!d)return;var p=findP(d.name);if(p){if(p.phone&&!d.phone){d.phone=p.phone;var x=$('#dph');if(x)x.value=p.phone}e.innerHTML='Existing party · '+balTxt(bal(p))}else e.textContent=(d.name||'').trim()?'New party, will be created when you save':''}
@@ -1339,7 +1339,7 @@ vParties=function(){
  else R='<div class="card mu">Click a party to see its transactions</div>';
  return '<div class="split"><div class="'+(hide?'hid':'')+'">'+L+'</div><div>'+R+'</div></div>'};
 function vPartyForm(){var p=pform.id?P(pform.id):null,o=p?+p.open||0:0;
- return '<button class="s mob" onclick="pform=null;render()">← Back</button><div class="card"><b>'+(p?'Edit party':'Add party')+'</b><input id="pn" placeholder="Party name *" value="'+esc(p?p.name:'')+'"><input id="pp" type="tel" placeholder="Phone number" value="'+esc(p?p.phone||'':'')+'"><div class="g"><input id="po" type="number" inputmode="decimal" placeholder="Opening balance" value="'+(o?Math.abs(o):'')+'"><select id="pt"><option value="r"'+(o>=0?' selected':'')+'>To receive</option><option value="p"'+(o<0?' selected':'')+'>To pay</option></select></div><div class="row" style="margin-top:6px"><button class="b" onclick="saveParty()">Save</button><button class="s" onclick="pform=null;render()">Cancel</button></div></div>'}
+ return '<button class="s mob" onclick="pform=null;render()">← Back</button><div class="card"><b>'+(p?'Edit party':'Add party')+'</b><input id="pn" placeholder="Party name *" value="'+esc(p?p.name:'')+'"><input id="pp" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone number" value="'+esc(p?p.phone||'':'')+'"><div class="g"><input id="po" type="number" inputmode="decimal" placeholder="Opening balance" value="'+(o?Math.abs(o):'')+'"><select id="pt"><option value="r"'+(o>=0?' selected':'')+'>To receive</option><option value="p"'+(o<0?' selected':'')+'>To pay</option></select></div><div class="row" style="margin-top:6px"><button class="b" onclick="saveParty()">Save</button><button class="s" onclick="pform=null;render()">Cancel</button></div></div>'}
 function saveParty(){var n=($('#pn').value||'').trim();if(!n)return alert('Enter party name');var p=pform.id?P(pform.id):null,ex=findP(n);if(ex&&(!p||ex.id!==p.id))return alert('A party with this name already exists');
  var ph=($('#pp').value||'').trim(),o=Math.abs(+$('#po').value||0)*($('#pt').value==='p'?-1:1);
  if(p){p.name=n;p.phone=ph;p.open=o}else{p={id:uid(),name:n,phone:ph,open:o};D.parties.push(p)}save();selP=p.id;pform=null;render()}
@@ -2034,8 +2034,7 @@ function decoPL(){
  var M={};D.parties.forEach(function(p){M[p.name.trim().toLowerCase()]=p.phone||''});
  document.querySelectorAll('datalist').forEach(function(l){l.querySelectorAll('option').forEach(function(o){var ph=M[String(o.value).trim().toLowerCase()];if(ph)o.label=o.value+' · '+ph})});
  var b=$('#bph');
- if(b&&!b.list){var l=document.createElement('datalist');l.id='phl';l.innerHTML=D.parties.filter(function(p){return p.phone}).map(function(p){return '<option value="'+esc(p.phone)+'" label="'+esc(p.name)+'">'}).join('');b.parentNode.appendChild(l);b.setAttribute('list','phl');
-  b.addEventListener('input',function(){draft.phone=b.value;var d=dg(b.value);if(d.length>=10&&!(draft.name||'').trim()){var p=findP(d);if(p){draft.name=p.name;var n=$('#bn');if(n)n.value=p.name;fillP()}}})}
+ if(b){b.removeAttribute('list');if(b.dataset)delete b.dataset.dl;b.setAttribute('autocomplete','off');b.setAttribute('inputmode','tel')}
 }
 var _r5=render;render=function(){_r5();try{decoPL()}catch(e){}};
 
@@ -2051,7 +2050,7 @@ vBill2=function(){
  if(last){var lb=D.bills.find(function(x){return x.no===last});if(lb)h+='<div class="ok">Bill #'+lb.no+' saved. <button class="b" onclick="wa('+lb.no+')">Send text</button> <button class="b" onclick="shareBill('+lb.no+')">Send bill picture</button> <button class="s" onclick="printHtml(\'Bill '+lb.no+'\',billHtml(bl('+lb.no+')))">Print</button></div>'}
  if(eb)h+='<div class="ok">Editing bill #'+eb.no+' <button class="s" onclick="draft={pid:\'\',name:\'\',phone:\'\',lines:[]};viewB='+eb.no+';render()">Cancel edit</button></div>';
  h+='<div class="row" style="margin:6px 0 10px"><h2 style="font-size:22px;margin:0">'+(eb?'Edit Sale':'Sale')+'</h2><b style="color:var(--k61,#1f2437)">'+esc((PS().name||D.shop))+'</b></div>';
- h+='<div class="card" style="padding:16px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:start"><div><label class="mu">Customer *</label><input id="bn" list="pl" placeholder="Name or phone number" autocomplete="off" value="'+esc(draft.name||'')+'" oninput="draft.name=this.value;fillP()"><datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist><div id="bb" class="mu"></div></div><div><label class="mu">Phone No.</label><input id="bph" type="tel" placeholder="Phone No." value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value"></div><div style="text-align:right" class="mu"><div style="margin:6px 0">Invoice Number &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+(eb?eb.no:nextNo)+'</b></div><div style="margin:6px 0">Invoice Date &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+(eb?dt(eb.date):now.toLocaleDateString('en-IN'))+'</b></div><div style="margin:6px 0">Time &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'</b></div></div></div></div>';
+ h+='<div class="card" style="padding:16px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:start"><div><label class="mu">Customer *</label><input id="bn" list="pl" placeholder="Name or phone number" autocomplete="off" value="'+esc(draft.name||'')+'" oninput="draft.name=this.value;fillP()"><datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist><div id="bb" class="mu"></div></div><div><label class="mu">Phone No.</label><input id="bph" type="tel" inputmode="tel" autocomplete="off" placeholder="Phone No." value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value"></div><div style="text-align:right" class="mu"><div style="margin:6px 0">Invoice Number &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+(eb?eb.no:nextNo)+'</b></div><div style="margin:6px 0">Invoice Date &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+(eb?dt(eb.date):now.toLocaleDateString('en-IN'))+'</b></div><div style="margin:6px 0">Time &nbsp;<b style="color:var(--k61,#1f2437);font-size:16px">'+now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'</b></div></div></div></div>';
  draft.lines.forEach(function(l,k){sub+=l.amt;qt+=+l.qty||0;rows+='<tr style="border-bottom:1px solid var(--k39,#eef0f5)"><td style="padding:4px 8px">'+(k+1)+'</td><td style="min-width:200px">'+elnIn(k,'name',l.name,'text')+'</td><td style="width:90px">'+elnIn(k,'qty',l.qty,'number')+'</td><td style="width:90px">'+elnIn(k,'unit',l.unit,'text')+'</td><td style="width:110px">'+elnIn(k,'rate',l.rate,'number')+'</td><td style="width:110px;text-align:right;padding-right:8px">'+money(l.amt)+'</td><td>'+sentCell(l,k)+'</td><td><button class="s dlb" onclick="draft.lines.splice('+k+',1);render()">✕</button></td></tr>'});
  h+='<div class="card" style="padding:0;overflow-x:auto"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table style="width:100%;border-collapse:collapse"><tr><th '+th+'>#</th><th '+th+'>ITEM</th><th '+th+'>QTY</th><th '+th+'>UNIT</th><th '+th+'>PRICE/UNIT</th><th '+th+' align="right">AMOUNT</th><th '+th+'>SENT NOW</th><th '+th+'></th></tr>'+rows+
  '<tr style="background:var(--k62,#fafbfe)"><td style="padding:4px 8px">'+(draft.lines.length+1)+'</td><td><input id="bi" list="il" placeholder="Type item name" autocomplete="off" oninput="fillI(this.value)"></td><td><input id="bq" type="number" inputmode="decimal" placeholder="Qty" oninput="rowAmt()"></td><td><input id="bu" placeholder="Unit"></td><td><input id="br" type="number" inputmode="decimal" placeholder="Rate" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" style="text-align:right;padding-right:8px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:84px;margin:0" oninput="bsType()"></td><td></td></tr>'+
@@ -2808,7 +2807,7 @@ function trCard(){
  var o='<option value="">No transporter (customer pickup)</option>'+TRS().slice().sort(trByName).map(function(t){return '<option value="'+esc(t.id)+'"'+(trSel===t.id?' selected':'')+'>'+esc(t.name)+' · '+esc(t.phone||'')+'</option>'}).join('')+'<option value="__new"'+(trSel==='__new'?' selected':'')+'>+ Add new transporter</option>';
  return '<div class="dxc"><div class="dxh"><div><div class="dxk">Delivery</div><div class="dxt" style="font-size:16px">'+dxI('goods')+' Transporter / Rider</div></div><span class="dxchip b">Optional</span></div>'
  +'<label class="dxl">Assign this dispatch to</label><select id="trs_sel" onchange="trPick(this.value)">'+o+'</select>'
- +'<div id="trnew" class="dxnew" style="display:'+(trSel==='__new'?'block':'none')+'"><label class="dxl">Name</label><input id="trn_n" placeholder="Transporter name" value="'+esc(trNew.n||'')+'" oninput="trNew.n=this.value"><label class="dxl">WhatsApp number</label><input id="trn_p" type="tel" inputmode="tel" placeholder="10 digit number" value="'+esc(trNew.p||'')+'" oninput="trNew.p=this.value"><label class="dxl">Vehicle number (optional)</label><input id="trn_v" placeholder="MH 15 AB 1234" value="'+esc(trNew.v||'')+'" oninput="trNew.v=this.value"></div>'
+ +'<div id="trnew" class="dxnew" style="display:'+(trSel==='__new'?'block':'none')+'"><label class="dxl">Name</label><input id="trn_n" placeholder="Transporter name" value="'+esc(trNew.n||'')+'" oninput="trNew.n=this.value"><label class="dxl">WhatsApp number</label><input id="trn_p" type="tel" autocomplete="off" inputmode="tel" placeholder="10 digit number" value="'+esc(trNew.p||'')+'" oninput="trNew.p=this.value"><label class="dxl">Vehicle number (optional)</label><input id="trn_v" placeholder="MH 15 AB 1234" value="'+esc(trNew.v||'')+'" oninput="trNew.v=this.value"></div>'
  +'<div class="dxm" style="margin-top:12px">On Save, a loading list opens in WhatsApp for the transporter with:</div><div class="dxinc"><span class="dxchip g">✓ Goods &amp; quantity</span><span class="dxchip g">✓ Godown / block</span><span class="dxchip g">✓ Customer address</span><span class="dxchip r">✕ No prices</span></div></div>';
 }
 vDispatch=function(){
@@ -2867,7 +2866,7 @@ function vTrForm(){
  var o=tform.old?TRS().find(function(x){return x.id===tform.old}):null;
  return '<button class="s dxback" onclick="tform=null;render()">← Back</button><div class="dxc"><div class="dxk">'+(o?'Edit':'New')+'</div><div class="dxt" style="margin-bottom:6px">'+(o?'Edit transporter':'Add transporter')+'</div>'
  +'<label class="dxl">Name *</label><input id="tn_n" placeholder="Transporter / rider name" autocomplete="off" value="'+esc(o?o.name:'')+'">'
- +'<label class="dxl">WhatsApp number *</label><input id="tn_p" type="tel" inputmode="tel" placeholder="10 digit number" value="'+esc(o?o.phone:'')+'">'
+ +'<label class="dxl">WhatsApp number *</label><input id="tn_p" type="tel" autocomplete="off" inputmode="tel" placeholder="10 digit number" value="'+esc(o?o.phone:'')+'">'
  +'<label class="dxl">Vehicle number</label><input id="tn_v" placeholder="Optional" value="'+esc(o?o.veh||'':'')+'">'
  +'<label class="dxl">Note</label><textarea id="tn_x" rows="2" placeholder="Optional">'+esc(o?o.note||'':'')+'</textarea>'
  +'<div class="dxbtns" style="margin-top:14px"><button class="dxpri" onclick="saveTr()">Save</button><button class="dxsec" onclick="tform=null;render()">Cancel</button></div></div>';
@@ -3708,7 +3707,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v82 (1.81)';window.LB_VERSION='v82 (1.81)';
+var APPV='Lazy Billing v83 (1.82)';window.LB_VERSION='v83 (1.82)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -3793,7 +3792,7 @@ var _vBdesk=vBill2;var _vBmob=function(){
  '<div id="bb" class="sfpb"></div><datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist>'+
  sfF('bn','Customer *',draft.name||'','list="pl" autocomplete="off" oninput="draft.name=this.value;fillP()"')+
  sfF('bnm','Billing Name (Optional)',draft.bname||'','oninput="draft.bname=this.value"')+
- sfF('bph','Phone Number',draft.phone||'','type="tel" oninput="draft.phone=this.value"')+
+ sfF('bph','Phone Number',draft.phone||'','type="tel" inputmode="tel" autocomplete="off" oninput="draft.phone=this.value"')+
  '<button class="sfob" onclick="sfTg(\'sfad2\')">Billing / Shipping Address</button><div id="sfad2" style="display:'+(hasA?'':'none')+'">'+sfF('bad','Billing Address',draft.addr||'','oninput="draft.addr=this.value"',1)+'<div style="text-align:right"><a style="color:var(--k53,#1a73e8);font-size:12px" onclick="shipSame2()">Shipping same as billing</a></div>'+sfF('bsh','Shipping Address',draft.ship||'','oninput="draft.ship=this.value"',1)+'</div>'+
  (draft.lines.length?'<div class="sfbi"><i>▾</i>Billed Items</div>':'')+
  draft.lines.map(function(l,k){return '<div class="sfit" onclick="if(!event.target.closest(\'.n\'))lnEdit(\'b\','+k+')"><div class="t"><span><em>#'+(k+1)+'</em>'+esc(l.name)+'</span><span>'+money(l.amt)+' <span style="color:var(--k53,#1a73e8)">&#9998;</span></span></div><div class="s"><span>Item Subtotal</span><span>'+l.qty+' '+esc(l.unit)+' x '+l.rate+' = '+money(l.amt)+'</span></div><div class="n">'+sentCell(l,k)+'<button class="x" onclick="draft.lines.splice('+k+',1);render()">✕</button></div></div>'}).join('')+
@@ -4215,13 +4214,13 @@ function dkSale(){
  +'<div class="dkh"><h2>'+(eb?'Edit Sale':'Sale')+'</h2>'+dkTog()+'<span class="firm"><i></i>'+esc(PS().name||D.shop)+'</span></div>'+h
  +'<div class="dkc"><div>'+dkF(draft.mode==='cash'?'Customer (optional)':'Customer *','<input id="bn" list="pl" autocomplete="off" value="'+esc(draft.name||'')+'" oninput="draft.name=this.value;fillP();var t=document.getElementById(\'dktn\');if(t)t.textContent=this.value.trim()||\'New Sale\'">')+'<datalist id="pl">'+D.parties.map(function(p){return '<option value="'+esc(p.name)+'" data-b="'+stkBal(p)+'">'}).join('')+'</datalist><div id="bb" class="bal"></div></div>'
  +'<div>'+dkF('Billing Name(Optional)','<input id="bnm" value="'+esc(draft.bname||'')+'" oninput="draft.bname=this.value">')+'</div>'
- +'<div>'+dkF('Phone No.','<input id="bph" type="tel" style="max-width:200px" value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value">')+'</div>'
+ +'<div>'+dkF('Phone No.','<input id="bph" type="tel" inputmode="tel" autocomplete="off" style="max-width:200px" value="'+esc(draft.phone||'')+'" oninput="draft.phone=this.value">')+'</div>'
  +'<div class="dki"><span>Invoice Number</span><input type="number" '+(eb?'disabled ':'')+'value="'+(eb?eb.no:draft.ino)+'" oninput="draft.ino=this.value;draft.inoAuto=false"><span></span><span>Invoice Date</span><input type="date" value="'+draft.dt+'" onchange="draft.dt=this.value"><span></span><span>Time</span><input type="time" value="'+draft.tm+'" onchange="draft.tm=this.value"><span></span></div></div>'
  +'<div class="dkc" style="grid-template-columns:270px 270px 1fr;padding-top:6px"><div>'+dkF('Billing Address','<textarea id="bad" oninput="draft.addr=this.value">'+esc(draft.addr||'')+'</textarea>')+'</div><div>'+dkF('Shipping Address','<textarea id="bsh" oninput="draft.ship=this.value">'+esc(draft.ship||'')+'</textarea>')+'<a style="cursor:pointer;color:var(--k53,#1a73e8);font-size:12px;margin:3px 4px;display:inline-block" onclick="shipSame2()">Same as billing</a></div></div>'
  +'<div class="dkg"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><datalist id="dul">'+D.items.map(function(i){return i.unit}).filter(function(u,i,a){return u&&a.indexOf(u)===i}).map(function(u){return '<option value="'+esc(u)+'">'}).join('')+'</datalist><table><thead><tr><th style="width:44px"></th><th>ITEM</th><th style="width:200px">DESCRIPTION</th><th style="width:100px">QTY</th><th style="width:110px">UNIT</th><th class="n" style="width:130px">PRICE/UNIT</th><th class="n" style="width:130px;padding-right:12px">AMOUNT</th><th style="width:150px">SENT NOW</th><th style="width:44px;text-align:center"><button class="pc" title="Add row" onclick="addLine2()">+</button></th></tr></thead><tbody>'+rows
  +'<tr><td style="text-align:center;color:var(--k67,#7b8194)">'+(draft.lines.length+1)+'</td><td><input id="bi" list="il" placeholder="Type item name" autocomplete="off" oninput="fillI(this.value)"></td><td><input id="bds2" placeholder=""></td><td><input id="bq" type="number" inputmode="decimal" oninput="rowAmt()"></td><td><input id="bu" list="dul" placeholder="NONE"></td><td><input id="br" type="number" inputmode="decimal" style="text-align:right" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" class="n" style="padding-right:12px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:20px!important;height:20px!important;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:90px" oninput="bsType()"></td><td></td></tr>'
  +'</tbody><tfoot><tr class="ft"><td></td><td><button class="ab" onclick="addLine2()">ADD ROW</button></td><td class="n">TOTAL</td><td>'+qt+'</td><td></td><td></td><td class="n" style="padding-right:12px" id="tts">'+money(sub)+'</td><td></td><td></td></tr></tfoot></table></div>'
- +'<div class="dkb"><div>'+dkF('Transporter\'s Name','<input value="'+esc(draft.tn||'')+'" oninput="draft.tn=this.value">')+'<div style="height:16px"></div>'+dkF('Phone Number','<input type="tel" value="'+esc(draft.tph||'')+'" oninput="draft.tph=this.value">')+'<div style="height:16px"></div>'+dkF('Vehicle Number','<input value="'+esc(draft.vn||'')+'" oninput="draft.vn=this.value">')
+ +'<div class="dkb"><div>'+dkF('Transporter\'s Name','<input value="'+esc(draft.tn||'')+'" oninput="draft.tn=this.value">')+'<div style="height:16px"></div>'+dkF('Phone Number','<input type="tel" inputmode="tel" autocomplete="off" value="'+esc(draft.tph||'')+'" oninput="draft.tph=this.value">')+'<div style="height:16px"></div>'+dkF('Vehicle Number','<input value="'+esc(draft.vn||'')+'" oninput="draft.vn=this.value">')
  +'<div class="tc"><h4>Terms &amp; Conditions</h4>'+dkF('Title','<select><option>Sale Invoice</option></select>')+'<div style="height:10px"></div><textarea style="width:100%;height:80px;border:1px solid var(--k177,#e3e7ee);border-radius:4px;padding:8px;background:var(--k26,#fff);margin:0" oninput="draft.terms=this.value">'+esc(draft.terms||'')+'</textarea></div></div>'
  +'<div><button class="ghost" onclick="var e=document.getElementById(\'dkdw\');e.style.display=e.style.display===\'none\'?\'block\':\'none\';if(e.style.display!==\'none\')e.querySelector(\'textarea\').focus()">&#128196; ADD DESCRIPTION</button><div id="dkdw" style="display:'+(draft.desc?'block':'none')+';max-width:320px">'+dkF('Description','<textarea oninput="draft.desc=this.value">'+esc(draft.desc||'')+'</textarea>')+'</div></div>'
  +'<div class="dkr"><span>Discount</span><span class="two"><input id="dpc" type="number" inputmode="decimal" placeholder="(%)" value="'+((d&&sub)?Math.round(d/sub*10000)/100:'')+'" oninput="discPct(this.value)"><input id="dsc" type="number" inputmode="decimal" placeholder="(&#8377;)" value="'+(d||'')+'" oninput="discIn(this.value)"></span><span>Total</span><div class="tot" id="dsT">'+money(Math.max(sub-d,0))+'</div><span>'+LB_T('Received','मिला')+'</span><span class="two" style="align-items:center"><input type="checkbox" id="rcTick" style="width:20px;height:20px" '+(((+draft.paid||0)>0&&(sub-(+draft.disc||0))>0&&(+draft.paid||0)>=(sub-(+draft.disc||0))-0.009)?'checked ':'')+'onchange="recvAll(this.checked)"><input id="bp" type="number" inputmode="decimal" placeholder="0" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow(subTot())"></span><span>Paid by</span><select id="dkpt" onchange="draft.pt=this.value">'+['Cash','UPI','Bank Transfer','Cheque'].map(function(o){return '<option'+((draft.pt||'Cash')===o?' selected':'')+'>'+o+'</option>'}).join('')+'</select></div></div>'
@@ -4278,7 +4277,7 @@ function dkDoc(){var d=ddraft,c=DT[d.t],tot=0,qt=0,rows='',pur=d.t==='pur',ed=d.
  var hint=pur?'Stock goes up and the purchase price of each item is updated.':d.t==='pret'?'Stock goes down and the amount is taken off what you owe the supplier.':'No stock or balance change until it is converted to a Sale.';
  var tg=pur?'<div class="dkw" id="dktg"><span class="'+(cash?'':'on')+'">Credit</span><button type="button" class="dks2'+(cash?' cash':'')+'" onclick="dkDMode(\''+(cash?'credit':'cash')+'\')"><b></b></button><span class="'+(cash?'on':'')+'">Cash</span></div>':'';
  return '<div class="dks">'+dkTabs(esc((d.name||'').trim()||(ed?'Edit ':'New ')+c.s),"ddraft=null;sub=null;render()","newDoc('"+d.t+"')")+dkHd((ed?'Edit ':'')+c.s,tg)
- +'<div class="dkc" style="grid-template-columns:minmax(190px,270px) minmax(190px,270px) minmax(170px,1fr) minmax(240px,330px)"><div>'+dkF(c.pl+' *','<input id="dn" list="pl4" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()">')+partyList('pl4')+'<div id="dinfo" class="bal"></div></div><div></div><div>'+dkF('Phone No.','<input id="dph" type="tel" style="max-width:200px" value="'+esc(d.phone||'')+'" oninput="ddraft.phone=this.value">')+'</div>'+dkInfo(no,c.s+' No.',d,'ddraft')+'</div>'
+ +'<div class="dkc" style="grid-template-columns:minmax(190px,270px) minmax(190px,270px) minmax(170px,1fr) minmax(240px,330px)"><div>'+dkF(c.pl+' *','<input id="dn" list="pl4" autocomplete="off" value="'+esc(d.name)+'" oninput="ddraft.name=this.value;docInfo()">')+partyList('pl4')+'<div id="dinfo" class="bal"></div></div><div></div><div>'+dkF('Phone No.','<input id="dph" type="tel" inputmode="tel" autocomplete="off" style="max-width:200px" value="'+esc(d.phone||'')+'" oninput="ddraft.phone=this.value">')+'</div>'+dkInfo(no,c.s+' No.',d,'ddraft')+'</div>'
  +dkGrid(cols,rows,entry,foot)
  +'<div class="dkb" style="grid-template-columns:330px 1fr 360px"><div>'+(pur?gdDL():'')+'</div><div class="dkn">'+hint+'</div><div class="dkr"><span>Total</span><div class="tot">'+money(tot)+'</div>'+(c.paid?'<span>Paid</span><input id="dpd" type="number" inputmode="decimal" placeholder="0" value="'+esc(d.paid||'')+'" oninput="dkPaidInput(this)"><span>Balance</span><div class="tot" id="dpdue" style="font-size:15px">'+money(Math.max(tot-(+d.disc||0)-(+d.paid||0),0))+'</div>':'')+'</div></div>'
  +'<div class="dkf"><button class="ic" title="Save and send on WhatsApp" onclick="dkDocThen(function(x){docWA(x.id)})">&#8599;</button><span class="pr"><button onclick="dkDocThen(function(x){printDoc(x.id)})">Print</button><button style="padding:0 10px;border-left:1px solid var(--k169,#e3e7ee)" onclick="dkDocMenu()">&#9662;</button></span><button class="sv" onclick="saveDoc()">'+(ed?'Save changes':'Save')+'</button></div></div>'}
@@ -9602,7 +9601,7 @@ window.bcNext=function(){
   return '<button class="s dxback" onclick="slsBack()">← Back</button><div class="dxc"><div class="dxk">'+(o?'Edit':'New')+'</div><div class="dxt" style="margin-bottom:6px">'+(o?'Edit salesman':'Add salesman')+'</div>'
   +'<label class="dxl">Name *</label><input id="sl_n" placeholder="Salesman name" autocomplete="off" value="'+esc(o?o.name:'')+'"'+(lock?' readonly style="background:var(--k313,#f1f3f7)"':'')+'>'
   +(lock?'<div class="dxm" style="margin-top:4px">Name cannot change because this salesman is on bills.</div>':'')
-  +'<label class="dxl">Phone number</label><input id="sl_p" type="tel" inputmode="tel" placeholder="Optional" value="'+esc(o?o.phone||'':'')+'">'
+  +'<label class="dxl">Phone number</label><input id="sl_p" type="tel" autocomplete="off" inputmode="tel" placeholder="Optional" value="'+esc(o?o.phone||'':'')+'">'
   +'<label class="dxl">Note</label><textarea id="sl_x" rows="2" placeholder="Optional">'+esc(o?o.note||'':'')+'</textarea>'
   +'<div class="dxbtns" style="margin-top:14px"><button class="dxpri" onclick="slsSave()">Save</button><button class="dxsec" onclick="slsBack()">Cancel</button></div></div>'}
 
@@ -10004,7 +10003,7 @@ window.bcNext=function(){
   show('<h3>'+(login?'Set up your firm':'Add a new firm')+'</h3><div class="mu">'+(login?'Welcome! Please tell us about your firm to start.':'Type the details of the firm.')+'</div>'
   +(login?'<div class="em">'+esc(em)+'</div>':'')
   +'<div class="fg"><div class="w"><label>Firm name *</label><input id="fnn" placeholder="Firm name" autocomplete="off"></div>'
-  +'<div><label>Phone number</label><input id="fnp" type="tel" inputmode="tel" placeholder="Phone"></div><div><label>GST number (optional)</label><input id="fng" placeholder="GSTIN"></div>'
+  +'<div><label>Phone number</label><input id="fnp" type="tel" autocomplete="off" inputmode="tel" placeholder="Phone"></div><div><label>GST number (optional)</label><input id="fng" placeholder="GSTIN"></div>'
   +'<div class="w"><label>Address</label><textarea id="fna" placeholder="Shop address, city"></textarea></div></div>'
   +((login&&!(window.__fnNone&&window.__fnNone[em]))?'<div class="fa col" style="margin-top:10px"><button class="b" onclick="fnDrive()">Check my Google Drive for my data</button></div>':'')+'<div class="er" id="fne"></div><div class="fa">'+(login?'<button class="s" onclick="fnOut()">Log out</button>':'<button class="s" onclick="fnClose()">Cancel</button>')+'<button class="b" onclick="fnSave()">Save</button></div>')};
  window.fnClose=close;
@@ -11154,7 +11153,7 @@ window.bcNext=function(){
    +L.map(function(f){var id=f.id;return '<div class="card" style="max-width:600px"><b>'+esc(f.name)+'</b>'+(id===me?' <span class="mu">(your main company)</span>':'')
     +'<label class="mu">Logo</label><div style="display:flex;align-items:center;gap:10px"><span style="width:52px;height:52px;border-radius:50%;background:var(--k0,#101338);color:var(--k1,#fff);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;overflow:hidden;flex:none">'+(f.logo?'<img src="'+f.logo+'" style="width:100%;height:100%;object-fit:cover">':esc(String(f.name||'?').charAt(0).toUpperCase()))+'</span><input type="file" accept="image/*" onchange="cmpLogo(\''+id+'\',this)" style="flex:1;min-width:0">'+(f.logo?'<button class="s" onclick="cmpLogoDel(\''+id+'\')">Remove</button>':'')+'</div>'
     +'<label class="mu">Company name *</label><input id="cm_n_'+id+'" value="'+esc(f.name||'')+'">'
-    +'<label class="mu">Phone number</label><input id="cm_p_'+id+'" type="tel" inputmode="tel" value="'+esc(f.phone||'')+'">'
+    +'<label class="mu">Phone number</label><input id="cm_p_'+id+'" type="tel" autocomplete="off" inputmode="tel" value="'+esc(f.phone||'')+'">'
     +'<label class="mu">GST number</label><input id="cm_g_'+id+'" value="'+esc(f.gst||'')+'" autocapitalize="characters" maxlength="20" placeholder="Example: 27ABCDE1234F1Z5">'
     +'<div class="setrow"><div class="t"><b>Show GST number on bills</b><span class="mu">Printed under the address. Turn off to hide it.</span></div>'+sw(f.gstOff!==true,"cmpFlag('"+id+"','gstOff',!this.checked)")+'</div>'
     +'<label class="mu">Email</label><input id="cm_e_'+id+'" type="email" value="'+esc(f.em||'')+'">'
@@ -23209,7 +23208,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v82 (1.81)';
+   d.textContent='Lazy Billing v83 (1.82)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25183,6 +25182,49 @@ document.addEventListener('input',function(e){
  var t=e.target;
  if(t&&/search/i.test(t.placeholder||'')&&!t.value.trim())setTimeout(clearStale,30);
 },true);
+})();
+</script>
+<script id="fix-v83">
+/* v83: phone-number suggestion list removed everywhere (phone + desktop).
+   Number is typed manually; it comes automatically only from the exact
+   party name (v82 behaviour). Party-name and item-name lists stay. */
+(function(){
+function isPhone(i){
+ if(!i||i.tagName!=='INPUT')return false;
+ if((i.type||'').toLowerCase()==='tel')return true;
+ if(/^(bph|dph|pp|fnp|sl_p|tn_p|trn_p)$/.test(i.id||''))return true;
+ if(/^cm_p_/.test(i.id||''))return true;
+ var ph=(i.placeholder||'').toLowerCase();
+ return /phone|mobile/.test(ph)&&!/name/.test(ph);
+}
+function strip(root){
+ try{
+  var l=document.getElementById('phl');if(l)l.remove();
+  (root||document).querySelectorAll('input').forEach(function(i){
+   if(!isPhone(i))return;
+   i.removeAttribute('list');
+   if(i.dataset)delete i.dataset.dl;
+   i.setAttribute('autocomplete','off');
+   i.setAttribute('inputmode','tel');
+   i.setAttribute('autocorrect','off');
+   i.setAttribute('autocapitalize','off');
+   i.setAttribute('spellcheck','false');
+   if(!i.getAttribute('name'))i.setAttribute('name','lb-phone-manual');
+  });
+ }catch(e){}
+}
+var _render=render;
+render=function(){var r=_render.apply(this,arguments);strip();setTimeout(strip,60);return r};
+document.addEventListener('focusin',function(e){if(isPhone(e.target)){strip();try{if(window.sugHide)sugHide()}catch(x){}}},true);
+var pending=false;
+try{
+ var mo=new MutationObserver(function(){
+  if(pending)return;pending=true;
+  setTimeout(function(){pending=false;strip()},120);
+ });
+ mo.observe(document.body,{childList:true,subtree:true});
+}catch(e){}
+strip();
 })();
 </script>
 </body>
