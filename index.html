@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v131 (2.30) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v133 (2.32) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v131 (2.30)';window.LB_VERSION='v131 (2.30)';
+var APPV='Lazy Billing v133 (2.32)';window.LB_VERSION='v133 (2.32)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22496,7 +22496,7 @@ window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
  /* v127: party-profile manual voice uses the same proven single-send
     path as the voice screen (reads sign-in token itself, visible panel,
     exact error). Old path died on __sbSess lag / silent queue delay. */
- if(window.__vn55AutoOne){var _pid=p.id;vnClose();return window.__vn55AutoOne(null,_pid)}
+ if(window.__vn55AutoOne){var _pid=p.id;return window.__vn55AutoOne(null,_pid)} /* v133: modal band OK ke baad; pehle band karne se CUR=null aur confirm replay mar jata tha */
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status will show in Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति कतार में, फिर भेजा हुआ दिखेगी।')))return;
  if(typeof obOk!=='function'||!obOk())return vnSay(T('Sign in first, then auto send.','पहले प्रवेश करें, फिर अपने आप भेजें।'));
  vnSay(T('Adding to the queue…','कतार में डाला जा रहा है…'));
@@ -23491,7 +23491,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v131 (2.30)';
+   d.textContent='Lazy Billing v133 (2.32)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24308,16 +24308,14 @@ function confirmAndQueue(parties){
   step(T('Selected: ','चुनी हुई: ')+names.join(', '));
   step(T('Voice language: ','आवाज़ की भाषा: ')+((window.vnLangGet&&vnLangGet()==='hi')?'हिंदी':'English'));
   step(T('Waiting for your OK…','आपके OK का इंतज़ार…'));
-  setTimeout(function(){
-    if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
+  var _bmsg=T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
                   'चुनी हुई '+parties.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
       +names.map(function(n,i){return(i+1)+'. '+n}).join('\n')
       +(_skip.length?T('\n\nSkipped (balance below ₹'+vnMinBal()+'): ','\n\nछोड़ा गया (बकाया ₹'+vnMinBal()+' से कम): ')+_skip.map(function(p){return p.name+' ('+money(balOf(p))+')'}).join(', '):'')
-      +T('\n\nOnly these '+parties.length+' will get it. Unselected parties will NOT get it.','\n\nकेवल इन्हीं '+parties.length+' को जाएगा। बिना चुनी पार्टियों को नहीं जाएगा।'))){
-      step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false);return;
-    }
-    queueParties(parties,true);
-  },60);
+      +T('\n\nOnly these '+parties.length+' will get it. Unselected parties will NOT get it.','\n\nकेवल इन्हीं '+parties.length+' को जाएगा। बिना चुनी पार्टियों को नहीं जाएगा।');
+  var _bno=function(){step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false)};
+  if(window.snAsk&&snAsk.confirm)snAsk.confirm(_bmsg).then(function(ok){if(ok)queueParties(parties,true);else _bno()});
+  else setTimeout(function(){if(confirm(_bmsg))queueParties(parties,true);else _bno()},60);
   return true;
 }
 /* replace the three confirm handlers outright (old wrappers bypassed) */
@@ -24335,15 +24333,26 @@ window.__vn55AutoOne=function(ev,pid){
     var p=(D.parties||[]).find(function(x){return x.id===pid});
     if(!p)return alert(T('Party not found.','पार्टी नहीं मिली।'));
     showPanel();step(p.name+' — '+money(balOf(p)));
-    if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
-                  p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।'))){step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false);return}
-    /* v121: explicit single send — selected list untouched,
-       min-balance (bulk/schedule rule) does not block this one party. */
-    window.__vnSingle={pid:pid,phone:phone(p),exp:Date.now()+120000};
-    var _q=queueParties([p],true);
-    if(_q&&_q.then)_q.then(function(){window.__vnSingle=null},function(){window.__vnSingle=null});
-    else window.__vnSingle=null;
-    return _q;
+    /* v133: in-app confirm pehle false dekar dialog kholta hai aur OK par
+       tap replay karta hai; party-profile modal band ho chuka tha isliye
+       replay mar jata tha aur 'Cancelled' hi reh jata tha. Ab promise wala
+       snAsk confirm: OK = queue, Cancel = cancelled. Modal OK ke baad band. */
+    var _msg=T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
+                  p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।');
+    var _go=function(){
+      try{if(window.vnClose)vnClose()}catch(e){}
+      /* v121: explicit single send — selected list untouched,
+         min-balance (bulk/schedule rule) does not block this one party. */
+      window.__vnSingle={pid:pid,phone:phone(p),exp:Date.now()+120000};
+      var _q=queueParties([p],true);
+      if(_q&&_q.then)_q.then(function(){window.__vnSingle=null},function(){window.__vnSingle=null});
+      else window.__vnSingle=null;
+      return _q;
+    };
+    var _no=function(){step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false)};
+    if(window.snAsk&&snAsk.confirm)return snAsk.confirm(_msg).then(function(ok){return ok?_go():_no()});
+    if(!confirm(_msg)){_no();return}
+    return _go();
   }catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
 };
 /* scheduled/other voice queueing (vnNow etc.) uses the same hard-timeout insert */
