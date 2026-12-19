@@ -88,7 +88,7 @@ function authLog(msg, url) {
 function driveCallbackParams(url) {
   try {
     const u = new URL(url);
-    if (u.hostname !== 'app.lazybilling.in' || u.pathname !== '/drive-callback.html') return null;
+    if (u.hostname !== 'app.lazybilling.in' || !/^\/drive-callback(?:\.html)?$/.test(u.pathname)) return null;
     const p = {};
     const raw = (u.hash || '').replace(/^#/, '') || (u.search || '').replace(/^\?/, '');
     new URLSearchParams(raw).forEach((v, k) => { p[k] = v; });
