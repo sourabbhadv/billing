@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v129 (2.28) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v131 (2.30) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v129 (2.28)';window.LB_VERSION='v129 (2.28)';
+var APPV='Lazy Billing v131 (2.30)';window.LB_VERSION='v131 (2.30)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8570,6 +8570,12 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   Object.keys(T).forEach(function(k){if(Date.now()-T[k]>90*864e5)delete T[k]});
   cols.forEach(function(c){
    var la=L[c]||[],ra=R[c]||[],lm={},rm={},ids=[],seen={},res=[];
+   /* v131: two records sharing one id (or no id) must BOTH survive.
+      Rename deterministically from content hash, so the same record on
+      both devices gets the same new id and still matches itself. */
+   [la,ra].forEach(function(a){var cnt={};a.forEach(function(r){if(!r||typeof r!=='object')return;
+     if(r.id==null||r.id==='')r.id='x'+hs(r).replace(':','_');
+     cnt[r.id]=(cnt[r.id]||0)+1;if(cnt[r.id]>1)r.id=r.id+'~'+hs(r).replace(':','_')})});
    la.forEach(function(r){lm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
    ra.forEach(function(r){rm[r.id]=r;if(!seen[r.id]){seen[r.id]=1;ids.push(r.id)}});
    ids.forEach(function(id){
@@ -8581,7 +8587,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      else{pick=((+l._u||0)>(+r._u||0))?l:r;
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
-    if(pick&&T[k]&&(+pick._u||0)<=T[k])pick=null;   /* deleted on a device (and not edited after that) */
+    if(pick&&T[k]&&base.h[k]!==undefined&&(+pick._u||0)<=T[k])pick=null;   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
     if(pick){res.push(pick)}
    });
    out[c]=res;
@@ -8703,6 +8709,16 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      curFrom=remote._id||'';curChain=(remote._chain||[]).slice(-40);
      if(pend&&curChain.concat(curFrom).indexOf(pend.id)>=0){base=pend.snap;saveBase()}   /* our earlier write IS inside this newer file: it is the common ancestor */
      pend=null;
+     /* v131: another tab/context on THIS device may have saved new bills to
+        local storage while this tab still holds older data in memory.
+        Union any record that is missing here, was not in the last synced
+        base (so it is genuinely new, not a local delete), and is not
+        delete-marked -- before merging, so sync can never eat it. */
+     try{var _sb=JSON.parse(localStorage.getItem('sb')||'null');
+      if(_sb&&Array.isArray(_sb.bills)){var _added=0;
+       colsOf(D,_sb).forEach(function(c){var have={};(D[c]||[]).forEach(function(r){have[r.id]=1});
+        (_sb[c]||[]).forEach(function(r){if(r&&r.id!=null&&!have[r.id]&&base.h[c+'/'+r.id]===undefined&&!(D._del&&D._del[c+'/'+r.id])){D[c]=D[c]||[];D[c].push(r);have[r.id]=1;_added++}})});
+       if(_added)lg('v131: kept '+_added+' new record(s) saved by another tab on this device')}}catch(e){}
      if(Object.keys(base.h).length)stampLocal(+ls('lvDirtyAt')||0);   /* first sync of this device: do not pretend every record was just edited here, or old local data would beat newer Drive data */
      var r=mergeAll(D,remote),note=fixNums(r.out,remote);lg('merge: this device '+D.bills.length+' bills/'+D.pays.length+' pays, Drive '+(remote.bills||[]).length+'/'+(remote.pays||[]).length+' -> take='+r.chL+' send='+r.chR+(note?' renumbered':''));
      /* SAFETY GUARD v110 (stricter than v109): a merge must NEVER wipe data.
@@ -12642,7 +12658,16 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
   forceNext=0;
   var s;try{s=JSON.stringify(D)}catch(e){return}
   busy=1;dirty=0;
-  open().then(function(db){return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})
+  open().then(function(db){return get(db,K()).then(function(old){
+   /* v131: another tab may have saved newer records to IndexedDB while
+      this tab holds older data. Union missing records (not delete-marked)
+      into D first, so this write can never eat a new bill. */
+   try{if(old&&old.s){var ox=JSON.parse(old.s),added=0;
+    ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
+     if(!Array.isArray(ox[c]))return;var have={};(D[c]||[]).forEach(function(r){have[r.id]=1});
+     ox[c].forEach(function(r){if(r&&r.id!=null&&!have[r.id]&&!(D._del&&D._del[c+'/'+r.id])){D[c]=D[c]||[];D[c].push(r);have[r.id]=1;added++}})});
+    if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
+   return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
   .then(function(){lastSig=sg;window.__idbOk=Date.now();window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;sched()}})}
  function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
  try{
@@ -23466,7 +23491,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v129 (2.28)';
+   d.textContent='Lazy Billing v131 (2.30)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27071,6 +27096,37 @@ if(typeof _vS98==='function'){
  }
  install();setInterval(install,1500);
  window.__vn117={eligiblePhones:eligiblePhones,filterVoice:filterVoice};
+})();
+</script>
+
+<script id="sync-newbill-guard-v131">
+/* v131: the moment a known bill/payment/document disappears on this device,
+   write its delete-marker immediately (not only at next sync). This lets the
+   new-record rescue above tell a real delete apart from a new bill saved by
+   another tab, so rescue never resurrects a deleted record. */
+(function(){
+ var known=null;
+ function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
+ function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=1})});return k}
+ function track(){
+  try{
+   if(typeof D==='undefined'||!D)return;
+   var cur=snap();
+   if(known){
+    /* firm-filter swap can shrink lists temporarily: never mass-tombstone */
+    var drop=0,tot=0;
+    Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){tot++;if(!cur[c][id])drop++})});
+    if(tot>20&&drop>Math.max(5,tot*0.2)){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]});return}
+    if(drop){D._del=D._del||{};var now=Date.now();
+     Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){
+      if(!cur[c][id]&&!D._del[c+'/'+id])D._del[c+'/'+id]=now})})}
+   }
+   if(known){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]})}else known=cur;
+  }catch(e){}
+ }
+ setTimeout(track,4000);
+ var _sv=window.save;
+ if(typeof _sv==='function'){window.save=function(){var r=_sv.apply(this,arguments);try{track()}catch(e){}return r}}
 })();
 </script>
 </body>
