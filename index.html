@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v111 (2.10) DATA SAFETY: legacy-data prompt once only + typed confirm, strict merge guard, pre-restore/daily snapshots; base v109 -->
+<!-- Lazy Billing v112 (2.11) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3747,7 +3747,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v111 (2.10)';window.LB_VERSION='v111 (2.10)';
+var APPV='Lazy Billing v112 (2.11)';window.LB_VERSION='v112 (2.11)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23406,7 +23406,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v111 (2.10)';
+   d.textContent='Lazy Billing v112 (2.11)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26485,6 +26485,125 @@ if(typeof _vS98==='function'){
    if(a){a.style.display='block';a.src='https://lazy-tts.chandwanisourabh.workers.dev/tts?tl='+(hiLang?'hi':'en-IN')+'&q='+encodeURIComponent(txt);
      var p=a.play();if(p&&p.catch)p.catch(function(){if(box)box.textContent=txt+' '+T('(Sound could not play. Check internet.)','(आवाज़ नहीं चली। इंटरनेट जाँच लें।)')})}};
  try{vnPaint()}catch(e){}
+})();
+</script>
+
+<script id="live-dispatch-home-v112">
+/* v112: Home Live Dispatch must show WAITING sessions as a proper card
+   (driver link sent, location not allowed yet) with Resend, not just a
+   hint line. Also stamp D._mt.trk whenever sessions change so a session
+   created on desktop is not lost in Drive merge on the phone, repaint
+   the Home box as soon as a session is created/refreshed, and tell the
+   user clearly when a dispatch saved WITHOUT a transporter (no live
+   tracking session is created then). */
+(function(){
+ var st=document.createElement('style');
+ st.textContent='.lb-wait{border:1.5px solid #f59e0b;background:linear-gradient(180deg,#fffbeb,#fff)}'
+ +'.lb-wait .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-right:7px;box-shadow:0 0 0 4px #fef3c7}'
+ +'.lb-wait .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #fde68a}'
+ +'.lb-wait .r:first-of-type{border-top:0}.lb-wait .st{color:#b45309;font-weight:800}'
+ +'.lb-wait .rs{border:1.5px solid #f59e0b;background:#fff;color:#b45309;font-weight:800;border-radius:12px;padding:9px 12px;cursor:pointer;font-family:inherit;white-space:nowrap}';
+ document.head.appendChild(st);
+ function ago(t){try{return trkAgo(t)}catch(e){var m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?'just now':m+' min ago'}}
+ function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
+  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
+ function sessions(){try{return trkList()}catch(e){return[]}}
+ function liveList(){var now=Date.now();return sessions().filter(function(s){
+  return s.status==='live'&&((!s.expiresAt||s.expiresAt>now)||(s.lastAt&&now-s.lastAt<70*60000))})}
+ function waitList(){var now=Date.now();return sessions().filter(function(s){
+  var waiting=s.status==='waiting'||(!s.status&&s.shopToken);
+  return waiting&&now-(s.createdAt||0)<12*3600e3&&(!s.expiresAt||s.expiresAt>now||now-(s.createdAt||0)<2*3600e3)})}
+ window.lbLiveBox=function(){
+  var live=liveList(),wait=waitList(),h='';
+  if(live.length){
+   h+='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
+    +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
+   live.forEach(function(s){
+    h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
+     +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+ago(s.lastAt):'')+'</span></span>'
+     +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
+   });
+   h+='</div>';
+  }
+  if(wait.length){
+   h+='<div class="card lb-wait"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
+    +'<span class="st">'+wait.length+' '+LB_T('waiting','प्रतीक्षा में')+'</span></div>';
+   wait.forEach(function(s){
+    h+='<div class="r"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
+     +'<span class="st">⏳ '+LB_T('Waiting for driver — link sent, location not allowed yet','चालक की प्रतीक्षा है — लिंक भेजा गया है, स्थान की अनुमति अभी नहीं मिली')+'</span><br>'
+     +'<span class="mu">'+esc(s.transporterName||'')+(s.createdAt?' · '+LB_T('Link sent','लिंक भेजा')+' '+ago(s.createdAt):'')+'</span></span>'
+     +'<button type="button" class="rs" onclick="trkResendDriver(\''+s.id+'\')">'+LB_T('Resend link','लिंक फिर भेजें')+'</button></div>';
+   });
+   h+='</div>';
+  }
+  /* orphan: recent dispatch with transporter but no session on THIS
+     device (created on another device / lost in sync or restore).
+     Show recovery row instead of a misleading zero. */
+  try{
+   var now2=Date.now(),have={};
+   sessions().forEach(function(s){have[String(s.billNo)]=1;if(s.dspId)have[s.dspId]=1});
+   var orphans=(typeof DSP==='function'?DSP():[]).filter(function(r){
+    return r&&r.tid&&now2-(r.date||0)<3*3600e3&&!have[String(r.no)]&&!have[r.id];
+   }).slice(-3).reverse();
+   if(orphans.length){
+    h+='<div class="card lb-wait"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
+     +'<span class="st">'+orphans.length+' '+LB_T('link not on this phone','लिंक इस फ़ोन पर नहीं है')+'</span></div>';
+    orphans.forEach(function(r){
+     h+='<div class="r"><span><b>'+esc(r.cust||'')+'</b> <span class="mu">#'+esc(r.no)+'</span><br>'
+      +'<span class="st">⏳ '+LB_T('Dispatch sent, but the live session is not on this phone. Open the dispatch and send the driver link again.','डिस्पैच भेजा गया है, लेकिन लाइव सत्र इस फ़ोन पर नहीं है। डिस्पैच खोलकर चालक को लिंक फिर भेजें।')+'</span></span>'
+      +'<button type="button" class="rs" onclick="tab=\'bill\';openB='+ (+r.no) +';render()">'+LB_T('Open dispatch','डिस्पैच खोलें')+' ›</button></div>';
+    });
+    h+='</div>';
+   }
+  }catch(e){}
+  if(!h)h='<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
+   +LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है')+'</span></div>';
+  return h;
+ };
+ function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
+ window.lbLivePaint=paint;
+ /* stamp trk edits so Drive merge keeps the newest session list */
+ var lastTrk='';
+ function stampTrk(){try{
+   var cur=JSON.stringify((window.D&&D.trk)||{});
+   if(cur!==lastTrk){lastTrk=cur;D._mt=D._mt||{};D._mt.trk=Date.now()}
+  }catch(e){}}
+ setInterval(stampTrk,4000);
+ /* repaint Home box whenever a session is created / refreshed */
+ if(typeof window.trkPaint==='function'&&!window.trkPaint.__lb112){
+  var _tp=window.trkPaint;
+  window.trkPaint=function(s){var r=_tp.apply(this,arguments);stampTrk();paint();return r};
+  window.trkPaint.__lb112=1;
+ }
+ /* poll server status while Home box is on screen */
+ var lastRef=0;
+ function refresh(){
+  var now=Date.now();if(now-lastRef<12000)return;lastRef=now;
+  try{sessions().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<12*3600e3})
+   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
+ }
+ setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},15000);
+ /* dispatch saved without transporter = no tracking session: say it plainly */
+ if(typeof window.saveDisp==='function'&&!window.saveDisp.__lb112){
+  var _sd=window.saveDisp;
+  window.saveDisp=function(no){
+   var selEl=document.getElementById('trs_sel');
+   var hadTr=!!(selEl&&selEl.value);
+   var r=_sd.apply(this,arguments);
+   try{
+    if(window.lastDisp&&lastDisp.no===no&&!hadTr&&typeof trkPro==='function'&&trkPro()
+       &&typeof obToast==='function'){
+     setTimeout(function(){obToast(LB_T('Dispatch saved. Live tracking did not start — choose a transporter to send the driver link.',
+      'डिस्पैच सेव हो गया। लाइव ट्रैकिंग शुरू नहीं हुई — चालक को लिंक भेजने के लिए ट्रांसपोर्टर चुनें।'))},600);
+    }
+   }catch(e){}
+   setTimeout(paint,800);
+   return r;
+  };
+  window.saveDisp.__lb112=1;
+  try{saveDisp=window.saveDisp}catch(e){}
+ }
+ window.__liveHome112=1;
 })();
 </script>
 </body>
