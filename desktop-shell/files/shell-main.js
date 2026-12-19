@@ -25,6 +25,14 @@ const OTA_URL = 'https://app.lazybilling.in/index.html';
 const SMOKE = process.env.LAZY_SMOKE === '1';
 const DEV = !app.isPackaged || process.env.LAZY_DEVTOOLS === '1';
 
+// Snapdragon / Windows ARM64 PCs run this x64 build under emulation; GPU
+// hardware acceleration there can leave a blank dark window (renderer paint
+// failure) even though the page loaded (2026-12-19 shop PC). This is a
+// forms/billing UI — software rendering is plenty and far more compatible
+// on every Windows PC. Must run before app ready; shell loads pre-ready.
+try { app.disableHardwareAcceleration(); } catch { /* ignore */ }
+try { app.commandLine.appendSwitch('disable-gpu-sandbox'); } catch { /* ignore */ }
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
@@ -435,19 +443,34 @@ function createWindow() {
   // check itself is raced against a timeout (2026-12-19 splash-stuck bug:
   // without the race the watchdog waited forever and never rolled back).
   let bootWatchdogTimer = null;
+  let rendererReloads = 0;
+  // Renderer crash (GPU/emulation) -> reload once; second crash -> bundled.
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (details && details.reason === 'clean-exit') return;
+    rendererReloads += 1;
+    if (rendererReloads === 1) { mainWindow.loadURL(APP_URL); return; }
+    otaDisabledThisRun = true;
+    mainWindow.loadURL(APP_URL);
+  });
   const armBootWatchdog = (delayMs) => {
     if (otaDisabledThisRun || !fs.existsSync(otaHtml())) return;
     if (bootWatchdogTimer) clearTimeout(bootWatchdogTimer);
     bootWatchdogTimer = setTimeout(async () => {
       if (!mainWindow || otaDisabledThisRun) return;
-      try {
-        const ok = await Promise.race([
-          mainWindow.webContents.executeJavaScript(
-            "typeof vSettings==='function' && typeof render==='function' && !document.getElementById('sbSplash') && ((document.getElementById('v')||{}).textContent||'').trim().length>20 && !/function saleStatus/.test(document.body.innerText||'')"),
-          new Promise((res) => setTimeout(() => res(false), 3000)),
-        ]);
-        if (ok) return;
-      } catch { /* fall through to rollback */ }
+      // Slow devices (Snapdragon emulation) get two spaced checks before
+      // any rollback — a slow-but-good boot must never be rolled back.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const ok = await Promise.race([
+            mainWindow.webContents.executeJavaScript(
+              "typeof vSettings==='function' && typeof render==='function' && !document.getElementById('sbSplash') && ((document.getElementById('v')||{}).textContent||'').trim().length>20 && !/function saleStatus/.test(document.body.innerText||'')"),
+            new Promise((res) => setTimeout(() => res(false), 8000)),
+          ]);
+          if (ok) return;
+        } catch { /* retry once, then rollback */ }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 10000));
+      }
       try {
         const backup = path.join(otaDir(), 'index.backup.html');
         if (fs.existsSync(backup) && !validateHtml(fs.readFileSync(backup))) {
@@ -464,11 +487,12 @@ function createWindow() {
       }
     }, delayMs);
   };
-  mainWindow.webContents.on('did-finish-load', () => armBootWatchdog(6000));
+  mainWindow.webContents.on('did-finish-load', () => armBootWatchdog(25000));
   // Also arm from load start: a build that hangs before did-finish-load
-  // (splash stuck) must still be rolled back. Generous delay so a slow PC
-  // booting a good build is never rolled back by mistake.
-  armBootWatchdog(20000);
+  // (splash stuck) must still be rolled back. Generous delays so a slow PC
+  // (Snapdragon x64 emulation can take a minute) booting a good build is
+  // never rolled back by mistake.
+  armBootWatchdog(60000);
 
   mainWindow.loadURL(APP_URL);
 
