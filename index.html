@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v86 (1.85) live balance while typing; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v87 (1.86) live balance while typing; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3707,7 +3707,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v86 (1.85)';window.LB_VERSION='v86 (1.85)';
+var APPV='Lazy Billing v87 (1.86)';window.LB_VERSION='v87 (1.86)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23210,7 +23210,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v86 (1.85)';
+   d.textContent='Lazy Billing v87 (1.86)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25349,6 +25349,71 @@ strip();
   if(['dpd','ddisc','dqt','drt','dit','dmr','dpd2'].indexOf(id)>=0||/editDLn\(/.test(oc))setTimeout(docLive,0);
  },true);
  window.__lbLiveBal={sale:saleLive,doc:docLive};
+})();
+</script>
+
+<script id="fix-v87">
+/* v87 Beta: desktop compact bill rows + slim Remaining dispatch on Home.
+   Desktop-only compact (min-width:901px) - phone untouched.
+   Dispatch slim: phone+desktop, hint only, full list on View all. */
+(function(){
+ var st=document.createElement('style');st.id='fix-v87-css';
+ st.textContent=
+ /* --- desktop compact item rows --- */
+ '@media (min-width:901px){'
+ +'#v .dkg{margin-top:8px!important}'
+ +'#v .dkg table{font-size:13.5px!important}'
+ +'#v .dkg th{padding:6px 8px!important;font-size:11.5px!important}'
+ +'#v .dkg td{height:34px!important;padding:0 3px!important;line-height:1.15!important}'
+ +'#v .dkg td input{height:30px!important;font-size:13px!important;padding:0 6px!important}'
+ +'#v .dkg td select{height:28px!important;font-size:12px!important;padding:0 4px!important;margin:0!important}'
+ +'#v .dkg tfoot td,.dkg .ft td{height:38px!important;font-size:14px!important}'
+ +'#v .dkg .ab{padding:4px 12px!important;font-size:12.5px!important}'
+ /* Salesman + Sent now slim, one line */
+ +'#v .dkg .smw{display:inline-flex!important;flex-wrap:nowrap!important;gap:3px;margin:0 4px 0 0!important;vertical-align:middle}'
+ +'#v .dkg .smw select{width:96px!important;min-width:0!important;max-width:96px!important}'
+ +'#v .dkg .smw button{padding:2px 5px!important;font-size:11px!important;height:28px!important}'
+ +'#v .dkg .smw{height:30px!important;align-items:center!important}'
+ +'#v .dkg td input[type=checkbox]{width:16px!important;height:16px!important;margin:0 4px 0 0!important;vertical-align:middle}'
+ +'#v .dkg td input[placeholder="Sent now"]{width:66px!important;display:inline-block!important}'
+ +'#v .dkg table:has(#bds2) th:nth-child(8),html body .dkg table:has(#bds2) td:nth-child(8){width:196px!important;white-space:nowrap}'
+ /* slab note inline small, no extra row height */
+ +'#v .dkg .szn{display:inline-block!important;font-size:11px!important;margin:0 0 0 8px!important;white-space:nowrap;vertical-align:middle}'
+ +'#v .dkg td .szn a{font-size:11px!important}'
+ /* header/customer cards slightly tighter so more rows fit */
+ +'#v .dkc{padding:8px 16px!important;margin-top:6px!important}'
+ +'#v .dkc input{height:30px!important;font-size:13px!important}'
+ +'#v .dki{gap:2px 8px!important}'
+ +'#v .dki input{height:26px!important}'
+ +'#v .dkh{padding:6px 18px 2px!important}'
+ +'#v .dkc textarea{height:28px!important;min-height:28px!important}'
+ +'}'
+ /* --- slim dispatch hint (phone+desktop) --- */
+ +'.lb-dsp-hint{margin-top:8px}'
+ +'.lb-dsp-hint .r{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--bd,#e3e7ee);cursor:pointer;font-size:14px}'
+ +'.lb-dsp-hint .r:first-child{border-top:0}'
+ +'.lb-dsp-more{font-size:13px;margin-top:4px}';
+ document.head.appendChild(st);
+
+ /* --- slim Remaining dispatch: hint only --- */
+ var _vp=window.vPendDisp;
+ if(typeof _vp==='function'){
+  window.vPendDisp=vPendDisp=function(){
+   try{
+    if((D.ps||{}).f_dsp===0)return '';
+    var bs=D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})});
+    if(!bs.length)return _vp.apply(this,arguments);
+    var h='<div class="card"><div class="row"><span><b>Remaining dispatch</b><br><span class="mu">'+bs.length+' bill'+(bs.length===1?'':'s')+' waiting</span></span>'
+     +'<span style="display:flex;gap:6px;flex:none"><button class="s" style="white-space:nowrap" onclick="pdOpen()">View all</button>'
+     +'<button class="s" style="white-space:nowrap" onclick="dhOpen()">'+dxI('hist')+' History</button></span></div>'
+     +'<div class="lb-dsp-hint">';
+    bs.slice(0,3).forEach(function(b){var p=P(b.pid);
+     h+='<div class="r" onclick="pdOpen('+b.no+')"><span><b>'+esc(p?p.name:'?')+'</b> <span class="mu">#'+b.no+'</span></span><span class="mu">'+dt(b.date)+'</span></div>'});
+    if(bs.length>3)h+='<div class="lb-dsp-more mu">+'+(bs.length-3)+' more waiting</div>';
+    return h+'</div></div>';
+   }catch(e){return _vp.apply(this,arguments)}
+  };
+ }
 })();
 </script>
 </body>
