@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v104 (2.03) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v105 (2.04) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -1164,61 +1164,7 @@ function mItems(t,a){modal('<b>'+t+'</b>'+a.map(function(x){return '<button clas
 function tbl2(h,rows,act){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+(act?'<th></th>':'')+'</tr>'+rows.map(function(r){var a=Array.isArray(r)?{c:r}:r;return '<tr'+(a.n!=null?' data-n="'+esc(String(a.n).toLowerCase())+'"':'')+(a.k?' style="cursor:pointer" onclick="'+a.k+'"':'')+'>'+a.c.map(function(x){return '<td>'+x+'</td>'}).join('')+(act?'<td style="white-space:nowrap" onclick="event.stopPropagation()">'+(a.a||'')+'</td>':'')+'</tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu" style="padding:8px">Nothing to show</p>')+'</div>'}
 function csvOut(name,h,rows){var s=[h].concat(rows).map(function(r){return r.map(function(c){return '"'+plain(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');saveFile(name+'.csv',new Blob(['﻿'+s],{type:'text/csv'}))}
 function csvCur(){if(RCUR)csvOut(RCUR.name,RCUR.h,RCUR.r)}
-function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
 function saleStatus(b){var pd=paidOn(b);return b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid')}
 function stH(s){var c=(s==='Paid'||s==='Received'||s==='Returned'||s==='Converted')?'grn':(s==='Cancelled'||s==='Open')?'mu':s==='Partly paid'?'':'red';return '<span class="'+c+'"'+(s==='Partly paid'?' style="color:#c77700;font-weight:600"':'')+'>'+s+'</span>'}
 function paidDoc(d){var s=0;D.pays.forEach(function(x){if(x.dn===d.id&&!x.x)s+=x.amt});return s}
@@ -1584,61 +1530,7 @@ printHtml=function(title,body){var p=PS(),n=p.name||D.shop,w=window.open('','_bl
  body=body.replace(/^<h2>[\s\S]*?<\/h2>/,'');
  var ft='<div class="ft"><div class="ftt">'+esc(p.terms||'Thank you for your business!').replace(/\n/g,'<br>')+'</div>'+(p.nosign?'':'<div class="sg">For '+esc(n)+'<br><br><br>Authorised Signatory</div>')+'</div>';
  var css='@page{size:'+(p.size==='A5'?'A5':'A4')+';margin:12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1a1d2e;font-size:13px;margin:0;padding:0}.lh{text-align:center;border-bottom:3px solid #1d3a8a;padding-bottom:10px;margin-bottom:14px}.lhn{font-size:26px;font-weight:700;color:#1d3a8a;letter-spacing:.5px}.lht{font-style:italic;color:#555;margin:2px 0}h3{margin:6px 0 10px;font-size:17px;letter-spacing:1px;text-transform:uppercase;color:#1d3a8a}table{width:100%;border-collapse:collapse;margin:8px 0}th{background:#e8edf9;color:#1d3a8a;text-align:left;padding:8px 6px;border-top:1px solid #b9c4e6;border-bottom:1px solid #b9c4e6;font-size:12px}td{border-bottom:1px solid #dde2ee;padding:7px 6px;vertical-align:top}thead{display:table-header-group}tr{page-break-inside:avoid}.r{text-align:right}.m{color:#666;font-size:11.5px}.bx{display:flex;gap:8px;margin:10px 0}.bx div{flex:1;border:1px solid #c9d2ec;border-radius:6px;padding:8px 10px}.bx small{display:block;color:#667;font-size:11px;text-transform:uppercase}.bx b{font-size:16px}.big{background:#1d3a8a;color:#fff;border-color:#1d3a8a!important}.big small{color:#cfd8f6}.sum{border:2px solid #1d3a8a;border-radius:6px;padding:10px 14px;margin:12px 0;font-size:15px;text-align:center}.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px;border-top:1px solid #ccd;padding-top:10px;page-break-inside:avoid}.ftt{color:#555;max-width:60%;font-size:12px}.sg{text-align:center;font-size:12px;border-top:1px solid #333;padding-top:4px;min-width:170px}';
- w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},700)};
+ w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},700)};
 stmtHtml=function(p){var s=stmtData(p),cl=s.close,
  h='<h2></h2><h3>Account Statement</h3><table style="margin:0"><tr><td style="border:0;padding:0"><b style="font-size:16px">'+esc(p.name)+'</b><br>'+(p.phone?'Phone: '+esc(p.phone):'')+'</td><td class="r" style="border:0;padding:0"><span class="m">Period</span><br><b>'+perTxt('rep')+'</b><br><span class="m">Printed on '+new Date().toLocaleDateString('en-IN')+'</span></td></tr></table>'+
  '<div class="bx"><div><small>Opening balance</small><b>'+balShort(s.bf)+'</b></div><div><small>Total bills (Dr)</small><b>'+money(s.td)+'</b></div><div><small>Total received (Cr)</small><b>'+money(s.tc)+'</b></div><div class="big"><small>Closing balance</small><b>'+(Math.abs(cl)<0.01?money(0):money(Math.abs(cl)))+'</b></div></div>'+
@@ -3371,61 +3263,7 @@ printHtml=function(title,body){var __buf,p=PS(),n=p.name||D.shop,__buf=[];
  if(p.pr_bk&&p.bank)left.push('<div class="ftt bk"><b>Bank details</b><br>'+esc(p.bank).replace(/\n/g,'<br>')+'</div>');
  var ft=(left.length||!p.nosign)?'<div class="ft"><div class="ftl">'+left.join('')+'</div>'+(p.nosign?'':'<div class="sg">For '+esc(n)+'<br><br><br>'+esc(p.sigtx||'Authorised Signatory')+'</div>')+'</div>':'';
  var css='@page{size:'+(p.size==='A5'?'A5':'A4')+(land?' landscape':'')+';margin:12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1a1d2e;font-size:'+fs+'px;margin:0;padding:'+top+'mm 0 0}.lh{display:flex;align-items:center;justify-content:center;gap:16px;border-bottom:3px solid #1d3a8a;padding-bottom:10px;margin-bottom:14px}.lhx{text-align:center}.lgo{max-height:72px;max-width:170px;object-fit:contain}.lhn{font-size:'+(fs+13)+'px;font-weight:700;color:#1d3a8a;letter-spacing:.5px}.lht{font-style:italic;color:#555;margin:2px 0}h3{margin:6px 0 10px;font-size:'+(fs+4)+'px;letter-spacing:1px;text-transform:uppercase;color:#1d3a8a}table{width:100%;border-collapse:collapse;margin:8px 0}th{background:#e8edf9;color:#1d3a8a;text-align:left;padding:8px 6px;border-top:1px solid #b9c4e6;border-bottom:1px solid #b9c4e6;font-size:'+(fs-1)+'px}td{border-bottom:1px solid #dde2ee;padding:7px 6px;vertical-align:top}thead{display:table-header-group}tr{page-break-inside:avoid}.r{text-align:right}.m{color:#666;font-size:'+(fs-1.5)+'px}.bx{display:flex;gap:8px;margin:10px 0}.bx div{flex:1;border:1px solid #c9d2ec;border-radius:6px;padding:8px 10px}.bx small{display:block;color:#667;font-size:'+(fs-2)+'px;text-transform:uppercase}.bx b{font-size:'+(fs+3)+'px}.big{background:#1d3a8a;color:#fff;border-color:#1d3a8a!important}.big small{color:#cfd8f6}.sum{border:2px solid #1d3a8a;border-radius:6px;padding:10px 14px;margin:12px 0;font-size:'+(fs+2)+'px;text-align:center}.ft{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:28px;border-top:1px solid #ccd;padding-top:10px;page-break-inside:avoid}.ftl{max-width:62%}.ftt{color:#555;font-size:'+(fs-1)+'px;margin-bottom:6px}.ftt.bk{color:#1a1d2e}.sg{text-align:center;font-size:'+(fs-1)+'px;border-top:1px solid #333;padding-top:4px;min-width:170px;margin-left:auto}.wd{margin:6px 0;font-size:'+fs+'px}';
- __buf.push('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>');window.__printFrame(__buf.join(''))};
+ __buf.push('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n</body></html>');window.__printFrame(__buf.join(''))};
 
 /* amount in words (Indian system) */
 function inWords(n){n=Math.round((+n||0)*100)/100;var r=Math.floor(n),ps=Math.round((n-r)*100),
@@ -3871,7 +3709,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v104 (2.03)';window.LB_VERSION='v104 (2.03)';
+var APPV='Lazy Billing v105 (2.04)';window.LB_VERSION='v105 (2.04)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4636,61 +4474,7 @@ function prFull(c,type,prev){var body,css;
   for(var i=0;i<nc;i++){var d=regDoc(c,th,nc>1?COPIES[i]:cl);parts.push(i<nc-1?d.replace('class="pgw','class="pgw brk'):d)}
   body=parts.join('');css=regCss(th,prev)}
  try{if(window.__upiInject)body=window.__upiInject(body,c,type)}catch(e){console.error(e)}
- return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(c.title+' '+c.no)+'</title><style>'+css+'</style></head><body>'+body+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>'}
+ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(c.title+' '+c.no)+'</title><style>'+css+'</style></head><body>'+body+'\n</body></html>'}
 window.__printFrame=function(html){var f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:-99px;top:0';
  f.onload=function(){setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('Printing is not available in this browser. Open the app in Chrome.')}setTimeout(function(){f.remove()},120000)},500)};
  f.srcdoc=html;document.body.appendChild(f)};
@@ -9760,61 +9544,7 @@ window.bcNext=function(){
   if(!cells.length)return alert('These items have a code that cannot be printed here. Open the item, clear the shop code box, press Make for your own short code, and Save.');
   if(skip.length)alert('Not printed — these codes cannot be label-printed here: '+skip.slice(0,8).join(', ')+(skip.length>8?' and more':'')+'. Open each item, clear the shop code box, press Make, and Save to give it your own short code.');
   var w=window.open('','_blank');if(!w)return alert('Allow pop-ups for this site, then press Print again.');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Barcode labels</title><style>'+(window.bcLabelCss?bcLabelCss():'@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}.lb{border:1px dashed #bbb;height:34mm;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-size:8pt;font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-size:8pt;font-weight:700}.pc{font-size:6.5pt;line-height:1;color:#000}.lb svg{width:100%;height:15mm}')+'</style></head><body><div class="g">'+cells.join('')+'</div>\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Barcode labels</title><style>'+(window.bcLabelCss?bcLabelCss():'@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}.lb{border:1px dashed #bbb;height:34mm;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-size:8pt;font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-size:8pt;font-weight:700}.pc{font-size:6.5pt;line-height:1;color:#000}.lb svg{width:100%;height:15mm}')+'</style></head><body><div class="g">'+cells.join('')+'</div>\n</body></html>');
   w.document.close();bcClose();setTimeout(function(){var printed=false;try{w.focus();w.print();printed=true}catch(e){}if(printed&&confirm('Did the labels print correctly?\n\nOK = count them as printed.\nCancel = do not count (print again later).')){done.forEach(function(x){x[0].bp=Math.max(+x[0].bp||0,bcOff(x[0])+x[1])});save();if(typeof render==='function')render()}},500)};
  function btn(){try{if(typeof pg==='undefined'||pg!=='items'||(typeof iform!=='undefined'&&iform))return;var v=document.getElementById('v');if(!v||document.getElementById('bclb'))return;
   var d=document.createElement('div');d.id='bclb';d.style.cssText='display:flex;justify-content:flex-end;padding:6px 0';d.innerHTML='<button class="s" onclick="bcLabels()">Print barcode labels</button>';v.insertBefore(d,v.firstChild)}catch(e){}}
@@ -10913,61 +10643,7 @@ window.bcNext=function(){
       terms=(p.terms&&p.pr_tm!==0)?'<p>'+esc(p.terms).replace(/\n/g,'<br>')+'</p>':'',
       margin=Math.max(0,Math.min(25,p.pr_margin==null?12:(+p.pr_margin||0))),
       size=p.size==='A5'?'A5':'A4',land=p.pr_or==='land'?' landscape':'',
-      html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(title||'Print')+'</title><style>@page{size:'+size+land+';margin:'+margin+'mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:13px}header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #345;padding-bottom:8px;margin-bottom:12px}header h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}.r{text-align:right}</style></head><body><header>'+logo+'<div><h2>'+esc(name)+'</h2>'+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(p.phone?'<div>'+esc(p.phone)+'</div>':'')+'</div></header>'+body+bank+terms+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body></html>';
+      html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(title||'Print')+'</title><style>@page{size:'+size+land+';margin:'+margin+'mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:13px}header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #345;padding-bottom:8px;margin-bottom:12px}header h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}.r{text-align:right}</style></head><body><header>'+logo+'<div><h2>'+esc(name)+'</h2>'+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(p.phone?'<div>'+esc(p.phone)+'</div>':'')+'</div></header>'+body+bank+terms+'\n</body></html>';
     if(typeof window.__printFrame==='function')return window.__printFrame(html);
     alert('The print preview could not be opened. Please reload the app and try again.');
   };
@@ -15585,61 +15261,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   {k:'all',t:'All settings in one page (old view)',ic:'gear',tab:null}
  ];
  function genHtml(){var s0=sTab;sTab='gen';var h;try{h=_vs.apply(null,arguments)}finally{sTab=s0}return h}
- function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body>','text/html');return d.body}
+ function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'\n</body>','text/html');return d.body}
  function tabsOf(root){var o={};[].forEach.call(root.querySelectorAll('.pills button'),function(b){var m=/sTab=\\?'(\w+)\\?'/.exec(b.getAttribute('onclick')||'');if(m)o[m[1]]=1});return o}
  function title(el){var h=el.querySelector('h3,h4,summary,b,.sh');return ((h||el).textContent||'').trim().replace(/\s+/g,' ')}
  function cardsOf(root){var L=[];[].forEach.call(root.children,function(c){if(c.classList&&c.classList.contains('sgrid')){[].forEach.call(c.children,function(x){L.push(x)})}else if(c.tagName==='DIV'&&!c.classList.contains('pills'))L.push(c)});return L}
@@ -17291,61 +16913,7 @@ function irnHtml(b){var h='';if(b.irn)h+='<div><b>IRN:</b> <span style="word-bre
 if(typeof window.vBillView==='function'){var _vb=window.vBillView;window.vBillView=function(){var h=_vb.apply(this,arguments);try{var b=bl(viewB);if(b&&typeof h==='string'){
  h+='<div class="card"><b>E-invoice / E-way bill</b>'+(irnHtml(b)?'<div style="margin:8px 0;line-height:1.6">'+irnHtml(b)+'</div>':'<p class="mu" style="margin:6px 0">Download the JSON, upload it on the GST portal, then save the IRN / e-way number here.</p>')
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="s" onclick="einvExport('+b.no+')">E-invoice JSON</button><button class="s" onclick="ewayExport('+b.no+')">E-way bill JSON</button><button class="s" onclick="einvIrn('+b.no+')">Save IRN / E-way no.</button></div></div>'}}catch(e){}return h};try{vBillView=window.vBillView}catch(e){}}
-if(typeof window.billHtml==='function'){var _bh=window.billHtml;window.billHtml=function(b){var h=_bh.apply(this,arguments);try{if(b&&(b.irn||b.ewbNo)&&typeof h==='string'){var blk='<div style="margin-top:8px;font-size:12px;line-height:1.6">'+irnHtml(b)+'</div>';h=h.replace(/<\/body>/i,blk+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body>');if(h.indexOf(blk)<0)h+=blk}}catch(e){}return h};try{billHtml=window.billHtml}catch(e){}}
+if(typeof window.billHtml==='function'){var _bh=window.billHtml;window.billHtml=function(b){var h=_bh.apply(this,arguments);try{if(b&&(b.irn||b.ewbNo)&&typeof h==='string'){var blk='<div style="margin-top:8px;font-size:12px;line-height:1.6">'+irnHtml(b)+'</div>';h=h.replace(/<\/body>/i,blk+'\n</body>');if(h.indexOf(blk)<0)h+=blk}}catch(e){}return h};try{billHtml=window.billHtml}catch(e){}}
 /* Hindi */
 try{window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{'E-invoice JSON':'ई-इनवॉइस JSON','E-way bill JSON':'ई-वे बिल JSON','Save IRN / E-way no.':'IRN / ई-वे नंबर सेव करें','E-invoice / E-way bill':'ई-इनवॉइस / ई-वे बिल','Download JSON':'JSON डाउनलोड करें','Copy JSON':'JSON कॉपी करें','Your GSTIN':'आपका GSTIN','Buyer GSTIN (B2B)':'खरीदार का GSTIN (B2B)','Your PIN code':'आपका पिन कोड','Buyer PIN code':'खरीदार का पिन कोड','Your city / location':'आपका शहर','Buyer city / location':'खरीदार का शहर','Transporter name':'ट्रांसपोर्टर का नाम','Vehicle number':'गाड़ी नंबर','Distance (km, 0 = portal calculates)':'दूरी (km, 0 = पोर्टल हिसाब करेगा)','Transport mode':'परिवहन का तरीका','Road':'सड़क','Rail':'रेल','Air':'हवाई','Ship':'जहाज़'})}catch(e){}
 })();
@@ -18087,61 +17655,7 @@ function injectPrint(html){
   var b=(D.bills||[]).filter(function(x){return x.no===+m[1]})[0];
   var blk=gstBlockHtml(b);
   if(!blk||html.indexOf('Our GSTIN')>=0)return html;
-  if(/<\/body>/i.test(html))return html.replace(/<\/body>/i,blk+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body>');
+  if(/<\/body>/i.test(html))return html.replace(/<\/body>/i,blk+'\n</body>');
   return html+blk;
 }
 wrap('__printFrame',function(o){return function(html){return o.call(this,injectPrint(html))}});
@@ -22630,61 +22144,7 @@ window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
      if(/^(Bill|Invoice|Payment|Sale Invoice|Tax Invoice)\b/i.test(t)
         && window.lbFootOn&&lbFootOn()
         && html.indexOf('Made with Lazy Billing')<0 && /<\/body>/i.test(html)){
-      html=html.replace(/<\/body>/i,'<div style="text-align:center;color:#8a90a6;font-size:11px;margin-top:12px;font-family:Arial,sans-serif">Made with Lazy Billing \u00b7 lazybilling.in</div>\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body>');
+      html=html.replace(/<\/body>/i,'<div style="text-align:center;color:#8a90a6;font-size:11px;margin-top:12px;font-family:Arial,sans-serif">Made with Lazy Billing \u00b7 lazybilling.in</div>\n</body>');
      }
     }
    }catch(e){console.error(e)}
@@ -23861,7 +23321,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v104 (2.03)';
+   d.textContent='Lazy Billing v105 (2.04)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24731,61 +24191,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
 (function(){
  var _vs=window.vSettings; if(typeof _vs!=='function')return;
  var _st=document.createElement('style');_st.textContent='@media(min-width:900px){.sset{flex-wrap:wrap}.ssbody{flex:1 1 55%;min-width:0}.sset>.vnset{flex:1 1 100%;order:3;max-width:none!important}.vnset .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.vnset input,.vnset select{width:100%;box-sizing:border-box}}body[data-watab]:not([data-watab=voice]) .sset>.vnset{display:none!important}';document.head.appendChild(_st);
- function parse(html){return new DOMParser().parseFromString('<body>'+html+'\n
-<script id="live-dispatch-home-v104">
-/* v104: Live Dispatch box on Home. Live sessions (driver allowed location,
-   1-hour window) show as green cards above Remaining dispatch; tap opens
-   the live map directly. No live session = one small hint line. */
-(function(){
- var st=document.createElement('style');
- st.textContent='.lb-live{border:1.5px solid #16a34a;background:linear-gradient(180deg,#f0fdf4,#fff)}'
- +'.lb-live .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:7px;box-shadow:0 0 0 4px #dcfce7}'
- +'.lb-live .r{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 2px;border-top:1px solid #bbf7d0;cursor:pointer}'
- +'.lb-live .r:first-of-type{border-top:0}.lb-live .left{color:#15803d;font-weight:800;white-space:nowrap}'
- +'.lb-live-hint{padding:10px 14px}.lb-live-hint .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:7px}';
- document.head.appendChild(st);
- function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
-  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
- function liveList(){try{return trkList().filter(function(s){return s.status==='live'&&(!s.expiresAt||s.expiresAt>Date.now())})}catch(e){return[]}}
- function waitList(){try{return trkList().filter(function(s){return s.status==='waiting'&&Date.now()-(s.createdAt||0)<2*3600e3})}catch(e){return[]}}
- window.lbLiveBox=function(){
-  var live=liveList(),wait=waitList();
-  if(!live.length){
-   return '<div class="card lb-live-hint"><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b> <span class="mu">· '
-    +(wait.length?wait.length+' '+LB_T('waiting for driver location','चालक के स्थान की प्रतीक्षा'):LB_T('no delivery is live right now','अभी कोई डिलीवरी लाइव नहीं है'))+'</span></div>';
-  }
-  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
-   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
-  live.forEach(function(s){
-   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
-    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
-  });
-  return h+'</div>';
- };
- var lastRef=0;
- function refresh(){
-  var now=Date.now();if(now-lastRef<20000)return;lastRef=now;
-  try{trkList().filter(function(s){return (s.status==='live'||s.status==='waiting')&&now-(s.createdAt||0)<3*3600e3})
-   .forEach(function(s){trkRefresh(s).then(paint)});}catch(e){}
- }
- function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
- var _vp=window.vPendDisp;
- if(typeof _vp==='function'){
-  window.vPendDisp=vPendDisp=function(){
-   var h=_vp.apply(this,arguments);
-   try{
-    if((D.ps||{}).f_dsp===0)return h;
-    setTimeout(refresh,0);
-    return '<div id="lbLiveBox">'+window.lbLiveBox()+'</div>'+h;
-   }catch(e){return h}
-  };
- }
- setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
- window.__liveHome104=1;
-})();
-</script>
-</body>','text/html').body}
+ function parse(html){return new DOMParser().parseFromString('<body>'+html+'\n</body>','text/html').body}
  function extract(tab,sel){
    var s0=sTab; sTab=tab; var html;
    try{html=_vs()}finally{sTab=s0}
@@ -26349,7 +25755,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 </script>
 
 <script id="lb-print-v98">
-/* v104 (2.03) Print settings expansion (own style, add-on):
+/* v105 (2.04) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -26788,6 +26194,73 @@ if(typeof _vS98==='function'){
  }
  setInterval(function(){if(document.getElementById('lbLiveBox')){refresh();paint()}},30000);
  window.__liveHome104=1;
+})();
+</script>
+<script id="party-search-fix-v105">
+/* v105: party/list search must stay filtered.
+   Root cause: capRows() inside enhance() runs 280ms after typing and
+   re-shows the first 150 rows, overriding flt() (150ms debounce).
+   Fix: filter instantly on input, re-apply after capRows runs, and
+   keep re-applying while a search is active. No re-render, focus stays. */
+(function(){
+ function dg2(s){return String(s||'').replace(/\D/g,'')}
+ function isSearch(t){return t&&t.tagName==='INPUT'&&/flt\(/.test(t.getAttribute('oninput')||'')}
+ function apply(q){
+  q=String(q||'').toLowerCase().trim();
+  var d=dg2(q),nm=null;
+  if(d.length>=2&&!/[a-z]/.test(q)&&window.D&&D.parties){
+   nm=D.parties.filter(function(p){return dg2(p.phone).indexOf(d)>=0})
+     .map(function(p){return String(p.name||'').trim().toLowerCase()});
+  }
+  var vis=0;
+  document.querySelectorAll('[data-n]').forEach(function(e){
+   var s=e.dataset.n||'';
+   var show=!q||s.indexOf(q)>=0||(nm&&nm.some(function(n){return n&&s.indexOf(n)>=0}));
+   e.style.display=show?'':'none';
+   if(show)vis++;
+  });
+  /* hide Show-more cap button while searching */
+  document.querySelectorAll('[data-v20-showmore]').forEach(function(b){b.style.display=q?'none':''});
+  return vis;
+ }
+ var cur=null,timers=[];
+ function schedule(t){
+  cur=t;
+  timers.forEach(clearTimeout);timers=[];
+  apply(t.value);
+  if(!t.value.trim())return;
+  [160,300,450,700].forEach(function(ms){
+   timers.push(setTimeout(function(){if(cur===t&&document.contains(t))apply(t.value)},ms));
+  });
+ }
+ document.addEventListener('input',function(e){
+  if(isSearch(e.target))schedule(e.target);
+ },true);
+ /* safety net: if anything (capRows/enhance/render) un-hides rows while
+    a search box has text, re-filter. Cheap: only checks display state. */
+ setInterval(function(){
+  var t=cur;
+  if(!t||!document.contains(t)||!t.value.trim())return;
+  var q=t.value.toLowerCase().trim(),bad=false;
+  var rows=document.querySelectorAll('[data-n]');
+  for(var i=0;i<rows.length;i++){
+   var s=rows[i].dataset.n||'';
+   if(rows[i].style.display!=='none'&&s.indexOf(q)<0){
+    /* phone-number search: row may match by party name */
+    var d=dg2(q);
+    if(!(d.length>=2&&!/[a-z]/.test(q))) {bad=true;break}
+    var ok=false;
+    if(window.D&&D.parties){ok=D.parties.some(function(p){return dg2(p.phone).indexOf(d)>=0&&s.indexOf(String(p.name||'').trim().toLowerCase())>=0})}
+    if(!ok){bad=true;break}
+   }
+  }
+  if(bad)apply(t.value);
+ },400);
+ /* immediate flt for any programmatic callers */
+ var _f=window.flt;
+ window.flt=function(v){apply(v);if(_f&&_f!==window.flt){/* keep totals hook */try{_f(v)}catch(e){}apply(v)}};
+ try{flt=window.flt}catch(e){}
+ window.__lbSearchApply=apply;
 })();
 </script>
 </body>
