@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v85 (1.84) owner transfer: master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v86 (1.85) live balance while typing; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3707,7 +3707,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v85 (1.84)';window.LB_VERSION='v85 (1.84)';
+var APPV='Lazy Billing v86 (1.85)';window.LB_VERSION='v86 (1.85)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23210,7 +23210,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v85 (1.84)';
+   d.textContent='Lazy Billing v86 (1.85)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25279,5 +25279,78 @@ strip();
  }catch(e){}
 })();
 </script>
+<script id="live-balance-v86">
+/* v86: Balance turant calculate hota hai typing ke saath (har keystroke),
+   Save/blur ka wait nahi. Existing totals/save logic same hai - ye sirf
+   screen par dikhne wala Balance/Total live refresh karta hai.
+   Sale: Received/Discount/item qty-rate. Purchase: Paid/Discount/item.
+   Estimate/Order/Challan me Paid/Balance field hai hi nahi (sirf Total),
+   wahan item typing par Total live hota hai. Negative/empty = 0. */
+(function(){
+ function num(v){var n=parseFloat(v);return isFinite(n)&&n>0?n:0}
+ function gv(id){var e=document.getElementById(id);return e?e.value:''}
+ function saleLive(){
+  try{
+   if(typeof draft==='undefined'||!draft||!document.getElementById('bp'))return;
+   var sub=0,lines=draft.lines||[],ov={};
+   document.querySelectorAll('input.eln').forEach(function(e){
+    var m=/editLn\((\d+),'(qty|rate)'/.exec(e.getAttribute('onchange')||'');
+    if(m){ov[m[1]]=ov[m[1]]||{};ov[m[1]][m[2]]=num(e.value)}
+   });
+   lines.forEach(function(l,k){
+    var q=ov[k]&&ov[k].qty!==undefined?ov[k].qty:(+l.qty||0);
+    var r=ov[k]&&ov[k].rate!==undefined?ov[k].rate:(+l.rate||0);
+    sub+=Math.round(q*r*100)/100;
+   });
+   var bn=gv('bi').trim(),bq=num(gv('bq')),br=gv('br');
+   if(bn&&bq>0&&br!=='')sub+=bq*num(br);
+   var disc=num(gv('dsc')!==''?gv('dsc'):(draft.disc||0));
+   if(document.activeElement&&document.activeElement.id==='dpc')disc=+draft.disc||0;
+   var tot=Math.max(sub-disc,0),paid=num(gv('bp')),bal=Math.max(tot-paid,0);
+   var e=document.getElementById('dsT');if(e)e.textContent=money(tot);
+   var t=document.getElementById('tts');if(t)t.textContent=money(sub);
+   var sf=document.getElementById('sfbd');if(sf)sf.textContent=money(bal);
+   var dn=document.getElementById('dn');
+   if(dn){
+    if(paid>0)dn.innerHTML='Received '+money(paid)+' · <b class="red">Remaining on this bill '+money(bal)+'</b>'+(paid>tot?' · extra '+money(paid-tot)+' kept as advance':'');
+    else dn.innerHTML='Full amount '+money(tot)+' will stay pending';
+   }
+   ['sfrc','rcTick'].forEach(function(id){var c=document.getElementById(id);if(c)c.checked=tot>0&&paid>=tot-0.009});
+  }catch(x){}
+ }
+ function docLive(){
+  try{
+   if(typeof ddraft==='undefined'||!ddraft||!document.getElementById('dit'))return;
+   var gross=0,lines=ddraft.lines||[],ov={};
+   document.querySelectorAll('input.eln').forEach(function(e){
+    var m=/editDLn\((\d+),'(qty|rate)'/.exec(e.getAttribute('onchange')||'');
+    if(m){ov[m[1]]=ov[m[1]]||{};ov[m[1]][m[2]]=num(e.value)}
+   });
+   lines.forEach(function(l,k){
+    var q=ov[k]&&ov[k].qty!==undefined?ov[k].qty:(+l.qty||0);
+    var r=ov[k]&&ov[k].rate!==undefined?ov[k].rate:(+l.rate||0);
+    gross+=Math.round(q*r*100)/100;
+   });
+   var dn2=gv('dit').trim(),dq=num(gv('dqt')),dr=gv('drt');
+   if(dn2&&dq>0&&dr!=='')gross+=dq*num(dr);
+   var disc=(ddraft.t==='pur')?num(gv('ddisc')!==''?gv('ddisc'):(ddraft.disc||0)):0;
+   var net=Math.max(gross-disc,0),paid=num(gv('dpd')),bal=Math.max(net-paid,0);
+   var netEl=document.getElementById('ddnet');if(netEl)netEl.textContent=money(net);
+   var due=document.getElementById('dpdue');
+   if(due)due.textContent=((window.isM&&isM())?'Balance due: ':'')+money(bal);
+   var box=document.querySelector('.dkb .dkr .tot');
+   if(box&&box.id!=='ddnet'&&box.id!=='dpdue')box.textContent=money(gross);
+  }catch(x){}
+ }
+ document.addEventListener('input',function(e){
+  var id=e.target&&e.target.id,cls=(e.target&&e.target.className)||'';
+  var oc=(e.target&&e.target.getAttribute&&e.target.getAttribute('onchange'))||'';
+  if(['bp','dsc','dpc','bq','br','bi'].indexOf(id)>=0||/editLn\(/.test(oc))setTimeout(saleLive,0);
+  if(['dpd','ddisc','dqt','drt','dit','dmr','dpd2'].indexOf(id)>=0||/editDLn\(/.test(oc))setTimeout(docLive,0);
+ },true);
+ window.__lbLiveBal={sale:saleLive,doc:docLive};
+})();
+</script>
 </body>
+
 </html>
