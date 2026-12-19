@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v113 (2.12) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v114 (2.13) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3747,7 +3747,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v113 (2.12)';window.LB_VERSION='v113 (2.12)';
+var APPV='Lazy Billing v114 (2.13)';window.LB_VERSION='v114 (2.13)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23406,7 +23406,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v113 (2.12)';
+   d.textContent='Lazy Billing v114 (2.13)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26645,6 +26645,240 @@ if(typeof _vS98==='function'){
   }catch(e){}
  }
  setInterval(fix,600);fix();
+})();
+</script>
+<script>
+/* v114: dispatch edit/delete + dispatched-bill delete.
+   Native confirm()/prompt() atak jaate hain phone PWA / desktop app me,
+   isliye in-app dialog. Bill delete par dispatch warning + dispatch
+   records saaf. Stock/balance logic purani wali hi. */
+(function(){
+ if(window.__dispDelFix114)return;window.__dispDelFix114=1;
+ var st=document.createElement('style');
+ st.textContent='#dspEd{z-index:9998!important}'
+  +'.dhact{position:sticky;bottom:78px;z-index:6;background:var(--k26,#fff);padding:8px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.14)}'
+  +'@media(min-width:901px){.dhact{bottom:12px}}'
+  +'.lbdlg{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}'
+  +'@media(min-width:601px){.lbdlg{align-items:center}}'
+  +'.lbdlg .box{background:var(--k26,#fff);color:var(--k131,#2d3350);width:100%;max-width:480px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px}'
+  +'@media(min-width:601px){.lbdlg .box{border-radius:18px}}'
+  +'.lbdlg textarea{width:100%;box-sizing:border-box;min-height:64px;border:1px solid var(--k70,#ccc);border-radius:10px;padding:10px;font:inherit;margin-top:6px}';
+ document.head.appendChild(st);
+ function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function sentQty(l){try{return dq(l)}catch(e){return +l.dq||0}}
+ /* In-app confirm; needReason=true par reason likhna zaroori. */
+ window.lbConfirm=function(title,bodyHtml,okLabel,needReason,preset,cb){
+  var old=document.getElementById('lbDlg');if(old)old.remove();
+  var o=document.createElement('div');o.id='lbDlg';o.className='lbdlg';
+  o.innerHTML='<div class="box" role="dialog" aria-modal="true">'
+   +'<b style="font-size:17px">'+escH(title)+'</b>'
+   +'<div style="margin:10px 0;line-height:1.55;font-size:14.5px">'+bodyHtml+'</div>'
+   +(needReason?'<label style="font-size:13px;font-weight:600">Reason (Activity History me save hoga)</label>'
+     +'<textarea id="lbDlgReason" placeholder="Reason likho">'+escH(preset||'')+'</textarea>'
+     +'<div id="lbDlgErr" style="color:#d93025;font-size:13px;margin-top:4px;display:none">Pehle reason likho, phir delete hoga.</div>':'')
+   +'<div style="display:flex;gap:10px;margin-top:16px">'
+   +'<button class="s" id="lbDlgNo" style="flex:1;min-height:48px">Cancel</button>'
+   +'<button id="lbDlgYes" style="flex:1;min-height:48px;border:0;border-radius:12px;background:#d93025;color:#fff;font-weight:700;font-size:15px">'+escH(okLabel)+'</button>'
+   +'</div></div>';
+  document.body.appendChild(o);
+  function close(){o.remove()}
+  o.onclick=function(e){if(e.target===o)close()};
+  document.getElementById('lbDlgNo').onclick=close;
+  document.getElementById('lbDlgYes').onclick=function(){
+   var reason='';
+   if(needReason){
+    reason=(document.getElementById('lbDlgReason').value||'').trim();
+    if(!reason){document.getElementById('lbDlgErr').style.display='block';
+     document.getElementById('lbDlgReason').focus();return;}
+   }
+   close();cb(reason);
+  };
+  if(needReason&&!preset){var t=document.getElementById('lbDlgReason');if(t)t.focus();}
+ };
+ function logAct(s,ch){
+  try{D.acts=D.acts||[];D.acts.push({id:'a'+uid(),t:Date.now(),u:localStorage.getItem('actUser')||'Unknown',a:'edit',c:'dsp',s:String(s).slice(0,160),ch:ch});}catch(e){}
+ }
+ /* ---- Bill delete: dispatched maal par saaf warning, dispatch record bhi saaf ---- */
+ var _delBill=window.delBill;
+ window.delBill=function(no){
+  var b=(typeof bl==='function')?bl(no):null;
+  if(!b){if(_delBill)return _delBill(no);return;}
+  var sentLines=(b.lines||[]).filter(function(l){return sentQty(l)>0});
+  var dspRecs=[];try{dspRecs=(D.dsp||[]).filter(function(r){return r.no===no})}catch(e){}
+  var body='';
+  if(sentLines.length||dspRecs.length){
+   body='<div style="background:#fff4e5;border:1px solid #f0c36d;border-radius:10px;padding:10px 12px;margin-bottom:10px">'
+    +'<b>Is bill ka maal dispatch ho chuka hai:</b><br>'
+    +sentLines.map(function(l){return '• '+escH(l.name)+' — '+sentQty(l)+' '+escH(l.unit||'')+' bheja gaya'}).join('<br>')
+    +'</div>'
+    +'Bill delete karne par:<br>'
+    +'• Ye dispatch history se <b>hat jayega</b> ('+dspRecs.length+' dispatch record)<br>'
+    +'• Stock wapas jud jayega aur party balance theek ho jayega<br>'
+    +'• Transporter ko bheja gaya purana WhatsApp message wapas nahi aayega<br>'
+    +'• Ye wapas nahi hoga (undo nahi hai)';
+  }else{
+   body='Stock wapas jud jayega aur party balance theek ho jayega.<br>Ye wapas nahi hoga (undo nahi hai).';
+  }
+  lbConfirm('Bill #'+no+' delete karein?',body,'Delete bill',false,'',function(){
+   if(!b.x)(b.lines||[]).forEach(function(l){
+    var i=(l.iid&&typeof I==='function'&&I(l.iid))||(typeof findI==='function'&&findI(l.name));
+    if(i)i.qty=(typeof rnd==='function'?rnd(i.qty+l.qty):Math.round((i.qty+l.qty)*100)/100);
+   });
+   (D.pays||[]).filter(function(x){return x.note==='With bill #'+no}).forEach(function(x){delRec('pays',x)});
+   (D.pays||[]).forEach(function(x){if(x.bn===no)delete x.bn});
+   dspRecs.forEach(function(r){delRec('dsp',r)});
+   if(sentLines.length)logAct('Deleted dispatched bill · Bill #'+no,
+    sentLines.map(function(l){return l.name+' '+sentQty(l)+' '+l.unit+' dispatched'}));
+   delRec('bills',b);
+   try{viewB=null;openB=null;form=false;draft={pid:'',name:'',phone:'',lines:[]};}catch(e){}
+   save();render();
+   try{if(typeof toast==='function')toast('Bill #'+no+' deleted')}catch(e){}
+  });
+ };
+ /* ---- Dispatch History delete: in-app dialog + reason ---- */
+ if(typeof dhDel==='function'){
+  dhDel=window.dhDel=function(){
+   var e=(typeof dhFind==='function')?dhFind(dhSel||dhAuto):null;if(!e)return;
+   var b=e.b;
+   var body=e.items.map(function(x){return '• '+escH(x.name)+' — '+x.q+' '+escH(x.unit||'')}).join('<br>')
+    +'<br><br>Ye maal <b>Remaining dispatch</b> me wapas aa jayega.<br>Stock aur balance nahi badlega.';
+   lbConfirm('Bill #'+e.no+' ka dispatch delete karein?',body,'Delete dispatch',true,'',function(reason){
+    var rec=(typeof dhRec==='function')?dhRec(e):null,touched=[];
+    e.items.forEach(function(x){
+     var l=x.l;
+     if(x.leg)l.trips=[];
+     else{var i=(l.trips||[]).indexOf(x.t);if(i>=0)l.trips.splice(i,1);}
+     touched.push(l);
+    });
+    if(typeof dhFix==='function')dhFix(touched);
+    else touched.forEach(function(l){if(typeof reTrips==='function')reTrips(l)});
+    if(rec)delRec('dsp',rec);
+    logAct('Deleted dispatch · Bill #'+e.no+' · '+(((typeof P==='function'&&P(b.pid))||{}).name||''),
+     e.items.map(function(x){return x.name+' '+x.q+' '+x.unit}).concat(['Reason: '+reason]));
+    save();dhSel=null;dhEd=false;try{lastDisp=null}catch(_){}
+    render();window.scrollTo(0,0);
+    try{if(typeof toast==='function')toast('Dispatch deleted')}catch(_){}
+   });
+  };
+ }
+ /* ---- Dispatch detail par Delete button saaf dikhe (phone+desktop) ---- */
+ if(typeof dhView==='function'){
+  var _dhView=dhView;
+  dhView=window.dhView=function(e){
+   return _dhView(e)
+    +'<button class="dxsec" style="width:100%;justify-content:center;margin-top:10px;color:#d93025;min-height:48px" onclick="dhDel()">Delete this dispatch</button>';
+  };
+ }
+ /* ---- Bill ke Dispatch screen se trip delete: in-app dialog ---- */
+ window.delTrip=function(no,k,j){
+  var b=(typeof bl==='function')?bl(no):null;if(!b)return;
+  var l=b.lines[k];if(!l)return;
+  var legacy=(j<0),t=legacy?{d:l.sentOn||b.date,q:sentQty(l)}:(l.trips||[])[j];
+  if(!t)return;
+  var body='• '+escH(l.name)+' — '+t.q+' '+escH(l.unit||'')+' (Bill #'+no+')'
+   +'<br><br>Ye maal <b>Remaining dispatch</b> me wapas aa jayega.<br>Stock aur balance nahi badlega.';
+  lbConfirm('Ye dispatch delete karein?',body,'Delete dispatch',true,'',function(reason){
+   if(legacy)l.trips=[];else l.trips.splice(j,1);
+   if(typeof reTrips==='function')reTrips(l);
+   /* transporter dispatch record sync */
+   try{
+    (D.dsp||[]).slice().forEach(function(r){
+     if(r.no!==no||Math.abs((+r.date||0)-(+t.d||0))>=15000)return;
+     var idx=(r.items||[]).findIndex(function(x){return x.name===l.name&&Math.abs((+x.q||0)-(+t.q||0))<1e-9});
+     if(idx<0)idx=(r.items||[]).findIndex(function(x){return x.name===l.name});
+     if(idx>=0)r.items.splice(idx,1);
+     if(!r.items||!r.items.length)delRec('dsp',r);
+    });
+   }catch(e){}
+   logAct('Deleted dispatch · Bill #'+no+' · '+(((typeof P==='function'&&P(b.pid))||{}).name||''),
+    [l.name+' '+t.q+' '+l.unit,'Reason: '+reason]);
+   try{lastDisp=null}catch(e){}
+   save();render();
+   try{if(typeof toast==='function')toast('Dispatch deleted')}catch(e){}
+  });
+ };
+ /* ---- Trip editor ka Delete: reason wahi se, confirm in-app ---- */
+ window.dispEdDel=function(){
+  var ctx=window.__dspEdCtx;if(!ctx)return;
+  var rsEl=document.getElementById('dsp_reason'),reason=rsEl?rsEl.value.trim():'';
+  var no=ctx.no,k=ctx.k,j=ctx.j;
+  if(typeof dispEdClose==='function')dispEdClose();
+  /* delTrip apna dialog kholega; reason pehle se bhara milega */
+  var b=(typeof bl==='function')?bl(no):null;if(!b)return;
+  var l=b.lines[k];if(!l)return;
+  var legacy=(j<0),t=legacy?{d:l.sentOn||b.date,q:sentQty(l)}:(l.trips||[])[j];
+  if(!t)return;
+  lbConfirm('Ye dispatch delete karein?',
+   '• '+escH(l.name)+' — '+t.q+' '+escH(l.unit||'')+' (Bill #'+no+')'
+   +'<br><br>Ye maal <b>Remaining dispatch</b> me wapas aa jayega.<br>Stock aur balance nahi badlega.',
+   'Delete dispatch',true,reason,function(rs){
+    if(legacy)l.trips=[];else l.trips.splice(j,1);
+    if(typeof reTrips==='function')reTrips(l);
+    try{
+     (D.dsp||[]).slice().forEach(function(r){
+      if(r.no!==no||Math.abs((+r.date||0)-(+t.d||0))>=15000)return;
+      var idx=(r.items||[]).findIndex(function(x){return x.name===l.name&&Math.abs((+x.q||0)-(+t.q||0))<1e-9});
+      if(idx<0)idx=(r.items||[]).findIndex(function(x){return x.name===l.name});
+      if(idx>=0)r.items.splice(idx,1);
+      if(!r.items||!r.items.length)delRec('dsp',r);
+     });
+    }catch(e){}
+    logAct('Deleted dispatch · Bill #'+no,[l.name+' '+t.q+' '+l.unit,'Reason: '+rs]);
+    try{lastDisp=null}catch(e){}
+    save();render();
+    try{if(typeof toast==='function')toast('Dispatch deleted')}catch(e){}
+   });
+ };
+ /* ---- Dispatch edit Save: native confirm ki jagah in-app dialog ---- */
+ function withConfirm(fn){
+  var oc=window.confirm;window.confirm=function(){return true};
+  try{return fn()}finally{window.confirm=oc}
+ }
+ function infoDlg(title,body,focusId){
+  lbConfirm(title,body,'Samajh gaya',false,'',function(){
+   if(focusId){var el=document.getElementById(focusId);if(el)el.focus();}
+  });
+ }
+ if(typeof dhSave==='function'){
+  var _dhSave=dhSave;
+  dhSave=window.dhSave=function(){
+   var e=(typeof dhFind==='function')?dhFind(dhSel||dhAuto):null;
+   if(!e)return _dhSave();
+   var changes=[],needReason=false,allGone=true;
+   e.items.forEach(function(x,i){
+    var el=document.getElementById('dhq'+i),v=el?(el.value===''?0:+el.value):x.q;
+    if(v>0)allGone=false;
+    if(!(v>0)){changes.push('Remove '+x.name+' ('+x.q+' '+x.unit+')');needReason=true;}
+    else if(Math.abs(v-x.q)>1e-9){changes.push(x.name+': '+x.q+' → '+v+' '+x.unit);if(v<x.q)needReason=true;}
+   });
+   if(allGone)return dhDel();
+   var ds=(document.getElementById('dhd')||{}).value||'';
+   if(ds&&typeof dayStr==='function'&&ds!==dayStr(e.d))changes.push('Date badlegi');
+   if(!changes.length)return withConfirm(_dhSave);
+   var reason=((document.getElementById('dhreason')||{}).value||'').trim();
+   if(needReason&&!reason)
+    return infoDlg('Reason likho','Quantity kam ya item remove karne par reason likhna zaroori hai. Neeche Reason wale box me likh kar phir Save dabao.','dhreason');
+   lbConfirm('Dispatch changes save karein?',
+    changes.map(function(c){return '• '+escH(c)}).join('<br>')
+    +'<br><br>Stock aur balance nahi badlega.',
+    'Save changes',false,'',function(){withConfirm(_dhSave)});
+  };
+ }
+ if(typeof dispEdSave==='function'){
+  var _dispEdSave=dispEdSave;
+  window.dispEdSave=function(){
+   var ctx=window.__dspEdCtx;if(!ctx)return _dispEdSave();
+   var qEl=document.getElementById('dsp_q'),v=qEl?+qEl.value:NaN;
+   var reason=((document.getElementById('dsp_reason')||{}).value||'').trim();
+   if(v>0&&v<ctx.oldQ-1e-9&&!reason)
+    return infoDlg('Reason likho','Quantity kam karne par reason likhna zaroori hai. Reason wale box me likh kar phir Save dabao.','dsp_reason');
+   if(!(v>0)||Math.abs(v-ctx.oldQ)<1e-9)return withConfirm(_dispEdSave);
+   lbConfirm('Dispatch changes save karein?',
+    '• Quantity: '+ctx.oldQ+' → '+v+'<br><br>Stock aur balance nahi badlega.',
+    'Save changes',false,'',function(){withConfirm(_dispEdSave)});
+  };
+ }
+
 })();
 </script>
 </body>
