@@ -826,14 +826,36 @@ function pinIcon(kind){
  return L.divIcon({className:'pin-wrap',iconSize:[44,52],iconAnchor:[22,50],popupAnchor:[0,-48],
   html:'<div class="pin '+kind+'">'+(kind==='goods'?'<span class="pulse"></span>':'')+'<span class="bubble">'+svg+'</span></div>'});
 }
+
+/* Detailed free vector map (OpenFreeMap Liberty, no key) over OSM fallback.
+   If vector/CDN fails, the OSM raster underneath stays visible. */
+function lbDetailedTiles(map,lang){
+ var osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
+ osm.addTo(map);
+ function load(src,cb){var sc=document.createElement('script');sc.src=src;sc.onload=function(){cb(true)};sc.onerror=function(){cb(false)};document.head.appendChild(sc)}
+ if(!document.getElementById('lbMaplibreCss')){var l=document.createElement('link');l.id='lbMaplibreCss';l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(l)}
+ load('https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',function(ok){
+  if(!ok||!window.maplibregl)return;
+  load('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js',function(ok2){
+   if(!ok2||!L.maplibreGL)return;
+   fetch('https://tiles.openfreemap.org/styles/liberty').then(function(r){return r.json()}).then(function(style){
+    (style.layers||[]).forEach(function(ly){
+     if(ly.layout&&ly.layout['text-field']&&JSON.stringify(ly.layout['text-field']).indexOf('name')>-1){
+      ly.layout['text-field']=lang==='hi'
+       ?['coalesce',['get','name:hi'],['get','name:nonlatin'],['get','name']]
+       :['coalesce',['get','name:en'],['get','name_en'],['get','name:latin'],['get','name']];
+     }
+    });
+    var gl=L.maplibreGL({style:style,attribution:'© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'});
+    gl.addTo(map);
+    try{var m=gl.getMaplibreMap();m.on('error',function(){try{map.removeLayer(gl)}catch(e){}})}catch(e){}
+   }).catch(function(){});
+  });
+ });
+}
+
 function addBaseTiles(map){
- /* CARTO Voyager raster tiles now return an "API KEY REQUIRED" watermark
-    without a key (verified 2026-12-18), so use retina OpenStreetMap tiles.
-    With a CARTO key, swap this URL for the Voyager rastertiles URL. */
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  maxZoom:19,detectRetina:true,
-  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
- }).addTo(map);
+ lbDetailedTiles(map,LANG);
  L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
 }
 function haversineKm(a,b){
