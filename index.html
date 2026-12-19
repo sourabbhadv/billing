@@ -8748,7 +8748,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* live-sync device limit: Free 1, Pro 2 + extra devices paid for (field x inside the license key), Ultra unlimited */
  /* extra devices still running: new keys carry xd (a list of end times, one per extra device); old keys carry only x (they end with the plan) */
  function xEnds(i){if(!i)return [];if(Array.isArray(i.xd))return i.xd.map(Number).filter(function(e){return e>now()}).sort(function(a,b){return a-b});var c=Math.max(0,Math.floor(+i.x||0)),r=[];for(var k=0;k<c;k++)r.push(+i.e||0);return r}
- function devLim(){var n=CFG.DEV[st.tier];if(n===undefined)n=CFG.DEV.free;if(n===0)return Infinity;if(st.tier==='pro'&&st.info&&st.info.n2===2&&st.info.dv)n+=CFG.DEV.pro;if(st.tier==='pro'&&st.info)n+=xEnds(st.info).length;return n}
+ function isOwnerMail(){try{var e=String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||'').trim().toLowerCase();return e===String(CFG.OWNER).trim().toLowerCase()}catch(x){return false}}
+ function devLim(){if(isOwnerMail())return 7;var n=CFG.DEV[st.tier];if(n===undefined)n=CFG.DEV.free;if(n===0)return Infinity;if(st.tier==='pro'&&st.info&&st.info.n2===2&&st.info.dv)n+=CFG.DEV.pro;if(st.tier==='pro'&&st.info)n+=xEnds(st.info).length;return n}
  try{document.body.classList.add('pfree')}catch(e){}
 
  /* ---------- check a license key ---------- */
@@ -8769,7 +8770,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    .catch(function(){return null})}
  function apply(o){
   var was=st.pro,wt=st.tier,wl=devLim();st.info=o;st.pro=!!(o&&o.e>now()&&!o.mm);st.tier=st.pro?(o.tier||'ultra'):'free';if((wt!==st.tier||wl!==devLim())&&window.lvDevReset)try{window.lvDevReset()}catch(e){}st.other=!!(o&&!o.mm&&!st.pro&&o.dv&&o.all>now());st.expired=!!(o&&!o.mm&&!st.pro&&!st.other&&o.e>0);st.mism=!!(o&&o.mm);st.ready=true;
-  st.trial=false;if(!st.pro&&trialOn()){st.pro=true;st.trial=true;st.tier='pro';st.info={e:trialEndLocal(),tier:'pro',p:'pro',trial:1};st.expired=false}
+  st.trial=false;if(isOwnerMail()){st.pro=true;st.tier='ultra';st.info={e:now()+100*365*864e5,all:now()+100*365*864e5,tier:'ultra',p:'pro',owner:1,m:CFG.OWNER};st.expired=false;st.mism=false;st.other=false}
+  else if(!st.pro&&trialOn()){st.pro=true;st.trial=true;st.tier='pro';st.info={e:trialEndLocal(),tier:'pro',p:'pro',trial:1};st.expired=false}
   try{document.body.classList.toggle('pfree',!st.pro)}catch(e){}
   var sy=document.getElementById('sy');if(sy&&/^(Free|Pro|Ultra)\b/.test(sy.textContent))sy.textContent=st.pro?(st.trial?('Free trial \u00b7 '+Math.max(Math.ceil((st.info.e-now())/864e5),0)+' days left'):(st.tier==='ultra'?'Ultra Pro plan':'Pro plan')):'Free plan';
   if(st.pro&&!was){/* Pro just switched on: restart live sync if this device had it on */
