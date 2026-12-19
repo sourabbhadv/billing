@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v105 (2.04) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v106 (2.05) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3709,7 +3709,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v105 (2.04)';window.LB_VERSION='v105 (2.04)';
+var APPV='Lazy Billing v106 (2.05)';window.LB_VERSION='v106 (2.05)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23321,7 +23321,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v105 (2.04)';
+   d.textContent='Lazy Billing v106 (2.05)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25755,7 +25755,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 </script>
 
 <script id="lb-print-v98">
-/* v105 (2.04) Print settings expansion (own style, add-on):
+/* v106 (2.05) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -26261,6 +26261,71 @@ if(typeof _vS98==='function'){
  window.flt=function(v){apply(v);if(_f&&_f!==window.flt){/* keep totals hook */try{_f(v)}catch(e){}apply(v)}};
  try{flt=window.flt}catch(e){}
  window.__lbSearchApply=apply;
+})();
+</script>
+
+<script id="wa-gap-v106">
+/* v106: WhatsApp message gap setting. Queue-time send_after staggering:
+   cloud VM claim query already respects send_after, desktop sender has its
+   own 20-60s delay; this makes the chosen gap apply to BOTH, incl master
+   cloud sender, with no VM change needed for enforcement. */
+(function(){
+ function gap(){try{var g=PS().waGap||{};var mn=Math.max(0,Math.min(600,+g.min||20));var mx=Math.max(mn,Math.min(900,+g.max||60));return{min:mn,max:mx}}catch(e){return{min:20,max:60}}}
+ function rnd(g){return g.min+Math.random()*(g.max-g.min)}
+ window.__waGap={get:gap,set:function(mn,mx){try{PS().waGap={min:mn,max:mx};save()}catch(e){}
+   /* best-effort mirror for VM sender if columns exist; ignore if not */
+   try{if(window.SB&&typeof obOk==='function'&&obOk())Promise.resolve(SB.from('wa_link').update({gap_min_sec:mn,gap_max_sec:mx}).not('owner','is',null)).catch(function(){})}catch(e){}
+   paintGap();}};
+ function install(){
+  var prev=window.obAdd;
+  if(!prev||prev.__gap106)return;
+  var wrapped=function(list){
+   try{
+    if(Array.isArray(list)&&list.length){
+     var g=gap(),now=Date.now(),base=now;
+     try{base=Math.max(now,+PS().waNextAt||0)}catch(e){}
+     list.forEach(function(r){
+      if(!r||typeof r!=='object')return;
+      var ex=r.send_after?new Date(r.send_after).getTime():0;
+      if(ex>base){base=ex+rnd(g)*1000;return}
+      r.send_after=new Date(base).toISOString();
+      base+=rnd(g)*1000;
+     });
+     try{PS().waNextAt=base;save()}catch(e){}
+    }
+   }catch(e){}
+   return prev.apply(this,arguments);
+  };
+  wrapped.__gap106=1;window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
+ }
+ install();setInterval(install,1500);
+ var PRESETS=[[5,15],[10,30],[20,60],[30,90],[60,120]];
+ function paintGap(){
+  var el=document.getElementById('waGapCard');if(!el)return;
+  var g=gap(),hi=(typeof LANG!=='undefined'&&LANG==='hi');
+  el.innerHTML='<b style="font-size:16px">'+(hi?'संदेशों के बीच अंतर (सेकंड)':'Gap between WhatsApp messages (seconds)')+'</b>'
+   +'<div class="mu" style="margin:6px 0 10px;line-height:1.5">'+(hi?'हर संदेश के बाद इतना रुककर अगला संदेश जाएगा। ज़्यादा अंतर = नंबर बंद होने का ख़तरा कम। अभी: ':'After each message the next one waits this long. Bigger gap = lower ban risk. Now: ')+'<b>'+g.min+'–'+g.max+' sec</b> '+(hi?'(हर बार अलग, इसी बीच)':'(random in this range)')+'</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">'
+   +PRESETS.map(function(p){var on=p[0]===g.min&&p[1]===g.max;return '<button type="button" class="'+(on?'b':'s')+'" style="padding:9px 14px" onclick="__waGap.set('+p[0]+','+p[1]+')">'+p[0]+'–'+p[1]+' sec'+(p[0]===20?' ✓':'')+'</button>'}).join('')
+   +'</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mu">'+(hi?'अपना अंतर:':'Custom:')+'</span>'
+   +'<input id="waGapMin" type="number" min="0" max="600" value="'+g.min+'" style="width:80px"> – '
+   +'<input id="waGapMax" type="number" min="0" max="900" value="'+g.max+'" style="width:80px"> sec '
+   +'<button type="button" class="b" onclick="__waGap.set(Math.max(0,+document.getElementById(\'waGapMin\').value||0),Math.max(0,+document.getElementById(\'waGapMax\').value||0))">'+(hi?'सहेजें':'Save')+'</button></div>'
+   +'<div class="mu" style="margin-top:8px">'+(hi?'यह क्लाउड सेंडर और डेस्कटॉप सेंडर दोनों पर लागू होता है।':'Applies to both the cloud sender and the desktop sender.')+'</div>';
+ }
+ function inject(){
+  if(document.getElementById('waGapCard'))return;
+  var btns=document.querySelectorAll('[data-wabtn="auto"]');
+  if(!btns.length)return;
+  /* only on WhatsApp settings page: tab buttons present */
+  var anchor=btns[0].parentElement;
+  if(!anchor||!anchor.parentElement)return;
+  var card=document.createElement('div');
+  card.className='card';card.id='waGapCard';card.style.maxWidth='760px';
+  anchor.parentElement.insertBefore(card,anchor.nextSibling);
+  paintGap();
+ }
+ setInterval(inject,800);
 })();
 </script>
 </body>
