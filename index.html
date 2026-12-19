@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v99 (1.98) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v101 (2.00) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3709,7 +3709,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v99 (1.98)';window.LB_VERSION='v99 (1.98)';
+var APPV='Lazy Billing v101 (2.00)';window.LB_VERSION='v101 (2.00)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23220,7 +23220,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v99 (1.98)';
+   d.textContent='Lazy Billing v101 (2.00)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25654,7 +25654,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 </script>
 
 <script id="lb-print-v98">
-/* v99 (1.98) Print settings expansion (own style, add-on):
+/* v101 (2.00) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -25922,6 +25922,81 @@ if(typeof _vS98==='function'){
  +'@media(max-width:900px){.dx2send{margin-top:8px;justify-content:flex-end}.dx2chip{position:static}.dx2hero{padding:11px 14px}.dx2 .card,.dxc{padding:11px 14px}}';
  document.head.appendChild(st);
 })();
-</script>\n</body>
+</script>\n
+<script id="fix-v101-cash-default">
+/* v101: har payment ka default mode Cash.
+   Cash toggle / received amount par mode khaali reh jata tha, Daily Collection
+   "No mode recorded" dikha kar Cash tally se hata deta tha.
+   Ab: purani no-mode entries Cash count hongi, nayi sale/payment/purchase
+   save par pt='Cash' pakka save hoga (UPI/Bank/Cheque chuna ho toh wahi rahega). */
+(function(){
+ var MODES=['Cash','UPI','Bank Transfer','Cheque'];
+ function fixRec(x){
+   if(!x||typeof x!=='object')return false;
+   var v=String(x.pt||x.mode||'').trim();
+   if(MODES.indexOf(v)>=0){if(x.pt!==v){x.pt=v;return true}return false}
+   var m='';try{m=canonMode(x)}catch(e){}
+   x.pt=m||'Cash';return true;
+ }
+ function fixAll(){
+   var changed=false;
+   try{
+     ['bills','pays','docs','exps'].forEach(function(c){
+       (D[c]||[]).forEach(function(x){if(fixRec(x))changed=true});
+     });
+     if(changed)save();
+   }catch(e){}
+   return changed;
+ }
+ fixAll();
+ /* data load/sync ke baad bhi purani entries theek ho jayein */
+ setTimeout(fixAll,1500);setTimeout(fixAll,5000);
+ function wrapSave(name,cols){
+   try{
+     var orig=window[name];if(typeof orig!=='function'||orig.__v101)return;
+     var w=function(){
+       var before={};cols.forEach(function(c){before[c]=(D[c]||[]).length});
+       var r=orig.apply(this,arguments);
+       try{
+         var changed=false;
+         cols.forEach(function(c){
+           (D[c]||[]).forEach(function(x,i){
+             if(i>=before[c]&&fixRec(x))changed=true;
+           });
+         });
+         /* edit case: koi nayi entry nahi, draft wali entry theek karo */
+         if(!changed)changed=fixAll();
+         if(changed)save();
+       }catch(e){}
+       return r;
+     };
+     w.__v101=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+   }catch(e){}
+ }
+ wrapSave('saveBill2',['bills','pays']);
+ wrapSave('saveEdit',['bills','pays']);
+ wrapSave('savePin',['pays']);
+ wrapSave('saveDoc',['docs','pays']);
+ /* Cash toggle dabate hi payment type Cash set */
+ ['sfMode','dkMode','dkDMode'].forEach(function(name){
+   try{
+     var orig=window[name];if(typeof orig!=='function'||orig.__v101)return;
+     var w=function(m){
+       var r=orig.apply(this,arguments);
+       try{
+         if(m==='cash'){
+           if(window.draft&&!draft.pt)draft.pt='Cash';
+           if(window.ddraft&&!ddraft.pt)ddraft.pt='Cash';
+         }
+       }catch(e){}
+       return r;
+     };
+     w.__v101=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+   }catch(e){}
+ });
+ window.__v101FixModes=fixAll;
+})();
+</script>
+</body>
 
 </html>
