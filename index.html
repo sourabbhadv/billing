@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v87 (1.86) live balance while typing; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v88 (1.87) live balance while typing; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3707,7 +3707,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v87 (1.86)';window.LB_VERSION='v87 (1.86)';
+var APPV='Lazy Billing v88 (1.87)';window.LB_VERSION='v88 (1.87)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23210,7 +23210,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v87 (1.86)';
+   d.textContent='Lazy Billing v88 (1.87)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25448,6 +25448,36 @@ strip();
    }catch(e){return _vp.apply(this,arguments)}
   };
  }
+})();
+</script>
+<script id="owner-photo-v88">
+/* v88: owner cloud photo attach. Old owner wrapper uploaded a full PNG and
+   silently fell back to text on any upload error. Reuse the proven v73
+   compressed-JPEG temp route (same as desktop sender) outermost, so the
+   outbox row always carries media_url before queueing. */
+(function(){
+ function isOwner(){try{return !!(window.PLAN&&PLAN.owner())}catch(e){return false}}
+ var BPNO=null;
+ if(typeof window.wa==='function'){var _wa=window.wa;
+  var waw=function(no){BPNO=no;try{return _wa.apply(this,arguments)}finally{BPNO=null}};
+  window.wa=waw;try{wa=waw}catch(e){}}
+ var prev=(typeof window.obAdd==='function')?window.obAdd:null;
+ if(prev&&window.__txPhoto73){
+  var wrapped=function(list){
+   var no=BPNO;
+   try{
+    if(isOwner()&&PS().billPic!==0&&PS().autoWA&&list&&list.length===1
+       &&list[0]&&list[0].kind==='msg'&&!list[0].media_url&&list[0].message){
+     return window.__txPhoto73.attach(list[0],no).then(function(){return prev(list)},function(e){
+      try{alert('Photo attach nahi ho payi, sirf text ja raha hai.\n\nReason: '+((e&&e.message)||e))}catch(x){}
+      return prev(list);});
+    }
+   }catch(e){}
+   return prev.apply(this,arguments);
+  };
+  window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
+ }
+ window.__ownerPhoto88=1;
 })();
 </script>
 </body>
