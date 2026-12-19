@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v99 (1.98) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v98 (1.97) print themes + settings; base v96 dispatch (string-injection fix); owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -1164,7 +1164,7 @@ function mItems(t,a){modal('<b>'+t+'</b>'+a.map(function(x){return '<button clas
 function tbl2(h,rows,act){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+(act?'<th></th>':'')+'</tr>'+rows.map(function(r){var a=Array.isArray(r)?{c:r}:r;return '<tr'+(a.n!=null?' data-n="'+esc(String(a.n).toLowerCase())+'"':'')+(a.k?' style="cursor:pointer" onclick="'+a.k+'"':'')+'>'+a.c.map(function(x){return '<td>'+x+'</td>'}).join('')+(act?'<td style="white-space:nowrap" onclick="event.stopPropagation()">'+(a.a||'')+'</td>':'')+'</tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu" style="padding:8px">Nothing to show</p>')+'</div>'}
 function csvOut(name,h,rows){var s=[h].concat(rows).map(function(r){return r.map(function(c){return '"'+plain(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');saveFile(name+'.csv',new Blob(['﻿'+s],{type:'text/csv'}))}
 function csvCur(){if(RCUR)csvOut(RCUR.name,RCUR.h,RCUR.r)}
-function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
 function saleStatus(b){var pd=paidOn(b);return b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid')}
 function stH(s){var c=(s==='Paid'||s==='Received'||s==='Returned'||s==='Converted')?'grn':(s==='Cancelled'||s==='Open')?'mu':s==='Partly paid'?'':'red';return '<span class="'+c+'"'+(s==='Partly paid'?' style="color:#c77700;font-weight:600"':'')+'>'+s+'</span>'}
 function paidDoc(d){var s=0;D.pays.forEach(function(x){if(x.dn===d.id&&!x.x)s+=x.amt});return s}
@@ -1522,7 +1522,7 @@ docMenu=function(id){var d=docById(id),c=DT[d.t],a=[['View',"viewD='"+id+"';rend
 function PS(){D.ps=D.ps||{};return D.ps}
 function vSettings(){var p=PS(),f=function(id,lb,v,ph){return '<label class="mu">'+lb+'</label><input id="'+id+'" placeholder="'+(ph||'')+'" value="'+esc(v||'')+'">'};
  return '<h2 style="font-size:20px;margin:6px 0">Settings · Print layout</h2><div class="card" style="max-width:560px">'+f('ps_n','Firm name (printed on top)',p.name||D.shop)+f('ps_t','Small line under name (example: Tiles & Sanitaryware)',p.tag)+'<label class="mu">Address</label><textarea id="ps_a" rows="3" placeholder="Shop address, city">'+esc(p.addr||'')+'</textarea>'+f('ps_p','Phone number(s)',p.phone)+f('ps_e','Email (optional)',p.email)+f('ps_x','Extra line (optional, example: GST / Reg. no.)',p.extra)+'<label class="mu">Note at the bottom (example: payment terms, bank details)</label><textarea id="ps_r" rows="3">'+esc(p.terms||'Thank you for your business!')+'</textarea><label class="mu">Paper size</label><select id="ps_s"><option value="A4"'+(p.size==='A5'?'':' selected')+'>A4 (big paper)</option><option value="A5"'+(p.size==='A5'?' selected':'')+'>A5 (half paper)</option></select><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="ps_g" style="width:20px;height:20px;margin:0"'+(p.nosign?'':' checked')+'> Show "Authorised signatory" at the bottom</label><div class="row" style="justify-content:flex-start"><button class="b" onclick="savePS()">Save</button><button class="s" onclick="savePS();testPrint()">Save and test print</button></div></div>'}
-function savePS(){var g=function(i){return ($('#'+i)||{value:''}).value.trim()};var n=g('ps_n');if(n)D.shop=n;D.ps=Object.assign({},D.ps,{name:n,tag:g('ps_t'),addr:g('ps_a'),phone:g('ps_p'),email:g('ps_e'),extra:g('ps_x'),terms:g('ps_r'),size:g('ps_s')||'A4',nosign:($('#ps_g')&&$('#ps_g').checked)?0:1});save();$('#sh').textContent=D.shop;setMsg('Print settings saved ✓')}
+function savePS(){var g=function(i){return ($('#'+i)||{value:''}).value.trim()};var n=g('ps_n');if(n)D.shop=n;D.ps={name:n,tag:g('ps_t'),addr:g('ps_a'),phone:g('ps_p'),email:g('ps_e'),extra:g('ps_x'),terms:g('ps_r'),size:g('ps_s')||'A4',nosign:($('#ps_g')&&$('#ps_g').checked)?0:1};save();$('#sh').textContent=D.shop;setMsg('Print settings saved ✓')}
 function testPrint(){var p=D.parties[0];if(p)printHtml('Test',stmtHtml(p));else printHtml('Test','<h2></h2><h3>Sample</h3><p>Add a party to see a full statement.</p>')}
 function letterhead(){var p=PS(),n=p.name||D.shop,c=[p.phone&&'Phone: '+esc(p.phone),p.email&&esc(p.email),p.extra&&esc(p.extra)].filter(Boolean).join(' &nbsp;|&nbsp; ');
  return '<div class="lh"><div class="lhn">'+esc(n)+'</div>'+(p.tag?'<div class="lht">'+esc(p.tag)+'</div>':'')+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(c?'<div>'+c+'</div>':'')+'</div>'}
@@ -1530,7 +1530,7 @@ printHtml=function(title,body){var p=PS(),n=p.name||D.shop,w=window.open('','_bl
  body=body.replace(/^<h2>[\s\S]*?<\/h2>/,'');
  var ft='<div class="ft"><div class="ftt">'+esc(p.terms||'Thank you for your business!').replace(/\n/g,'<br>')+'</div>'+(p.nosign?'':'<div class="sg">For '+esc(n)+'<br><br><br>Authorised Signatory</div>')+'</div>';
  var css='@page{size:'+(p.size==='A5'?'A5':'A4')+';margin:12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1a1d2e;font-size:13px;margin:0;padding:0}.lh{text-align:center;border-bottom:3px solid #1d3a8a;padding-bottom:10px;margin-bottom:14px}.lhn{font-size:26px;font-weight:700;color:#1d3a8a;letter-spacing:.5px}.lht{font-style:italic;color:#555;margin:2px 0}h3{margin:6px 0 10px;font-size:17px;letter-spacing:1px;text-transform:uppercase;color:#1d3a8a}table{width:100%;border-collapse:collapse;margin:8px 0}th{background:#e8edf9;color:#1d3a8a;text-align:left;padding:8px 6px;border-top:1px solid #b9c4e6;border-bottom:1px solid #b9c4e6;font-size:12px}td{border-bottom:1px solid #dde2ee;padding:7px 6px;vertical-align:top}thead{display:table-header-group}tr{page-break-inside:avoid}.r{text-align:right}.m{color:#666;font-size:11.5px}.bx{display:flex;gap:8px;margin:10px 0}.bx div{flex:1;border:1px solid #c9d2ec;border-radius:6px;padding:8px 10px}.bx small{display:block;color:#667;font-size:11px;text-transform:uppercase}.bx b{font-size:16px}.big{background:#1d3a8a;color:#fff;border-color:#1d3a8a!important}.big small{color:#cfd8f6}.sum{border:2px solid #1d3a8a;border-radius:6px;padding:10px 14px;margin:12px 0;font-size:15px;text-align:center}.ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px;border-top:1px solid #ccd;padding-top:10px;page-break-inside:avoid}.ftt{color:#555;max-width:60%;font-size:12px}.sg{text-align:center;font-size:12px;border-top:1px solid #333;padding-top:4px;min-width:170px}';
- w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},700)};
+ w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},700)};
 stmtHtml=function(p){var s=stmtData(p),cl=s.close,
  h='<h2></h2><h3>Account Statement</h3><table style="margin:0"><tr><td style="border:0;padding:0"><b style="font-size:16px">'+esc(p.name)+'</b><br>'+(p.phone?'Phone: '+esc(p.phone):'')+'</td><td class="r" style="border:0;padding:0"><span class="m">Period</span><br><b>'+perTxt('rep')+'</b><br><span class="m">Printed on '+new Date().toLocaleDateString('en-IN')+'</span></td></tr></table>'+
  '<div class="bx"><div><small>Opening balance</small><b>'+balShort(s.bf)+'</b></div><div><small>Total bills (Dr)</small><b>'+money(s.td)+'</b></div><div><small>Total received (Cr)</small><b>'+money(s.tc)+'</b></div><div class="big"><small>Closing balance</small><b>'+(Math.abs(cl)<0.01?money(0):money(Math.abs(cl)))+'</b></div></div>'+
@@ -1976,17 +1976,16 @@ billImg=function(b,p){
  /* totals card */
  var tw=380,tx=W-M-tw,ty=y,rows=[['Sub Total',money(sub)]];
  if(b.disc>0)rows.push(['Discount','-'+money(b.disc)]);
- var showCB=op('hcur'),extraRows=showCB?3:2;
- var th2=rows.length*34+20;RR(tx,ty,tw,th2+64+(extraRows*34)+16,12,LT2,tint(A,.8));
+ var th2=rows.length*34+20;RR(tx,ty,tw,th2+64+ (2*34)+16,12,LT2,tint(A,.8));
  var yy=ty+34;rows.forEach(function(r){T(r[0],tx+20,yy,f('',17),'#4b5563');T(r[1],tx+tw-20,yy,f('600',17),'#111827','right');yy+=34});
  RR(tx+10,yy-12,tw-20,54,10,A);T('TOTAL',tx+28,yy+23,f('bold',18),'#fff');T(money(b.total),tx+tw-28,yy+24,f('bold',24),'#fff','right');yy+=78;
  T('Received',tx+20,yy,f('',17),'#4b5563');T(money(pd),tx+tw-20,yy,f('600',17),'#15803d','right');yy+=34;
- T('Balance Due',tx+20,yy,f('bold',17),'#111827');T(money(due),tx+tw-20,yy,f('bold',19),due>0?'#dc2626':'#15803d','right');yy+=34;
- if(showCB){LN(tx+16,yy-24,tx+tw-16,yy-24,tint(A,.75));T('Party Total Balance',tx+20,yy,f('bold',16),'#111827');T(money(Math.max(bal(p),0)),tx+tw-20,yy,f('bold',18),'#111827','right')}
- var cardEnd=ty+th2+64+extraRows*34+16;
+ T('Balance Due',tx+20,yy,f('bold',17),'#111827');T(money(due),tx+tw-20,yy,f('bold',19),due>0?'#dc2626':'#15803d','right');
+ var cardEnd=ty+th2+64+2*34+16;
  /* left side: status + extras */
  var ly=ty+10,st=due<=0?'PAID':(pd>0?'PARTIALLY PAID':'PAYMENT DUE'),sc2=due<=0?'#15803d':'#dc2626';
  x.font=f('bold',16);var sw=x.measureText(st).width+36;RR(M,ly,sw,38,19,tint(sc2,.88));T(st,M+18,ly+25,f('bold',16),sc2);ly+=70;
+ if(op('hcur')){T('Party current balance',M,ly,f('',15),'#6b7280');T(money(Math.max(bal(p),0)),M,ly+26,f('bold',19),'#111827');ly+=60}
  if(b.disc>0&&op('hsv')){T('You saved '+money(b.disc)+' 🎉',M,ly,f('bold',17),'#15803d');ly+=40}
  y=Math.max(cardEnd,ly)+30;
  if(op('hter')){LN(M,y,W-M,y);T('TERMS & CONDITIONS',M,y+32,f('bold',13),A);T(fit(P.terms||SHOP_TERMS,W-2*M-260,f('',16)),M,y+58,f('',16),'#374151')}
@@ -2016,10 +2015,10 @@ var _vS0=vSettings;
 vSettings=function(){
  var T=[['gen','General'],['trn','Transaction'],['prt','Print'],['bill','Bill picture'],['gd','Godowns']],p=PS(),h='<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="pills" style="display:flex">'+T.map(function(t){return '<button class="s" style="'+(sTab===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="sTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card" style="max-width:600px">';
  if(sTab==='gen')h+='<b>General</b>'+tg('nostk','Stop sale on negative stock','Bill will not save if quantity is more than stock.',1)+'<label class="mu">Amount decimal places</label><select onchange="setP(\'dec\',+this.value)">'+[0,1,2,3].map(function(n){return '<option value="'+n+'"'+((p.dec==null?2:p.dec)===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div style="margin-top:14px"><b>Passcode (this device)</b><div class="mu">'+(localStorage.getItem('sbpw')?'Passcode is ON.':'No passcode set.')+'</div><button class="b" onclick="setPass()">Set / change passcode</button> '+(localStorage.getItem('sbpw')?'<button class="s" onclick="rmPass()">Remove</button>':'')+'</div>';
- else if(sTab==='trn')h+='<b>Transaction</b>'+tg('lastRate',(window.lbHi&&lbHi())?'पिछले 5 दाम और पार्टी का पिछला रेट दिखाएँ':'Show last 5 prices and party last rate',(window.lbHi&&lbHi())?'बिल में किसी आइटम के रेट पर क्लिक करने पर उस पार्टी का पिछला रेट और आइटम के पिछले 5 दाम दिखेंगे। बंद करने पर यह नहीं दिखेगा।':'When you click an item rate on a bill, the last rate for that party and the item\'s last 5 prices will show. Turn off to hide this.')+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
+ else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
  else if(sTab==='prt')return _vS0();
  else if(sTab==='gd')return h+'<b>Godowns and blocks</b><div class="mu" style="margin-top:4px">Save your godown / block names here, or just type them on a purchase bill (they are saved automatically). Click a name to see what is stored in it and its history.</div></div>'+vGodowns();
- else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show party total balance (last line in totals)')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
+ else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show current balance of party')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
  return h+'</div>';
 };
 
@@ -3240,7 +3239,7 @@ vSettings=function(){
  var T='<div class="sec"><h3>Item table</h3>'
   +ck2('pr_sn','Serial number (#)')+ck2('pr_rate','Rate column')+ck2('hloc','Godown / Block under item name','So dispatch staff can find the goods.')+ckO('pr_tq','Total quantity','Adds a line with the total quantity below the table.')+'</div>';
  var TT='<div class="sec"><h3>Totals</h3>'
-  +ck2('pr_disc','Discount')+ck2('pr_rcv','Received amount')+ck2('pr_bal','Balance amount')+ck2('pr_cb','Party total balance (last line)','Shows how much the party owes in total, after this bill.')+ckO('pr_wd','Total amount in words','Example: Rupees Twelve Thousand Five Hundred Only.')+'</div>';
+  +ck2('pr_disc','Discount')+ck2('pr_rcv','Received amount')+ck2('pr_bal','Balance amount')+ckO('pr_cb','Current balance of party','Shows how much the party owes in total, after this bill.')+ckO('pr_wd','Total amount in words','Example: Rupees Twelve Thousand Five Hundred Only.')+'</div>';
  var F='<div class="sec"><h3>Footer</h3>'
   +ck2('pr_tm','Terms and notes')+prTx('terms','Terms and notes text',3,'Example: Goods once sold will not be taken back.')
   +ckO('pr_bk','Bank details','Prints your bank / UPI details at the bottom.')+prTx('bank','Bank details text',3,'Bank name, account no., IFSC, UPI id')
@@ -3263,7 +3262,7 @@ printHtml=function(title,body){var __buf,p=PS(),n=p.name||D.shop,__buf=[];
  if(p.pr_bk&&p.bank)left.push('<div class="ftt bk"><b>Bank details</b><br>'+esc(p.bank).replace(/\n/g,'<br>')+'</div>');
  var ft=(left.length||!p.nosign)?'<div class="ft"><div class="ftl">'+left.join('')+'</div>'+(p.nosign?'':'<div class="sg">For '+esc(n)+'<br><br><br>'+esc(p.sigtx||'Authorised Signatory')+'</div>')+'</div>':'';
  var css='@page{size:'+(p.size==='A5'?'A5':'A4')+(land?' landscape':'')+';margin:12mm}*{box-sizing:border-box}body{font-family:Roboto,Arial,sans-serif;color:#1a1d2e;font-size:'+fs+'px;margin:0;padding:'+top+'mm 0 0}.lh{display:flex;align-items:center;justify-content:center;gap:16px;border-bottom:3px solid #1d3a8a;padding-bottom:10px;margin-bottom:14px}.lhx{text-align:center}.lgo{max-height:72px;max-width:170px;object-fit:contain}.lhn{font-size:'+(fs+13)+'px;font-weight:700;color:#1d3a8a;letter-spacing:.5px}.lht{font-style:italic;color:#555;margin:2px 0}h3{margin:6px 0 10px;font-size:'+(fs+4)+'px;letter-spacing:1px;text-transform:uppercase;color:#1d3a8a}table{width:100%;border-collapse:collapse;margin:8px 0}th{background:#e8edf9;color:#1d3a8a;text-align:left;padding:8px 6px;border-top:1px solid #b9c4e6;border-bottom:1px solid #b9c4e6;font-size:'+(fs-1)+'px}td{border-bottom:1px solid #dde2ee;padding:7px 6px;vertical-align:top}thead{display:table-header-group}tr{page-break-inside:avoid}.r{text-align:right}.m{color:#666;font-size:'+(fs-1.5)+'px}.bx{display:flex;gap:8px;margin:10px 0}.bx div{flex:1;border:1px solid #c9d2ec;border-radius:6px;padding:8px 10px}.bx small{display:block;color:#667;font-size:'+(fs-2)+'px;text-transform:uppercase}.bx b{font-size:'+(fs+3)+'px}.big{background:#1d3a8a;color:#fff;border-color:#1d3a8a!important}.big small{color:#cfd8f6}.sum{border:2px solid #1d3a8a;border-radius:6px;padding:10px 14px;margin:12px 0;font-size:'+(fs+2)+'px;text-align:center}.ft{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:28px;border-top:1px solid #ccd;padding-top:10px;page-break-inside:avoid}.ftl{max-width:62%}.ftt{color:#555;font-size:'+(fs-1)+'px;margin-bottom:6px}.ftt.bk{color:#1a1d2e}.sg{text-align:center;font-size:'+(fs-1)+'px;border-top:1px solid #333;padding-top:4px;min-width:170px;margin-left:auto}.wd{margin:6px 0;font-size:'+fs+'px}';
- __buf.push('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'\n</body></html>');window.__printFrame(__buf.join(''))};
+ __buf.push('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'+css+'</style></head><body>'+letterhead()+body+ft+'</body></html>');window.__printFrame(__buf.join(''))};
 
 /* amount in words (Indian system) */
 function inWords(n){n=Math.round((+n||0)*100)/100;var r=Math.floor(n),ps=Math.round((n-r)*100),
@@ -3290,7 +3289,7 @@ function prOpts(h,rec){
    var x=q.innerHTML;if(!op('pr_rcv'))x=x.replace(/<br>Received [^<]*/,'');if(!op('pr_bal'))x=x.replace(/<br>Balance [^<]*/,'');q.innerHTML=x;
    var add='';
    if(PS().pr_wd&&rec.total!=null)add+='<p class="wd"><b>Amount in words:</b> '+inWords(rec.total)+'</p>';
-   if(op('pr_cb')&&p){var bb=bal(p);add+='<p class="r m"><b>Party Total Balance: '+(bb>0.009?money(bb)+' to receive':bb<-0.009?money(-bb)+' to pay':'Nil')+'</b></p>'}
+   if(PS().pr_cb&&p){var bb=bal(p);add+='<p class="r m">Current balance of '+esc(p.name)+': <b>'+(bb>0.009?money(bb)+' to receive':bb<-0.009?money(-bb)+' to pay':'Nil')+'</b></p>'}
    if(add)q.insertAdjacentHTML('afterend',add)}});
  return d.innerHTML}
 var _bhPr=billHtml;billHtml=function(b){return prOpts(_bhPr(b),b)};
@@ -3709,7 +3708,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v99 (1.98)';window.LB_VERSION='v99 (1.98)';
+var APPV='Lazy Billing v98 (1.97)';window.LB_VERSION='v98 (1.97)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4368,12 +4367,12 @@ function gstLine(){if(PS().pr_gst===0)return '';var f=gfirm();return(f&&f.gst&&f
 function taxOn(){var f=gfirm();return !!(f&&f.taxInc)}
 function contact(h){var s=[h.ph&&'Phone: '+esc(h.ph),h.em&&esc(h.em),h.ex&&esc(h.ex)].filter(Boolean).join(' &nbsp;|&nbsp; '),g=gstLine();return g?(s?s+'</div><div>':'')+'<b>GSTIN: '+esc(g)+'</b>':s}
 function foot(){var p=PS(),n=p.name||D.shop;return {terms:(op('pr_tm')&&(p.terms==null||p.terms))?esc(p.terms||'Thank you for your business!').replace(/\n/g,'<br>'):'',bank:(p.pr_bk&&p.bank)?esc(p.bank).replace(/\n/g,'<br>'):'',sign:p.nosign?null:{n:esc(n),t:esc(p.sigtx||'Authorised Signatory'),img:p.sigimg||''}}}
-function totRows(c){var sub=sumA(c),r=[['Sub Total',F(sub)]];
- if(c.disc>0&&op('pr_disc'))r.push(['Discount','- '+F(c.disc)]);
- r.push(['TOTAL',F(c.total),'tot']);
- if(c.hasPay){if(op('pr_rcv'))r.push(['Received',F(c.paid)]);if(op('pr_bal'))r.push(['Balance Due',F(Math.max(c.total-c.paid,0))])}
+function totRows(c){var sub=sumA(c),r=[];
+ if(c.disc>0&&op('pr_disc')){r.push(['Sub Total',F(sub)]);r.push(['Discount','- '+F(c.disc)])}
+ r.push(['Total',F(c.total),'tot']);
+ if(c.hasPay){if(op('pr_rcv'))r.push(['Received',F(c.paid)]);if(op('pr_bal'))r.push(['Balance',F(Math.max(c.total-c.paid,0))])}
+ if(off('pr_cb')&&c.cb!=null)r.push(['Current Balance',cbTxt(c.cb)]);
  if(op('pr_sv')&&c.disc>0)r.push(['You Saved',F(c.disc)]);
- if(op('pr_cb')&&c.cb!=null)r.push(['Party Total Balance',cbTxt(c.cb),'ptb']);
  return r}
 function itemsTbl(c){var sn=op('pr_sn'),rt=op('pr_rate');
  var hd='<tr>'+(sn?'<th class="c" style="width:30px">#</th>':'')+'<th>Item name</th><th class="r">Quantity</th>'+(rt?'<th class="r">Price/unit</th>':'')+'<th class="r">Amount</th></tr>';
@@ -4412,7 +4411,7 @@ function regCss(th,prev){
  +'.mt div{display:flex;justify-content:space-between;gap:8px}.mt span{color:#666}.mt0{padding:0!important;border:0!important}.mt0 .mt{padding:7px 9px;border:1px solid #d6dbe8;border-radius:5px}'
  +'.it{margin:8px 0}.it th{padding:7px 6px;text-align:left;font-size:.92em}.it th.r{text-align:right}.it th.c{text-align:center}.it td{padding:6px;vertical-align:top;border-bottom:1px solid #e1e5ef}.it thead{display:'+(rep?'table-header-group':'table-row-group')+'}.it tr{page-break-inside:avoid}.loc{font-size:.85em;font-weight:700;color:'+A+'}'
  +'.tqn{font-size:.92em;color:#444;margin:2px 0 6px}.bot{display:grid;grid-template-columns:1fr 270px;gap:14px;align-items:start;margin-top:6px;page-break-inside:avoid}'
- +'.tt tr.ptb td{font-weight:700;border-top:1px solid #ccd;padding-top:7px}.tt td{padding:4px 6px}.tt td:last-child{text-align:right;white-space:nowrap}.tt tr.tot td{font-weight:700;font-size:1.15em;border-top:2px solid '+A+';border-bottom:2px solid '+A+';padding:7px 6px;color:'+A+'}.wd b{display:block;text-transform:none}'
+ +'.tt td{padding:4px 6px}.tt td:last-child{text-align:right;white-space:nowrap}.tt tr.tot td{font-weight:700;font-size:1.15em;border-top:2px solid '+A+';border-bottom:2px solid '+A+';padding:7px 6px;color:'+A+'}.wd b{display:block;text-transform:none}'
  +'.ftr{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:22px;padding-top:8px;border-top:1px solid #ccd;page-break-inside:avoid}.fl{flex:1}.fb{font-size:.92em;margin-bottom:6px;color:#333}.sg{min-width:170px;text-align:center;font-size:.92em}.sg span{display:block}.sg .sgt{margin-top:42px;border-top:1px solid #333;padding-top:4px}'
  +'.lbf{text-align:center;color:#8a90a6;font-size:.78em;margin-top:10px;letter-spacing:.2px}.sgi{max-height:52px;max-width:170px;object-fit:contain;display:block;margin:2px auto}.sg img+.sgt{margin-top:2px}'
   +'.cx{position:absolute;top:35%;left:18%;transform:rotate(-25deg);font-size:72px;font-weight:700;color:rgba(200,0,0,.15);border:8px solid rgba(200,0,0,.15);padding:0 20px;pointer-events:none}';
@@ -4451,11 +4450,11 @@ function thDoc(c,th){
  else{o+='<table><thead><tr><th>Item</th><th class="r">Qty</th>'+(rt?'<th class="r">Rate</th>':'')+'<th class="r">Amt</th></tr></thead><tbody>'+c.lines.map(function(l){return '<tr><td>'+esc(l.name)+(window.szPrintHtml?szPrintHtml(l):'')+'</td><td class="r">'+qT(l)+'</td>'+(rt?'<td class="r">'+(+l.rate||0)+'</td>':'')+'<td class="r">'+Math.round((+l.amt||0)*100)/100+'</td></tr>'}).join('')+'</tbody></table>'}
  o+='<div class="dl"></div>';
  if(off('th_tq'))o+='<div class="row"><span>Total qty</span><span>'+totQ(c)+'</span></div>';
- o+='<div class="row"><span>Sub Total</span><span>'+F(sumA(c))+'</span></div>';if(c.disc>0&&op('th_dc'))o+='<div class="row"><span>Discount</span><span>- '+F(c.disc)+'</span></div>'
+ if(c.disc>0&&op('th_dc')){o+='<div class="row"><span>Sub Total</span><span>'+F(sumA(c))+'</span></div><div class="row"><span>Discount</span><span>- '+F(c.disc)+'</span></div>'}
  o+=th==='t3'?'<div class="row bigt"><span>TOTAL</span><span>'+F(c.total)+'</span></div>':'<div class="row b tot"><span>TOTAL</span><span>'+F(c.total)+'</span></div>';
  if(taxOn())o+='<div class="tc sm">All taxes included</div>';
- if(c.hasPay){if(op('th_rc'))o+='<div class="row"><span>'+LB_T('Received','मिला')+'</span><span>'+F(c.paid)+'</span></div>';if(op('th_bl'))o+='<div class="row"><span>Balance Due</span><span>'+F(Math.max(c.total-c.paid,0))+'</span></div>'}
- if(op('th_cb')&&c.cb!=null)o+='<div class="row b"><span>Party Total Balance</span><span>'+cbTxt(c.cb)+'</span></div>';
+ if(c.hasPay){if(op('th_rc'))o+='<div class="row"><span>'+LB_T('Received','मिला')+'</span><span>'+F(c.paid)+'</span></div>';if(op('th_bl'))o+='<div class="row"><span>Balance</span><span>'+F(Math.max(c.total-c.paid,0))+'</span></div>'}
+ if(off('th_cb')&&c.cb!=null)o+='<div class="row"><span>Current balance</span><span>'+cbTxt(c.cb)+'</span></div>';
  if(off('th_pm')&&c.pm)o+='<div class="row"><span>Payment mode</span><span>'+esc(c.pm)+'</span></div>';
   if(off('th_wd'))o+='<div class="sm" style="margin-top:3px">'+inWords(c.total)+'</div>';
   if(off('th_bk')&&p.bank)o+='<div class="dl"></div><div class="b">Bank details</div><div>'+esc(p.bank).replace(/\n/g,'<br>')+'</div>';
@@ -4474,7 +4473,7 @@ function prFull(c,type,prev){var body,css;
   for(var i=0;i<nc;i++){var d=regDoc(c,th,nc>1?COPIES[i]:cl);parts.push(i<nc-1?d.replace('class="pgw','class="pgw brk'):d)}
   body=parts.join('');css=regCss(th,prev)}
  try{if(window.__upiInject)body=window.__upiInject(body,c,type)}catch(e){console.error(e)}
- return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(c.title+' '+c.no)+'</title><style>'+css+'</style></head><body>'+body+'\n</body></html>'}
+ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(c.title+' '+c.no)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>'}
 window.__printFrame=function(html){var f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0;left:-99px;top:0';
  f.onload=function(){setTimeout(function(){try{f.contentWindow.focus();f.contentWindow.print()}catch(e){alert('Printing is not available in this browser. Open the app in Chrome.')}setTimeout(function(){f.remove()},120000)},500)};
  f.srcdoc=html;document.body.appendChild(f)};
@@ -6269,7 +6268,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 (function(){
   var MSG_DEFAULTS={
     sale:"🙏 Namaste {{partyName}},\nThank you for your purchase from {{businessName}}.\n\n🧾 Bill #{{invoiceNo}} · {{date}}\n{{items}}\n\nTotal: ₹{{total}}\nPaid: ₹{{paid}}\nBalance: ₹{{balance}}\n\nThank you! 🙏",
-    paymentIn:"🙏 Namaste {{partyName}},\nWe have received your payment of ₹{{amount}}. Thank you!\nParty total balance: ₹{{balance}}\n— {{businessName}}",
+    paymentIn:"🙏 Namaste {{partyName}},\nWe have received your payment of ₹{{amount}}. Thank you!\nRemaining balance: ₹{{balance}}\n— {{businessName}}",
     paymentOut:"🙏 Namaste {{partyName}},\nWe have paid you ₹{{amount}}.\nPlease confirm once you receive it. Thank you!\n— {{businessName}}",
     reminder:"🙏 Namaste {{partyName}},\nA gentle reminder: ₹{{balance}} is pending in your account with {{businessName}}.\nPlease pay at your convenience. Thank you!",
     saleReturn:"🙏 Namaste {{partyName}},\nYour returned items have been recorded.\n{{items}}\nReturn amount: ₹{{amount}}\nThank you!\n— {{businessName}}",
@@ -6299,7 +6298,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 
   var MSG_DEFAULTS_HI={
     sale:"🙏 नमस्ते {{partyName}},\n{{businessName}} से खरीदारी के लिए धन्यवाद।\n\n🧾 बिल #{{invoiceNo}} · {{date}}\n{{items}}\n\nकुल: ₹{{total}}\nमिला: ₹{{paid}}\nबाकी: ₹{{balance}}\n\nधन्यवाद! 🙏",
-    paymentIn:"🙏 नमस्ते {{partyName}},\nआपका ₹{{amount}} का भुगतान हमें मिल गया है। धन्यवाद!\nकुल बाकी बकाया: ₹{{balance}}\n— {{businessName}}",
+    paymentIn:"🙏 नमस्ते {{partyName}},\nआपका ₹{{amount}} का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: ₹{{balance}}\n— {{businessName}}",
     paymentOut:"🙏 नमस्ते {{partyName}},\nहमने आपको ₹{{amount}} भेज दिए हैं।\nकृपया मिलने पर बता दीजिए। धन्यवाद!\n— {{businessName}}",
     reminder:"🙏 नमस्ते {{partyName}},\nविनम्र याद दिलाना है: {{businessName}} के पास आपके खाते में ₹{{balance}} बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!",
     saleReturn:"🙏 नमस्ते {{partyName}},\nआपका लौटाया सामान दर्ज कर लिया गया है।\n{{items}}\nवापसी राशि: ₹{{amount}}\nधन्यवाद!\n— {{businessName}}",
@@ -6324,14 +6323,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
       return '• '+(l.name||'')+': '+(l.qty!=null?l.qty:(l.q!=null?l.q:''))+' '+(l.unit||'');
     }).join('\n');
   }
-  window.msgFill=function(k,data){var t=fillTpl(k,data);
-    if(k==='paymentIn'&&data&&data.balance!=null&&!/total balance|remaining balance|कुल बाकी|बाकी बकाया/i.test(t)){
-      var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';
-      var line=hi?('कुल बाकी बकाया: ₹'+data.balance):('Party total balance: ₹'+data.balance);
-      if(/\n— /.test(t))t=t.replace(/\n— /,'\n'+line+'\n— ');
-      else if(/\nMade with Lazy Billing/.test(t))t=t.replace(/\nMade with Lazy Billing/,'\n'+line+'\n\nMade with Lazy Billing');
-      else t=t+'\n'+line;
-    }return t};
+  window.msgFill=fillTpl;
 
   var oldSettings=vSettings;
   vSettings=function(){
@@ -9473,7 +9465,7 @@ window.bcNext=function(){
   if(!cells.length)return alert('These items have a code that cannot be printed here. Open the item, clear the shop code box, press Make for your own short code, and Save.');
   if(skip.length)alert('Not printed — these codes cannot be label-printed here: '+skip.slice(0,8).join(', ')+(skip.length>8?' and more':'')+'. Open each item, clear the shop code box, press Make, and Save to give it your own short code.');
   var w=window.open('','_blank');if(!w)return alert('Allow pop-ups for this site, then press Print again.');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Barcode labels</title><style>'+(window.bcLabelCss?bcLabelCss():'@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}.lb{border:1px dashed #bbb;height:34mm;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-size:8pt;font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-size:8pt;font-weight:700}.pc{font-size:6.5pt;line-height:1;color:#000}.lb svg{width:100%;height:15mm}')+'</style></head><body><div class="g">'+cells.join('')+'</div>\n</body></html>');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Barcode labels</title><style>'+(window.bcLabelCss?bcLabelCss():'@page{size:A4;margin:8mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}.lb{border:1px dashed #bbb;height:34mm;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-size:8pt;font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-size:8pt;font-weight:700}.pc{font-size:6.5pt;line-height:1;color:#000}.lb svg{width:100%;height:15mm}')+'</style></head><body><div class="g">'+cells.join('')+'</div></body></html>');
   w.document.close();bcClose();setTimeout(function(){var printed=false;try{w.focus();w.print();printed=true}catch(e){}if(printed&&confirm('Did the labels print correctly?\n\nOK = count them as printed.\nCancel = do not count (print again later).')){done.forEach(function(x){x[0].bp=Math.max(+x[0].bp||0,bcOff(x[0])+x[1])});save();if(typeof render==='function')render()}},500)};
  function btn(){try{if(typeof pg==='undefined'||pg!=='items'||(typeof iform!=='undefined'&&iform))return;var v=document.getElementById('v');if(!v||document.getElementById('bclb'))return;
   var d=document.createElement('div');d.id='bclb';d.style.cssText='display:flex;justify-content:flex-end;padding:6px 0';d.innerHTML='<button class="s" onclick="bcLabels()">Print barcode labels</button>';v.insertBefore(d,v.firstChild)}catch(e){}}
@@ -10572,7 +10564,7 @@ window.bcNext=function(){
       terms=(p.terms&&p.pr_tm!==0)?'<p>'+esc(p.terms).replace(/\n/g,'<br>')+'</p>':'',
       margin=Math.max(0,Math.min(25,p.pr_margin==null?12:(+p.pr_margin||0))),
       size=p.size==='A5'?'A5':'A4',land=p.pr_or==='land'?' landscape':'',
-      html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(title||'Print')+'</title><style>@page{size:'+size+land+';margin:'+margin+'mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:13px}header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #345;padding-bottom:8px;margin-bottom:12px}header h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}.r{text-align:right}</style></head><body><header>'+logo+'<div><h2>'+esc(name)+'</h2>'+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(p.phone?'<div>'+esc(p.phone)+'</div>':'')+'</div></header>'+body+bank+terms+'\n</body></html>';
+      html='<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+esc(title||'Print')+'</title><style>@page{size:'+size+land+';margin:'+margin+'mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:13px}header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #345;padding-bottom:8px;margin-bottom:12px}header h2{margin:0}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}.r{text-align:right}</style></head><body><header>'+logo+'<div><h2>'+esc(name)+'</h2>'+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(p.phone?'<div>'+esc(p.phone)+'</div>':'')+'</div></header>'+body+bank+terms+'</body></html>';
     if(typeof window.__printFrame==='function')return window.__printFrame(html);
     alert('The print preview could not be opened. Please reload the app and try again.');
   };
@@ -10949,9 +10941,9 @@ window.bcNext=function(){
             +'</div><details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Bill content options</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 12px;margin-top:8px">'
             +check(f,'pr_logo','Show logo',true)+check(f,'pr_nm','Show firm name',true)+check(f,'pr_ad','Show address',false)+check(f,'pr_ph','Show phone',false)+check(f,'pr_em','Show email',false)+check(f,'pr_ex','Show extra line',false)
             +check(f,'pr_bt','Party details',true)+check(f,'pr_tr','Transport / vehicle',true)+check(f,'pr_sn','Item serial number',false)+check(f,'pr_rate','Item rate column',true)+check(f,'pr_tq','Total quantity',false)
-            +check(f,'pr_disc','Discount',true)+check(f,'pr_rcv','Received amount',true)+check(f,'pr_bal','Balance amount',true)+check(f,'pr_cb','Party total balance (last line)',true)+check(f,'pr_wd','Amount in words',false)
+            +check(f,'pr_disc','Discount',true)+check(f,'pr_rcv','Received amount',true)+check(f,'pr_bal','Balance amount',true)+check(f,'pr_cb','Current party balance',false)+check(f,'pr_wd','Amount in words',false)
             +check(f,'pr_bk','Print bank / UPI details',!!f.bank)+check(f,'pr_tm','Print terms and notes',true)+check(f,'nosign','Show signature box',false)
-            +check(f,'th_lg','Thermal: logo',true)+check(f,'th_nm','Thermal: firm name',true)+check(f,'th_ad','Thermal: address',false)+check(f,'th_ph','Thermal: phone',false)+check(f,'th_ex','Thermal: extra line',false)+check(f,'th_bt','Thermal: party name',true)+check(f,'th_tr','Thermal: transport',false)+check(f,'th_rt','Thermal: rate with quantity',true)+check(f,'th_tq','Thermal: total quantity',false)+check(f,'th_dc','Thermal: discount',true)+check(f,'th_rc','Thermal: received',true)+check(f,'th_bl','Thermal: balance',true)+check(f,'th_cb','Thermal: party total balance',true)+check(f,'th_wd','Thermal: amount in words',false)
+            +check(f,'th_lg','Thermal: logo',true)+check(f,'th_nm','Thermal: firm name',true)+check(f,'th_ad','Thermal: address',false)+check(f,'th_ph','Thermal: phone',false)+check(f,'th_ex','Thermal: extra line',false)+check(f,'th_bt','Thermal: party name',true)+check(f,'th_tr','Thermal: transport',false)+check(f,'th_rt','Thermal: rate with quantity',true)+check(f,'th_tq','Thermal: total quantity',false)+check(f,'th_dc','Thermal: discount',true)+check(f,'th_rc','Thermal: received',true)+check(f,'th_bl','Thermal: balance',true)+check(f,'th_cb','Thermal: current balance',false)+check(f,'th_wd','Thermal: amount in words',false)
             +'</div><label class="mu" style="display:block;margin-top:8px">Terms / footer message</label><textarea rows="2" onchange="fmPrintSet(\''+f.id+'\',\'terms\',this.value)">'+String(v.terms!=null?v.terms:(settings().terms||'Thank you for your business!')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</textarea><label class="mu" style="display:block;margin-top:8px">Thermal footer message</label><input value="'+String(v.th_ft!=null?v.th_ft:(settings().th_ft||'Thank you! Visit again')).replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" onchange="fmPrintSet(\''+f.id+'\',\'th_ft\',this.value)"></details>'
             +'<div class="row" style="justify-content:flex-start;margin-top:10px"><button class="s" onclick="fmPrintTest(\''+f.id+'\')">Test this firm’s print</button><button class="s" onclick="fmPrintReset(\''+f.id+'\')">Use general settings</button></div>';
         }
@@ -15190,7 +15182,7 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   {k:'all',t:'All settings in one page (old view)',ic:'gear',tab:null}
  ];
  function genHtml(){var s0=sTab;sTab='gen';var h;try{h=_vs.apply(null,arguments)}finally{sTab=s0}return h}
- function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'\n</body>','text/html');return d.body}
+ function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'</body>','text/html');return d.body}
  function tabsOf(root){var o={};[].forEach.call(root.querySelectorAll('.pills button'),function(b){var m=/sTab=\\?'(\w+)\\?'/.exec(b.getAttribute('onclick')||'');if(m)o[m[1]]=1});return o}
  function title(el){var h=el.querySelector('h3,h4,summary,b,.sh');return ((h||el).textContent||'').trim().replace(/\s+/g,' ')}
  function cardsOf(root){var L=[];[].forEach.call(root.children,function(c){if(c.classList&&c.classList.contains('sgrid')){[].forEach.call(c.children,function(x){L.push(x)})}else if(c.tagName==='DIV'&&!c.classList.contains('pills'))L.push(c)});return L}
@@ -16842,7 +16834,7 @@ function irnHtml(b){var h='';if(b.irn)h+='<div><b>IRN:</b> <span style="word-bre
 if(typeof window.vBillView==='function'){var _vb=window.vBillView;window.vBillView=function(){var h=_vb.apply(this,arguments);try{var b=bl(viewB);if(b&&typeof h==='string'){
  h+='<div class="card"><b>E-invoice / E-way bill</b>'+(irnHtml(b)?'<div style="margin:8px 0;line-height:1.6">'+irnHtml(b)+'</div>':'<p class="mu" style="margin:6px 0">Download the JSON, upload it on the GST portal, then save the IRN / e-way number here.</p>')
  +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="s" onclick="einvExport('+b.no+')">E-invoice JSON</button><button class="s" onclick="ewayExport('+b.no+')">E-way bill JSON</button><button class="s" onclick="einvIrn('+b.no+')">Save IRN / E-way no.</button></div></div>'}}catch(e){}return h};try{vBillView=window.vBillView}catch(e){}}
-if(typeof window.billHtml==='function'){var _bh=window.billHtml;window.billHtml=function(b){var h=_bh.apply(this,arguments);try{if(b&&(b.irn||b.ewbNo)&&typeof h==='string'){var blk='<div style="margin-top:8px;font-size:12px;line-height:1.6">'+irnHtml(b)+'</div>';h=h.replace(/<\/body>/i,blk+'\n</body>');if(h.indexOf(blk)<0)h+=blk}}catch(e){}return h};try{billHtml=window.billHtml}catch(e){}}
+if(typeof window.billHtml==='function'){var _bh=window.billHtml;window.billHtml=function(b){var h=_bh.apply(this,arguments);try{if(b&&(b.irn||b.ewbNo)&&typeof h==='string'){var blk='<div style="margin-top:8px;font-size:12px;line-height:1.6">'+irnHtml(b)+'</div>';h=h.replace(/<\/body>/i,blk+'</body>');if(h.indexOf(blk)<0)h+=blk}}catch(e){}return h};try{billHtml=window.billHtml}catch(e){}}
 /* Hindi */
 try{window.HI_EXTRA=Object.assign(window.HI_EXTRA||{},{'E-invoice JSON':'ई-इनवॉइस JSON','E-way bill JSON':'ई-वे बिल JSON','Save IRN / E-way no.':'IRN / ई-वे नंबर सेव करें','E-invoice / E-way bill':'ई-इनवॉइस / ई-वे बिल','Download JSON':'JSON डाउनलोड करें','Copy JSON':'JSON कॉपी करें','Your GSTIN':'आपका GSTIN','Buyer GSTIN (B2B)':'खरीदार का GSTIN (B2B)','Your PIN code':'आपका पिन कोड','Buyer PIN code':'खरीदार का पिन कोड','Your city / location':'आपका शहर','Buyer city / location':'खरीदार का शहर','Transporter name':'ट्रांसपोर्टर का नाम','Vehicle number':'गाड़ी नंबर','Distance (km, 0 = portal calculates)':'दूरी (km, 0 = पोर्टल हिसाब करेगा)','Transport mode':'परिवहन का तरीका','Road':'सड़क','Rail':'रेल','Air':'हवाई','Ship':'जहाज़'})}catch(e){}
 })();
@@ -17584,7 +17576,7 @@ function injectPrint(html){
   var b=(D.bills||[]).filter(function(x){return x.no===+m[1]})[0];
   var blk=gstBlockHtml(b);
   if(!blk||html.indexOf('Our GSTIN')>=0)return html;
-  if(/<\/body>/i.test(html))return html.replace(/<\/body>/i,blk+'\n</body>');
+  if(/<\/body>/i.test(html))return html.replace(/<\/body>/i,blk+'</body>');
   return html+blk;
 }
 wrap('__printFrame',function(o){return function(html){return o.call(this,injectPrint(html))}});
@@ -22043,7 +22035,7 @@ window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
      if(/^(Bill|Invoice|Payment|Sale Invoice|Tax Invoice)\b/i.test(t)
         && window.lbFootOn&&lbFootOn()
         && html.indexOf('Made with Lazy Billing')<0 && /<\/body>/i.test(html)){
-      html=html.replace(/<\/body>/i,'<div style="text-align:center;color:#8a90a6;font-size:11px;margin-top:12px;font-family:Arial,sans-serif">Made with Lazy Billing \u00b7 lazybilling.in</div>\n</body>');
+      html=html.replace(/<\/body>/i,'<div style="text-align:center;color:#8a90a6;font-size:11px;margin-top:12px;font-family:Arial,sans-serif">Made with Lazy Billing \u00b7 lazybilling.in</div></body>');
      }
     }
    }catch(e){console.error(e)}
@@ -23220,7 +23212,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v99 (1.98)';
+   d.textContent='Lazy Billing v98 (1.97)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24090,7 +24082,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
 (function(){
  var _vs=window.vSettings; if(typeof _vs!=='function')return;
  var _st=document.createElement('style');_st.textContent='@media(min-width:900px){.sset{flex-wrap:wrap}.ssbody{flex:1 1 55%;min-width:0}.sset>.vnset{flex:1 1 100%;order:3;max-width:none!important}.vnset .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.vnset input,.vnset select{width:100%;box-sizing:border-box}}body[data-watab]:not([data-watab=voice]) .sset>.vnset{display:none!important}';document.head.appendChild(_st);
- function parse(html){return new DOMParser().parseFromString('<body>'+html+'\n</body>','text/html').body}
+ function parse(html){return new DOMParser().parseFromString('<body>'+html+'</body>','text/html').body}
  function extract(tab,sel){
    var s0=sTab; sTab=tab; var html;
    try{html=_vs()}finally{sTab=s0}
@@ -25608,7 +25600,6 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
  function partyName(){var e=document.getElementById('bn');return e?e.value.trim():((typeof draft!=='undefined'&&draft.name)||'')}
  function show(rateEl,item){
   hide();
-  try{if(typeof PS==='function'&&PS().lastRate===0)return}catch(e){}
   var h=hist(item); if(!h.length)return;
   var pn=partyName().toLowerCase();
   var mine=h.filter(function(x){return x.party.trim().toLowerCase()===pn})[0];
@@ -25653,8 +25644,56 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 })();
 </script>
 
+<script id="dispatch-option-d-v96">
+/* v96 Dispatch Option D split compact: left party cards, right one card
+   item+qty+Sab, Transporter + Save. Medium data, sirf need ka. CSS only. */
+(function(){
+ var st=document.createElement('style');st.id='dispatch-option-d-v96-css';
+ st.textContent=
+ /* left list: alag cards, selected mint */
+ '.pdrow,.dxtrow{background:var(--card,#fff);border:1px solid var(--bd,#dfe7e4)!important;border-radius:12px;margin:0 0 10px;padding:12px 14px!important}'
+ +'.pdrow.on{background:#eef6f4!important;border-color:#008080!important;box-shadow:none!important}'
+ +'.dxav{display:none!important}'
+ /* detail hero: ek compact line, extra text hide */
+ +'.dx2hero{padding:12px 16px;margin:0 0 10px;border-radius:12px}'
+ +'.dx2hero .k{font-size:12px;text-transform:none;letter-spacing:0}'
+ +'#v .dx2hero h2{font-size:18px;margin:2px 0}'
+ +'.dx2hero .m{display:none}'
+ +'.dx2sum{margin-top:8px;padding-top:8px}'
+ +'.dx2sum b{font-size:15px;display:inline;margin-left:6px}'
+ +'.dx2sum span{display:inline}'
+ +'.dx2bar,.dx2pct{display:none!important}'
+ /* items card compact, hint/progress hide */
+ +'.dx2 .card,.dxc{padding:12px 16px;margin:0 0 10px;border-radius:12px}'
+ +'.dx2h h3{font-size:15px;margin:0}'
+ +'.dx2 .card>.dx2hint{display:none}'
+ +'.dx2item{padding:10px 0;position:relative}'
+ +'.dx2nm{font-size:15px}'
+ +'.dx2sub{font-size:12.5px}'
+ +'.dx2pg,.dx2item .dx2hint{display:none!important}'
+ +'.dx2chip{position:absolute;top:10px;right:0;background:#fdecec!important;border-radius:99px;padding:2px 9px;font-size:12px}'
+ +'.dx2chip.sent{background:#e6f2f0!important}'
+ /* send row right aligned qty + Sab, stepper +/- hide (type/Sab) */
+ +'.dx2send{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:-26px}'
+ +'.dx2send label{display:none}'
+ +'.dx2step{border:0}'
+ +'.dx2step button{display:none!important}'
+ +'.dx2step input{width:74px;min-height:42px;border:1px solid var(--bd,#cfd8d5);border-radius:10px;text-align:center;font-size:15px}'
+ +'.dx2unit{display:none}'
+ +'.dx2all{min-height:42px;padding:0 16px;border-radius:10px;font-weight:700}'
+ +'.dx2loc{margin-top:4px;font-size:12.5px}'
+ /* delivery/transporter/save compact ek line jaisa */
+ +'.dx2field input,.dx2field select{min-height:42px}'
+ +'.dx2bar2{padding:10px 12px;border-radius:12px}'
+ +'.dx2pri,.dx2sec{min-height:46px;font-size:15px}'
+ +'.dx2msg{font-size:13px}'
+ /* phone: list upar, detail neeche, qty right */
+ +'@media(max-width:900px){.dx2send{margin-top:8px;justify-content:flex-end}.dx2chip{position:static}.dx2hero{padding:11px 14px}.dx2 .card,.dxc{padding:11px 14px}}';
+ document.head.appendChild(st);
+})();
+</script>
 <script id="lb-print-v98">
-/* v99 (1.98) Print settings expansion (own style, add-on):
+/* v98 (1.97) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -25874,54 +25913,6 @@ if(typeof _vS98==='function'){
 })();
 </script>
 
-
-<script id="dispatch-option-d-v96">
-/* v96 Dispatch Option D split compact: left party cards, right one card
-   item+qty+Sab, Transporter + Save. Medium data, sirf need ka. CSS only. */
-(function(){
- var st=document.createElement('style');st.id='dispatch-option-d-v96-css';
- st.textContent=
- /* left list: alag cards, selected mint */
- '.pdrow,.dxtrow{background:var(--card,#fff);border:1px solid var(--bd,#dfe7e4)!important;border-radius:12px;margin:0 0 10px;padding:12px 14px!important}'
- +'.pdrow.on{background:#eef6f4!important;border-color:#008080!important;box-shadow:none!important}'
- +'.dxav{display:none!important}'
- /* detail hero: ek compact line, extra text hide */
- +'.dx2hero{padding:12px 16px;margin:0 0 10px;border-radius:12px}'
- +'.dx2hero .k{font-size:12px;text-transform:none;letter-spacing:0}'
- +'#v .dx2hero h2{font-size:18px;margin:2px 0}'
- +'.dx2hero .m{display:none}'
- +'.dx2sum{margin-top:8px;padding-top:8px}'
- +'.dx2sum b{font-size:15px;display:inline;margin-left:6px}'
- +'.dx2sum span{display:inline}'
- +'.dx2bar,.dx2pct{display:none!important}'
- /* items card compact, hint/progress hide */
- +'.dx2 .card,.dxc{padding:12px 16px;margin:0 0 10px;border-radius:12px}'
- +'.dx2h h3{font-size:15px;margin:0}'
- +'.dx2 .card>.dx2hint{display:none}'
- +'.dx2item{padding:10px 0;position:relative}'
- +'.dx2nm{font-size:15px}'
- +'.dx2sub{font-size:12.5px}'
- +'.dx2pg,.dx2item .dx2hint{display:none!important}'
- +'.dx2chip{position:absolute;top:10px;right:0;background:#fdecec!important;border-radius:99px;padding:2px 9px;font-size:12px}'
- +'.dx2chip.sent{background:#e6f2f0!important}'
- /* send row right aligned qty + Sab, stepper +/- hide (type/Sab) */
- +'.dx2send{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:-26px}'
- +'.dx2send label{display:none}'
- +'.dx2step{border:0}'
- +'.dx2step button{display:none!important}'
- +'.dx2step input{width:74px;min-height:42px;border:1px solid var(--bd,#cfd8d5);border-radius:10px;text-align:center;font-size:15px}'
- +'.dx2unit{display:none}'
- +'.dx2all{min-height:42px;padding:0 16px;border-radius:10px;font-weight:700}'
- +'.dx2loc{margin-top:4px;font-size:12.5px}'
- /* delivery/transporter/save compact ek line jaisa */
- +'.dx2field input,.dx2field select{min-height:42px}'
- +'.dx2bar2{padding:10px 12px;border-radius:12px}'
- +'.dx2pri,.dx2sec{min-height:46px;font-size:15px}'
- +'.dx2msg{font-size:13px}'
- /* phone: list upar, detail neeche, qty right */
- +'@media(max-width:900px){.dx2send{margin-top:8px;justify-content:flex-end}.dx2chip{position:static}.dx2hero{padding:11px 14px}.dx2 .card,.dxc{padding:11px 14px}}';
- document.head.appendChild(st);
-})();
-</script>\n</body>
+</body>
 
 </html>
