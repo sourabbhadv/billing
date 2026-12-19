@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v119 (2.18) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v121 (2.20) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3749,7 +3749,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v119 (2.18)';window.LB_VERSION='v119 (2.18)';
+var APPV='Lazy Billing v121 (2.20)';window.LB_VERSION='v121 (2.20)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22461,14 +22461,15 @@ window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status will show in Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति कतार में, फिर भेजा हुआ दिखेगी।')))return;
  if(typeof obOk!=='function'||!obOk())return vnSay(T('Sign in first, then auto send.','पहले प्रवेश करें, फिर अपने आप भेजें।'));
  vnSay(T('Adding to the queue…','कतार में डाला जा रहा है…'));
- try{var _sel=PS().vnSel;if(!_sel||typeof _sel!=='object')_sel={};_sel[p.id]=1;PS().vnSel=_sel;save()}catch(e){}
- vnAddRows([vnRow(p)]).then(function(how){
+ window.__vnSingle={pid:p.id,phone:phone(p),exp:Date.now()+120000};
+ vnAddRows([vnRow(p)]).then(function(how){ window.__vnSingle=null;
+   if(how&&how.filtered){vnSay(T('Could not queue: auto sender did not accept it. Nothing was sent.','कतार में नहीं डाला जा सका: अपने आप भेजने वाले ने स्वीकार नहीं किया। कुछ नहीं गया।'));return}
    vnSay(how==='text-only'
      ?T('Queued as written reminder (audio attachment is not set up in the Outbox yet).','लिखी हुई याद कतार में डाल दी (आवाज़ जोड़ने की व्यवस्था अभी कतार में नहीं है)।')
      :T('Queued. The auto sender will send the voice note with the written reminder.','कतार में डाल दिया। अपने आप भेजने वाला आवाज़ संदेश लिखी याद के साथ भेज देगा।'));
    try{if(typeof obLoad==='function')obLoad()}catch(e){}
    setTimeout(function(){vnClose();if(window.__vn36GoWaiting)__vn36GoWaiting()},900)})
- .catch(function(e){vnSay(T('Could not queue: ','कतार में नहीं डाला जा सका: ')+((e&&e.message)||e))})};
+ .catch(function(e){window.__vnSingle=null;vnSay(T('Could not queue: ','कतार में नहीं डाला जा सका: ')+((e&&e.message)||e))})};
 
 /* ---------- schedule / settings (PS().vn) ---------- */
 var VN_DAYS=[1,2,3,5,7,10,15,30];
@@ -23408,7 +23409,7 @@ if(typeof window.obAdd==='function'&&!window.obAdd.__vsel){
     if(Array.isArray(list)){
       var selPhones={};
       (D.parties||[]).forEach(function(p){if(s&&s[p.id])selPhones[phone(p)]=1});
-      list=list.filter(function(r){return r.kind!=='voice'||selPhones[r.phone]});
+      try{if(window.__vnSingle&&window.__vnSingle.exp>Date.now())selPhones[window.__vnSingle.phone]=1}catch(e){} list=list.filter(function(r){return r.kind!=='voice'||selPhones[r.phone]});
       if(!list.length)return Promise.resolve({data:[],filtered:1});
     }
     return _obAdd.apply(this,[list]);
@@ -23435,10 +23436,8 @@ if(typeof window.vnNow==='function'){var _vnNow=window.vnNow;
 var _vnOpenSel=window.vnOpen;
 if(typeof _vnOpenSel==='function'){
   window.vnOpen=function(id){
-    if(vsSel()!==null&&!vsIsSel(id)){
-      var p=(D.parties||[]).find(function(x){return x.id===id});
-      if(!confirm(T((p?p.name:'This party')+' is not selected. Send voice note anyway?',''+(p?p.name:'यह पार्टी')+' चुनी हुई नहीं है। फिर भी आवाज़ संदेश भेजें?')))return;
-    }
+    /* v121: single party voice = one confirm only (in the modal).
+       Opening the modal never adds the party to the selected list. */
     return _vnOpenSel.apply(this,arguments)}}
 window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
 
@@ -23453,7 +23452,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v119 (2.18)';
+   d.textContent='Lazy Billing v121 (2.20)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23964,7 +23963,7 @@ function vnObAdd(list){
       try{var sel=(typeof PS==='function')?PS().vnSel:null;
         if(true){
           var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
-          list=list.filter(function(r){return ok[r.phone]});
+          try{if(window.__vnSingle&&window.__vnSingle.exp>Date.now())ok[window.__vnSingle.phone]=1}catch(e){} list=list.filter(function(r){return ok[r.phone]});
           if(!list.length)return Promise.resolve({data:[],filtered:1});
         }}catch(e){}
       return directInsert(list);
@@ -24123,7 +24122,7 @@ function insertRows(rows,tok){
 function balOf(p){try{return bal(p)}catch(e){return +p.open||0}}
 function pending(){return (D.parties||[]).filter(function(p){return !p.x&&p.phone&&balOf(p)>0.009})}
 function vnMinBal(){try{var a=PS().vn||{};return a.min==null?1:Math.max(0,+a.min||0)}catch(e){return 1}}
-function vnEligible(p){try{var sel=PS().vnSel;return !!(sel&&typeof sel==='object'&&sel[p.id]&&p.phone&&balOf(p)>=vnMinBal())}catch(e){return false}}
+function vnEligible(p){try{if(window.__vnSingle&&window.__vnSingle.pid===p.id&&window.__vnSingle.exp>Date.now())return !!(p.phone&&balOf(p)>0.009);var sel=PS().vnSel;return !!(sel&&typeof sel==='object'&&sel[p.id]&&p.phone&&balOf(p)>=vnMinBal())}catch(e){return false}}
 function selectedParties(){
   var sel=null;try{sel=PS().vnSel}catch(e){}
   var all=pending();
@@ -24135,7 +24134,7 @@ function clearQueuedSelection(parties){
   try{
     var sel=PS().vnSel;
     if(!sel||typeof sel!=='object')sel={};
-    parties.forEach(function(p){delete sel[p.id]});
+    parties.forEach(function(p){if(!(window.__vnSingle&&window.__vnSingle.pid===p.id))delete sel[p.id]});
     PS().vnSel=sel;
     if(!Object.keys(sel).length)delete PS().vnSelSavedAt;
     save();
@@ -24289,12 +24288,16 @@ window.__vn55AutoOne=function(ev,pid){
   try{
     var p=(D.parties||[]).find(function(x){return x.id===pid});
     if(!p)return alert(T('Party not found.','पार्टी नहीं मिली।'));
-    showPanel();step(T('Selected: ','चुनी हुई: ')+p.name);
+    showPanel();step(p.name+' — '+money(balOf(p)));
     if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
                   p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।')))return;
-    /* tick this party so selection rules never drop it */
-    try{var sel=PS().vnSel;if(!sel||typeof sel!=='object')sel={};sel[pid]=1;PS().vnSel=sel;save()}catch(e){}
-    return queueParties([p],true);
+    /* v121: explicit single send — selected list untouched,
+       min-balance (bulk/schedule rule) does not block this one party. */
+    window.__vnSingle={pid:pid,phone:phone(p),exp:Date.now()+120000};
+    var _q=queueParties([p],true);
+    if(_q&&_q.then)_q.then(function(){window.__vnSingle=null},function(){window.__vnSingle=null});
+    else window.__vnSingle=null;
+    return _q;
   }catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
 };
 /* scheduled/other voice queueing (vnNow etc.) uses the same hard-timeout insert */
@@ -24304,7 +24307,7 @@ function vn55ObAdd(list){
     var sel=null;try{sel=PS().vnSel}catch(e){}
     if(true){
       var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
-      list=list.filter(function(r){return ok[r.phone]});
+      try{if(window.__vnSingle&&window.__vnSingle.exp>Date.now())ok[window.__vnSingle.phone]=1}catch(e){} list=list.filter(function(r){return ok[r.phone]});
       if(!list.length)return Promise.resolve({data:[],filtered:1});
     }
     var info=sessionInfo();
@@ -24614,7 +24617,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
        var sel=(typeof PS==='function')?PS().vnSel:null;
        if(true){
          var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
-         list=list.filter(function(r){return ok[r.phone]});
+         try{if(window.__vnSingle&&window.__vnSingle.exp>Date.now())ok[window.__vnSingle.phone]=1}catch(e){} list=list.filter(function(r){return ok[r.phone]});
          if(!list.length)return Promise.resolve({data:[],filtered:1});
        }
      }catch(e){}
@@ -27021,7 +27024,7 @@ if(typeof _vS98==='function'){
      if(p.x||!sel[p.id]||!p.phone)return;
      var b=0;try{b=bal(p)}catch(e){}
      if(b>=Math.max(mn,0.01))ok[phone(p)]=1;});
-   return ok;
+   try{if(window.__vnSingle&&window.__vnSingle.exp>Date.now())ok[window.__vnSingle.phone]=1}catch(e){} return ok;
   }catch(e){return {}}
  }
  function filterVoice(list){
