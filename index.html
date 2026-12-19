@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v115 (2.14) BETA LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v116 (2.15) BETA LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3747,7 +3747,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v115 (2.14) BETA';window.LB_VERSION='v115 (2.14) BETA';
+var APPV='Lazy Billing v116 (2.15) BETA';window.LB_VERSION='v116 (2.15) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23406,7 +23406,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v115 (2.14) BETA';
+   d.textContent='Lazy Billing v116 (2.15) BETA';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26881,8 +26881,10 @@ if(typeof _vS98==='function'){
 
 })();
 </script>
-<script id="beta-vyapar-v115">
-/* v115 BETA ONLY (staging): Vyapar-style lacking features, apne style mein.
+<script id="beta-vyapar-v116">
+/* v116 BETA ONLY (staging): Vyapar-style lacking features, apne style mein.
+   v116 fix: Party Groups ab existing system (PS().pgroups + p.grp array) use karta hai,
+   aur Recycle Bin restore sync tombstone (D._del) saaf karke _u naya karta hai.
    1) Bank + Cash balance  2) Party groups  3) Recycle bin (30 din)
    4) Cheque list  5) Aging report (udhar kitna purana)
    Live par tabhi jayega jab user Beta mein test karke haan bole. */
@@ -26892,14 +26894,45 @@ function t(en,hi){try{return (window.lbHi&&lbHi())?hi:en}catch(e){return en}}
 function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function mny(n){try{return money(n)}catch(e){return '₹'+Math.round(+n||0).toLocaleString('en-IN')}}
 function uid2(){try{return uid()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}}
+/* Party Groups: EXISTING system hi use hota hai — PS().pgroups=[{id,name}],
+   party.grp = group ids ka ARRAY (ek party kai groups mein ho sakti hai).
+   v115 Beta ka alag D.pgroups (strings) + p.grp=string yahan migrate ho jata hai. */
+function psGroups(){try{var p=PS();p.pgroups=p.pgroups||[];return p.pgroups}catch(e){return[]}}
+function grpByName(n){n=String(n||'').trim().toLowerCase();
+ return psGroups().filter(function(g){return String(g.name||'').trim().toLowerCase()===n})[0]||null}
+function ensureGroup(name){var g=grpByName(name);
+ if(!g){g={id:'pg'+uid2(),name:String(name).trim()};psGroups().push(g)}return g}
+function grpMembers(gid){
+ if(typeof pgMembers==='function'){try{return pgMembers(gid)}catch(e){}}
+ return (D.parties||[]).filter(function(p){return Array.isArray(p.grp)&&p.grp.indexOf(gid)>=0})}
+function migrateGroups(){
+ var changed=false;
+ if(Array.isArray(D.pgroups)){
+  D.pgroups.forEach(function(g){
+   var n=(typeof g==='string')?g:(g&&g.name);
+   if(n&&String(n).trim()&&!grpByName(n))
+    psGroups().push({id:(g&&g.id)||('pg'+uid2()),name:String(n).trim()});
+  });
+  delete D.pgroups;changed=true;
+ }
+ (D.parties||[]).forEach(function(p){
+  if(typeof p.grp==='string'){
+   var n=p.grp.trim();
+   if(n)p.grp=[ensureGroup(n).id];else delete p.grp;
+   changed=true;
+  }else if(p.grp&&!Array.isArray(p.grp)){delete p.grp;changed=true}
+ });
+ return changed;
+}
 function ensure(){
  if(typeof D==='undefined'||!D)return false;
  D.bankAccts=D.bankAccts||[];D.cheques=D.cheques||[];D.bin=D.bin||[];
- D.pgroups=D.pgroups||[];D.transfers=D.transfers||[];
+ D.transfers=D.transfers||[];
  if(D.cashOpen==null)D.cashOpen=0;
  /* 30 din se purana bin saaf */
  var cut=Date.now()-30*864e5;
  D.bin=D.bin.filter(function(x){return x.at>cut});
+ if(migrateGroups()){try{save()}catch(e){}}
  return true;
 }
 function modeOf(x){var v=String((x&&x.pt)||'Cash');return v}
@@ -26968,7 +27001,14 @@ window.lbBetaRestore=function(id){
  D[kind]=D[kind]||[];
  var exists=D[kind].some(function(x){return (o.id&&x.id===o.id)||(kind==='bills'&&x.no===o.no)});
  if(exists){alert(t('This is already back in the app.','यह पहले से ऐप में वापस है।'));return}
+ /* Sync tombstone saaf + _u naya: warna mergeAll restored record ko
+    purana samajh kar dobara delete kar dega. Bill ke saath wale
+    'With bill #' payments bhi isi function se restore hote hain. */
+ var _tb=(D._del&&o.id&&D._del[kind+'/'+o.id])||0;
+ if(D._del&&o.id)delete D._del[kind+'/'+o.id];
+ o._u=Math.max(Date.now(),_tb+1);
  D[kind].push(o);
+ migrateGroups();
  /* stock wapas theek karo: delete par stock jud gaya tha, restore par ghatega */
  try{
   if(kind==='bills'&&!o.x)(o.lines||[]).forEach(function(l){
@@ -27067,29 +27107,31 @@ function vBank(){
  return h;
 }
 function vGroups(){
- var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Make groups like Mistri, Area, Builder. See group balance together.','मिस्त्री, एरिया, बिल्डर जैसे ग्रुप बनाएँ। ग्रुप का बैलेंस एक साथ देखें।')+'</div>';
+ var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Make groups like Mistri, Area, Builder. See group balance together. One party can be in many groups.','मिस्त्री, एरिया, बिल्डर जैसे ग्रुप बनाएँ। ग्रुप का बैलेंस एक साथ देखें। एक पार्टी कई ग्रुप में हो सकती है।')+'</div>';
  h+=inp('bgName',t('New group name','नए ग्रुप का नाम'))+bigBtn(t('Make group','ग्रुप बनाएँ'),'lbBetaAddGroup()');
- var names=D.pgroups.slice();
- (D.parties||[]).forEach(function(p){if(p.grp&&names.indexOf(p.grp)<0)names.push(p.grp)});
- if(!names.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No group yet.','अभी कोई ग्रुप नहीं।')+'</div>';
- names.forEach(function(g){
-  var members=(D.parties||[]).filter(function(p){return p.grp===g});
+ var groups=psGroups().slice();
+ if(!groups.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No group yet.','अभी कोई ग्रुप नहीं।')+'</div>';
+ groups.forEach(function(g){
+  var members=grpMembers(g.id);
   var tot=0;members.forEach(function(p){try{tot+=bal(p)}catch(e){}});
-  h+='<h3 style="margin:16px 0 2px">'+escH(g)+' <span style="color:#7a8794;font-size:13px">· '+members.length+' '+t('parties','पार्टी')+' · '+t('balance','बैलेंस')+' '+mny(tot)+'</span></h3>';
+  h+='<h3 style="margin:16px 0 2px">'+escH(g.name)+' <span style="color:#7a8794;font-size:13px">· '+members.length+' '+t('parties','पार्टी')+' · '+t('balance','बैलेंस')+' '+mny(tot)+'</span></h3>';
   members.forEach(function(p){
    var b=0;try{b=bal(p)}catch(e){}
    h+=row(escH(p.name),mny(b),escH(p.phone||''));
   });
-  if(members.length)h+='<button onclick="lbBetaGroupNums(\''+escH(g).replace(/'/g,"\\'")+'\')" style="border:1px solid #006b6b;background:#fff;color:#006b6b;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;margin-top:6px">'+t('Copy group numbers (for reminder)','ग्रुप के नंबर कॉपी करें (रिमाइंडर के लिए)')+'</button>';
+  if(members.length)h+='<button onclick="lbBetaGroupNums(\''+g.id+'\')" style="border:1px solid #006b6b;background:#fff;color:#006b6b;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;margin-top:6px">'+t('Copy group numbers (for reminder)','ग्रुप के नंबर कॉपी करें (रिमाइंडर के लिए)')+'</button>';
  });
- h+='<h3 style="margin:18px 0 4px">'+t('Put party in a group','पार्टी को ग्रुप में डालें')+'</h3>';
- (D.parties||[]).slice(0,60).forEach(function(p){
-  var opts='<option value="">'+t('No group','कोई ग्रुप नहीं')+'</option>'+names.map(function(g){
-   return '<option '+(p.grp===g?'selected':'')+' value="'+escH(g)+'">'+escH(g)+'</option>'}).join('');
-  h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid #eef3f3"><b>'+escH(p.name)+'</b>'
-   +'<select onchange="lbBetaSetGroup(\''+p.id+'\',this.value)" style="padding:9px;border-radius:10px;border:1px solid #cfdede;max-width:45%">'+opts+'</select></div>';
- });
- if((D.parties||[]).length>60)h+='<div style="color:#7a8794;font-size:13px;margin-top:6px">'+t('First 60 parties shown in Beta.','Beta में पहली 60 पार्टी दिख रही हैं।')+'</div>';
+ if(groups.length){
+  h+='<h3 style="margin:18px 0 4px">'+t('Put party in a group (tap to add or remove)','पार्टी को ग्रुप में डालें (जोड़ने या हटाने के लिए दबाएँ)')+'</h3>';
+  (D.parties||[]).slice(0,60).forEach(function(p){
+   var chips=groups.map(function(g){
+    var on=Array.isArray(p.grp)&&p.grp.indexOf(g.id)>=0;
+    return '<button onclick="lbBetaToggleGroup(\''+p.id+'\',\''+g.id+'\')" style="padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #006b6b;'+(on?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">'+(on?'✓ ':'')+escH(g.name)+'</button>';
+   }).join(' ');
+   h+='<div style="padding:8px 2px;border-bottom:1px solid #eef3f3"><b>'+escH(p.name)+'</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+chips+'</div></div>';
+  });
+  if((D.parties||[]).length>60)h+='<div style="color:#7a8794;font-size:13px;margin-top:6px">'+t('First 60 parties shown in Beta.','Beta में पहली 60 पार्टी दिख रही हैं।')+'</div>';
+ }
  return h;
 }
 function vBin(){
@@ -27167,18 +27209,28 @@ window.lbBetaTransfer=function(from,to){
 window.lbBetaAddGroup=function(){
  var n=document.getElementById('bgName').value.trim();
  if(!n)return alert(t('Write the group name.','ग्रुप का नाम लिखें।'));
- ensure();if(D.pgroups.indexOf(n)<0)D.pgroups.push(n);save();lbBeta('groups');
-};
-window.lbBetaSetGroup=function(pid,g){
- ensure();var p=(D.parties||[]).find(function(x){return x.id===pid});
- if(p){if(g)p.grp=g;else delete p.grp;save()}lbBeta('groups');
-};
-window.lbBetaGroupNums=function(g){
  ensure();
- var nums=(D.parties||[]).filter(function(p){return p.grp===g&&p.phone})
+ if(grpByName(n))return alert(t('You already have a group with this name.','इस नाम का ग्रुप पहले से है।'));
+ psGroups().push({id:'pg'+uid2(),name:n});save();lbBeta('groups');
+};
+window.lbBetaToggleGroup=function(pid,gid){
+ ensure();
+ var p=(D.parties||[]).find(function(x){return x.id===pid});
+ if(p){
+  if(!Array.isArray(p.grp))p.grp=[];
+  var k=p.grp.indexOf(gid);
+  if(k>=0)p.grp.splice(k,1);else p.grp.push(gid);
+  if(!p.grp.length)delete p.grp;
+  save();
+ }
+ lbBeta('groups');
+};
+window.lbBetaGroupNums=function(gid){
+ ensure();
+ var nums=grpMembers(gid).filter(function(p){return p.phone})
   .map(function(p){return p.name+': '+p.phone}).join('\n');
  if(!nums)return alert(t('No phone number in this group.','इस ग्रुप में कोई नंबर नहीं है।'));
- if(navigator.clipboard)navigator.clipboard.writeText(nums);
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(nums).catch(function(){});
  alert(t('Copied:\n','कॉपी हो गया:\n')+nums);
 };
 window.lbBetaChqDir=function(dir){
@@ -27222,10 +27274,10 @@ function paintHome(){
   v.insertBefore(card,v.firstChild);
  }catch(e){}
 }
-if(typeof render==='function'&&!render.__beta115){
+if(typeof render==='function'&&!render.__beta116){
  var _render=render;
  var wrappedRender=function(){var r=_render.apply(this,arguments);setTimeout(paintHome,40);return r};
- wrappedRender.__beta115=1;
+ wrappedRender.__beta116=1;
  try{render=wrappedRender}catch(e){}
  window.render=wrappedRender;
 }
