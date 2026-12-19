@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v100 (1.99) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v101 (2.00) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -712,7 +712,7 @@ async function shareBill(no){
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:'Bill #'+no+' from '+D.shop});return}}catch(e){if(e&&e.name==='AbortError')return}
   saveFile('bill-'+no+'.png',blob);
   alert('Picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved bill picture.');
-  openWA(p,lbWaFoot((window.lbWaLang&&lbWaLang('sale')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your bill #'+no+' of '+money(b.total)+' from '+D.shop+' is attached. Thank you! 🙏')));
+  openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your bill #'+no+' of '+money(b.total)+' from '+D.shop+' is attached. Thank you! 🙏')));
  }catch(e){if(!e||e.code!=='declined')alert('Could not make the bill picture')}
 }
 /* ---------- WHATSAPP OPEN (fallback when popups are blocked) ---------- */
@@ -1393,7 +1393,7 @@ function stmtHtml(p){var s=stmtData(p),h='<h2>'+esc(D.shop)+'</h2><h3>Party Stat
 function stmtParty(){var p=findP(pst);if(!p){alert('Pick a party first');return null}return p}
 function printStmt(){var p=stmtParty();if(p)printHtml('Statement '+p.name,stmtHtml(p))}
 function stmtText(p,max){var s=stmtData(p),hi=window.lbHi&&lbHi(),
- t=hi?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपके खाते का विवरण भेज रहे हैं।\nसमय: '+({'All time':'सारा समय','Today':'आज','Last 7 days':'पिछले 7 दिन','This month':'यह महीना','Last month':'पिछला महीना','This year':'यह साल'}[perTxt('rep')]||perTxt('rep'))+'\n\nपहले का बकाया: '+balShort(s.bf)+'\n')
+ t=hi?('🙏 नमस्ते '+p.name+',\n'+D.shop+' से आपके खाते का विवरण भेज रहे हैं।\nसमय: '+perTxt('rep')+'\n\nपहले का बकाया: '+balShort(s.bf)+'\n')
      :('🙏 Namaste '+p.name+',\nhere is your account statement from '+D.shop+'.\nPeriod: '+perTxt('rep')+'\n\nBalance brought forward: '+balShort(s.bf)+'\n'),rows=s.rows;
  if(rows.length>max){t+=(hi?'(पुरानी '+(rows.length-max)+' एंट्री यहाँ नहीं दिखाई गई हैं, प्रिंट / फोटो देखें)\n':'(older '+(rows.length-max)+' entries not shown here, see the print / picture)\n');rows=rows.slice(rows.length-max)}
  rows.forEach(function(x){t+='\n'+dt(x.d)+' · '+x.ty+(x.dr?' · '+(hi?'देना ':'Debit ')+money(x.dr):'')+(x.cr?' · '+(hi?'मिला ':'Credit ')+money(x.cr):'');x.ls.forEach(function(l){t+='\n   - '+l});t+='\n   '+(hi?'बाकी: ':'Balance: ')+balShort(x.bl)});
@@ -1412,7 +1412,7 @@ function stmtImg(p){var s=stmtData(p),W=900,lines=[],pad=30;
  return new Promise(function(res){c.toBlob(res,'image/png')})}
 async function stmtShare(){var p=stmtParty();if(!p)return;try{var blob=await stmtImg(p),f=new File([blob],'statement-'+p.name.replace(/\W+/g,'-')+'.png',{type:'image/png'});
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:'Statement from '+D.shop});return}}catch(e){if(e&&e.name==='AbortError')return}
- saveFile(f.name,blob);alert('Statement picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved picture.');openWA(p,lbWaFoot((window.lbWaLang&&lbWaLang('statement')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')))}catch(e){alert('Could not make the statement picture')}}
+ saveFile(f.name,blob);alert('Statement picture saved. WhatsApp will open this party\'s chat: tap the attach button and pick the saved picture.');openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')))}catch(e){alert('Could not make the statement picture')}}
 /* ---- REPORTS ---- */
 var RL=[['Transaction reports',[['sale','Sale'],['purr','Purchase'],['day','Day book'],['alltx','All Transactions'],['pl','Profit and Loss'],['bwp','Bill Wise Profit and Loss']]],['Party reports',[['pst','Party Statement'],['pwp','Party Wise Profit and Loss'],['allp','All parties'],['spp','Sale Purchase By Party']]],['Item / Stock reports',[['stk','Stock Summary'],['low','Low Stock Summary'],['iwp','Item Wise Profit and Loss']]]];
 function repName(k){var n='';RL.forEach(function(g){g[1].forEach(function(x){if(x[0]===k)n=x[1]})});return n}
@@ -3379,7 +3379,7 @@ function obQueue(){
  if(!L.length)return alert('Select at least one party');
  if(!/\{amount\}/.test(OB.tpl)&&!confirm('Your message does not contain {amount}. Continue?'))return;
  if(!confirm('Add '+L.length+' reminders to the Outbox?\nSending takes about '+Math.ceil(L.length*25/60)+' minutes, one message every ~20 seconds, and only while the sender program is running.'))return;
- var _tpl=(window.lbWaLang&&lbWaLang('reminder')==='hi'&&OB.tpl.indexOf('gentle reminder')>=0)?'🙏 नमस्ते {name},\nविनम्र याद दिलाना है: {shop} के पास आपके खाते में {amount} बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!':OB.tpl;
+ var _tpl=(window.lbHi&&lbHi()&&OB.tpl.indexOf('gentle reminder')>=0)?'🙏 नमस्ते {name},\nविनम्र याद दिलाना है: {shop} के पास आपके खाते में {amount} बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!':OB.tpl;
  var arr=L.map(function(p){return {phone:phone(p),party_name:p.name,kind:'reminder',message:lbWaFoot(_tpl.replace(/\{name\}/g,p.name).replace(/\{shop\}/g,D.shop||'').replace(/\{amount\}/g,money(bal(p))))}}),i=0;
  function next(){if(i>=arr.length)return Promise.resolve();var part=arr.slice(i,i+200);i+=200;return obAdd(part).then(next)}
  next().then(function(){obToast(arr.length+' reminders added to Outbox');L.forEach(function(p){OB.sel[p.id]=false});return obLoad()}).then(obPaintBulk).catch(function(e){alert('Could not add: '+(e&&e.message||e))})}
@@ -3412,7 +3412,7 @@ function arPlan(){
   else if(a.rep>0&&L.l&&(!days.length||days.every(function(d){return L.d.indexOf(d)>=0||d>age}))&&now-L.l>=a.rep*864e5){kind='Repeat'}
   out.push({p:p,age:age,bal:b,L:L,kind:kind,due:!!kind})});
  return out}
-function arMsg(a,p,bl,age){var tpl=(a.tpl===AR_DEF_TPL&&window.lbWaLang&&lbWaLang('reminder')==='hi')?AR_DEF_TPL_HI:a.tpl;return lbWaFoot(tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age}))}
+function arMsg(a,p,bl,age){var tpl=(a.tpl===AR_DEF_TPL&&window.lbHi&&lbHi())?AR_DEF_TPL_HI:a.tpl;return lbWaFoot(tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age}))}
 function arRun(force,quiet){
  var a=AR();
  if(AR_BUSY||!obOk())return Promise.resolve();
@@ -3709,7 +3709,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v100 (1.99)';window.LB_VERSION='v100 (1.99)';
+var APPV='Lazy Billing v101 (2.00)';window.LB_VERSION='v101 (2.00)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -6265,63 +6265,6 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 }
 </style>
 
-<script id="wa-msg-lang-v100">
-/* v100: WhatsApp message language per transaction type.
-   Customer-facing messages default English; transporter/rider defaults Hindi.
-   Independent of app UI language. Stored in shop data (D.waMsgLang) so it syncs. */
-(function(){
- var TYPES=[
-  ['sale','Sale bill','बिक्री बिल'],['paymentIn','Payment-In','भुगतान मिला'],
-  ['paymentOut','Payment-Out','भुगतान दिया'],['purchase','Purchase','खरीद'],
-  ['estimate','Estimate','अनुमान'],['order','Sale order','बिक्री ऑर्डर'],
-  ['challan','Delivery challan','डिलीवरी चालान'],['saleReturn','Sale return','बिक्री वापसी'],
-  ['dispatchTransporter','Dispatch — transporter / rider','डिस्पैच — ट्रांसपोर्टर / चालक'],
-  ['deliveryCustomer','Delivery — customer','डिलीवरी — ग्राहक'],
-  ['reminder','Payment reminder','भुगतान की याद'],['voice','Voice reminder','आवाज़ वाली याद'],
-  ['statement','Party statement','पार्टी विवरण']
- ];
- var ALIAS={bill:'sale',receipt:'paymentIn',dispatchCustomer:'deliveryCustomer',dispatch:'deliveryCustomer',stmt:'statement',transporter:'dispatchTransporter',customer:'deliveryCustomer'};
- function key(k){return ALIAS[k]||k}
- function store(){try{if(typeof D!=='undefined'&&D){D.waMsgLang=D.waMsgLang||{};return D.waMsgLang}}catch(e){}return window.__waMsgLangFallback||(window.__waMsgLangFallback={})}
- window.lbWaLangTypes=TYPES;
- window.lbWaLang=function(k){
-  k=key(k);var v=store()[k];if(v==='hi'||v==='en')return v;
-  if(k==='voice'){try{var l=(typeof PS==='function'&&PS().vn)?PS().vn.lang:null;if(l==='hi'||l==='en')return l}catch(e){}}
-  return k==='dispatchTransporter'?'hi':'en';
- };
- window.lbWaLangSet=function(k,l,noRender){
-  k=key(k);if(l!=='hi'&&l!=='en')return;
-  store()[k]=l;
-  if(k==='voice'){try{var p=PS();p.vn=Object.assign({},p.vn||{},{lang:l})}catch(e){}}
-  try{save()}catch(e){}
-  try{if(window.__vn&&__vn.paint)__vn.paint()}catch(e){}
-  if(!noRender){try{render()}catch(e){}}
- };
- window.lbWaWithLang=function(k,fn){
-  var lang=window.lbWaLang(k),oLang=window.LB_LANG,oT=window.LB_T,oHi=window.lbHi;
-  window.LB_LANG=function(){return lang};
-  window.LB_T=function(en,hi){return lang==='hi'?hi:en};
-  window.lbHi=function(){return lang==='hi'};
-  try{return fn()}finally{window.LB_LANG=oLang;window.LB_T=oT;window.lbHi=oHi}
- };
- window.lbWaLangCard=function(){
-  var uiHi=false;try{uiHi=typeof LB_LANG==='function'&&LB_LANG()==='hi'}catch(e){}
-  var rows=TYPES.map(function(t){
-   var cur=window.lbWaLang(t[0]);
-   function btn(l,label){var on=cur===l;return '<button type="button" class="s" aria-pressed="'+on+'" style="min-width:92px;padding:9px 12px;'+(on?'background:#128c7e!important;color:#fff!important;border-color:#128c7e!important;font-weight:700':'')+'" onclick="lbWaLangSet(\''+t[0]+'\',\''+l+'\')">'+label+'</button>'}
-   return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--bd,#e5e7eb)">'
-    +'<b style="font-size:15px">'+(uiHi?t[2]:t[1])+'</b>'
-    +'<div style="display:flex;gap:6px">'+btn('en','English')+btn('hi','हिंदी')+'</div></div>';
-  }).join('');
-  return '<div class="card" id="waLangCard" style="max-width:760px;border:2px solid #128c7e">'
-   +'<b style="font-size:17px">'+(uiHi?'WhatsApp संदेश की भाषा':'WhatsApp message language')+'</b>'
-   +'<div class="mu" style="margin:6px 0 4px">'+(uiHi
-      ?'हर लेन-देन के लिए अलग भाषा चुनें। ग्राहक के संदेश English में और ट्रांसपोर्टर / चालक का संदेश हिंदी में पहले से तय है। ट्रैकिंग लिंक भी उसी भाषा में खुलेगा।'
-      :'Choose a language for each transaction. Customer messages are preset to English and transporter / rider messages to Hindi. The tracking link opens in the same language.')+'</div>'
-   +rows+'</div>';
- };
-})();
-</script>
 <script id="message-template-module">
 (function(){
   var MSG_DEFAULTS={
@@ -6334,8 +6277,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     estimate:"🙏 Namaste {{partyName}},\nHere is your estimate #{{invoiceNo}} from {{businessName}}.\n{{items}}\nTotal: ₹{{total}}\nPlease let us know if you would like to proceed. Thank you!",
     order:"🙏 Namaste {{partyName}},\nYour order #{{invoiceNo}} with {{businessName}} is confirmed.\n{{items}}\nTotal: ₹{{total}}\nThank you!",
     dispatchCustomer:"🙏 Namaste {{partyName}},\nYour items from {{businessName}} are on the way. 📦\n{{items}}\nPlease keep ready to receive your items. Thank you!",
-    dispatchTransporter:"🙏 Namaste,\nPlease deliver these items for {{businessName}}.\n\nCustomer: {{partyName}}\nPhone: {{phone}}\nAddress: {{address}}\n\nYour items to deliver:\n{{items}}\n\nPlease deliver safely and confirm after delivery. Thank you!",
-    challan:"🙏 Namaste {{partyName}},\nHere is your delivery challan #{{invoiceNo}} from {{businessName}}.\n{{items}}\nTotal: ₹{{total}}\nPlease check your items and sign. Thank you!"
+    dispatchTransporter:"🙏 Namaste,\nPlease deliver these items for {{businessName}}.\n\nCustomer: {{partyName}}\nPhone: {{phone}}\nAddress: {{address}}\n\nYour items to deliver:\n{{items}}\n\nPlease deliver safely and confirm after delivery. Thank you!"
   };
   /* old shipped defaults: a saved copy of one of these means "not customised", so the new default (and Hindi) applies */
   var MSG_OLD_DEFAULTS=[
@@ -6352,7 +6294,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     ['sale','🧾 Sale'],['paymentIn','💰 Payment In'],['paymentOut','💸 Payment Out'],
     ['reminder','🔔 Reminder'],['saleReturn','↩️ Sale Return'],['purchase','🛒 Purchase'],
     ['estimate','📋 Estimate'],['order','🛍️ Sale Order'],
-    ['dispatchCustomer','📦 Dispatch Customer'],['dispatchTransporter','📦 Dispatch Transporter'],['challan','🧾 Delivery Challan']
+    ['dispatchCustomer','📦 Dispatch Customer'],['dispatchTransporter','📦 Dispatch Transporter']
   ];
 
   var MSG_DEFAULTS_HI={
@@ -6365,14 +6307,10 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     estimate:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका अनुमान #{{invoiceNo}} भेज रहे हैं।\n{{items}}\nकुल: ₹{{total}}\nकृपया बताइए, क्या आप आगे बढ़ना चाहेंगे? धन्यवाद!",
     order:"🙏 नमस्ते {{partyName}},\n{{businessName}} के पास आपका ऑर्डर #{{invoiceNo}} पक्का हो गया है।\n{{items}}\nकुल: ₹{{total}}\nधन्यवाद!",
     dispatchCustomer:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका सामान निकल गया है। 📦\n{{items}}\nकृपया सामान लेने के लिए तैयार रहिए। धन्यवाद!",
-    dispatchTransporter:"🙏 नमस्ते,\nकृपया {{businessName}} का यह सामान पहुँचा दीजिए।\n\nग्राहक: {{partyName}}\nफोन: {{phone}}\nपता: {{address}}\n\nपहुँचाने का सामान:\n{{items}}\n\nकृपया सामान सुरक्षित पहुँचाकर बता दीजिए। धन्यवाद!",
-    challan:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका डिलीवरी चालान #{{invoiceNo}} भेज रहे हैं।\n{{items}}\nकुल: ₹{{total}}\nकृपया अपना सामान जाँचकर हस्ताक्षर कर दीजिए। धन्यवाद!"
+    dispatchTransporter:"🙏 नमस्ते,\nकृपया {{businessName}} का यह सामान पहुँचा दीजिए।\n\nग्राहक: {{partyName}}\nफोन: {{phone}}\nपता: {{address}}\n\nपहुँचाने का सामान:\n{{items}}\n\nकृपया सामान सुरक्षित पहुँचाकर बता दीजिए। धन्यवाद!"
   };
   function store(){D.msgTemplates=D.msgTemplates||{};return D.msgTemplates}
-  function getTpl(k){var v=store()[k];var lang=window.lbWaLang?lbWaLang(k):'en';var hi=lang==='hi';
-    var cv=(v&&typeof v==='object')?v[lang]:v;
-    var custom=typeof cv==='string'&&cv.trim()&&cv!==MSG_DEFAULTS[k]&&cv!==MSG_DEFAULTS_HI[k]&&MSG_OLD_DEFAULTS.indexOf(cv)<0;
-    if(custom)return cv;return hi&&MSG_DEFAULTS_HI[k]?MSG_DEFAULTS_HI[k]:MSG_DEFAULTS[k]}
+  function getTpl(k){var v=store()[k];var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';var custom=typeof v==='string'&&v.trim()&&v!==MSG_DEFAULTS[k]&&v!==MSG_DEFAULTS_HI[k]&&MSG_OLD_DEFAULTS.indexOf(v)<0;if(custom)return v;return hi&&MSG_DEFAULTS_HI[k]?MSG_DEFAULTS_HI[k]:MSG_DEFAULTS[k]}
   function fillTpl(k,data){
     var t=getTpl(k);
     Object.keys(data||{}).forEach(function(key){
@@ -6388,7 +6326,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   }
   window.msgFill=function(k,data){var t=fillTpl(k,data);
     if(k==='paymentIn'&&data&&data.balance!=null&&!/total balance|remaining balance|कुल बाकी|बाकी बकाया/i.test(t)){
-      var hi=window.lbWaLang&&lbWaLang('paymentIn')==='hi';
+      var hi=typeof LB_LANG==='function'&&LB_LANG()==='hi';
       var line=hi?('कुल बाकी बकाया: ₹'+data.balance):('Party total balance: ₹'+data.balance);
       if(/\n— /.test(t))t=t.replace(/\n— /,'\n'+line+'\n— ');
       else if(/\nMade with Lazy Billing/.test(t))t=t.replace(/\nMade with Lazy Billing/,'\n'+line+'\n\nMade with Lazy Billing');
@@ -6423,11 +6361,9 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 
   window.msgEdit=function(k){
     var title=(MSG_TYPES.filter(function(x){return x[0]===k})[0]||['',k])[1];
-    var _lang=window.lbWaLang?lbWaLang(k):'en';
     var html='<h2 style="font-size:20px;margin:6px 0">'+title+'</h2>'+
       '<button class="s" onclick="sTab=\'msg\';render()">← Back to Messages</button>'+
       '<div class="card msg-editor" style="margin-top:10px">'+
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="s" style="'+(_lang==='en'?'background:#128c7e!important;color:#fff!important;font-weight:700':'')+'" onclick="lbWaLangSet(\''+k+'\',\'en\',1);msgEdit(\''+k+'\')">English</button><button class="s" style="'+(_lang==='hi'?'background:#128c7e!important;color:#fff!important;font-weight:700':'')+'" onclick="lbWaLangSet(\''+k+'\',\'hi\',1);msgEdit(\''+k+'\')">हिंदी</button></div>'+
       '<label class="mu">Message template</label>'+
       '<textarea id="msg_tpl">'+esc(getTpl(k))+'</textarea>'+
       '<div class="msg-fields">'+[
@@ -6444,18 +6380,11 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 
   window.msgSave=function(k){
     var e=$('#msg_tpl');if(!e)return;
-    var lang=window.lbWaLang?lbWaLang(k):'en',cur=store()[k];
-    var obj=(cur&&typeof cur==='object')?Object.assign({},cur):{};
-    if(e.value===(lang==='hi'?MSG_DEFAULTS_HI[k]:MSG_DEFAULTS[k]))delete obj[lang];else obj[lang]=e.value;
-    if(Object.keys(obj).length)store()[k]=obj;else delete store()[k];
-    save();alert('Message template saved ✓');
+    store()[k]=(e.value===MSG_DEFAULTS_HI[k])?MSG_DEFAULTS[k]:e.value;save();alert('Message template saved ✓');
   };
   window.msgRestore=function(k){
     if(!confirm('Restore the default message?'))return;
-    var lang=window.lbWaLang?lbWaLang(k):'en',cur=store()[k];
-    if(cur&&typeof cur==='object'){var obj=Object.assign({},cur);delete obj[lang];if(Object.keys(obj).length)store()[k]=obj;else delete store()[k]}
-    else delete store()[k];
-    save();msgEdit(k);
+    delete store()[k];save();msgEdit(k);
   };
   window.msgPreview=function(k){
     var e=$('#msg_tpl'),t=e?e.value:getTpl(k);
@@ -6482,11 +6411,11 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
   var oldDocWA=docWA;
   docWA=function(id){
     var d=docById(id),p=d&&P(d.pid);if(!d||!p)return oldDocWA(id);
-    var key=d.t==='pur'||d.t==='pret'?'purchase':d.t==='est'?'estimate':d.t==='so'?'order':d.t==='chal'?'challan':(d.t==='ret'||d.t==='sret')?'saleReturn':'sale';
+    var key=d.t==='pur'||d.t==='pret'?'purchase':d.t==='est'?'estimate':d.t==='so'?'order':(d.t==='ret'||d.t==='sret')?'saleReturn':'sale';
     openWA(p,fillTpl(key,{
       partyName:p.name,businessName:D.shop,invoiceNo:d.no,date:dt(d.date),
       items:linesText(d.lines),total:String(d.total),paid:'',balance:String(Math.max(bal(p),0)),
-      amount:String(d.total),transactionType:((window.lbWaLang&&lbWaLang(key)==='hi')?({pur:'खरीद',pret:'खरीद वापसी',est:'अनुमान',so:'बिक्री ऑर्डर',chal:'डिलीवरी चालान',sret:'बिक्री वापसी'}[d.t]||'लेन-देन'):((DT[d.t]&&DT[d.t].s)||'Transaction'))
+      amount:String(d.total),transactionType:((typeof LB_LANG==='function'&&LB_LANG()==='hi')?({pur:'खरीद',pret:'खरीद वापसी',est:'अनुमान',so:'बिक्री ऑर्डर',chal:'डिलीवरी चालान',sret:'बिक्री वापसी'}[d.t]||'लेन-देन'):((DT[d.t]&&DT[d.t].s)||'Transaction'))
     }));
   };
 
@@ -7034,7 +6963,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
    var up=await SB.storage.from('promo').upload(name,blob,{contentType:'image/png'});
    if(up.error)throw new Error(up.error.message);
    var url=SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
-   await obAdd([{phone:phone(p),party_name:p.name||'',kind:'msg',message:lbWaFoot((window.lbWaLang&&lbWaLang('sale')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),media_url:url}]);
+   await obAdd([{phone:phone(p),party_name:p.name||'',kind:'msg',message:lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),media_url:url}]);
    obToast('Bill picture added to Outbox. It will be sent automatically.');
   }catch(e){
    alert('Could not send the bill picture automatically ('+((e&&e.message)||e)+'). Opening the normal way.');
@@ -15779,14 +15708,14 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return; /* the app
  function bill(orig){return function(no){
   var b,p,a=arguments,t=this;try{b=bl(no);p=b&&P(b.pid)}catch(e){}
   if(!b||!p||PS().autoWA)return orig.apply(t,a);
-  return send(p,function(){return billImg(b,p)},'bill-'+no+'.png',lbWaFoot((window.lbWaLang&&lbWaLang('sale')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return orig.apply(t,a)})}}
+  return send(p,function(){return billImg(b,p)},'bill-'+no+'.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return orig.apply(t,a)})}}
  if(typeof shareBill==='function')window.shareBill=shareBill=bill(shareBill);
  if(typeof wa==='function')window.wa=wa=bill(wa);
  var sc=window.__sendChat;   /* "open WhatsApp after saving" */
- if(sc)window.__sendChat=function(b,p){return send(p,function(){return billImg(b,p)},'bill-'+b.no+'.png',lbWaFoot((window.lbWaLang&&lbWaLang('sale')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+b.no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+b.no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return sc(b,p)})};
+ if(sc)window.__sendChat=function(b,p){return send(p,function(){return billImg(b,p)},'bill-'+b.no+'.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+b.no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+b.no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),function(){return sc(b,p)})};
  if(typeof stmtShare==='function'){var os=stmtShare;window.stmtShare=stmtShare=function(){
   var p=stmtParty(),a=arguments,t=this;if(!p)return os.apply(t,a);
-  return send(p,function(){return stmtImg(p)},'statement.png',lbWaFoot((window.lbWaLang&&lbWaLang('statement')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')),function(){return os.apply(t,a)})}}
+  return send(p,function(){return stmtImg(p)},'statement.png',lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏')),function(){return os.apply(t,a)})}}
 })();
 </script>
 
@@ -16061,7 +15990,7 @@ function waSendFile(p,blob,name,mime,caption){
   });
  });
 }
-function caption(p){return lbWaFoot((window.lbWaLang&&lbWaLang('statement')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏'))}
+function caption(p){return lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. Thank you! 🙏'))}
 
 /* ---------- public actions (gated later by decisions-gates) ---------- */
 window.stmtHtml=stmtHtmlNew;try{stmtHtml=stmtHtmlNew}catch(e){}
@@ -19537,7 +19466,7 @@ function dcNo(b){return 'DC-'+b.no}
 function dcDate(b){var c=chal(b);return c.date||b.date}
 function escx(s){return typeof esc==='function'?esc(s==null?'':s):String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function fileName(b,ext){var p=P(b.pid);return 'delivery-challan-'+b.no+'-'+String(p?p.name:'party').replace(/\W+/g,'-')+'.'+ext}
-function caption(b){var p=P(b.pid);return lbWaFoot((window.lbWaLang&&lbWaLang('challan')==='hi')?('🙏 नमस्ते '+(p?p.name:'')+',\n'+D.shop+' से आपके बिल #'+b.no+' का डिलीवरी चालान संलग्न है।\nकृपया अपना सामान जाँचकर हस्ताक्षर कर दीजिए। धन्यवाद! 🙏'):('🙏 Namaste '+(p?p.name:'')+',\nthe delivery challan for your bill #'+b.no+' from '+D.shop+' is attached.\nPlease check your items and sign. Thank you! 🙏'))}
+function caption(b){var p=P(b.pid);return lbWaFoot(LB_T('🙏 Namaste '+(p?p.name:'')+',\nthe delivery challan for your bill #'+b.no+' from '+D.shop+' is attached.\nPlease check your items and sign. Thank you! 🙏','🙏 नमस्ते '+(p?p.name:'')+',\n'+D.shop+' से आपके बिल #'+b.no+' का डिलीवरी चालान संलग्न है।\nकृपया अपना सामान जाँचकर हस्ताक्षर कर दीजिए। धन्यवाद! 🙏'))}
 function signedChip(b){var c=b.chal||{};return c.sig?'<span style="display:inline-block;background:'+MINT+';color:'+TEAL+';border:1px solid rgba(0,107,107,.35);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">'+LB_T('Signed ✓','हस्ताक्षर हो गया ✓')+(c.recvName?' · '+escx(c.recvName):'')+'</span>':'<span style="display:inline-block;background:#fff4e0;color:#8a5a00;border:1px solid #e8c87a;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700">'+LB_T('Signature pending','हस्ताक्षर बाकी है')+'</span>'}
 
 /* ---------- A4 print HTML ---------- */
@@ -20089,7 +20018,7 @@ function waPick(){return waCall('available').then(function(a){a=a||{};
   d.appendChild(box);document.body.appendChild(d)})})}
 function waSendFile(p,blob,name,mime,cap){return waPick().then(function(app){if(!app)return null;
  return b64(blob).then(function(data){return waCall('share',{data:data,fileName:name,mimeType:mime,phone:String(phone(p)),text:cap,app:app})})})}
-function caption(p){var s=stmtData(p);return lbWaFoot((window.lbWaLang&&lbWaLang('statement')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। '+footTxt(s)+'। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. '+footTxt(s)+'. Thank you! 🙏'))}
+function caption(p){var s=stmtData(p);return lbWaFoot((typeof LB_LANG==='function'&&LB_LANG()==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपके खाते का विवरण संलग्न है। '+footTxt(s)+'। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', your account statement from '+D.shop+' is attached. '+footTxt(s)+'. Thank you! 🙏'))}
 
 /* ---------- public actions (replace v24 layout) ---------- */
 window.stmtHtml=stmtHtml2;try{stmtHtml=stmtHtml2}catch(e){}
@@ -21419,29 +21348,27 @@ function TRK(){D.trk=D.trk||{};return D.trk}
 function trkList(){return Object.keys(TRK()).map(function(k){return TRK()[k]}).sort(function(a,b){return b.createdAt-a.createdAt})}
 function trkForBill(no){return trkList().filter(function(s){return String(s.billNo)===String(no)})[0]||null}
 function trkLang(){return (typeof LB_LANG==='function'&&LB_LANG()==='hi')?'hi':'en'}
-function trkDriverLang(s){return (s&&s.driverLang)||(window.lbWaLang?lbWaLang('dispatchTransporter'):'hi')}
-function trkCustLang(s){return (s&&s.customerLang)||(window.lbWaLang?lbWaLang('deliveryCustomer'):'en')}
-function trkDriverLink(s){return TRK_PAGE+'?r=driver&lang='+trkDriverLang(s)+'&t='+encodeURIComponent(s.driverToken)}
-function trkCustLink(s){return TRK_PAGE+'?r=customer&lang='+trkCustLang(s)+'&t='+encodeURIComponent(s.customerToken)}
+function trkDriverLink(s){return TRK_PAGE+'?r=driver&lang='+(s.lang||trkLang())+'&t='+encodeURIComponent(s.driverToken)}
+function trkCustLink(s){return TRK_PAGE+'?r=customer&lang='+(s.lang||trkLang())+'&t='+encodeURIComponent(s.customerToken)}
 function trkApi(path,method,body){
  return fetch(TRK_API+path,{method:method||'GET',headers:{'Content-Type':'application/json'},
   body:body?JSON.stringify(body):undefined}).then(function(r){
    return r.json().catch(function(){return{}}).then(function(j){j._status=r.status;return j})});
 }
-function trkItemsText(items,lang){return (items||[]).map(function(x,i){
- return (i+1)+'. '+x.name+' - *'+x.q+' '+x.unit+'*'+(x.loc?'\n    📦 '+(lang==='hi'?'गोदाम / ब्लॉक':'Godown / Block')+': '+x.loc:'')}).join('\n')}
+function trkItemsText(items){return (items||[]).map(function(x,i){
+ return (i+1)+'. '+x.name+' - *'+x.q+' '+x.unit+'*'+(x.loc?'\n    📦 '+LB_T('Godown / Block','गोदाम / ब्लॉक')+': '+x.loc:'')}).join('\n')}
 function trkDriverMsg(s){
- if(trkDriverLang(s)==='hi')return lbWaFoot('🙏 नमस्ते '+s.transporterName+',\n'+D.shop+' से *डिलीवरी* के लिए आपका सामान तैयार है।\n\nबिल #'+s.billNo+(s.vehicle?'\nवाहन: '+s.vehicle:'')
-  +'\n\n*आपका सामान:*\n'+trkItemsText(s.items,'hi')
+ if((s.lang||trkLang())==='hi')return lbWaFoot('🙏 नमस्ते '+s.transporterName+',\n'+D.shop+' से *डिलीवरी* के लिए आपका सामान तैयार है।\n\nबिल #'+s.billNo+(s.vehicle?'\nवाहन: '+s.vehicle:'')
+  +'\n\n*आपका सामान:*\n'+trkItemsText(s.items)
   +'\n\n👉 पार्टी का विवरण देखने के लिए यह लिंक खोलें:\n'+trkDriverLink(s)
   +'\n\nलिंक खोलकर *\"पार्टी का विवरण दिखाएँ\"* बटन दबाएँ, इससे आपकी लोकेशन दुकान के साथ साझा होगी ताकि ग्राहक अपना सामान देख सके।\nधन्यवाद! 🙏\n— '+D.shop);
  return lbWaFoot('🙏 Namaste '+s.transporterName+',\nyour items for *delivery* from '+D.shop+' are ready.\n\nBill #'+s.billNo+(s.vehicle?'\nVehicle: '+s.vehicle:'')
-  +'\n\n*Your items:*\n'+trkItemsText(s.items,'en')
+  +'\n\n*Your items:*\n'+trkItemsText(s.items)
   +'\n\n👉 Open this link to see the party details:\n'+trkDriverLink(s)
   +'\n\nTap the *\"Show Party Details\"* button after opening the link. This shares your location with the shop so the customer can see your items coming.\nThank you! 🙏\n— '+D.shop);
 }
 function trkCustMsg(s){
- if(trkCustLang(s)==='hi')return lbWaFoot('🙏 नमस्ते '+s.partyName+',\nआपका सामान '+D.shop+' से निकल गया है। 📦\n\n📍 लाइव स्थान यहाँ देखें:\n'+trkCustLink(s)
+ if((s.lang||trkLang())==='hi')return lbWaFoot('🙏 नमस्ते '+s.partyName+',\nआपका सामान '+D.shop+' से निकल गया है। 📦\n\n📍 लाइव स्थान यहाँ देखें:\n'+trkCustLink(s)
   +'\n\n*आपका सामान:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
   +'\n\nयह लिंक 1 घंटे के लिए है। धन्यवाद! 🙏\n— '+D.shop);
  return lbWaFoot('🙏 Namaste '+s.partyName+',\nyour items have left '+D.shop+'. 📦\n\n📍 See the live location here:\n'+trkCustLink(s)
@@ -21619,7 +21546,7 @@ if(typeof saveDisp==='function'){
    shop:D.shop||'',shopPhone:(D.ps&&D.ps.phone)||'',billNo:String(no),
    partyName:p.name||'',partyPhone:String(p.phone),partyAddr:addr,
    items:items,vehicle:veh,transporterName:tr.name||'',transporterPhone:String(tr.phone||''),
-   balance:typeof bal==='function'?Math.max(bal(p),0):0,lang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en'),driverLang:(window.lbWaLang?lbWaLang('dispatchTransporter'):'hi'),customerLang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en')
+   balance:typeof bal==='function'?Math.max(bal(p),0):0,lang:trkLang()
   }).then(function(res){
    if(res._status!==200||!res.driverToken){
     alert(LB_T('The tracking link could not be created','ट्रैकिंग लिंक नहीं बन पाया')+' ('+(res.error||LB_T('internet problem','इंटरनेट समस्या'))+'). '+LB_T('The dispatch has been saved.','डिस्पैच सेव हो गया है।'));
@@ -21629,7 +21556,7 @@ if(typeof saveDisp==='function'){
     customerToken:res.customerToken,shopToken:res.shopToken,status:'waiting',
     expiresAt:res.expiresAt,createdAt:Date.now(),items:items,vehicle:veh,
     transporterName:tr.name||'',transporterPhone:String(tr.phone||''),
-    partyName:p.name||'',partyPhone:String(p.phone),notified:0,lang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en'),driverLang:(window.lbWaLang?lbWaLang('dispatchTransporter'):'hi'),customerLang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en')};
+    partyName:p.name||'',partyPhone:String(p.phone),notified:0,lang:trkLang()};
    TRK()[s.id]=s;save();trkPaint(s);
    /* transporter FIRST */
    trkSendWA({name:tr.name,phone:tr.phone},trkDriverMsg(s));
@@ -22184,9 +22111,9 @@ window.__trk={list:trkList,forBill:trkForBill,refresh:trkRefresh};
 (function(){
 'use strict';
 function hi(){try{return !!(window.lbHi&&lbHi())}catch(e){return false}}
-function vnLang(){try{if(window.lbWaLang)return lbWaLang('voice')}catch(e){}try{var l=(typeof PS==='function'&&PS().vn)?PS().vn.lang:null;if(l==='hi'||l==='en')return l}catch(e){}return 'en'}
+function vnLang(){try{var l=(typeof PS==='function'&&PS().vn)?PS().vn.lang:null;if(l==='hi'||l==='en')return l}catch(e){}return hi()?'hi':'en'}
 window.vnLangGet=vnLang;
-window.vnLangSet=function(l){if(l!=='hi'&&l!=='en')return;try{if(window.lbWaLangSet)lbWaLangSet('voice',l,1)}catch(e){}try{var p=PS();p.vn=Object.assign({},p.vn||{},{lang:l});save()}catch(e){}
+window.vnLangSet=function(l){if(l!=='hi'&&l!=='en')return;try{var p=PS();p.vn=Object.assign({},p.vn||{},{lang:l});save()}catch(e){}
  try{vnPaint()}catch(e){} try{if(window.__vn36&&__vn36.paint)__vn36.paint()}catch(e){}};
 window.vnLangModal=function(l){var id=CUR&&CUR.p&&CUR.p.id;window.vnLangSet(l);if(id)window.vnOpen(id)};
 function pro(){try{return !!(window.PLAN&&(PLAN.pro()||PLAN.trial()||PLAN.owner()))}catch(e){return false}}
@@ -23293,7 +23220,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v100 (1.99)';
+   d.textContent='Lazy Billing v101 (2.00)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24778,7 +24705,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    return Promise.resolve().then(function(){return billImg(b,p)}).then(toJpeg).then(tempUpload)
     .then(function(url){
      return prev([{phone:phone(p),party_name:p.name||'',kind:'msg',
-      message:lbWaFoot((window.lbWaLang&&lbWaLang('sale')==='hi')?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),
+      message:lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+', '+D.shop+' से आपका बिल #'+no+' ('+money(b.total)+') भेज रहे हैं। धन्यवाद! 🙏'):('🙏 Namaste '+p.name+', here is your bill #'+no+' of '+money(b.total)+' from '+D.shop+'. Thank you! 🙏')),
       media_url:url}]);
     }).then(function(){obToast('Bill picture added to Outbox. It will be sent automatically.')})
     .catch(function(e){
@@ -25727,7 +25654,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 </script>
 
 <script id="lb-print-v98">
-/* v100 (1.99) Print settings expansion (own style, add-on):
+/* v101 (2.00) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -25995,48 +25922,79 @@ if(typeof _vS98==='function'){
  +'@media(max-width:900px){.dx2send{margin-top:8px;justify-content:flex-end}.dx2chip{position:static}.dx2hero{padding:11px 14px}.dx2 .card,.dxc{padding:11px 14px}}';
  document.head.appendChild(st);
 })();
-</script>\n<script id="wa-msg-lang-settings-v100">
-/* v100: Settings > WhatsApp language card + route hardcoded message builders
-   through the per-type language (templates already read lbWaLang). */
+</script>\n
+<script id="fix-v101-cash-default">
+/* v101: har payment ka default mode Cash.
+   Cash toggle / received amount par mode khaali reh jata tha, Daily Collection
+   "No mode recorded" dikha kar Cash tally se hata deta tha.
+   Ab: purani no-mode entries Cash count hongi, nayi sale/payment/purchase
+   save par pt='Cash' pakka save hoga (UPI/Bank/Cheque chuna ho toh wahi rahega). */
 (function(){
- function wrap(name,typeFn){
-  var o=window[name];if(typeof o!=='function'||o.__waLangWrapped)return;
-  var w=function(){var self=this,args=arguments;
-   var k=typeof typeFn==='function'?typeFn.apply(null,args):typeFn;
-   return window.lbWaWithLang(k,function(){return o.apply(self,args)})};
-  w.__waLangWrapped=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+ var MODES=['Cash','UPI','Bank Transfer','Cheque'];
+ function fixRec(x){
+   if(!x||typeof x!=='object')return false;
+   var v=String(x.pt||x.mode||'').trim();
+   if(MODES.indexOf(v)>=0){if(x.pt!==v){x.pt=v;return true}return false}
+   var m='';try{m=canonMode(x)}catch(e){}
+   x.pt=m||'Cash';return true;
  }
- wrap('wa','sale');wrap('shareBill','sale');
- wrap('docWA',function(id){var d=(typeof docById==='function')?docById(id):null;
-  if(!d)return 'sale';
-  return d.t==='pur'||d.t==='pret'?'purchase':d.t==='est'?'estimate':d.t==='so'?'order':d.t==='chal'?'challan':(d.t==='ret'||d.t==='sret')?'saleReturn':'sale'});
- function payType(id){var x=(typeof D!=='undefined'&&D.pays)?D.pays.find(function(q){return q.id===id}):null;
-  return x&&x.ret?'saleReturn':x&&x.out?'paymentOut':'paymentIn'}
- wrap('payWA',payType);wrap('rpSharePay',payType);
- wrap('waRem','deliveryCustomer');wrap('sendTr','dispatchTransporter');
- wrap('remindP','reminder');wrap('remind','reminder');
- wrap('stmtWA','statement');wrap('stmtShare','statement');wrap('stmtPdfShare','statement');
- if(typeof window.msgFill==='function'&&!window.msgFill.__waLangWrapped){
-  var _mf=window.msgFill;
-  var mf=function(k,data){return window.lbWaWithLang(k,function(){return _mf(k,data)})};
-  mf.__waLangWrapped=1;window.msgFill=mf;
- }
- var _vs=window.vSettings;
- if(typeof _vs==='function'&&!_vs.__waLangWrapped){
-  var vs=function(){
-   var h=_vs.apply(this,arguments);
+ function fixAll(){
+   var changed=false;
    try{
-    if(typeof sTab!=='undefined'&&sTab==='wa'&&typeof h==='string'&&h.indexOf('id="waLangCard"')<0){
-     var marker='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px">';
-     var at=h.indexOf(marker);
-     if(at>=0)h=h.slice(0,at)+window.lbWaLangCard()+h.slice(at);
-    }
+     ['bills','pays','docs','exps'].forEach(function(c){
+       (D[c]||[]).forEach(function(x){if(fixRec(x))changed=true});
+     });
+     if(changed)save();
    }catch(e){}
-   return h;
-  };
-  vs.__waLangWrapped=1;window.vSettings=vs;try{vSettings=vs}catch(e){}
+   return changed;
  }
- window.__waLang100=1;
+ fixAll();
+ /* data load/sync ke baad bhi purani entries theek ho jayein */
+ setTimeout(fixAll,1500);setTimeout(fixAll,5000);
+ function wrapSave(name,cols){
+   try{
+     var orig=window[name];if(typeof orig!=='function'||orig.__v101)return;
+     var w=function(){
+       var before={};cols.forEach(function(c){before[c]=(D[c]||[]).length});
+       var r=orig.apply(this,arguments);
+       try{
+         var changed=false;
+         cols.forEach(function(c){
+           (D[c]||[]).forEach(function(x,i){
+             if(i>=before[c]&&fixRec(x))changed=true;
+           });
+         });
+         /* edit case: koi nayi entry nahi, draft wali entry theek karo */
+         if(!changed)changed=fixAll();
+         if(changed)save();
+       }catch(e){}
+       return r;
+     };
+     w.__v101=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+   }catch(e){}
+ }
+ wrapSave('saveBill2',['bills','pays']);
+ wrapSave('saveEdit',['bills','pays']);
+ wrapSave('savePin',['pays']);
+ wrapSave('saveDoc',['docs','pays']);
+ /* Cash toggle dabate hi payment type Cash set */
+ ['sfMode','dkMode','dkDMode'].forEach(function(name){
+   try{
+     var orig=window[name];if(typeof orig!=='function'||orig.__v101)return;
+     var w=function(m){
+       var r=orig.apply(this,arguments);
+       try{
+         if(m==='cash'){
+           if(window.draft&&!draft.pt)draft.pt='Cash';
+           if(window.ddraft&&!ddraft.pt)ddraft.pt='Cash';
+         }
+       }catch(e){}
+       return r;
+     };
+     w.__v101=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+   }catch(e){}
+ });
+ window.__v101FixModes=fixAll;
 })();
 </script>
 </body>
