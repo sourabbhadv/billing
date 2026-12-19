@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v117 (2.16) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v119 (2.18) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3749,7 +3749,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v117 (2.16)';window.LB_VERSION='v117 (2.16)';
+var APPV='Lazy Billing v119 (2.18)';window.LB_VERSION='v119 (2.18)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -7091,6 +7091,29 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
 (function(){
  var BPNO=null,oldAdd=obAdd,oldWa=wa;
  wa=function(no){BPNO=no;try{return oldWa.apply(this,arguments)}finally{BPNO=null}};
+ function dataUrlBlob(du){
+  var m=/^data:([^;,]+)?(;base64)?,(.*)$/.exec(String(du||''));
+  if(!m)throw new Error('picture data could not be read');
+  var type=m[1]||'image/jpeg',data=m[3]||'';
+  if(!m[2])return new Blob([decodeURIComponent(data)],{type:type});
+  data=data.replace(/\s/g,'');
+  var chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',bytes=[],buf=0,bits=0;
+  for(var i=0;i<data.length;i++){var ch=data.charAt(i);if(ch==='=')break;var v=chars.indexOf(ch);if(v<0)continue;
+   buf=(buf<<6)|v;bits+=6;if(bits>=8){bits-=8;bytes.push((buf>>bits)&255)}}
+  return new Blob([new Uint8Array(bytes)],{type:type});
+ }
+ function canvasBlob(c,type,q){
+  return new Promise(function(res,rej){
+   var done=false;
+   function fin(b){if(done)return;done=true;
+    if(b&&b.size)return res(b);
+    try{res(dataUrlBlob(c.toDataURL(type,q)))}catch(e){rej(e)}}
+   try{
+    if(c.toBlob)c.toBlob(fin,type,q);else fin(null);
+    setTimeout(function(){fin(null)},4000);
+   }catch(e){fin(null)}
+  });
+ }
  function msgCard(text){
   var W=900,pad=40,fs=30,lh=44,c=document.createElement('canvas'),g=c.getContext('2d'),lines=[];
   g.font=fs+'px sans-serif';
@@ -23430,7 +23453,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v117 (2.16)';
+   d.textContent='Lazy Billing v119 (2.18)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24846,43 +24869,99 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
   g.fillStyle='#ffffff';g.font='bold 38px sans-serif';g.textBaseline='middle';g.fillText(String(D.shop||''),pad,45);
   g.fillStyle='#1f2437';g.font=fs+'px sans-serif';g.textBaseline='alphabetic';
   lines.forEach(function(l,i){g.fillText(l,pad,90+pad+(i+1)*lh-12)});
-  return new Promise(function(res){c.toBlob(res,'image/png')});
+  return canvasBlob(c,'image/png');
  }
  /* Any picture blob -> small JPEG (max 1000px wide, cap 500 KB). */
  function toJpeg(blob){
-  return new Promise(function(res,rej){
-   var url=URL.createObjectURL(blob),im=new Image();
-   im.onload=function(){
-    try{
-     function enc(maxW,q){
-      var sc=Math.min(1,maxW/im.width),c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
-      var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
-      g.drawImage(im,0,0,c.width,c.height);
-      return new Promise(function(r){c.toBlob(r,'image/jpeg',q)});
-     }
-     enc(1000,0.82).then(function(b){
-      if(b&&b.size<=350*1024)return b;
-      return enc(800,0.65);
-     }).then(function(b){
-      URL.revokeObjectURL(url);
-      if(!b)throw new Error('picture compression failed');
-      if(b.size>500*1024)throw new Error('picture too large even after compression ('+Math.round(b.size/1024)+' KB)');
-      res(b);
-     }).catch(rej);
-    }catch(e){URL.revokeObjectURL(url);rej(e)}
-   };
-   im.onerror=function(){URL.revokeObjectURL(url);rej(new Error('picture could not be read'))};
-   im.src=url;
-  });
+  if(!blob||!blob.size)return Promise.reject(new Error('picture could not be made'));
+  if(blob.type==='image/jpeg'&&blob.size<=500*1024)return Promise.resolve(blob);
+  function load(src){
+   return new Promise(function(res,rej){
+    var im=new Image(),done=false;
+    im.onload=function(){if(!done){done=true;res(im)}};
+    im.onerror=function(e){if(!done){done=true;rej(e||new Error('picture could not be read'))}};
+    im.src=src;
+   });
+  }
+  function enc(im,maxW,q){
+   var sc=Math.min(1,maxW/(im.width||maxW)),c=document.createElement('canvas');
+   c.width=Math.max(1,Math.round((im.width||maxW)*sc));
+   c.height=Math.max(1,Math.round((im.height||maxW)*sc));
+   var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+   g.drawImage(im,0,0,c.width,c.height);
+   return canvasBlob(c,'image/jpeg',q);
+  }
+  function convert(im){
+   return enc(im,1000,0.82).then(function(b){
+    if(b&&b.size<=350*1024)return b;
+    return enc(im,800,0.65);
+   }).then(function(b){
+    if(!b||!b.size)throw new Error('picture compression failed');
+    if(b.size>500*1024)throw new Error('picture too large even after compression ('+Math.round(b.size/1024)+' KB)');
+    return b;
+   });
+  }
+  var url=null;
+  try{url=URL.createObjectURL(blob)}catch(e){url=null}
+  var first=url?load(url):Promise.reject(new Error('picture could not be read'));
+  return first.then(function(im){if(url)URL.revokeObjectURL(url);return convert(im)})
+   .catch(function(e){
+    if(url)try{URL.revokeObjectURL(url)}catch(x){}
+    /* Safari fallback: FileReader data URL (blob: URL pattern errors) */
+    return new Promise(function(res,rej){
+     try{
+      var r=new FileReader();
+      r.onload=function(){load(String(r.result||'')).then(convert).then(res,rej)};
+      r.onerror=function(){rej(e)};
+      r.readAsDataURL(blob);
+     }catch(x){rej(e)}
+    });
+   });
  }
  function tempUpload(blob){
-  var name='txd/'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+'.jpg';
-  return Promise.resolve(SB.storage.from('promo').upload(name,blob,{contentType:'image/jpeg'}))
-   .then(function(up){
-    if(up&&up.error)throw new Error(up.error.message||'picture upload failed');
-    return SB.storage.from('promo').getPublicUrl(name).data.publicUrl;
+  function nm(){return 'txd/'+Date.now().toString(36)+Math.random().toString(36).slice(2,12)+'.jpg'}
+  function pub(name){return String(SUPA_URL).replace(/\/$/,'')+'/storage/v1/object/public/promo/'+name}
+  function direct(name){
+   /* Bypass supabase-js storage (Safari pattern error) - plain REST upload */
+   var token='';
+   try{
+    for(var i=0;i<localStorage.length;i++){
+     var k=localStorage.key(i);
+     if(k&&/-auth-token$/.test(k)){
+      var v=JSON.parse(localStorage.getItem(k)||'null');
+      token=(v&&(v.access_token||(v.currentSession&&v.currentSession.access_token)))||'';
+      if(token)break;
+     }
+    }
+   }catch(e){}
+   return Promise.resolve(blob.arrayBuffer?blob.arrayBuffer():new Response(blob).arrayBuffer())
+    .then(function(buf){
+     return fetch(String(SUPA_URL).replace(/\/$/,'')+'/storage/v1/object/promo/'+name,{
+      method:'POST',
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+(token||SUPA_KEY),
+       'Content-Type':'image/jpeg','x-upsert':'true','cache-control':'max-age=3600'},
+      body:buf});
+    }).then(function(r){
+     if(r&&r.ok)return pub(name);
+     return (r?r.text():Promise.resolve('')).then(function(t){
+      throw new Error('picture upload failed'+(t?': '+String(t).slice(0,160):''));
+     });
+    });
+  }
+  var name=nm();
+  function viaSb(){
+   if(!(window.SB&&SB.storage))return Promise.reject(new Error('picture upload not ready'));
+   return Promise.resolve(SB.storage.from('promo').upload(name,blob,{contentType:'image/jpeg',upsert:true}))
+    .then(function(up){
+     if(up&&up.error)throw new Error(up.error.message||'picture upload failed');
+     return pub(name);
+    });
+  }
+  return viaSb().catch(function(e1){
+   return direct(name).catch(function(e2){
+    return direct(nm()).catch(function(){throw e2||e1});
    });
+  });
  }
  function attach(row,no){
   var k=(typeof awKind==='function')?awKind(row.message):'other';
@@ -24896,7 +24975,15 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    if(p&&typeof stmtImg==='function')maker=function(){return stmtImg(p)};
   }
   if(!maker)maker=function(){return msgCard(row.message)};
-  return Promise.resolve().then(maker).then(toJpeg).then(tempUpload)
+  return Promise.resolve().then(maker)
+   .catch(function(){return msgCard(row.message)})
+   .then(function(blob){
+    return toJpeg(blob).catch(function(e){
+     if(blob&&blob.size&&blob.size<=500*1024)return blob;
+     return msgCard(row.message).then(toJpeg);
+    });
+   })
+   .then(tempUpload)
    .then(function(u){row.media_url=u;return row});
  }
  var prev=(typeof window.obAdd==='function')?window.obAdd:null;
