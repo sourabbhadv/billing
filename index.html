@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v81 (1.80) GST returns export -->
+<!-- Lazy Billing v82 (1.81) GST returns export -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -1047,9 +1047,10 @@ function fixSent(no,k){
 /* ---------- ALL TRANSACTIONS ---------- */
 var txf='all';
 function vTx(){
- var rows=[],F=[['all','All'],['sale','Sale'],['pay','Payment-In'],['ret','Sale Return'],['cancel','Cancelled']];
+ var rows=[],F=[['all','All'],['sale','Sale'],['pay','Payment-In'],['ret','Sale Return'],['est','Estimate'],['so','Sale Order'],['chal','Challan'],['pur','Purchase'],['pret','Purchase Return'],['cancel','Cancelled']];
  D.bills.forEach(function(b){var p=P(b.pid),pd=paidOn(b);rows.push({d:b.date,t:b.x?'Sale (cancelled)':'Sale',k:b.x?'cancel':'sale',no:b.no,n:p?p.name:'?',amt:b.total,bal:b.x?'':Math.max(b.total-pd,0),st:b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid'),go:"viewB="+b.no+";tab='bill';openB=null"})});
  D.pays.forEach(function(x){if(/^With bill #/.test(x.note||''))return;var p=P(x.pid);rows.push({d:x.date,t:x.ret?(x.x?'Sale Return (cancelled)':'Sale Return'):(x.x?'Payment-In (cancelled)':'Payment-In'),k:x.x?'cancel':(x.ret?'ret':'pay'),no:'',n:p?p.name:'?',amt:x.amt,bal:'',st:x.x?'Cancelled':(x.ret?'Returned':'Received'),go:"openP='"+x.pid+"';tab='party'"})});
+ (D.docs||[]).forEach(function(d){var p=P(d.pid);rows.push({d:d.date,t:DT[d.t].s+(d.x?' (cancelled)':''),k:d.x?'cancel':d.t,no:d.no,n:p?p.name:'?',amt:d.total,bal:'',st:docStatus(d),go:"viewD='"+d.id+"';render()"})});
  rows=rows.filter(function(r){return txf==='all'||r.k===txf});rows=window.__ordInv(rows);
  var ts=0,tp=0;rows.forEach(function(r){if(r.k==='sale')ts+=r.amt;if(r.k==='pay')tp+=r.amt});
  var h='<h2 style="font-size:20px;margin-top:4px">All Transactions</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+F.map(function(f){return '<button class="'+(txf===f[0]?'b':'s')+'" onclick="txf=\''+f[0]+'\';render()">'+f[1]+'</button>'}).join('')+'</div><input placeholder="Search party name" oninput="flt(this.value)">';
@@ -3707,7 +3708,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v81 (1.80)';window.LB_VERSION='v81 (1.80)';
+var APPV='Lazy Billing v82 (1.81)';window.LB_VERSION='v82 (1.81)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23208,7 +23209,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v81 (1.80)';
+   d.textContent='Lazy Billing v82 (1.81)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25084,5 +25085,105 @@ window.__gstExport={compute:compute,gstr1Json:gstr1Json,summary3bCsv:summary3bCs
 .pulse,.blink{animation:none!important}
 </style><script>/*perf-v81 sync render throttle: Drive merge ke baad render flood UI hang na kare*/
 (function(){try{var _sr=window.softRender;if(typeof _sr==='function'){var t=null,last=0;window.softRender=function(){var n=Date.now();if(n-last>350){last=n;return _sr()}if(t)return;t=setTimeout(function(){t=null;last=Date.now();try{_sr()}catch(e){}},350)}}}catch(e){}})();
-</script></body>
+</script>
+<script id="fix-v82">
+/* v82: (1) party phone/address auto-fill only on exact full-name match;
+   typing extra words after an exact name clears the auto-filled details.
+   (2) estimates/orders/challans visible in All Transactions + party profile.
+   (3) stale "No match" search banner cleared when search box is empty. */
+(function(){
+function nk(n){return String(n||'').toLowerCase().replace(/\s+/g,' ').trim()}
+function exactP(n){var k=nk(n);if(!k)return null;return (D.parties||[]).find(function(p){return nk(p.name)===k})||null}
+/* --- sale bill party --- */
+var _fillP=fillP;
+fillP=function(){
+ try{
+  if(draft&&draft._autoPhone&&draft.phone===draft._autoPhone&&!exactP(draft.name)){
+   draft.phone='';var e=document.getElementById('bph');if(e)e.value='';draft._autoPhone='';
+  }
+  if(draft&&draft.autoP&&!exactP(draft.name)){
+   var ap=P(draft.autoP);
+   if(ap){if(draft.addr===(ap.addr||''))draft.addr='';if(draft.ship===(ap.ship||''))draft.ship='';
+    var a=document.getElementById('bad'),sh=document.getElementById('bsh');
+    if(a)a.value=draft.addr||'';if(sh)sh.value=draft.ship||'';}
+   draft.autoP=null;
+  }
+ }catch(e){}
+ _fillP.apply(this,arguments);
+ try{var p=exactP(draft.name);draft._autoPhone=(p&&p.phone&&draft.phone===p.phone)?p.phone:(draft._autoPhone&&draft.phone===draft._autoPhone?draft._autoPhone:'')}catch(e){}
+};
+/* --- documents: estimate/order/challan/purchase/pret --- */
+var _docInfo=docInfo;
+docInfo=function(){
+ try{
+  if(ddraft&&ddraft._autoPhone&&ddraft.phone===ddraft._autoPhone&&!exactP(ddraft.name)){
+   ddraft.phone='';var e=document.getElementById('dph');if(e)e.value='';ddraft._autoPhone='';
+  }
+ }catch(e){}
+ _docInfo.apply(this,arguments);
+ try{var p=exactP(ddraft.name);ddraft._autoPhone=(p&&p.phone&&ddraft.phone===p.phone)?p.phone:(ddraft._autoPhone&&ddraft.phone===ddraft._autoPhone?ddraft._autoPhone:'')}catch(e){}
+};
+/* save-time guard: never save auto-filled phone onto a different-name party */
+function guardSave(o){try{if(o&&o._autoPhone&&o.phone===o._autoPhone&&!exactP(o.name))o.phone=''}catch(e){}}
+var _saveBill2=saveBill2;saveBill2=function(){guardSave(draft);return _saveBill2.apply(this,arguments)};
+var _saveDoc=saveDoc;saveDoc=function(){guardSave(ddraft);return _saveDoc.apply(this,arguments)};
+/* --- estimates etc in phone All Transactions + party profile cards --- */
+var TY={est:'ESTIMATE',so:'SALE ORDER',chal:'CHALLAN',pur:'PURCHASE',pret:'PURCHASE RETURN'};
+var LAB={est:'Estimate',so:'Sale Order',chal:'Challan',pur:'Purchase',pret:'Purchase Return'};
+var _mTxRows=mTxRows;
+mTxRows=function(pid){
+ var rows=_mTxRows.apply(this,arguments);
+ (D.docs||[]).forEach(function(d){
+  if(pid&&d.pid!==pid)return;
+  var p=P(d.pid);
+  rows.push({d:d.date,ty:TY[d.t]||'DOCUMENT',k:'doc',id:d.id,no:d.no,n:p?p.name:'?',amt:d.total,bal:'',st:docStatus(d).toUpperCase(),pid:d.pid,dt:d.t});
+ });
+ return rows.sort(function(a,b){return b.d-a.d});
+};
+try{window.mTxRows=mTxRows}catch(e){}
+var _mTxCard=mTxCard;
+mTxCard=function(r,showParty){
+ if(!r||r.k!=='doc')return _mTxCard.apply(this,arguments);
+ var cl=r.st==='CANCELLED'?'x':(r.st==='CONVERTED'||r.st==='PAID')?'g':'';
+ var title=showParty?esc(r.n):(LAB[r.dt]||'Document');
+ var chip=showParty?(r.st==='CANCELLED'?'CANCELLED':r.ty+' : '+r.st):r.st;
+ var icons='<span onclick="printDoc(\''+r.id+'\')">'+VIC.print+'</span><span onclick="docWA(\''+r.id+'\')">'+VIC.share+'</span><span class="pdf" onclick="printDoc(\''+r.id+'\')">Pdf</span><span class="dots" onclick="docMenu(\''+r.id+'\')">⋮</span>';
+ return '<div class="mc tx" onclick="viewD=\''+r.id+'\';render()"><div class="t"><b>'+title+'</b><span>'+(r.no?'#'+r.no+'<br>':'')+mDate(r.d)+'</span></div><span class="chip '+cl+'">'+chip+'</span><div class="mc3"><div><span>Total</span><b>'+money(r.amt)+'</b></div><div></div><div class="mic" onclick="event.stopPropagation()">'+icons+'</div></div></div>';
+};
+try{window.mTxCard=mTxCard}catch(e){}
+/* --- estimates etc in desktop party ledger (no balance effect) --- */
+var _ledgerRows=ledgerRows;
+ledgerRows=function(p){
+ var r=_ledgerRows.apply(this,arguments);
+ (D.docs||[]).forEach(function(d){
+  if(d.pid!==p.id||(d.t!=='est'&&d.t!=='so'&&d.t!=='chal'))return;
+  r.push({d:d.date,ty:DT[d.t].s,no:'#'+d.no,tot:d.total,e:0,st:docStatus(d),k:"viewD='"+d.id+"';render()",a:'<button class="s" onclick="docMenu(\''+d.id+'\')">⋮</button>'});
+ });
+ r.sort(function(a,b){return a.d-b.d});
+ var run=+p.open||0;r.forEach(function(x){run+=x.e||0;x.bl=run});
+ return r;
+};
+/* --- stale search banner / filter state --- */
+function clearStale(){
+ try{
+  var v=document.getElementById('v');if(!v)return;
+  var boxes=v.querySelectorAll('input');
+  var q='';
+  boxes.forEach(function(i){if(/search/i.test(i.placeholder||'')&&i.value.trim())q=i.value.trim()});
+  v.querySelectorAll('.v20-nomatch').forEach(function(d){
+   if(!q||d.textContent.indexOf('"'+q+'"')<0)d.remove();
+  });
+ }catch(e){}
+}
+var _nav=nav;
+nav=function(){try{PDQ=''}catch(e){}try{MQ=''}catch(e){}var r=_nav.apply(this,arguments);setTimeout(clearStale,60);setTimeout(clearStale,360);return r};
+var _render=render;
+render=function(){var r=_render.apply(this,arguments);setTimeout(clearStale,60);setTimeout(clearStale,360);return r};
+document.addEventListener('input',function(e){
+ var t=e.target;
+ if(t&&/search/i.test(t.placeholder||'')&&!t.value.trim())setTimeout(clearStale,30);
+},true);
+})();
+</script>
+</body>
 </html>
