@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v75 (1.74) GST returns export -->
+<!-- Lazy Billing v76 (1.75) GST returns export -->
 <html lang="en"><head><meta charset="utf-8"><script id="lazy-desktop-drive-oauth">/* Desktop (app://) Drive OAuth: GIS popup fails with Error 400 invalid_request because app:// is not an authorized JavaScript origin. Use implicit OAuth to the registered hosted callback instead; Electron intercepts the return (older desktop builds reload with the hash, handled below). Web/Android unchanged. */
 (function(){if(location.protocol!=='app:')return;
 function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))});return o}
@@ -3703,7 +3703,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v75 (1.74)';window.LB_VERSION='v75 (1.74)';
+var APPV='Lazy Billing v76 (1.75)';window.LB_VERSION='v76 (1.75)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23204,7 +23204,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v75 (1.74)';
+   d.textContent='Lazy Billing v76 (1.75)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25075,5 +25075,47 @@ window.__gstExport={compute:compute,gstr1Json:gstr1Json,summary3bCsv:summary3bCs
 })();
 </script>
 
+
+<script>
+/* v76: phone Home dispatch cleanliness — slim summary row, phone only.
+   Desktop/tablet (>=900px) keeps the original Remaining dispatch card.
+   Read-only counts from existing bills; tap opens existing Deliveries/History.
+   Dispatch logic, stock and tracking are untouched. */
+(function(){
+ if(typeof window.vPendDisp!=='function')return;
+ var _orig=window.vPendDisp;
+ var st=document.createElement('style');
+ st.textContent='@media(max-width:899px){.lb-disp-slim{display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;padding:12px 14px;margin:0 0 12px;border:1px solid var(--bd);border-radius:14px;background:var(--card,#fff);color:inherit;font:inherit;box-sizing:border-box}'
+ +'.lb-disp-slim .lb-ds-main{flex:1;min-width:0}.lb-disp-slim .lb-ds-t{font-weight:700;font-size:15px;line-height:1.25}'
+ +'.lb-disp-slim .lb-ds-s{font-size:13px;opacity:.72;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+ +'.lb-disp-slim .lb-ds-n{flex:none;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:#c2410c;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}'
+ +'.lb-disp-slim .lb-ds-ok{flex:none;color:#15803d;font-weight:700;font-size:15px}'
+ +'.lb-disp-slim .lb-ds-ch{flex:none;font-size:20px;opacity:.55;line-height:1}}';
+ document.head.appendChild(st);
+ function hi(){try{return !!(window.lbHi&&lbHi())}catch(e){return false}}
+ window.vPendDisp=function(){
+  if(window.innerWidth>=900)return _orig.apply(this,arguments);
+  try{
+   var bs=D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})});
+   if(!bs.length){
+    return '<button type="button" class="lb-disp-slim" onclick="dhOpen()" aria-label="'+(hi()?'डिलीवरी इतिहास देखें':'View delivery history')+'">'
+     +'<span class="lb-ds-main"><span class="lb-ds-t">'+(hi()?'डिलीवरी':'Deliveries')+'</span>'
+     +'<span class="lb-ds-s" style="display:block">'+(hi()?'सब भेज दिया · इतिहास देखें':'All sent · tap to see history')+'</span></span>'
+     +'<span class="lb-ds-ok">✓</span><span class="lb-ds-ch">›</span></button>';
+   }
+   var oldest=bs.slice().sort(function(a,b){return (+a.date||0)-(+b.date||0)||a.no-b.no})[0];
+   var p=P(oldest.pid),lines=oldest.lines.filter(function(l){return rem(l)>0});
+   var left=lines.map(function(l){return rem(l)+' '+esc(l.unit)}).join(', ');
+   var sub=hi()
+     ? bs.length+' बिल बाकी हैं · सबसे पुराना: '+esc(p?p.name:'?')+', '+left+' बाकी'
+     : bs.length+(bs.length===1?' bill':' bills')+' waiting · oldest: '+esc(p?p.name:'?')+', '+left+' left';
+   return '<button type="button" class="lb-disp-slim" onclick="pdOpen()" aria-label="'+(hi()?'बाकी डिलीवरी देखें':'View pending deliveries')+'">'
+    +'<span class="lb-ds-main"><span class="lb-ds-t">'+(hi()?'डिलीवरी बाकी':'Deliveries')+'</span>'
+    +'<span class="lb-ds-s" style="display:block">'+sub+'</span></span>'
+    +'<span class="lb-ds-n">'+bs.length+'</span><span class="lb-ds-ch">›</span></button>';
+  }catch(e){return _orig.apply(this,arguments)}
+ };
+})();
+</script>
 </body>
 </html>
