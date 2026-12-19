@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v112 (2.11) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v113 (2.12) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3747,7 +3747,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v112 (2.11)';window.LB_VERSION='v112 (2.11)';
+var APPV='Lazy Billing v113 (2.12)';window.LB_VERSION='v113 (2.12)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23406,7 +23406,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v112 (2.11)';
+   d.textContent='Lazy Billing v113 (2.12)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26604,6 +26604,47 @@ if(typeof _vS98==='function'){
   try{saveDisp=window.saveDisp}catch(e){}
  }
  window.__liveHome112=1;
+})();
+</script>
+
+<script>
+/* v113 WhatsApp settings ek jagah saaf order: Auto Sender, Gap, Language, Voice Note, Templates */
+(function(){
+ var st=document.createElement('style');st.textContent=
+  '#waLangCard,#waGapCard{display:none!important}'
+  +'body[data-watab=lang] #waLangCard{display:block!important}'
+  +'body[data-watab=gap] #waGapCard{display:block!important}'
+  +'[data-wabtn]{padding:12px 16px!important;font-size:15px!important;font-weight:700!important;border-radius:999px!important}';
+ document.head.appendChild(st);
+ function fix(){
+  try{
+   var auto=document.querySelector('[data-wabtn="auto"]');if(!auto)return;
+   var row=auto.parentElement;if(!row)return;
+   var hi=false;try{hi=!!(window.lbHi&&lbHi())}catch(e){}
+   function mk(k,label){
+     var b=row.querySelector('[data-wabtn="'+k+'"]');
+     if(!b){b=document.createElement('button');b.type='button';b.className='s';
+       b.setAttribute('data-wabtn',k);b.setAttribute('onclick',"__waTab('"+k+"')");row.appendChild(b)}
+     if(b.textContent!==label)b.textContent=label;
+     return b;
+   }
+   var gap=mk('gap',hi?'अंतर (सेकंड)':'Gap (seconds)');
+   var lang=mk('lang',hi?'भाषा':'Language');
+   var voice=row.querySelector('[data-wabtn="voice"]');
+   var tpl=row.querySelector('[data-wabtn="tpl"]');
+   var bill=row.querySelector('[data-wabtn="bill"]');
+   if(tpl){var tl=hi?'संदेश के ढाँचे':'Templates';if(tpl.textContent!==tl)tpl.textContent=tl}
+   if(voice&&voice.textContent!==(hi?'आवाज़ संदेश':'Voice Note'))voice.textContent=hi?'आवाज़ संदेश':'Voice Note';
+   /* order: auto, gap, lang, voice, tpl, bill */
+   [auto,gap,lang,voice,tpl,bill].forEach(function(b){if(b)row.appendChild(b)});
+   var cur=document.body.dataset.watab||window.__waCur||'auto';
+   [].forEach.call(row.querySelectorAll('[data-wabtn]'),function(e){
+     var on=e.getAttribute('data-wabtn')===cur;
+     e.style.background=on?'var(--k60,#1a73e8)':'';e.style.color=on?'var(--k1,#fff)':'';
+   });
+  }catch(e){}
+ }
+ setInterval(fix,600);fix();
 })();
 </script>
 </body>
