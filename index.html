@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v103 (2.02) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v105 (2.04) party total balance right totals + payment-in balance; base v98 print + v97 setting; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3709,7 +3709,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v103 (2.02)';window.LB_VERSION='v103 (2.02)';
+var APPV='Lazy Billing v105 (2.04)';window.LB_VERSION='v105 (2.04)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -21648,34 +21648,6 @@ function trkLoadLeaflet(cb){
  if(!document.getElementById('lbLeafCss')){var l=document.createElement('link');l.id='lbLeafCss';l.rel='stylesheet';l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l)}
  var sc=document.createElement('script');sc.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';sc.onload=cb;sc.onerror=cb;document.head.appendChild(sc);
 }
-
-/* Detailed free vector map (OpenFreeMap Liberty, no key) over OSM fallback.
-   If vector/CDN fails, the OSM raster underneath stays visible. */
-function lbDetailedTiles(map,lang){
- var osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
- osm.addTo(map);
- function load(src,cb){var sc=document.createElement('script');sc.src=src;sc.onload=function(){cb(true)};sc.onerror=function(){cb(false)};document.head.appendChild(sc)}
- if(!document.getElementById('lbMaplibreCss')){var l=document.createElement('link');l.id='lbMaplibreCss';l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(l)}
- load('https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',function(ok){
-  if(!ok||!window.maplibregl)return;
-  load('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.20/leaflet-maplibre-gl.js',function(ok2){
-   if(!ok2||!L.maplibreGL)return;
-   fetch('https://tiles.openfreemap.org/styles/liberty').then(function(r){return r.json()}).then(function(style){
-    (style.layers||[]).forEach(function(ly){
-     if(ly.layout&&ly.layout['text-field']&&JSON.stringify(ly.layout['text-field']).indexOf('name')>-1){
-      ly.layout['text-field']=lang==='hi'
-       ?['coalesce',['get','name:hi'],['get','name:nonlatin'],['get','name']]
-       :['coalesce',['get','name:en'],['get','name_en'],['get','name:latin'],['get','name']];
-     }
-    });
-    var gl=L.maplibreGL({style:style,attribution:'© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors'});
-    gl.addTo(map);
-    try{var m=gl.getMaplibreMap();m.on('error',function(){try{map.removeLayer(gl)}catch(e){}})}catch(e){}
-   }).catch(function(){});
-  });
- });
-}
-
 function trkPin(emoji,label){return L.divIcon({className:'',html:'<div title="'+label+'" style="font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))">'+emoji+'</div>',iconSize:[34,34],iconAnchor:[17,30],popupAnchor:[0,-28]})}
 window.trkOpenShopMap=function(id){
  var s=TRK()[id];if(!s)return;_shopId=id;_shopFollow=true;
@@ -21708,7 +21680,7 @@ function trkPaintShopMap(s){
  if(s.lat==null){el.innerHTML='<div style="padding:18px">'+LB_T('Location will appear here after the driver allows it.','चालक के अनुमति देने के बाद स्थान यहाँ दिखेगा।')+'</div>';return}
  if(!_shopMap){
   el.innerHTML='';_shopMap=L.map(el,{zoomControl:true}).setView([s.lat,s.lng],15);
-  lbDetailedTiles(_shopMap,(typeof LB_LANG==='function'&&LB_LANG()==='hi')?'hi':'en');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,detectRetina:true,attribution:'© OpenStreetMap contributors'}).addTo(_shopMap);
   L.control.scale({imperial:false}).addTo(_shopMap);
   _shopMap.on('dragstart',function(){_shopFollow=false;var b=document.getElementById('trkFollowBtn');if(b)b.classList.remove('on')});
  }
@@ -23321,7 +23293,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v103 (2.02)';
+   d.textContent='Lazy Billing v105 (2.04)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25755,7 +25727,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
 </script>
 
 <script id="lb-print-v98">
-/* v103 (2.02) Print settings expansion (own style, add-on):
+/* v105 (2.04) Print settings expansion (own style, add-on):
    8 distinct invoice themes + 5 thermal themes, page numbers, acknowledgement
    slip, English+Hindi labels, customer/delivered/received signature lines,
    date/time toggles, MRP/batch/expiry columns (only when data exists),
@@ -26140,6 +26112,73 @@ if(typeof _vS98==='function'){
   vs.__waLangWrapped=1;window.vSettings=vs;try{vSettings=vs}catch(e){}
  }
  window.__waLang102=1;
+})();
+</script>
+
+<script id="party-search-fix-v105">
+/* v105: party/list search must stay filtered.
+   Root cause: capRows() inside enhance() runs 280ms after typing and
+   re-shows the first 150 rows, overriding flt() (150ms debounce).
+   Fix: filter instantly on input, re-apply after capRows runs, and
+   keep re-applying while a search is active. No re-render, focus stays. */
+(function(){
+ function dg2(s){return String(s||'').replace(/\D/g,'')}
+ function isSearch(t){return t&&t.tagName==='INPUT'&&/flt\(/.test(t.getAttribute('oninput')||'')}
+ function apply(q){
+  q=String(q||'').toLowerCase().trim();
+  var d=dg2(q),nm=null;
+  if(d.length>=2&&!/[a-z]/.test(q)&&window.D&&D.parties){
+   nm=D.parties.filter(function(p){return dg2(p.phone).indexOf(d)>=0})
+     .map(function(p){return String(p.name||'').trim().toLowerCase()});
+  }
+  var vis=0;
+  document.querySelectorAll('[data-n]').forEach(function(e){
+   var s=e.dataset.n||'';
+   var show=!q||s.indexOf(q)>=0||(nm&&nm.some(function(n){return n&&s.indexOf(n)>=0}));
+   e.style.display=show?'':'none';
+   if(show)vis++;
+  });
+  /* hide Show-more cap button while searching */
+  document.querySelectorAll('[data-v20-showmore]').forEach(function(b){b.style.display=q?'none':''});
+  return vis;
+ }
+ var cur=null,timers=[];
+ function schedule(t){
+  cur=t;
+  timers.forEach(clearTimeout);timers=[];
+  apply(t.value);
+  [160,300,450,700].forEach(function(ms){
+   timers.push(setTimeout(function(){if(cur===t&&document.contains(t))apply(t.value)},ms));
+  });
+ }
+ document.addEventListener('input',function(e){
+  if(isSearch(e.target))schedule(e.target);
+ },true);
+ /* safety net: if anything (capRows/enhance/render) un-hides rows while
+    a search box has text, re-filter. Cheap: only checks display state. */
+ setInterval(function(){
+  var t=cur;
+  if(!t||!document.contains(t)||!t.value.trim())return;
+  var q=t.value.toLowerCase().trim(),bad=false;
+  var rows=document.querySelectorAll('[data-n]');
+  for(var i=0;i<rows.length;i++){
+   var s=rows[i].dataset.n||'';
+   if(rows[i].style.display!=='none'&&s.indexOf(q)<0){
+    /* phone-number search: row may match by party name */
+    var d=dg2(q);
+    if(!(d.length>=2&&!/[a-z]/.test(q))) {bad=true;break}
+    var ok=false;
+    if(window.D&&D.parties){ok=D.parties.some(function(p){return dg2(p.phone).indexOf(d)>=0&&s.indexOf(String(p.name||'').trim().toLowerCase())>=0})}
+    if(!ok){bad=true;break}
+   }
+  }
+  if(bad)apply(t.value);
+ },400);
+ /* immediate flt for any programmatic callers */
+ var _f=window.flt;
+ window.flt=function(v){apply(v);if(_f&&_f!==window.flt){/* keep totals hook */try{_f(v)}catch(e){}apply(v)}};
+ try{flt=window.flt}catch(e){}
+ window.__lbSearchApply=apply;
 })();
 </script>
 </body>
