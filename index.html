@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v83 (1.82) no phone-number suggestion list -->
+<!-- Lazy Billing v84 (1.83) desktop login hang fix: sync device-check loop -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3707,7 +3707,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v83 (1.82)';window.LB_VERSION='v83 (1.82)';
+var APPV='Lazy Billing v84 (1.83)';window.LB_VERSION='v84 (1.83)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8554,8 +8554,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!on||busy)return Promise.resolve();
   var dAge=Date.now()-devSt.at;
   if(!devSt.ok&&dAge<30000)return Promise.resolve();
-  if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false})}
-  if(!tokOk()){if(!needTap)getTok(false).then(function(){lastErr='';go(why)},function(e){armTapE(e)});else armTap();return Promise.resolve()}
+  if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;devSt.at=Date.now();if(ok)devSt.ok=true;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false;devSt.at=Date.now()})}
+  if(!tokOk()){if(!needTap)getTok(false).then(function(){lastErr='';if(tokOk())go(why);else armTap()},function(e){armTapE(e)});else armTap();return Promise.resolve()}
   busy=true;if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
   return round(why).then(function(res){busy=false;n404=0;pollBack=1;
    if(res==='race'){if(++races>6){races=0;setStatus('Another device is saving at the same time. Will retry in a moment.');return}setStatus('Another device saved at the same moment, merging...');setTimeout(function(){go('force',1)},600+Math.random()*2400);return}
@@ -8622,7 +8622,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* server not reachable: a device that was accepted in the last 7 days keeps working offline */
  function devOffline(why){if(devSt.srv&&Date.now()-devSt.srv<DEV_GRACE){devSt.ok=true;devSt.at=Date.now();return true}devSt.ok=false;devSt.at=Date.now();setStatus(why||'Connect to the internet once to register this device for live sync.');return false}
  function devCheck(force){
-  if(window.PLAN&&PLAN.trial&&PLAN.trial())return Promise.resolve(true);   /* trial: each device has its own 14 days */
+  if(window.PLAN&&PLAN.trial&&PLAN.trial()){devSt.ok=true;devSt.at=Date.now();return Promise.resolve(true)}   /* trial: each device has its own 14 days. v84: stamp the check, or go() loops go->devCheck->go forever and freezes the page after login */
   if(!force&&devSt.ok&&Date.now()-devSt.at<DEV_RECHECK)return Promise.resolve(true);
   if(devSt.p)return devSt.p;
   devSt.p=lockMail().then(function(acct){
@@ -23208,7 +23208,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v83 (1.82)';
+   d.textContent='Lazy Billing v84 (1.83)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25225,6 +25225,56 @@ try{
  mo.observe(document.body,{childList:true,subtree:true});
 }catch(e){}
 strip();
+})();
+</script>
+<script id="fix-v84">
+/* v84: desktop login hang fix (root cause in live-sync go/devCheck above).
+   Circuit breakers: sync calls coalesced, merge renders coalesced to one,
+   and a sync failure shows local data with a Retry banner instead of
+   silently retrying in the background. */
+(function(){
+ try{
+  var lastSync=0,pendSync=null;
+  if(typeof window.lvSyncNow==='function'){
+   var _sync=window.lvSyncNow;
+   window.lvSyncNow=function(){
+    var n=Date.now();
+    if(n-lastSync<3000){if(!pendSync)pendSync=setTimeout(function(){pendSync=null;lastSync=Date.now();try{_sync()}catch(e){}},3000-(n-lastSync));return}
+    lastSync=n;return _sync()};
+  }
+  if(typeof window.softRender==='function'){
+   var _sr=window.softRender,t=null,last=0;
+   window.softRender=function(){
+    var n=Date.now();
+    if(n-last>500){last=n;return _sr()}
+    if(t)return;
+    t=setTimeout(function(){t=null;last=Date.now();try{_sr()}catch(e){}},500)};
+  }
+  function banner(show,msg){
+   var b=document.getElementById('lbSyncBanner');
+   if(!show){if(b)b.remove();return}
+   if(!b){
+    b=document.createElement('div');b.id='lbSyncBanner';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:2147482000;background:#7a3b00;color:#fff;padding:12px 14px;border-radius:12px;font:14px/1.45 sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 4px 18px rgba(0,0,0,.3);max-width:640px;margin:0 auto';
+    b.innerHTML='<span id="lbSyncBannerTx"></span><button type="button" style="flex:none;background:#fff;color:#7a3b00;border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Retry sync</button>';
+    b.querySelector('button').onclick=function(){banner(false);try{if(window.lvSyncNow)lvSyncNow()}catch(e){}};
+    document.body.appendChild(b);
+   }
+   var tx=document.getElementById('lbSyncBannerTx');
+   if(tx)tx.textContent=msg;
+  }
+  var failSince=0;
+  setInterval(function(){
+   try{
+    if(document.hidden)return;
+    var sy=document.getElementById('sy'),t=sy?String(sy.textContent||''):'';
+    var bad=/Drive upload will retry|Cannot reach Google|Could not find or create the live file|Tap once anywhere|Reconnect Google Drive|Cloud not reachable|sync stopped/i.test(t);
+    if(bad){if(!failSince)failSince=Date.now();
+     if(Date.now()-failSince>8000)banner(true,'Sync is not working right now. Your data on this device is safe and shown above. Check the internet, then retry.');
+    }else{failSince=0;banner(false)}
+   }catch(e){}
+  },4000);
+ }catch(e){}
 })();
 </script>
 </body>
