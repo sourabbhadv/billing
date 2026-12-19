@@ -429,15 +429,23 @@ function createWindow() {
     }
   });
 
-  // Boot watchdog: if an OTA build renders raw JS / never boots, roll back
-  // to the backup (or bundled) automatically instead of showing code.
-  mainWindow.webContents.on('did-finish-load', () => {
+  // Boot watchdog: if an OTA build renders raw JS / never boots / hangs on
+  // the splash, roll back to the backup (or bundled) automatically.
+  // IMPORTANT: executeJavaScript on a hung renderer never resolves, so the
+  // check itself is raced against a timeout (2026-12-19 splash-stuck bug:
+  // without the race the watchdog waited forever and never rolled back).
+  let bootWatchdogTimer = null;
+  const armBootWatchdog = (delayMs) => {
     if (otaDisabledThisRun || !fs.existsSync(otaHtml())) return;
-    setTimeout(async () => {
+    if (bootWatchdogTimer) clearTimeout(bootWatchdogTimer);
+    bootWatchdogTimer = setTimeout(async () => {
       if (!mainWindow || otaDisabledThisRun) return;
       try {
-        const ok = await mainWindow.webContents.executeJavaScript(
-          "typeof vSettings==='function' && typeof render==='function' && !/function saleStatus/.test(document.body.innerText||'')");
+        const ok = await Promise.race([
+          mainWindow.webContents.executeJavaScript(
+            "typeof vSettings==='function' && typeof render==='function' && !document.getElementById('sbSplash') && ((document.getElementById('v')||{}).textContent||'').trim().length>20 && !/function saleStatus/.test(document.body.innerText||'')"),
+          new Promise((res) => setTimeout(() => res(false), 3000)),
+        ]);
         if (ok) return;
       } catch { /* fall through to rollback */ }
       try {
@@ -454,8 +462,13 @@ function createWindow() {
         mainWindow.loadURL(APP_URL);
         dialog.showMessageBox(mainWindow, { type: 'warning', title: 'Lazy Billing', message: 'The downloaded update was faulty, so the previous version was restored automatically.' });
       }
-    }, 4500);
-  });
+    }, delayMs);
+  };
+  mainWindow.webContents.on('did-finish-load', () => armBootWatchdog(6000));
+  // Also arm from load start: a build that hangs before did-finish-load
+  // (splash stuck) must still be rolled back. Generous delay so a slow PC
+  // booting a good build is never rolled back by mistake.
+  armBootWatchdog(20000);
 
   mainWindow.loadURL(APP_URL);
 

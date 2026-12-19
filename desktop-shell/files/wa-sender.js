@@ -17,8 +17,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 /* Exact owner only: this one email uses the Google Cloud sender.
    Every other signed-in email (incl. similar-looking ones) is non-owner
    and gets the desktop QR sender. Never prefix/substring match. */
-const OWNER_EMAIL = 'chandwanisourabh@gmail.com';
-const isOwnerEmail = (e) => String(e || '').trim().toLowerCase() === OWNER_EMAIL;
+/* Owner transfer in progress (2026-12-19): BOTH the old and new master IDs
+   are treated as owner here so the desktop sender can never double-send
+   against the Google Cloud sender during the flip. */
+const OWNER_EMAILS = ['chandwanisourabh@gmail.com', 'ashirwadtilesgondia@gmail.com'];
+const isOwnerEmail = (e) => OWNER_EMAILS.includes(String(e || '').trim().toLowerCase());
 /* Indian numbers: 10-digit mobile (6-9...) gets 91; 0/091 prefixes dropped.
    Already-international numbers (91+10 or other country) stay as-is. */
 const normalizePhone = (v) => {
