@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v96 (1.95) dispatch premium simple; owner master ashirwadtilesgondia@gmail.com -->
+<!-- Lazy Billing v97 (1.96) dispatch premium simple; owner master ashirwadtilesgondia@gmail.com -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -1571,7 +1571,7 @@ docMenu=function(id){var d=docById(id),c=DT[d.t],a=[['View',"viewD='"+id+"';rend
 function PS(){D.ps=D.ps||{};return D.ps}
 function vSettings(){var p=PS(),f=function(id,lb,v,ph){return '<label class="mu">'+lb+'</label><input id="'+id+'" placeholder="'+(ph||'')+'" value="'+esc(v||'')+'">'};
  return '<h2 style="font-size:20px;margin:6px 0">Settings · Print layout</h2><div class="card" style="max-width:560px">'+f('ps_n','Firm name (printed on top)',p.name||D.shop)+f('ps_t','Small line under name (example: Tiles & Sanitaryware)',p.tag)+'<label class="mu">Address</label><textarea id="ps_a" rows="3" placeholder="Shop address, city">'+esc(p.addr||'')+'</textarea>'+f('ps_p','Phone number(s)',p.phone)+f('ps_e','Email (optional)',p.email)+f('ps_x','Extra line (optional, example: GST / Reg. no.)',p.extra)+'<label class="mu">Note at the bottom (example: payment terms, bank details)</label><textarea id="ps_r" rows="3">'+esc(p.terms||'Thank you for your business!')+'</textarea><label class="mu">Paper size</label><select id="ps_s"><option value="A4"'+(p.size==='A5'?'':' selected')+'>A4 (big paper)</option><option value="A5"'+(p.size==='A5'?' selected':'')+'>A5 (half paper)</option></select><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="ps_g" style="width:20px;height:20px;margin:0"'+(p.nosign?'':' checked')+'> Show "Authorised signatory" at the bottom</label><div class="row" style="justify-content:flex-start"><button class="b" onclick="savePS()">Save</button><button class="s" onclick="savePS();testPrint()">Save and test print</button></div></div>'}
-function savePS(){var g=function(i){return ($('#'+i)||{value:''}).value.trim()};var n=g('ps_n');if(n)D.shop=n;D.ps={name:n,tag:g('ps_t'),addr:g('ps_a'),phone:g('ps_p'),email:g('ps_e'),extra:g('ps_x'),terms:g('ps_r'),size:g('ps_s')||'A4',nosign:($('#ps_g')&&$('#ps_g').checked)?0:1};save();$('#sh').textContent=D.shop;setMsg('Print settings saved ✓')}
+function savePS(){var g=function(i){return ($('#'+i)||{value:''}).value.trim()};var n=g('ps_n');if(n)D.shop=n;D.ps=Object.assign({},D.ps,{name:n,tag:g('ps_t'),addr:g('ps_a'),phone:g('ps_p'),email:g('ps_e'),extra:g('ps_x'),terms:g('ps_r'),size:g('ps_s')||'A4',nosign:($('#ps_g')&&$('#ps_g').checked)?0:1});save();$('#sh').textContent=D.shop;setMsg('Print settings saved ✓')}
 function testPrint(){var p=D.parties[0];if(p)printHtml('Test',stmtHtml(p));else printHtml('Test','<h2></h2><h3>Sample</h3><p>Add a party to see a full statement.</p>')}
 function letterhead(){var p=PS(),n=p.name||D.shop,c=[p.phone&&'Phone: '+esc(p.phone),p.email&&esc(p.email),p.extra&&esc(p.extra)].filter(Boolean).join(' &nbsp;|&nbsp; ');
  return '<div class="lh"><div class="lhn">'+esc(n)+'</div>'+(p.tag?'<div class="lht">'+esc(p.tag)+'</div>':'')+(p.addr?'<div>'+esc(p.addr).replace(/\n/g,'<br>')+'</div>':'')+(c?'<div>'+c+'</div>':'')+'</div>'}
@@ -2113,7 +2113,7 @@ var _vS0=vSettings;
 vSettings=function(){
  var T=[['gen','General'],['trn','Transaction'],['prt','Print'],['bill','Bill picture'],['gd','Godowns']],p=PS(),h='<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="pills" style="display:flex">'+T.map(function(t){return '<button class="s" style="'+(sTab===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="sTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card" style="max-width:600px">';
  if(sTab==='gen')h+='<b>General</b>'+tg('nostk','Stop sale on negative stock','Bill will not save if quantity is more than stock.',1)+'<label class="mu">Amount decimal places</label><select onchange="setP(\'dec\',+this.value)">'+[0,1,2,3].map(function(n){return '<option value="'+n+'"'+((p.dec==null?2:p.dec)===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div style="margin-top:14px"><b>Passcode (this device)</b><div class="mu">'+(localStorage.getItem('sbpw')?'Passcode is ON.':'No passcode set.')+'</div><button class="b" onclick="setPass()">Set / change passcode</button> '+(localStorage.getItem('sbpw')?'<button class="s" onclick="rmPass()">Remove</button>':'')+'</div>';
- else if(sTab==='trn')h+='<b>Transaction</b>'+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
+ else if(sTab==='trn')h+='<b>Transaction</b>'+tg('lastRate',(window.lbHi&&lbHi())?'पिछले 5 दाम और पार्टी का पिछला रेट दिखाएँ':'Show last 5 prices and party last rate',(window.lbHi&&lbHi())?'बिल में किसी आइटम के रेट पर क्लिक करने पर उस पार्टी का पिछला रेट और आइटम के पिछले 5 दाम दिखेंगे। बंद करने पर यह नहीं दिखेगा।':'When you click an item rate on a bill, the last rate for that party and the item\'s last 5 prices will show. Turn off to hide this.')+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
  else if(sTab==='prt')return _vS0();
  else if(sTab==='gd')return h+'<b>Godowns and blocks</b><div class="mu" style="margin-top:4px">Save your godown / block names here, or just type them on a purchase bill (they are saved automatically). Click a name to see what is stored in it and its history.</div></div>'+vGodowns();
  else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show current balance of party')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
@@ -3855,7 +3855,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v96 (1.95)';window.LB_VERSION='v96 (1.95)';
+var APPV='Lazy Billing v97 (1.96)';window.LB_VERSION='v97 (1.96)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23702,7 +23702,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v96 (1.95)';
+   d.textContent='Lazy Billing v97 (1.96)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26139,6 +26139,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
  function partyName(){var e=document.getElementById('bn');return e?e.value.trim():((typeof draft!=='undefined'&&draft.name)||'')}
  function show(rateEl,item){
   hide();
+  try{if(typeof PS==='function'&&PS().lastRate===0)return}catch(e){}
   var h=hist(item); if(!h.length)return;
   var pn=partyName().toLowerCase();
   var mine=h.filter(function(x){return x.party.trim().toLowerCase()===pn})[0];
