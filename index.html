@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v126 (2.25) BETA LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v128 (2.27) BETA LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3750,7 +3750,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v126 (2.25) BETA';window.LB_VERSION='v126 (2.25) BETA';
+var APPV='Lazy Billing v128 (2.27) BETA';window.LB_VERSION='v128 (2.27) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22461,6 +22461,10 @@ function vnAddRows(rows){
    return obAdd(bare).then(function(){return 'text-only'})}
   throw e})}
 window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
+ /* v127: party-profile manual voice uses the same proven single-send
+    path as the voice screen (reads sign-in token itself, visible panel,
+    exact error). Old path died on __sbSess lag / silent queue delay. */
+ if(window.__vn55AutoOne){var _pid=p.id;vnClose();return window.__vn55AutoOne(null,_pid)}
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status will show in Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति कतार में, फिर भेजा हुआ दिखेगी।')))return;
  if(typeof obOk!=='function'||!obOk())return vnSay(T('Sign in first, then auto send.','पहले प्रवेश करें, फिर अपने आप भेजें।'));
  vnSay(T('Adding to the queue…','कतार में डाला जा रहा है…'));
@@ -23455,7 +23459,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v126 (2.25) BETA';
+   d.textContent='Lazy Billing v128 (2.27) BETA';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24188,11 +24192,18 @@ function queueParties(parties,keepPanel){
                'भेजने वाला: आपका अपना डेस्कटॉप WhatsApp (एक ही आईडी)। वह कंप्यूटर चालू रखें और WhatsApp QR जुड़ा रखें।'));
   var rows;
   try{
+    var _g={min:20,max:60};try{if(window.__waGap)_g=__waGap.get()}catch(e){}
+    var _now=Date.now(),_base=_now;
+    try{_base=(function(){var w=+PS().waNextAt||0;return (w>_now&&w<=_now+5*60000)?w:_now})()}catch(e){}
     rows=parties.map(function(p){
       var s=(window.__vn&&__vn.script)?__vn.script(p):null;
-      return{phone:phone(p),party_name:p.name,kind:'voice',
-        message:s?s.wa:'',media_url:(s&&__vn.ttsUrl)?__vn.ttsUrl(s):''};
+      var r={phone:phone(p),party_name:p.name,kind:'voice',
+        message:s?s.wa:'',media_url:(s&&__vn.ttsUrl)?__vn.ttsUrl(s):'',
+        send_after:new Date(_base).toISOString()};
+      _base+=(_g.min+Math.random()*Math.max(0,_g.max-_g.min))*1000;
+      return r;
     });
+    try{PS().waNextAt=_base;save()}catch(e){}
   }catch(e){
     var e3=new Error(T('Could not make the voice message: ','आवाज़ संदेश नहीं बन सका: ')+String((e&&e.message)||e));
     step(e3.message,true);finishPanel(false);alert(e3.message);return Promise.reject(e3);
@@ -24293,7 +24304,7 @@ window.__vn55AutoOne=function(ev,pid){
     if(!p)return alert(T('Party not found.','पार्टी नहीं मिली।'));
     showPanel();step(p.name+' — '+money(balOf(p)));
     if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
-                  p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।')))return;
+                  p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।'))){step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false);return}
     /* v121: explicit single send — selected list untouched,
        min-balance (bulk/schedule rule) does not block this one party. */
     window.__vnSingle={pid:pid,phone:phone(p),exp:Date.now()+120000};
@@ -26493,7 +26504,10 @@ if(typeof _vS98==='function'){
    try{
     if(Array.isArray(list)&&list.length){
      var g=gap(),now=Date.now(),base=now;
-     try{base=Math.max(now,+PS().waNextAt||0)}catch(e){}
+     /* v127: clamp - wrapper stacking had pushed waNextAt hours/days
+        ahead, so queued messages silently waited. Never wait >5 min
+        for the first message of a new queue. */
+     try{base=(function(){var w=+PS().waNextAt||0;return (w>now&&w<=now+5*60000)?w:now})()}catch(e){}
      list.forEach(function(r){
       if(!r||typeof r!=='object')return;
       var ex=r.send_after?new Date(r.send_after).getTime():0;
@@ -26506,7 +26520,7 @@ if(typeof _vS98==='function'){
    }catch(e){}
    return prev.apply(this,arguments);
   };
-  wrapped.__gap106=1;window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
+  wrapped.__gap106=1;wrapped.__vn117=prev.__vn117;window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
  }
  install();setInterval(install,1500);
  var PRESETS=[[5,15],[10,30],[20,60],[30,90],[60,120]];
@@ -27441,14 +27455,14 @@ setInterval(paintHome,1200);setTimeout(paintHome,700);
      var w=function(list){var f=filterVoice(list);
        if(Array.isArray(list)&&list.length&&!f.length)return Promise.resolve({data:[],filtered:1});
        return prev.apply(this,[f])};
-     w.__vn117=1;window.obAdd=w;try{obAdd=w}catch(e){}
+     w.__vn117=1;w.__gap106=prev.__gap106;window.obAdd=w;try{obAdd=w}catch(e){}
    }
    var pd=window.__desktopOutboxAdd;
    if(pd&&!pd.__vn117){
      var wd=function(list){var f=filterVoice(list);
        if(Array.isArray(list)&&list.length&&!f.length)return Promise.resolve({data:[],filtered:1});
        return pd.apply(this,[f])};
-     wd.__vn117=1;window.__desktopOutboxAdd=wd;
+     wd.__vn117=1;wd.__gap106=pd.__gap106;window.__desktopOutboxAdd=wd;
    }
   }catch(e){}
  }
