@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v116 (2.15) BETA LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v117 (2.16) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3441,6 +3441,8 @@ function arPlan(){
  D.parties.forEach(function(p){
   if(p.x||!p.phone||phone(p).length<10)return;
   var b=bal(p);if(!(b>=Math.max(a.min,0.01)))return;
+  var _sel=null;try{_sel=PS().vnSel}catch(e){}
+  if(!_sel||typeof _sel!=='object'||!_sel[p.id])return;
   var s=arSince(p);if(s===null)return;
   var L=log[p.id]||null,since=s==='open'?((L&&L.o&&L.s)?L.s:now):s;
   if(!L||L.s!==since)L={s:since,d:[],l:0,o:s==='open'?1:0};else L={s:L.s,d:(L.d||[]).slice(),l:L.l||0,o:L.o||0};
@@ -3747,7 +3749,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v116 (2.15) BETA';window.LB_VERSION='v116 (2.15) BETA';
+var APPV='Lazy Billing v117 (2.16)';window.LB_VERSION='v117 (2.16)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22436,7 +22438,7 @@ window.vnQueueBtn=function(){if(!CUR)return;var p=CUR.p;
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status will show in Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति कतार में, फिर भेजा हुआ दिखेगी।')))return;
  if(typeof obOk!=='function'||!obOk())return vnSay(T('Sign in first, then auto send.','पहले प्रवेश करें, फिर अपने आप भेजें।'));
  vnSay(T('Adding to the queue…','कतार में डाला जा रहा है…'));
- try{var _sel=PS().vnSel;if(_sel&&typeof _sel==='object'&&!_sel[p.id]){_sel[p.id]=1;PS().vnSel=_sel;save()}}catch(e){}
+ try{var _sel=PS().vnSel;if(!_sel||typeof _sel!=='object')_sel={};_sel[p.id]=1;PS().vnSel=_sel;save()}catch(e){}
  vnAddRows([vnRow(p)]).then(function(how){
    vnSay(how==='text-only'
      ?T('Queued as written reminder (audio attachment is not set up in the Outbox yet).','लिखी हुई याद कतार में डाल दी (आवाज़ जोड़ने की व्यवस्था अभी कतार में नहीं है)।')
@@ -22459,15 +22461,21 @@ function vnHtml(){
   var sel={};(a.days||[]).forEach(function(d){sel[d]=1});
   var hrs=function(v,mx){var o='';for(var i=0;i<=mx;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+(i%12||12)+':00 '+(i<12||i===24?'AM':'PM')+'</option>';return o};
   var sw2=(typeof sw==='function')?sw:function(c,fn){return '<input type="checkbox" style="width:26px;height:26px" '+(c?'checked ':'')+'onchange="'+fn+'">'};
-  var nSel=0;try{nSel=Object.keys(PS().vnSel||{}).length}catch(e){}
+  var selParties=[];try{var _sm2=PS().vnSel;if(_sm2&&typeof _sm2==='object')selParties=(D.parties||[]).filter(function(p){return !p.x&&_sm2[p.id]})}catch(e){}
+  var nSel=selParties.length;
+  var selHtml=nSel?'<div style="margin:8px 0;border:1.5px solid #bfe3d2;background:#f2fbf6;border-radius:12px;padding:10px 12px;max-height:190px;overflow:auto">'
+    +'<b style="color:#0b6b3a">'+nSel+' '+T('selected — only these will get it','चुनी हुई — केवल इन्हीं को जाएगा')+'</b>'
+    +selParties.map(function(p,i){var b=0;try{b=bal(p)}catch(e){}var low=b<Math.max(a.min,0.01);
+      return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #dcefe4"><span>'+(i+1)+'. '+esc2(p.name)+(low?' <span style="color:#b45309;font-weight:700">('+T('below ₹'+a.min+' — will be skipped','₹'+a.min+' से कम — छूट जाएगी')+')</span>':'')+'</span><b>'+money(b)+'</b></div>'}).join('')
+    +'</div>'
+    :'<div style="margin:8px 0;border:1.5px solid #f3c2c2;background:#fff5f5;border-radius:12px;padding:10px 12px"><b style="color:#b42318">'+T('No party selected — nobody will get a voice note.','कोई पार्टी चुनी नहीं — किसी को आवाज़ संदेश नहीं जाएगा।')+'</b></div>';
   var gap={min:20,max:60};try{if(window.__waGap)gap=__waGap.get()}catch(e){}
   var h='<b style="font-size:18px">'+T('Voice note reminder','आवाज़ संदेश से याद')+'</b>'
    +'<div class="mu" style="margin:2px 0 6px">'+T('Party gets a voice note on WhatsApp for pending balance. Just follow 5 steps.','पार्टी को बकाया की याद व्हाट्सऐप पर आवाज़ संदेश में जाएगी। बस 5 कदम देखें।')+'</div>';
   if(typeof pro==='function'&&!pro())return h+'<div class="mu">'+T('This is a Pro feature.','यह प्रो सुविधा है।')+'</div><button class="b" style="margin-top:8px" onclick="nav(\'plan\')">'+T('See Pro plan','प्रो योजना देखें')+'</button>';
   /* 1 kisko */
   h+='<div class="vns-step"><div class="vns-num">1</div><div class="vns-body"><b>'+T('Who should get it?','किसे भेजना है?')+'</b>'
-   +'<span class="mu">'+(nSel?nSel+' '+T('parties selected. Only these will get it.','पार्टी चुनी हुई हैं। केवल इन्हीं को जाएगा।')
-                             :T('No party selected yet. Choose parties first.','अभी कोई पार्टी नहीं चुनी। पहले पार्टी चुनें।'))+'</span>'
+   +selHtml
    +'<button type="button" class="vns-big" onclick="vn36Open()">'+T('Choose parties','पार्टी चुनें')+' ›</button></div></div>';
   /* 2 kab */
   h+='<div class="vns-step"><div class="vns-num">2</div><div class="vns-body"><b>'+T('When should it go?','कब भेजना है?')+'</b>'
@@ -22477,12 +22485,20 @@ function vnHtml(){
    +'<div class="archips">'+[1,2,3,5,7,10,15,30].map(function(d){return '<button type="button" class="archip'+(sel[d]?' on':'')+'" onclick="vnDay('+d+')">'+d+(hi()?' दिन':(d===1?' day':' days'))+'</button>'}).join('')+'</div>'
    +'<div class="fgrid"><div><label class="mu">'+T('Send not before','इससे पहले न भेजें')+'</label><select onchange="vnSet(\'from\',+this.value)">'+hrs(a.from,23)+'</select></div>'
    +'<div><label class="mu">'+T('Send not after','इसके बाद न भेजें')+'</label><select onchange="vnSet(\'to\',+this.value)">'+hrs(a.to,24)+'</select></div></div>'
+   +'<div class="fgrid"><div><label class="mu">'+T('Only if balance is at least (₹)','केवल जब बकाया कम से कम हो (₹)')+'</label><input id="vn_min" type="number" inputmode="decimal" value="'+esc2(a.min)+'" onchange="vnSet(\'min\',Math.max(0,+this.value||0))"></div>'
+   +'<div><label class="mu">'+T('Most voice notes per day','एक दिन में सबसे अधिक आवाज़ संदेश')+'</label><input id="vn_cap" type="number" inputmode="numeric" value="'+esc2(a.cap)+'" onchange="vnSet(\'cap\',Math.max(1,+this.value||20))"></div></div>'
+   +'<div style="margin:8px 0;border:1.5px solid #c9d8f2;background:#f4f8ff;border-radius:12px;padding:10px 12px"><b>'+T('Schedule: ','समय-सारणी: ')+'</b>'
+   +(a.on?T('Automatic ON','अपने आप चालू'):T('Automatic OFF — only when you press Send now','अपने आप बंद — केवल भेजें दबाने पर'))
+   +' · '+T('after ','')+(a.days.length?a.days.join(', '):'—')+' '+T('days unpaid','दिन बकाया')
+   +' · '+(a.from%12||12)+':00 '+(a.from<12?'AM':'PM')+' – '+(a.to%12||12)+':00 '+(a.to<12||a.to===24?'AM':'PM')
+   +' · '+T('balance at least ₹','बकाया कम से कम ₹')+a.min
+   +' · '+T('max ','अधिकतम ')+a.cap+T(' per day',' प्रतिदिन')
+   +' · '+nSel+' '+T('selected','चुनी हुई')+'</div>'
    +'<details class="vns-adv"><summary>'+T('More settings','और सेटिंग')+'</summary><div class="fgrid">'
    +'<div><label class="mu">'+T('After that, repeat every','उसके बाद, हर इतने दिन दोहराएँ')+'</label><select onchange="vnSet(\'rep\',+this.value)">'
    +[[0,T('Do not repeat','न दोहराएँ')],[3,T('3 days','3 दिन')],[7,T('7 days','7 दिन')],[15,T('15 days','15 दिन')],[30,T('30 days','30 दिन')]]
      .map(function(o){return '<option value="'+o[0]+'"'+(a.rep===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'
-   +'<div><label class="mu">'+T('Only if balance is at least (₹)','केवल जब बकाया कम से कम हो (₹)')+'</label><input type="number" inputmode="decimal" value="'+esc2(a.min)+'" onchange="vnSet(\'min\',+this.value||0)"></div>'
-   +'<div><label class="mu">'+T('Most voice notes per day','एक दिन में सबसे अधिक आवाज़ संदेश')+'</label><input type="number" inputmode="numeric" value="'+esc2(a.cap)+'" onchange="vnSet(\'cap\',Math.max(1,+this.value||20))"></div></div>'
+   +'</div>'
    +'<button type="button" class="s" style="margin-top:8px" onclick="vnDue()">'+T('Who is due now?','अभी किसे याद दिलानी है?')+'</button><div id="vn_due"></div></details>'
    +'</div></div>';
   /* 3 gap */
@@ -22527,6 +22543,7 @@ function vnPlan(){
   else if(a.rep>0&&L.l&&(!days.length||days.every(function(d){return L.d.indexOf(d)>=0||d>age}))&&now-L.l>=a.rep*864e5)kind=T('Repeat','दोहराव');
   out.push({p:p,age:age,bal:b,L:L,kind:kind,due:!!kind})});
  return out}
+window.__vnPlan=vnPlan;
 window.vnDue=function(){var e=document.getElementById('vn_due');if(!e)return;
  var pl=vnPlan(),rows=pl.filter(function(x){return x.due});
  e.innerHTML='<div style="margin-top:8px">'+(rows.length
@@ -22573,7 +22590,6 @@ function vnRun(force,quiet){
      fin();if(typeof obLoad==='function')return obLoad()});
  }).catch(function(e){fin();if(!quiet)alert(T('Voice reminders: could not queue (','आवाज़ वाली याद: कतार में नहीं डाली जा सकी (')+((e&&e.message)||e)+')')})}
 window.vnNow=function(){
- if(!confirm(T('Queue all due voice reminders now?','देय सभी आवाज़ वाली याद अभी कतार में डालें?')))return;
  vnRun(true,false).then(function(){window.vnDue()})};
 setTimeout(function(){vnRun(false,true)},25000);
 setInterval(function(){vnRun(false,true)},15*60*1000);
@@ -23327,16 +23343,16 @@ window.__vnHist={mark:vhMark,rows:vhRows,hist:vhHist};
 function vsSel(){try{var s=PS().vnSel;return (s&&typeof s==='object')?s:null}catch(e){return null}}
 function vsSetSel(s){try{if(s===null)delete PS().vnSel;else PS().vnSel=s;save()}catch(e){}}
 function vsPendingIds(){return (D.parties||[]).filter(function(p){return !p.x&&bal(p)>0.009&&p.phone}).map(function(p){return p.id})}
-function vsIsSel(pid){var s=vsSel();return s===null?true:!!s[pid]}
+function vsIsSel(pid){var s=vsSel();return s===null?false:!!s[pid]}
 function vsSelCount(){var s=vsSel(),ids=vsPendingIds();
-  return s===null?ids.length:ids.filter(function(id){return s[id]}).length}
+  return s===null?0:ids.filter(function(id){return s[id]}).length}
 window.__vsToggle=function(pid,on){
   var s=vsSel();
-  if(s===null){s={};vsPendingIds().forEach(function(id){s[id]=1})}
+  if(s===null)s={};
   if(on)s[pid]=1;else delete s[pid];
   vsSetSel(s);vsPaintList();vhPaint();
 };
-window.__vsAll=function(){vsSetSel(null);vsPaintList();vhPaint()};
+window.__vsAll=function(){var ids=vsPendingIds();if(!confirm(T('Select ALL '+ids.length+' parties with pending balance? Voice note will go to all of them.','बकाया वाली सभी '+ids.length+' पार्टी चुनें? आवाज़ संदेश सभी को जाएगा।')))return;var s={};ids.forEach(function(id){s[id]=1});vsSetSel(s);vsPaintList();vhPaint()};
 window.__vsNone=function(){vsSetSel({});vsPaintList();vhPaint()};
 window.__vnOldQueueSelectedDisabled=function(){
   var ids=vsPendingIds().filter(function(id){return vsIsSel(id)});
@@ -23366,9 +23382,9 @@ if(typeof window.obAdd==='function'&&!window.obAdd.__vsel){
   var _obAdd=window.obAdd;
   window.obAdd=function(list){
     var s=vsSel();
-    if(s!==null&&Array.isArray(list)){
+    if(Array.isArray(list)){
       var selPhones={};
-      (D.parties||[]).forEach(function(p){if(s[p.id])selPhones[phone(p)]=1});
+      (D.parties||[]).forEach(function(p){if(s&&s[p.id])selPhones[phone(p)]=1});
       list=list.filter(function(r){return r.kind!=='voice'||selPhones[r.phone]});
       if(!list.length)return Promise.resolve({data:[],filtered:1});
     }
@@ -23380,9 +23396,17 @@ if(typeof window.obAdd==='function'&&!window.obAdd.__vsel){
 /* confirm before scheduled queue-all (vnNow) with selection summary */
 if(typeof window.vnNow==='function'){var _vnNow=window.vnNow;
   window.vnNow=function(){
+    try{var _mi=document.getElementById('vn_min');if(_mi&&_mi.value!=='')vnSet('min',Math.max(0,+_mi.value||0));
+        var _ci=document.getElementById('vn_cap');if(_ci&&_ci.value!=='')vnSet('cap',Math.max(1,+_ci.value||20))}catch(e){}
     var n=vsSelCount(),s=vsSel();
-    if(s!==null&&!n)return alert(T('No party selected. Tick at least one party in the list below first.','कोई पार्टी चुनी नहीं है। नीचे सूची में पहले निशान लगाएँ।'));
-    if(!confirm(T('Queue due voice reminders for '+n+' selected parties? Unselected parties will not get it.','चुनी हुई '+n+' पार्टियों के लिए देय आवाज़ याद कतार में डालें? बिना चुनी पार्टियों को नहीं जाएगी।')))return;
+    if(!n)return alert(T('No party selected. Nobody will get a voice note. Choose parties first.','कोई पार्टी चुनी नहीं है। किसी को आवाज़ संदेश नहीं जाएगा। पहले पार्टी चुनें।'));
+    var due=[];try{due=(window.__vnPlan?__vnPlan():[]).filter(function(x){return x.due})}catch(e){}
+    var cfg={};try{cfg=PS().vn||{}}catch(e){}
+    var mn=cfg.min==null?1:+cfg.min,cap=+cfg.cap||20;
+    if(!due.length)return alert(T('Selected: '+n+'. Minimum balance: ₹'+mn+'. Nobody selected is due right now — nothing will be sent.','चुनी हुई: '+n+'। न्यूनतम बकाया: ₹'+mn+'। चुनी हुई कोई पार्टी अभी देय नहीं — कुछ नहीं जाएगा।'));
+    var list=due.slice(0,cap).map(function(x,i){return (i+1)+'. '+x.p.name+' — '+money(x.bal)}).join('\n');
+    var extra=due.length>cap?T('\n\nDaily limit is '+cap+', so the rest go later.','\n\nरोज़ की सीमा '+cap+' है, बाकी बाद में जाएँगे।'):'';
+    if(!confirm(T('Send voice note now to these '+Math.min(due.length,cap)+' parties only?\nSelected: '+n+' · Minimum balance: ₹'+mn+'\n\n','अभी केवल इन '+Math.min(due.length,cap)+' पार्टियों को आवाज़ संदेश भेजें?\nचुनी हुई: '+n+' · न्यूनतम बकाया: ₹'+mn+'\n\n')+list+extra+T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।')))return;
     return _vnNow.apply(this,arguments)}}
 /* manual open of an unselected party asks first */
 var _vnOpenSel=window.vnOpen;
@@ -23406,7 +23430,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v116 (2.15) BETA';
+   d.textContent='Lazy Billing v117 (2.16)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -23438,8 +23462,10 @@ function pendingParties(){var now=Date.now();
   _ppAt=now;return _ppCache}
 function lastOf(pid,st){var h=hist();for(var i=0;i<h.length;i++)if(h[i].pid===pid&&(!st||st.indexOf(h[i].status)>=0))return h[i];return null}
 function selMap(){try{var s=PS().vnSel;return (s&&typeof s==='object')?s:null}catch(e){return null}}
-function isSel(pid){var s=selMap();return s===null?true:!!s[pid]}
+function isSel(pid){var s=selMap();return s===null?false:!!s[pid]}
 function selCount(){return pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)}).length}
+function vnMin36(){try{var a=PS().vn||{};return a.min==null?1:Math.max(0,+a.min||0)}catch(e){return 1}}
+function eligCount(){var mn=vnMin36();return pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)&&x.bal>=mn}).length}
 function selNames(){return pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)}).map(function(x){return x.p.name})}
 function namesLine(){var n=selNames();if(!n.length)return T('No party selected yet — tick parties above.','अभी कोई पार्टी चुनी नहीं — ऊपर निशान लगाएँ।');
  return n.slice(0,6).join(', ')+(n.length>6?' +'+(n.length-6)+' '+T('more','और'):'')}
@@ -23535,10 +23561,10 @@ function screen(){
   +tab('failed',T('Failed','नहीं गया'),c.failed)+'</div>'
   +'<input type="search" placeholder="'+T('Search name or phone number','नाम या फ़ोन नंबर खोजें')+'" value="'+esc2(ST.q)+'" oninput="__vn36Q(this.value)" style="width:100%;box-sizing:border-box;padding:13px;border:1.5px solid #c9cde0;border-radius:12px;font-size:16px">'
   +(ST.tab==='pending'?pendingHtml():histHtml(ST.tab==='queue'?'queued':ST.tab))
-  +(ST.tab==='pending'?'<div class="vn36sticky" id="vn36bar"><b style="font-size:15px;width:100%">'+selCount()+' '+T('selected — only these will get it','चुनी हुई — केवल इन्हीं को जाएगा')+'</b>'
+  +(ST.tab==='pending'?'<div class="vn36sticky" id="vn36bar"><b style="font-size:15px;width:100%">'+selCount()+' '+T('selected','चुनी हुई')+' · '+eligCount()+' '+T('will get it now (balance ₹'+vnMin36()+' or more)','को अभी जाएगा (बकाया ₹'+vnMin36()+' या अधिक)')+'</b>'
    +'<div id="vn36names" style="width:100%;font-size:13.5px;line-height:1.35;opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc2(namesLine())+'</div>'
    +'<button type="button" id="vn36savebtn" style="padding:14px 10px;font-size:14.5px;font-weight:800;border-radius:14px;background:#fff!important;color:#0a1633!important;border:0;white-space:nowrap;cursor:pointer;font-family:inherit" onclick="__vn36SaveSel()">'+T('Save selection','चुनाव सहेजें')+'</button>'
-   +'<button type="button" id="vn36autobtn" style="flex:1;min-width:0;padding:15px 8px;font-size:15.5px;font-weight:900;background:#128c4a!important;color:#fff!important;border:0;border-radius:14px;cursor:pointer;font-family:inherit;line-height:1.25" onclick="return __vn55SendSelected(event)">▶ '+T('SEND AUTOMATICALLY','अपने आप भेजें')+' ('+selCount()+')</button>'
+   +'<button type="button" id="vn36autobtn" style="flex:1;min-width:0;padding:15px 8px;font-size:15.5px;font-weight:900;background:#128c4a!important;color:#fff!important;border:0;border-radius:14px;cursor:pointer;font-family:inherit;line-height:1.25" onclick="return __vn55SendSelected(event)">▶ '+T('SEND AUTOMATICALLY','अपने आप भेजें')+' ('+eligCount()+')</button>'
    +'<div id="vn36saved" style="width:100%;font-size:13px;opacity:.92">'+(function(){try{var t=PS().vnSelSavedAt;return t?T('Selection saved ','चुनाव सहेजा गया ')+fmt(t)+' · ':''}catch(e){return ''}})()
    +T('WhatsApp will NOT open. Auto sender sends it. See Waiting, then Sent.','WhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेजेगा। कतार में, फिर भेजा हुआ देखें।')+'</div></div>':'')
   +'<div style="margin-top:18px"><button type="button" class="s" onclick="nav(\'set\')">'+T('Schedule settings (auto send days/time)','समय की सेटिंग (अपने आप भेजने का दिन/समय)')+'</button></div>'
@@ -23586,7 +23612,7 @@ window.__vn36Q=function(v){ST.q=v;ST.show=30;clearTimeout(_qT);
   var i=document.querySelector('.vn36 input[type=search]');
   if(i&&document.activeElement!==i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}},180)};
 window.__vn36Toggle=function(pid,on){var s=selMap();
- if(s===null){s={};pendingParties().forEach(function(x){if(x.p.phone)s[x.p.id]=1})}
+ if(s===null)s={};
  if(on)s[pid]=1;else delete s[pid];
  try{PS().vnSel=s;save()}catch(e){}
  var n=selCount();
@@ -23606,7 +23632,7 @@ window.__vn36SaveSel=function(){
  if(sv)sv.textContent=T('Saved ✓ ','सहेजा गया ✓ ')+ids.length+' '+T('selected: ','चुनी हुई: ')+namesLine();
  var b=document.getElementById('vn36savebtn');if(b){b.textContent=T('Saved ✓','सहेजा गया ✓');
   setTimeout(function(){var b2=document.getElementById('vn36savebtn');if(b2)b2.textContent=T('Save selection','चुनाव सहेजें')},2000)}};
-window.__vn36All=function(){try{delete PS().vnSel;save()}catch(e){} paint()};
+window.__vn36All=function(){var ids=pendingParties().filter(function(x){return x.p.phone});if(!confirm(T('Select ALL '+ids.length+' parties with pending balance? Voice note will go to all of them.','बकाया वाली सभी '+ids.length+' पार्टी चुनें? आवाज़ संदेश सभी को जाएगा।')))return;try{var m={};ids.forEach(function(x){m[x.p.id]=1});PS().vnSel=m;save()}catch(e){} paint()};
 window.__vn36None=function(){try{PS().vnSel={};save()}catch(e){} paint()};
 window.__vnOldSendSelectedDisabled=function(){
  var ids=pendingParties().filter(function(x){return x.p.phone&&isSel(x.p.id)});
@@ -23621,7 +23647,7 @@ window.__vnOldAutoOneDisabled=function(pid){
  var p=x.p;
  if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',''+p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा। स्थिति: कतार में, फिर भेजा हुआ।')))return;
  /* make sure this party is selected so the unselected-filter never drops it */
- var sm=selMap();if(sm!==null&&!sm[pid]){sm[pid]=1;try{PS().vnSel=sm;save()}catch(e){}}
+ var sm=selMap()||{};sm[pid]=1;try{PS().vnSel=sm;save()}catch(e){}
  if(typeof obOk!=='function'||!obOk()||typeof obAdd!=='function')
   return alert(T('Auto send needs you signed in (Google sign-in) so the auto sender can send. Sign in, then tap Auto send again.','अपने आप भेजने के लिए प्रवेश (Google) चाहिए। प्रवेश करके फिर दबाएँ।'));
  var sc=(window.__vn&&__vn.script)?__vn.script(p):null;
@@ -23913,8 +23939,8 @@ function vnObAdd(list){
       }
       /* keep selection enforcement: unselected parties never queued */
       try{var sel=(typeof PS==='function')?PS().vnSel:null;
-        if(sel&&typeof sel==='object'){
-          var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+        if(true){
+          var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
           list=list.filter(function(r){return ok[r.phone]});
           if(!list.length)return Promise.resolve({data:[],filtered:1});
         }}catch(e){}
@@ -24073,16 +24099,19 @@ function insertRows(rows,tok){
 /* ---- selection (same rules: only ticked parties, ever) ---- */
 function balOf(p){try{return bal(p)}catch(e){return +p.open||0}}
 function pending(){return (D.parties||[]).filter(function(p){return !p.x&&p.phone&&balOf(p)>0.009})}
+function vnMinBal(){try{var a=PS().vn||{};return a.min==null?1:Math.max(0,+a.min||0)}catch(e){return 1}}
+function vnEligible(p){try{var sel=PS().vnSel;return !!(sel&&typeof sel==='object'&&sel[p.id]&&p.phone&&balOf(p)>=vnMinBal())}catch(e){return false}}
 function selectedParties(){
   var sel=null;try{sel=PS().vnSel}catch(e){}
   var all=pending();
-  if(!sel||typeof sel!=='object')return all;
-  return all.filter(function(p){return sel[p.id]});
+  if(!sel||typeof sel!=='object')return [];
+  var mn=vnMinBal();
+  return all.filter(function(p){return sel[p.id]&&balOf(p)>=mn});
 }
 function clearQueuedSelection(parties){
   try{
     var sel=PS().vnSel;
-    if(!sel||typeof sel!=='object'){sel={};pending().forEach(function(p){sel[p.id]=1})}
+    if(!sel||typeof sel!=='object')sel={};
     parties.forEach(function(p){delete sel[p.id]});
     PS().vnSel=sel;
     if(!Object.keys(sel).length)delete PS().vnSelSavedAt;
@@ -24101,7 +24130,12 @@ function clearQueuedSelection(parties){
   }catch(e){}
 }
 function queueParties(parties,keepPanel){
+  var _all=parties.slice();
+  parties=_all.filter(function(p){return vnEligible(p)});
+  var _skip=_all.filter(function(p){return !vnEligible(p)});
   if(!keepPanel)showPanel();
+  if(_skip.length)step(T('Skipped (not selected, or balance below ₹'+vnMinBal()+'): ','छोड़ा गया (चुनी नहीं, या बकाया ₹'+vnMinBal()+' से कम): ')+_skip.map(function(p){return p.name+' ('+money(balOf(p))+')'}).join(', '),true);
+  if(!parties.length){var _e=new Error(T('Nothing queued. No selected party has balance ₹'+vnMinBal()+' or more.','कुछ कतार में नहीं गया। चुनी हुई किसी पार्टी का बकाया ₹'+vnMinBal()+' या अधिक नहीं है।'));step(_e.message,true);finishPanel(false);alert(_e.message);return Promise.reject(_e)}
   var names=parties.map(function(p){return p.name});
   if(!keepPanel)step(T('Selected: ','चुनी हुई: ')+names.join(', '));
   var info=sessionInfo();
@@ -24197,8 +24231,11 @@ function queueParties(parties,keepPanel){
   });
 }
 function confirmAndQueue(parties){
-  if(!parties.length)return alert(T('No party selected. Tick at least one party first.','कोई पार्टी चुनी नहीं है। पहले कम से कम एक पार्टी पर निशान लगाएँ।'));
-  var names=parties.map(function(p){return p.name});
+  var _selAll=[];try{var _sm=PS().vnSel;if(_sm&&typeof _sm==='object')_selAll=pending().filter(function(p){return _sm[p.id]})}catch(e){}
+  var _skip=_selAll.filter(function(p){return !vnEligible(p)});
+  parties=parties.filter(function(p){return vnEligible(p)});
+  if(!parties.length)return alert(T('Nothing to send. Selected: '+_selAll.length+'. Minimum balance setting: ₹'+vnMinBal()+'. No selected party has that much balance — nobody will get a voice note.','भेजने के लिए कुछ नहीं। चुनी हुई: '+_selAll.length+'। न्यूनतम बकाया सेटिंग: ₹'+vnMinBal()+'। चुनी हुई किसी पार्टी का इतना बकाया नहीं — किसी को आवाज़ संदेश नहीं जाएगा।'));
+  var names=parties.map(function(p){return p.name+' — '+money(balOf(p))});
   showPanel();
   step(T('Selected: ','चुनी हुई: ')+names.join(', '));
   step(T('Voice language: ','आवाज़ की भाषा: ')+((window.vnLangGet&&vnLangGet()==='hi')?'हिंदी':'English'));
@@ -24207,7 +24244,8 @@ function confirmAndQueue(parties){
     if(!confirm(T('SEND AUTOMATICALLY to '+parties.length+' selected parties?\nWhatsApp will NOT open. Auto sender will send.\n',
                   'चुनी हुई '+parties.length+' पार्टियों को आवाज़ संदेश भेजें?\n')
       +names.map(function(n,i){return(i+1)+'. '+n}).join('\n')
-      +T('\n\nUnselected parties will NOT get it.','\n\nबिना चुनी पार्टियों को नहीं जाएगा।'))){
+      +(_skip.length?T('\n\nSkipped (balance below ₹'+vnMinBal()+'): ','\n\nछोड़ा गया (बकाया ₹'+vnMinBal()+' से कम): ')+_skip.map(function(p){return p.name+' ('+money(balOf(p))+')'}).join(', '):'')
+      +T('\n\nOnly these '+parties.length+' will get it. Unselected parties will NOT get it.','\n\nकेवल इन्हीं '+parties.length+' को जाएगा। बिना चुनी पार्टियों को नहीं जाएगा।'))){
       step(T('Cancelled — nothing was sent.','रद्द किया — कुछ नहीं गया।'),true);finishPanel(false);return;
     }
     queueParties(parties,true);
@@ -24232,7 +24270,7 @@ window.__vn55AutoOne=function(ev,pid){
     if(!confirm(T('Auto send voice note to '+p.name+'?\n\nWhatsApp will NOT open. The auto sender will send it. Status: Waiting, then Sent.',
                   p.name+' को आवाज़ संदेश अपने आप भेजें?\n\nWhatsApp नहीं खुलेगा। अपने आप भेजने वाला भेज देगा।')))return;
     /* tick this party so selection rules never drop it */
-    try{var sel=PS().vnSel;if(sel&&typeof sel==='object'&&!sel[pid]){sel[pid]=1;PS().vnSel=sel;save()}}catch(e){}
+    try{var sel=PS().vnSel;if(!sel||typeof sel!=='object')sel={};sel[pid]=1;PS().vnSel=sel;save()}catch(e){}
     return queueParties([p],true);
   }catch(e){alert(T('Could not queue. Exact reason: ','कतार में नहीं डाला जा सका। सही कारण: ')+String((e&&e.message)||e))}
 };
@@ -24241,8 +24279,8 @@ var _prevObAdd=(typeof window.obAdd==='function')?window.obAdd:null;
 function vn55ObAdd(list){
   if(Array.isArray(list)&&list.length&&list.every(function(r){return r&&r.kind==='voice'})){
     var sel=null;try{sel=PS().vnSel}catch(e){}
-    if(sel&&typeof sel==='object'){
-      var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+    if(true){
+      var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
       list=list.filter(function(r){return ok[r.phone]});
       if(!list.length)return Promise.resolve({data:[],filtered:1});
     }
@@ -24468,7 +24506,7 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    if(!n){bar.style.display='none';return}
    bar.style.display='flex';
    var b=bar.querySelector('b');
-   if(b)b.textContent=n+' '+T('selected','चुनी हुई');
+   if(b)b.textContent=n+' '+T('will get it','को जाएगा');
    if(btn)btn.textContent='▶ '+T('SEND','भेजें')+' ('+n+')';
   }catch(e){}
  }
@@ -24551,8 +24589,8 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
    if(list.every(function(r){return r&&r.kind==='voice'})){
      try{
        var sel=(typeof PS==='function')?PS().vnSel:null;
-       if(sel&&typeof sel==='object'){
-         var ok={};(D.parties||[]).forEach(function(p){if(sel[p.id])ok[phone(p)]=1});
+       if(true){
+         var ok={};(D.parties||[]).forEach(function(p){if(sel&&sel[p.id])ok[phone(p)]=1});
          list=list.filter(function(r){return ok[r.phone]});
          if(!list.length)return Promise.resolve({data:[],filtered:1});
        }
@@ -26472,7 +26510,8 @@ if(typeof _vS98==='function'){
   +'@media(max-width:899px){.vns-bar{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}';
  document.head.appendChild(st);
  window.__vnSimpleGap=function(mn,mx){try{if(window.__waGap)__waGap.set(mn,mx)}catch(e){}try{vnPaint()}catch(e){}};
- window.__vnSimpleSave=function(btn){try{save()}catch(e){}
+ window.__vnSimpleSave=function(btn){try{var _mi=document.getElementById('vn_min');if(_mi&&_mi.value!=='')vnSet('min',Math.max(0,+_mi.value||0));
+   var _ci=document.getElementById('vn_cap');if(_ci&&_ci.value!=='')vnSet('cap',Math.max(1,+_ci.value||20));save()}catch(e){}
    var old=btn.textContent;btn.textContent=T('Saved ✓','सहेजा गया ✓');
    setTimeout(function(){btn.textContent=old},1800)};
  window.__vnSimpleTest=function(){
@@ -26881,410 +26920,51 @@ if(typeof _vS98==='function'){
 
 })();
 </script>
-<script id="beta-vyapar-v116">
-/* v116 BETA ONLY (staging): Vyapar-style lacking features, apne style mein.
-   v116 fix: Party Groups ab existing system (PS().pgroups + p.grp array) use karta hai,
-   aur Recycle Bin restore sync tombstone (D._del) saaf karke _u naya karta hai.
-   1) Bank + Cash balance  2) Party groups  3) Recycle bin (30 din)
-   4) Cheque list  5) Aging report (udhar kitna purana)
-   Live par tabhi jayega jab user Beta mein test karke haan bole. */
+
+<script id="voice-selected-only-v117">
+/* v117: voice note galti se sabko kabhi nahi. Explicit selected list +
+   minimum balance dono har queue raaste par (obAdd, desktop queue).
+   Selection missing/empty = kisi ko nahi. */
 (function(){
-'use strict';
-function t(en,hi){try{return (window.lbHi&&lbHi())?hi:en}catch(e){return en}}
-function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function mny(n){try{return money(n)}catch(e){return '₹'+Math.round(+n||0).toLocaleString('en-IN')}}
-function uid2(){try{return uid()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}}
-/* Party Groups: EXISTING system hi use hota hai — PS().pgroups=[{id,name}],
-   party.grp = group ids ka ARRAY (ek party kai groups mein ho sakti hai).
-   v115 Beta ka alag D.pgroups (strings) + p.grp=string yahan migrate ho jata hai. */
-function psGroups(){try{var p=PS();p.pgroups=p.pgroups||[];return p.pgroups}catch(e){return[]}}
-function grpByName(n){n=String(n||'').trim().toLowerCase();
- return psGroups().filter(function(g){return String(g.name||'').trim().toLowerCase()===n})[0]||null}
-function ensureGroup(name){var g=grpByName(name);
- if(!g){g={id:'pg'+uid2(),name:String(name).trim()};psGroups().push(g)}return g}
-function grpMembers(gid){
- if(typeof pgMembers==='function'){try{return pgMembers(gid)}catch(e){}}
- return (D.parties||[]).filter(function(p){return Array.isArray(p.grp)&&p.grp.indexOf(gid)>=0})}
-function migrateGroups(){
- var changed=false;
- if(Array.isArray(D.pgroups)){
-  D.pgroups.forEach(function(g){
-   var n=(typeof g==='string')?g:(g&&g.name);
-   if(n&&String(n).trim()&&!grpByName(n))
-    psGroups().push({id:(g&&g.id)||('pg'+uid2()),name:String(n).trim()});
-  });
-  delete D.pgroups;changed=true;
+ function eligiblePhones(){
+  try{
+   var sel=PS().vnSel;if(!sel||typeof sel!=='object')return {};
+   var cfg=PS().vn||{},mn=cfg.min==null?1:Math.max(0,+cfg.min||0),ok={};
+   (D.parties||[]).forEach(function(p){
+     if(p.x||!sel[p.id]||!p.phone)return;
+     var b=0;try{b=bal(p)}catch(e){}
+     if(b>=Math.max(mn,0.01))ok[phone(p)]=1;});
+   return ok;
+  }catch(e){return {}}
  }
- (D.parties||[]).forEach(function(p){
-  if(typeof p.grp==='string'){
-   var n=p.grp.trim();
-   if(n)p.grp=[ensureGroup(n).id];else delete p.grp;
-   changed=true;
-  }else if(p.grp&&!Array.isArray(p.grp)){delete p.grp;changed=true}
- });
- return changed;
-}
-function ensure(){
- if(typeof D==='undefined'||!D)return false;
- D.bankAccts=D.bankAccts||[];D.cheques=D.cheques||[];D.bin=D.bin||[];
- D.transfers=D.transfers||[];
- if(D.cashOpen==null)D.cashOpen=0;
- /* 30 din se purana bin saaf */
- var cut=Date.now()-30*864e5;
- D.bin=D.bin.filter(function(x){return x.at>cut});
- if(migrateGroups()){try{save()}catch(e){}}
- return true;
-}
-function modeOf(x){var v=String((x&&x.pt)||'Cash');return v}
-function balances(){
- ensure();
- var cash=+D.cashOpen||0,bank=0,upi=0,chqIn=0;
- D.bankAccts.forEach(function(a){bank+=+a.open||0});
- (D.pays||[]).forEach(function(x){
-  if(x.x||x.ret)return;
-  var a=+x.amt||0,md=modeOf(x),sgn=x.out?-1:1;
-  if(md==='Cash')cash+=sgn*a;
-  else if(md==='UPI'){bank+=sgn*a;upi+=sgn*a}
-  else if(md==='Bank Transfer')bank+=sgn*a;
-  else if(md==='Cheque'&&!x.out)chqIn+=a;
- });
- (D.exps||[]).forEach(function(x){
-  var a=+x.amt||0,md=modeOf(x);
-  if(md==='Cash')cash-=a;else if(md==='UPI'||md==='Bank Transfer')bank-=a;
- });
- (D.transfers||[]).forEach(function(x){
-  var a=+x.amt||0;
-  if(x.from==='cash'&&x.to==='bank'){cash-=a;bank+=a}
-  if(x.from==='bank'&&x.to==='cash'){bank-=a;cash+=a}
- });
- (D.cheques||[]).forEach(function(c){
-  if(c.status!=='cleared')return;
-  var a=+c.amt||0;
-  if(c.dir==='in')bank+=a;else bank-=a;
- });
- return {cash:cash,bank:bank,upi:upi,chqPending:chqIn};
-}
-window.lbBetaBal=balances;
-
-/* ---------- Recycle bin: delete se pehle snapshot ---------- */
-function labelOf(kind,o){
- try{
-  if(kind==='bills')return t('Sale bill','बिक्री बिल')+' #'+o.no+' · '+mny(o.total);
-  if(kind==='docs')return (o.t||'doc')+' #'+o.no+' · '+mny(o.total);
-  if(kind==='pays')return (o.out?t('Payment-Out','भुगतान दिया'):t('Payment-In','भुगतान मिला'))+' · '+mny(o.amt)+(o.note?' · '+o.note:'');
-  if(kind==='parties')return t('Party','पार्टी')+' · '+(o.name||'');
-  if(kind==='items')return t('Item','आइटम')+' · '+(o.name||'');
-  if(kind==='exps')return t('Expense','खर्च')+' · '+mny(o.amt)+(o.note?' · '+o.note:'');
- }catch(e){}
- return kind;
-}
-var BIN_KINDS={bills:1,docs:1,pays:1,parties:1,items:1,exps:1};
-function snap(kind,o){
- if(!ensure()||!BIN_KINDS[kind]||!o)return;
- var key=kind+'/'+(o.id||o.no);
- if(D.bin.some(function(x){return x.key===key&&Date.now()-x.at<5000}))return;
- D.bin.unshift({id:uid2(),key:key,kind:kind,at:Date.now(),label:labelOf(kind,o),
-   data:JSON.parse(JSON.stringify(o))});
- if(D.bin.length>200)D.bin.length=200;
-}
-if(typeof delRec==='function'&&!delRec.__betaBin){
- var _delRec=delRec;
- var wrapped=function(c,o){try{snap(c,o)}catch(e){}return _delRec(c,o)};
- wrapped.__betaBin=1;
- try{delRec=wrapped}catch(e){}
- window.delRec=wrapped;
-}
-window.lbBetaRestore=function(id){
- ensure();
- var i=D.bin.findIndex(function(x){return x.id===id});if(i<0)return;
- var e=D.bin[i],o=JSON.parse(JSON.stringify(e.data)),kind=e.kind;
- D[kind]=D[kind]||[];
- var exists=D[kind].some(function(x){return (o.id&&x.id===o.id)||(kind==='bills'&&x.no===o.no)});
- if(exists){alert(t('This is already back in the app.','यह पहले से ऐप में वापस है।'));return}
- /* Sync tombstone saaf + _u naya: warna mergeAll restored record ko
-    purana samajh kar dobara delete kar dega. Bill ke saath wale
-    'With bill #' payments bhi isi function se restore hote hain. */
- var _tb=(D._del&&o.id&&D._del[kind+'/'+o.id])||0;
- if(D._del&&o.id)delete D._del[kind+'/'+o.id];
- o._u=Math.max(Date.now(),_tb+1);
- D[kind].push(o);
- migrateGroups();
- /* stock wapas theek karo: delete par stock jud gaya tha, restore par ghatega */
- try{
-  if(kind==='bills'&&!o.x)(o.lines||[]).forEach(function(l){
-   var it=(l.iid&&typeof I==='function'&&I(l.iid))||(typeof findI==='function'&&findI(l.name));
-   if(it)it.qty=Math.round((it.qty-(+l.qty||0))*100)/100;});
-  if(kind==='docs'&&typeof stockFx==='function'&&!o.x)stockFx(o,1);
-  if(kind==='pays'&&o.ret&&!o.x)(o.lines||[]).forEach(function(l){
-   var it=(l.iid&&typeof I==='function'&&I(l.iid))||(typeof findI==='function'&&findI(l.name));
-   if(it)it.qty=Math.round((it.qty+(+l.qty||0))*100)/100;});
- }catch(err){}
- D.bin.splice(i,1);
- /* bill ke saath gaya payment bhi wapas */
- if(kind==='bills'){
-  var note='With bill #'+o.no;
-  D.bin.filter(function(x){return x.kind==='pays'&&x.data.note===note}).slice()
-   .forEach(function(x){window.lbBetaRestore(x.id)});
+ function filterVoice(list){
+  if(!Array.isArray(list)||!list.length)return list;
+  if(!list.some(function(r){return r&&r.kind==='voice'}))return list;
+  var ok=eligiblePhones();
+  return list.filter(function(r){return !r||r.kind!=='voice'||ok[r.phone]});
  }
- save();render();window.lbBeta('bin');
-};
-window.lbBetaBinDel=function(id){
- ensure();D.bin=D.bin.filter(function(x){return x.id!==id});save();window.lbBeta('bin');
-};
-
-/* ---------- Aging: udhar kitna purana (FIFO: payment sabse purane bill se kata) ---------- */
-function aging(){
- ensure();
- var now=Date.now(),buckets=[0,0,0,0],rows=[];
- (D.parties||[]).forEach(function(p){
-  var due=[];
-  if((+p.open||0)>0)due.push({date:now-91*864e5,amt:+p.open});
-  (D.bills||[]).forEach(function(b){
-   if(b.pid===p.id&&!b.x)due.push({date:+b.date||now,amt:+b.total||0});});
-  due.sort(function(a,b){return a.date-b.date});
-  var paid=0;
-  (D.pays||[]).forEach(function(x){
-   if(x.pid===p.id&&!x.x)paid+=x.out?-(+x.amt||0):(+x.amt||0);});
-  (D.docs||[]).forEach(function(d){
-   if(d.pid!==p.id||d.x)return;
-   if(d.t==='pur')paid+=+d.total||0;
-   if(d.t==='pret')paid-=+d.total||0;});
-  var pb=[0,0,0,0];
-  due.forEach(function(d){
-   var left=d.amt;
-   if(paid>0){var cut=Math.min(paid,left);left-=cut;paid-=cut}
-   if(left<=0.009)return;
-   var days=Math.floor((now-d.date)/864e5);
-   var bi=days<=30?0:days<=60?1:days<=90?2:3;
-   pb[bi]+=left;buckets[bi]+=left;
-  });
-  var tot=pb[0]+pb[1]+pb[2]+pb[3];
-  if(tot>0.009)rows.push({name:p.name,phone:p.phone||'',b:pb,tot:tot});
- });
- rows.sort(function(a,b){return b.tot-a.tot});
- return {buckets:buckets,rows:rows};
-}
-window.lbBetaAging=aging;
-
-/* ---------- Panel UI ---------- */
-var TAB='bank';
-function btn(tab,label){return '<button onclick="lbBeta(\''+tab+'\')" style="flex:1;padding:10px 4px;border-radius:10px;border:1px solid #d7e3e3;font-weight:700;font-size:13px;cursor:pointer;'+
- (TAB===tab?'background:#006b6b;color:#fff':'background:#fff;color:#0d2b45')+'">'+label+'</button>'}
-function row(l,r,sub){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #eef3f3"><div><b>'+l+'</b>'+
- (sub?'<div style="color:#7a8794;font-size:12.5px">'+sub+'</div>':'')+'</div><div style="text-align:right;font-weight:800">'+r+'</div></div>'}
-function inp(id,ph,type){return '<input id="'+id+'" type="'+(type||'text')+'" placeholder="'+ph+'" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #cfdede;border-radius:10px;margin:4px 0;font-size:15px">'}
-function bigBtn(label,fn){return '<button onclick="'+fn+'" style="width:100%;padding:13px;border:0;border-radius:12px;background:#006b6b;color:#fff;font-weight:800;font-size:15px;margin-top:8px;cursor:pointer">'+label+'</button>'}
-
-function vBank(){
- var b=balances(),h='';
- h+='<div style="display:flex;gap:10px;margin-bottom:6px">'
-  +'<div style="flex:1;background:#e8f4f1;border-radius:14px;padding:14px"><div style="color:#5b6b7a;font-size:13px">'+t('Cash in hand','हाथ में नकद')+'</div><div style="font-size:24px;font-weight:900">'+mny(b.cash)+'</div></div>'
-  +'<div style="flex:1;background:#eaf0fb;border-radius:14px;padding:14px"><div style="color:#5b6b7a;font-size:13px">'+t('Bank balance','बैंक बैलेंस')+'</div><div style="font-size:24px;font-weight:900">'+mny(b.bank)+'</div></div></div>';
- h+='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('UPI + Bank Transfer payments go to Bank. Cheque goes to Bank only after it clears.','UPI + बैंक ट्रांसफर भुगतान बैंक में जाता है। चेक क्लियर होने पर ही बैंक में जुड़ता है।')+'</div>';
- h+='<h3 style="margin:14px 0 4px">'+t('Bank accounts','बैंक खाते')+'</h3>';
- if(!D.bankAccts.length)h+='<div style="color:#7a8794">'+t('No bank account added yet.','अभी कोई बैंक खाता नहीं जोड़ा।')+'</div>';
- D.bankAccts.forEach(function(a){
-  h+=row(escH(a.name),mny(a.open),t('Opening balance','शुरुआती बैलेंस'))
-   +'<button onclick="lbBetaDelBank(\''+a.id+'\')" style="border:0;background:none;color:#c0392b;font-size:13px;cursor:pointer;padding:2px 0">'+t('Remove','हटाएँ')+'</button>';
- });
- h+=inp('bbName',t('Bank name (example: SBI Gondia)','बैंक का नाम (जैसे SBI Gondia)'))
-   +inp('bbOpen',t('Opening balance ₹','शुरुआती बैलेंस ₹'),'number')
-   +bigBtn(t('Add bank account','बैंक खाता जोड़ें'),'lbBetaAddBank()');
- h+='<h3 style="margin:18px 0 4px">'+t('Cash opening + transfer','नकद शुरुआत + ट्रांसफर')+'</h3>'
-   +inp('bbCash',t('Cash opening balance ₹ (now: ','नकद शुरुआती बैलेंस ₹ (अभी: ')+mny(D.cashOpen)+')','number')
-   +bigBtn(t('Save cash opening','नकद शुरुआत सेव करें'),'lbBetaCashOpen()')
-   +inp('bbTrAmt',t('Transfer amount ₹','ट्रांसफर रकम ₹'),'number')
-   +'<div style="display:flex;gap:8px"><button onclick="lbBetaTransfer(\'cash\',\'bank\')" style="flex:1;padding:12px;border-radius:12px;border:1px solid #006b6b;background:#fff;color:#006b6b;font-weight:800;cursor:pointer">'+t('Cash → Bank','नकद → बैंक')+'</button>'
-   +'<button onclick="lbBetaTransfer(\'bank\',\'cash\')" style="flex:1;padding:12px;border-radius:12px;border:1px solid #006b6b;background:#fff;color:#006b6b;font-weight:800;cursor:pointer">'+t('Bank → Cash','बैंक → नकद')+'</button></div>';
- var recent=(D.pays||[]).filter(function(x){return !x.x&&!x.ret}).slice(-8).reverse();
- if(recent.length){
-  h+='<h3 style="margin:18px 0 4px">'+t('Recent payments','हाल के भुगतान')+'</h3>';
-  recent.forEach(function(x){
-   var p=(D.parties||[]).find(function(q){return q.id===x.pid});
-   h+=row(escH(p?p.name:'—'),(x.out?'−':'+')+mny(x.amt),escH(modeOf(x))+' · '+new Date(+x.date||Date.now()).toLocaleDateString('en-IN'));
-  });
+ function install(){
+  try{
+   var prev=window.obAdd;
+   if(prev&&!prev.__vn117){
+     var w=function(list){var f=filterVoice(list);
+       if(Array.isArray(list)&&list.length&&!f.length)return Promise.resolve({data:[],filtered:1});
+       return prev.apply(this,[f])};
+     w.__vn117=1;window.obAdd=w;try{obAdd=w}catch(e){}
+   }
+   var pd=window.__desktopOutboxAdd;
+   if(pd&&!pd.__vn117){
+     var wd=function(list){var f=filterVoice(list);
+       if(Array.isArray(list)&&list.length&&!f.length)return Promise.resolve({data:[],filtered:1});
+       return pd.apply(this,[f])};
+     wd.__vn117=1;window.__desktopOutboxAdd=wd;
+   }
+  }catch(e){}
  }
- return h;
-}
-function vGroups(){
- var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Make groups like Mistri, Area, Builder. See group balance together. One party can be in many groups.','मिस्त्री, एरिया, बिल्डर जैसे ग्रुप बनाएँ। ग्रुप का बैलेंस एक साथ देखें। एक पार्टी कई ग्रुप में हो सकती है।')+'</div>';
- h+=inp('bgName',t('New group name','नए ग्रुप का नाम'))+bigBtn(t('Make group','ग्रुप बनाएँ'),'lbBetaAddGroup()');
- var groups=psGroups().slice();
- if(!groups.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No group yet.','अभी कोई ग्रुप नहीं।')+'</div>';
- groups.forEach(function(g){
-  var members=grpMembers(g.id);
-  var tot=0;members.forEach(function(p){try{tot+=bal(p)}catch(e){}});
-  h+='<h3 style="margin:16px 0 2px">'+escH(g.name)+' <span style="color:#7a8794;font-size:13px">· '+members.length+' '+t('parties','पार्टी')+' · '+t('balance','बैलेंस')+' '+mny(tot)+'</span></h3>';
-  members.forEach(function(p){
-   var b=0;try{b=bal(p)}catch(e){}
-   h+=row(escH(p.name),mny(b),escH(p.phone||''));
-  });
-  if(members.length)h+='<button onclick="lbBetaGroupNums(\''+g.id+'\')" style="border:1px solid #006b6b;background:#fff;color:#006b6b;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;margin-top:6px">'+t('Copy group numbers (for reminder)','ग्रुप के नंबर कॉपी करें (रिमाइंडर के लिए)')+'</button>';
- });
- if(groups.length){
-  h+='<h3 style="margin:18px 0 4px">'+t('Put party in a group (tap to add or remove)','पार्टी को ग्रुप में डालें (जोड़ने या हटाने के लिए दबाएँ)')+'</h3>';
-  (D.parties||[]).slice(0,60).forEach(function(p){
-   var chips=groups.map(function(g){
-    var on=Array.isArray(p.grp)&&p.grp.indexOf(g.id)>=0;
-    return '<button onclick="lbBetaToggleGroup(\''+p.id+'\',\''+g.id+'\')" style="padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #006b6b;'+(on?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">'+(on?'✓ ':'')+escH(g.name)+'</button>';
-   }).join(' ');
-   h+='<div style="padding:8px 2px;border-bottom:1px solid #eef3f3"><b>'+escH(p.name)+'</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+chips+'</div></div>';
-  });
-  if((D.parties||[]).length>60)h+='<div style="color:#7a8794;font-size:13px;margin-top:6px">'+t('First 60 parties shown in Beta.','Beta में पहली 60 पार्टी दिख रही हैं।')+'</div>';
- }
- return h;
-}
-function vBin(){
- var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Deleted bills, payments, parties and items stay here for 30 days. Restore is free for everyone.','हटाए गए बिल, भुगतान, पार्टी और आइटम 30 दिन यहाँ रहते हैं। वापस लाना सबके लिए मुफ़्त है।')+'</div>';
- if(!D.bin.length)return h+'<div style="color:#7a8794">'+t('Recycle bin is empty.','रिसाइकल बिन खाली है।')+'</div>';
- D.bin.forEach(function(x){
-  h+=row(escH(x.label),'<button onclick="lbBetaRestore(\''+x.id+'\')" style="border:0;background:#006b6b;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer">'+t('Restore','वापस लाएँ')+'</button>',
-    new Date(x.at).toLocaleString('en-IN')+' · <a href="#" onclick="lbBetaBinDel(\''+x.id+'\');return false" style="color:#c0392b">'+t('delete forever','हमेशा के लिए हटाएँ')+'</a>');
- });
- return h;
-}
-function vCheque(){
- var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Cheque received or given. Mark cleared when money reaches the bank.','चेक मिला या दिया। पैसा बैंक में आने पर क्लियर करें।')+'</div>';
- var list=D.cheques.slice().sort(function(a,b){return (+a.date||0)-(+b.date||0)});
- if(!list.length)h+='<div style="color:#7a8794">'+t('No cheque yet.','अभी कोई चेक नहीं।')+'</div>';
- list.forEach(function(c){
-  var st=c.status==='cleared'?t('Cleared','क्लियर'):c.status==='bounced'?t('Bounced','बाउंस'):t('Pending','बाकी');
-  var col=c.status==='cleared'?'#1e8449':c.status==='bounced'?'#c0392b':'#b7791f';
-  h+=row((c.dir==='in'?'⬇ ':'⬆ ')+escH(c.party||'—')+' · '+mny(c.amt),
-    '<span style="color:'+col+'">'+st+'</span>',
-    t('Cheque','चेक')+' '+(escH(c.no||'—'))+' · '+new Date(+c.date||Date.now()).toLocaleDateString('en-IN')
-    +(c.status==='pending'?' · <a href="#" onclick="lbBetaChqStatus(\''+c.id+'\',\'cleared\');return false">'+t('mark cleared','क्लियर करें')+'</a> · <a href="#" onclick="lbBetaChqStatus(\''+c.id+'\',\'bounced\');return false" style="color:#c0392b">'+t('bounced','बाउंस')+'</a>':''));
- });
- h+='<h3 style="margin:16px 0 4px">'+t('Add cheque','चेक जोड़ें')+'</h3>'
-  +'<div style="display:flex;gap:8px"><button id="bcDirIn" onclick="lbBetaChqDir(\'in\')" style="flex:1;padding:11px;border-radius:10px;border:1px solid #006b6b;font-weight:800;cursor:pointer">'+t('Received','मिला')+'</button>'
-  +'<button id="bcDirOut" onclick="lbBetaChqDir(\'out\')" style="flex:1;padding:11px;border-radius:10px;border:1px solid #006b6b;font-weight:800;cursor:pointer">'+t('Given','दिया')+'</button></div>'
-  +inp('bcParty',t('Party name','पार्टी का नाम'))
-  +inp('bcNo',t('Cheque number','चेक नंबर'))
-  +inp('bcAmt',t('Amount ₹','रकम ₹'),'number')
-  +inp('bcDate','','date')
-  +bigBtn(t('Save cheque','चेक सेव करें'),'lbBetaAddCheque()');
- return h;
-}
-function vAging(){
- var a=aging(),labels=['0–30 '+t('days','दिन'),'31–60 '+t('days','दिन'),'61–90 '+t('days','दिन'),'90+ '+t('days','दिन')];
- var cols=['#e8f4f1','#fff7e0','#ffe9d6','#fde8e8'];
- var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('How old is the money to receive. Oldest bills are settled first.','लेना कितना पुराना है। सबसे पुराना बिल पहले चुकता माना जाता है।')+'</div>';
- h+='<div style="display:flex;gap:8px;flex-wrap:wrap">'+a.buckets.map(function(v,i){
-  return '<div style="flex:1;min-width:70px;background:'+cols[i]+';border-radius:12px;padding:12px;text-align:center"><div style="font-size:12.5px;color:#5b6b7a">'+labels[i]+'</div><div style="font-weight:900;font-size:17px">'+mny(v)+'</div></div>'}).join('')+'</div>';
- if(!a.rows.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No money pending.','कोई पैसा बाकी नहीं।')+'</div>';
- a.rows.slice(0,50).forEach(function(r){
-  h+=row(escH(r.name),mny(r.tot),labels.map(function(l,i){return r.b[i]>0.009?l+': '+mny(r.b[i]):''}).filter(Boolean).join(' · '));
- });
- return h;
-}
-window.lbBeta=function(tab){
- if(!ensure())return;
- TAB=tab||TAB;
- var old=document.getElementById('lbBetaPanel');if(old)old.remove();
- var d=document.createElement('div');d.id='lbBetaPanel';
- d.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(10,22,51,.55);overflow:auto;padding:14px;box-sizing:border-box';
- var body=TAB==='bank'?vBank():TAB==='groups'?vGroups():TAB==='bin'?vBin():TAB==='cheque'?vCheque():vAging();
- d.innerHTML='<div style="max-width:760px;margin:10px auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.3)">'
-  +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:20px">'+t('New Beta features','नए Beta फीचर')+'</h2>'
-  +'<button onclick="document.getElementById(\'lbBetaPanel\').remove()" style="border:0;background:#eef3f3;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer">✕</button></div>'
-  +'<div style="color:#b7791f;font-size:13px;font-weight:700;margin:4px 0 12px">🧪 BETA — '+t('testing only, not live yet','सिर्फ़ टेस्टिंग, अभी लाइव नहीं')+'</div>'
-  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">'
-  +btn('bank',t('Bank/Cash','बैंक/नकद'))+btn('groups',t('Groups','ग्रुप'))+btn('bin',t('Recycle Bin','रिसाइकल बिन'))+btn('cheque',t('Cheque','चेक'))+btn('aging',t('Aging','पुराना उधार'))
-  +'</div>'+body+'</div>';
- document.body.appendChild(d);
- if(TAB==='cheque')window.lbBetaChqDir(window.__bcDir||'in');
-};
-window.lbBetaAddBank=function(){
- var n=document.getElementById('bbName').value.trim(),o=+document.getElementById('bbOpen').value||0;
- if(!n)return alert(t('Write the bank name.','बैंक का नाम लिखें।'));
- ensure();D.bankAccts.push({id:uid2(),name:n,open:o});save();render();lbBeta('bank');
-};
-window.lbBetaDelBank=function(id){ensure();D.bankAccts=D.bankAccts.filter(function(a){return a.id!==id});save();render();lbBeta('bank')};
-window.lbBetaCashOpen=function(){ensure();D.cashOpen=+document.getElementById('bbCash').value||0;save();render();lbBeta('bank')};
-window.lbBetaTransfer=function(from,to){
- var a=+document.getElementById('bbTrAmt').value||0;
- if(!(a>0))return alert(t('Write the transfer amount.','ट्रांसफर रकम लिखें।'));
- ensure();D.transfers.push({id:uid2(),date:Date.now(),amt:a,from:from,to:to});save();render();lbBeta('bank');
-};
-window.lbBetaAddGroup=function(){
- var n=document.getElementById('bgName').value.trim();
- if(!n)return alert(t('Write the group name.','ग्रुप का नाम लिखें।'));
- ensure();
- if(grpByName(n))return alert(t('You already have a group with this name.','इस नाम का ग्रुप पहले से है।'));
- psGroups().push({id:'pg'+uid2(),name:n});save();lbBeta('groups');
-};
-window.lbBetaToggleGroup=function(pid,gid){
- ensure();
- var p=(D.parties||[]).find(function(x){return x.id===pid});
- if(p){
-  if(!Array.isArray(p.grp))p.grp=[];
-  var k=p.grp.indexOf(gid);
-  if(k>=0)p.grp.splice(k,1);else p.grp.push(gid);
-  if(!p.grp.length)delete p.grp;
-  save();
- }
- lbBeta('groups');
-};
-window.lbBetaGroupNums=function(gid){
- ensure();
- var nums=grpMembers(gid).filter(function(p){return p.phone})
-  .map(function(p){return p.name+': '+p.phone}).join('\n');
- if(!nums)return alert(t('No phone number in this group.','इस ग्रुप में कोई नंबर नहीं है।'));
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(nums).catch(function(){});
- alert(t('Copied:\n','कॉपी हो गया:\n')+nums);
-};
-window.lbBetaChqDir=function(dir){
- window.__bcDir=dir;
- var a=document.getElementById('bcDirIn'),b=document.getElementById('bcDirOut');
- if(a){a.style.background=dir==='in'?'#006b6b':'#fff';a.style.color=dir==='in'?'#fff':'#006b6b'}
- if(b){b.style.background=dir==='out'?'#006b6b':'#fff';b.style.color=dir==='out'?'#fff':'#006b6b'}
-};
-window.lbBetaAddCheque=function(){
- var party=document.getElementById('bcParty').value.trim(),
-     no=document.getElementById('bcNo').value.trim(),
-     amt=+document.getElementById('bcAmt').value||0,
-     dt=document.getElementById('bcDate').value;
- if(!party||!(amt>0))return alert(t('Write party name and amount.','पार्टी का नाम और रकम लिखें।'));
- ensure();
- D.cheques.push({id:uid2(),dir:window.__bcDir||'in',party:party,no:no,amt:amt,
-   date:dt?new Date(dt+'T12:00:00').getTime():Date.now(),status:'pending'});
- save();lbBeta('cheque');
-};
-window.lbBetaChqStatus=function(id,st){
- ensure();var c=D.cheques.find(function(x){return x.id===id});
- if(c){c.status=st;save();render()}lbBeta('cheque');
-};
-
-/* ---------- Home card ---------- */
-function paintHome(){
- try{
-  if(!ensure())return;
-  if(typeof pg!=='undefined'&&pg!=='home')return;
-  var v=document.getElementById('v');if(!v||document.getElementById('lbBetaCard'))return;
-  var b=balances();
-  var card=document.createElement('div');card.id='lbBetaCard';
-  card.style.cssText='background:#fff;border:1.5px dashed #e0a100;border-radius:16px;padding:14px;margin:10px 0';
-  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
-   +'<b>🧪 '+t('Beta: Bank / Cash','Beta: बैंक / नकद')+'</b>'
-   +'<span style="font-weight:800">'+t('Cash','नकद')+' '+mny(b.cash)+' · '+t('Bank','बैंक')+' '+mny(b.bank)+'</span></div>'
-   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'
-   +[['bank',t('Bank/Cash','बैंक/नकद')],['groups',t('Party Groups','पार्टी ग्रुप')],['bin',t('Recycle Bin','रिसाइकल बिन')],['cheque',t('Cheque','चेक')],['aging',t('Aging Report','पुराना उधार')]]
-     .map(function(x){return '<button onclick="lbBeta(\''+x[0]+'\')" style="flex:1;min-width:100px;padding:11px 6px;border-radius:11px;border:1px solid #006b6b;background:#f2faf8;color:#006b6b;font-weight:800;cursor:pointer">'+x[1]+'</button>'}).join('')
-   +'</div>';
-  v.insertBefore(card,v.firstChild);
- }catch(e){}
-}
-if(typeof render==='function'&&!render.__beta116){
- var _render=render;
- var wrappedRender=function(){var r=_render.apply(this,arguments);setTimeout(paintHome,40);return r};
- wrappedRender.__beta116=1;
- try{render=wrappedRender}catch(e){}
- window.render=wrappedRender;
-}
-setInterval(paintHome,1200);setTimeout(paintHome,700);
+ install();setInterval(install,1500);
+ window.__vn117={eligiblePhones:eligiblePhones,filterVoice:filterVoice};
 })();
 </script>
-
 </body>
 
 </html>
