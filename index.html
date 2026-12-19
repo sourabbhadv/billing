@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v110 (2.09) DATA SAFETY: legacy-data prompt once only + typed confirm, strict merge guard, pre-restore/daily snapshots; base v109 -->
+<!-- Lazy Billing v111 (2.10) DATA SAFETY: legacy-data prompt once only + typed confirm, strict merge guard, pre-restore/daily snapshots; base v109 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3747,7 +3747,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v110 (2.09)';window.LB_VERSION='v110 (2.09)';
+var APPV='Lazy Billing v111 (2.10)';window.LB_VERSION='v111 (2.10)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -22455,42 +22455,59 @@ window.vnSet=vnSet;
 window.vnDay=function(d){var a=VN().days.slice(),i=a.indexOf(d);
  if(i<0)a.push(d);else a.splice(i,1);vnSet('days',a.sort(function(x,y){return x-y}))};
 function vnHtml(){
- var a=VN(),sel={};a.days.forEach(function(d){sel[d]=1});
- var hrs=function(v,mx){var o='';for(var i=0;i<=mx;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+(i%12||12)+':00 '+(i<12||i===24?'AM':'PM')+'</option>';return o};
- var sw2=(typeof sw==='function')?sw:function(c,fn){return '<input type="checkbox" '+(c?'checked ':'')+'onchange="'+fn+'">'};
- var h='<b style="font-size:16px">'+T('Voice note payment reminders','आवाज़ संदेश से भुगतान की याद')+'</b>'
-  +'<div class="mu" style="margin:2px 0 4px">'+T('A short, respectful voice note with the party’s name, balance and your shop name. Free — no paid calling service. On a party’s page, press “Send voice note” any time.',
-     'पार्टी के नाम, बकाया और आपकी दुकान के नाम के साथ छोटा, सम्मान भरा आवाज़ संदेश। बिल्कुल मुफ़्त — कोई पैसे वाली कॉल सेवा नहीं। किसी भी पार्टी के पृष्ठ पर “आवाज़ संदेश भेजें” कभी भी दबाएँ।')+'</div>';
- if(!pro())return h+'<div class="mu">'+T('This is a Pro feature.','यह प्रो सुविधा है।')+'</div><button class="b" style="margin-top:8px" onclick="nav(\'plan\')">'+T('See Pro plan','प्रो योजना देखें')+'</button>';
- h+='<div class="setrow first"><div class="t"><b>'+T('Voice language','आवाज़ की भाषा')+'</b>'
-  +'<span class="mu">'+T('The voice note and written reminder will be sent in this language.','आवाज़ संदेश और लिखी याद इसी भाषा में जाएगी।')+'</span></div>'
-  +'<div style="display:flex;gap:8px"><button type="button" class="archip'+(a.lang==='hi'?' on':'')+'" onclick="vnLangSet(\'hi\')">हिंदी</button>'
-  +'<button type="button" class="archip'+(a.lang==='en'?' on':'')+'" onclick="vnLangSet(\'en\')">English</button></div></div>';
- h+='<div style="margin-top:14px"><b style="font-size:15px">'+T('Schedule','समय-सारणी')+'</b><div class="mu">'+T('Choose the days and time for automatic voice reminders.','अपने आप आवाज़ वाली याद के दिन और समय चुनें।')+'</div></div>';
- h+='<div class="setrow"><div class="t"><b>'+T('Queue voice reminders automatically','आवाज़ वाली याद अपने आप कतार में डालें')+'</b>'
-  +'<span class="mu">'+T('Checked while this app is open. The auto sender then sends them on WhatsApp.','जब यह ऐप खुला हो तब जाँच होती है। फिर अपने आप भेजने वाला व्हाट्सऐप पर भेज देता है।')+'</span></div>'
-  +sw2(!!a.on,"vnSet('on',this.checked?1:0)")+'</div>';
- h+='<div class="'+(a.on?'':'dis')+'">';
- h+='<label class="mu">'+T('Remind after these many days unpaid (tap to choose more than one)','इतने दिन बकाया रहने पर याद दिलाएँ (एक से अधिक चुन सकते हैं)')+'</label>'
-  +'<div class="archips">'+VN_DAYS.map(function(d){return '<button type="button" class="archip'+(sel[d]?' on':'')+'" onclick="vnDay('+d+')">'+d+(hi()?' दिन':(d===1?' day':' days'))+'</button>'}).join('')+'</div>';
- h+='<div class="fgrid"><div><label class="mu">'+T('After that, repeat every','उसके बाद, हर इतने दिन दोहराएँ')+'</label><select onchange="vnSet(\'rep\',+this.value)">'
-  +[[0,T('Do not repeat','न दोहराएँ')],[3,T('3 days','3 दिन')],[7,T('7 days','7 दिन')],[15,T('15 days','15 दिन')],[30,T('30 days','30 दिन')]]
-    .map(function(o){return '<option value="'+o[0]+'"'+(a.rep===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'
-  +'<div><label class="mu">'+T('Only if balance is at least (₹)','केवल जब बकाया कम से कम हो (₹)')+'</label><input type="number" inputmode="decimal" value="'+esc2(a.min)+'" onchange="vnSet(\'min\',+this.value||0)"></div>'
-  +'<div><label class="mu">'+T('Send not before','इससे पहले न भेजें')+'</label><select onchange="vnSet(\'from\',+this.value)">'+hrs(a.from,23)+'</select></div>'
-  +'<div><label class="mu">'+T('Send not after','इसके बाद न भेजें')+'</label><select onchange="vnSet(\'to\',+this.value)">'+hrs(a.to,24)+'</select></div>'
-  +'<div><label class="mu">'+T('Most voice reminders per day','एक दिन में सबसे अधिक आवाज़ वाली याद')+'</label><input type="number" inputmode="numeric" value="'+esc2(a.cap)+'" onchange="vnSet(\'cap\',Math.max(1,+this.value||20))"></div></div>';
- h+='<div class="row" style="margin-top:8px;flex-wrap:wrap;justify-content:flex-start;gap:8px">'
-  +'<button type="button" class="s" onclick="vnDue()">'+T('Who is due now?','अभी किसे याद दिलानी है?')+'</button>'
-  +'<button type="button" class="b" onclick="vnNow()">'+T('Queue due voice reminders now','देय आवाज़ वाली याद अभी कतार में डालें')+'</button></div><div id="vn_due"></div>';
- h+='<div class="mu" style="margin-top:10px">'
-  +(owner()
-    ?T('Nobody gets more than one voice reminder in 20 hours. The written reminder goes with the voice note, so the amount is clear even if the party cannot listen.',
-       'किसी को भी 20 घंटे में एक से अधिक आवाज़ वाली याद नहीं जाती। लिखी हुई याद भी साथ जाती है, ताकि सुन न पाने पर भी रकम साफ़ रहे।')
-    :T('Voice notes send from your own desktop WhatsApp: open Lazy Billing on your computer with this same ID, link WhatsApp by QR (Settings > WhatsApp > Auto Sender), keep the computer on and sending unpaused. Nobody gets more than one voice reminder in 20 hours.',
-       'आवाज़ संदेश आपके अपने डेस्कटॉप WhatsApp से जाएँगे: कंप्यूटर पर इसी आईडी से Lazy Billing खोलें, QR से WhatsApp जोड़ें (सेटिंग > WhatsApp > ऑटो सेंडर), कंप्यूटर चालू रखें और भेजना रुका न हो। किसी को भी 20 घंटे में एक से अधिक आवाज़ वाली याद नहीं जाती।'))
-  +'</div></div>';
- return h}
+  var a;try{a=VN()}catch(e){a={on:0,days:[3,7,15],rep:7,min:1,from:10,to:19,cap:20,lang:'en'}}
+  var sel={};(a.days||[]).forEach(function(d){sel[d]=1});
+  var hrs=function(v,mx){var o='';for(var i=0;i<=mx;i++)o+='<option value="'+i+'"'+(i===v?' selected':'')+'>'+(i%12||12)+':00 '+(i<12||i===24?'AM':'PM')+'</option>';return o};
+  var sw2=(typeof sw==='function')?sw:function(c,fn){return '<input type="checkbox" style="width:26px;height:26px" '+(c?'checked ':'')+'onchange="'+fn+'">'};
+  var nSel=0;try{nSel=Object.keys(PS().vnSel||{}).length}catch(e){}
+  var gap={min:20,max:60};try{if(window.__waGap)gap=__waGap.get()}catch(e){}
+  var h='<b style="font-size:18px">'+T('Voice note reminder','आवाज़ संदेश से याद')+'</b>'
+   +'<div class="mu" style="margin:2px 0 6px">'+T('Party gets a voice note on WhatsApp for pending balance. Just follow 5 steps.','पार्टी को बकाया की याद व्हाट्सऐप पर आवाज़ संदेश में जाएगी। बस 5 कदम देखें।')+'</div>';
+  if(typeof pro==='function'&&!pro())return h+'<div class="mu">'+T('This is a Pro feature.','यह प्रो सुविधा है।')+'</div><button class="b" style="margin-top:8px" onclick="nav(\'plan\')">'+T('See Pro plan','प्रो योजना देखें')+'</button>';
+  /* 1 kisko */
+  h+='<div class="vns-step"><div class="vns-num">1</div><div class="vns-body"><b>'+T('Who should get it?','किसे भेजना है?')+'</b>'
+   +'<span class="mu">'+(nSel?nSel+' '+T('parties selected. Only these will get it.','पार्टी चुनी हुई हैं। केवल इन्हीं को जाएगा।')
+                             :T('No party selected yet. Choose parties first.','अभी कोई पार्टी नहीं चुनी। पहले पार्टी चुनें।'))+'</span>'
+   +'<button type="button" class="vns-big" onclick="vn36Open()">'+T('Choose parties','पार्टी चुनें')+' ›</button></div></div>';
+  /* 2 kab */
+  h+='<div class="vns-step"><div class="vns-num">2</div><div class="vns-body"><b>'+T('When should it go?','कब भेजना है?')+'</b>'
+   +'<div class="setrow first"><div class="t"><b>'+T('Send automatically','अपने आप भेजें')+'</b><span class="mu">'+T('On = app sends by itself on schedule. Off = only when you press Send.','चालू = ऐप समय पर अपने आप भेजेगा। बंद = केवल जब आप भेजें दबाएँगे।')+'</span></div>'
+   +sw2(!!a.on,"vnSet('on',this.checked?1:0)")+'</div>'
+   +'<label class="mu">'+T('Remind after these many days unpaid','इतने दिन बकाया रहने पर याद दिलाएँ')+'</label>'
+   +'<div class="archips">'+[1,2,3,5,7,10,15,30].map(function(d){return '<button type="button" class="archip'+(sel[d]?' on':'')+'" onclick="vnDay('+d+')">'+d+(hi()?' दिन':(d===1?' day':' days'))+'</button>'}).join('')+'</div>'
+   +'<div class="fgrid"><div><label class="mu">'+T('Send not before','इससे पहले न भेजें')+'</label><select onchange="vnSet(\'from\',+this.value)">'+hrs(a.from,23)+'</select></div>'
+   +'<div><label class="mu">'+T('Send not after','इसके बाद न भेजें')+'</label><select onchange="vnSet(\'to\',+this.value)">'+hrs(a.to,24)+'</select></div></div>'
+   +'<details class="vns-adv"><summary>'+T('More settings','और सेटिंग')+'</summary><div class="fgrid">'
+   +'<div><label class="mu">'+T('After that, repeat every','उसके बाद, हर इतने दिन दोहराएँ')+'</label><select onchange="vnSet(\'rep\',+this.value)">'
+   +[[0,T('Do not repeat','न दोहराएँ')],[3,T('3 days','3 दिन')],[7,T('7 days','7 दिन')],[15,T('15 days','15 दिन')],[30,T('30 days','30 दिन')]]
+     .map(function(o){return '<option value="'+o[0]+'"'+(a.rep===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'
+   +'<div><label class="mu">'+T('Only if balance is at least (₹)','केवल जब बकाया कम से कम हो (₹)')+'</label><input type="number" inputmode="decimal" value="'+esc2(a.min)+'" onchange="vnSet(\'min\',+this.value||0)"></div>'
+   +'<div><label class="mu">'+T('Most voice notes per day','एक दिन में सबसे अधिक आवाज़ संदेश')+'</label><input type="number" inputmode="numeric" value="'+esc2(a.cap)+'" onchange="vnSet(\'cap\',Math.max(1,+this.value||20))"></div></div>'
+   +'<button type="button" class="s" style="margin-top:8px" onclick="vnDue()">'+T('Who is due now?','अभी किसे याद दिलानी है?')+'</button><div id="vn_due"></div></details>'
+   +'</div></div>';
+  /* 3 gap */
+  h+='<div class="vns-step"><div class="vns-num">3</div><div class="vns-body"><b>'+T('Gap between messages','संदेशों के बीच अंतर')+'</b>'
+   +'<span class="mu">'+T('More gap = less ban risk. Now: ','अधिक अंतर = बंद होने का ख़तरा कम। अभी: ')+gap.min+'–'+gap.max+' '+T('seconds','सेकंड')+'</span>'
+   +'<div class="archips">'+[[10,30],[20,60],[30,90],[60,120]].map(function(p){
+      var on=p[0]===gap.min&&p[1]===gap.max;
+      return '<button type="button" class="archip'+(on?' on':'')+'" onclick="__vnSimpleGap('+p[0]+','+p[1]+')">'+p[0]+'–'+p[1]+' '+T('sec','सेकंड')+(p[0]===20?' ✓':'')+'</button>'}).join('')+'</div>'
+   +'</div></div>';
+  /* 4 bhasha */
+  h+='<div class="vns-step"><div class="vns-num">4</div><div class="vns-body"><b>'+T('Voice language','आवाज़ की भाषा')+'</b>'
+   +'<div class="vns-lang"><button type="button" class="'+(a.lang==='hi'?'on':'')+'" onclick="vnLangSet(\'hi\')">हिंदी</button>'
+   +'<button type="button" class="'+(a.lang==='en'?'on':'')+'" onclick="vnLangSet(\'en\')">English</button></div>'
+   +'</div></div>';
+  /* 5 test */
+  h+='<div class="vns-step"><div class="vns-num">5</div><div class="vns-body"><b>'+T('Listen and test','सुनकर जाँचें')+'</b>'
+   +'<button type="button" class="vns-big" onclick="__vnSimpleTest()">▶ '+T('Listen to sample voice note','नमूना आवाज़ संदेश सुनें')+'</button>'
+   +'<div id="vns_test_txt" class="mu" style="margin-top:8px"></div><audio id="vns_test_audio" controls style="display:none;width:100%;margin-top:8px"></audio>'
+   +'</div></div>';
+  /* sticky save/send */
+  h+='<div class="vns-bar"><button type="button" class="vns-save" onclick="__vnSimpleSave(this)">'+T('Save','सहेजें')+'</button>'
+   +'<button type="button" class="vns-send" onclick="vnNow()">▶ '+T('Send now','अभी भेजें')+'</button></div>'
+   +'<div class="mu" style="margin-top:8px">'+T('Nobody gets more than one voice note in 20 hours.','किसी को भी 20 घंटे में एक से अधिक आवाज़ संदेश नहीं जाता।')+'</div>';
+  return h;
+ }
 function vnPaint(){document.querySelectorAll('.vnset').forEach(function(e){e.innerHTML=vnHtml()})}
 window.vnPaint=vnPaint;
 
@@ -23389,7 +23406,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v110 (2.09)';
+   d.textContent='Lazy Billing v111 (2.10)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26427,6 +26444,47 @@ if(typeof _vS98==='function'){
    idx=e.key==='ArrowDown'?Math.min(rows.length-1,idx+1):Math.max(0,idx-1);
    pick(rows[idx],el);
  });
+})();
+</script>
+
+<script>
+/* v111 simple voice setting: 5 steps, sticky Save/Send, voice page bar hamesha bada dikhe */
+(function(){
+ var st=document.createElement('style');st.textContent=
+  '.vns-step{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--bd,#e3e6ee)}'
+  +'.vns-num{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#006b6b;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-size:16px;margin-top:2px}'
+  +'.vns-body{flex:1;min-width:0}.vns-body>b{font-size:16.5px;display:block;margin-bottom:4px}'
+  +'.vns-big{display:block;width:100%;padding:15px;font-size:16.5px;font-weight:800;border-radius:14px;border:1.5px solid #006b6b;background:#eef6f5;color:#006b6b;cursor:pointer;font-family:inherit;margin-top:8px}'
+  +'.vns-lang{display:flex;gap:8px;margin-top:8px}.vns-lang button{flex:1;padding:14px;font-size:16.5px;font-weight:800;border-radius:14px;border:1.5px solid #006b6b;background:#fff;color:#006b6b;cursor:pointer;font-family:inherit}'
+  +'.vns-lang button.on{background:#006b6b;color:#fff}'
+  +'.vns-bar{position:sticky;bottom:10px;z-index:40;display:flex;gap:10px;background:#0a1633;padding:12px;border-radius:16px;box-shadow:0 10px 28px rgba(0,0,0,.35);margin-top:16px}'
+  +'.vns-bar button{flex:1;padding:16px 10px;font-size:17px;font-weight:900;border-radius:14px;border:0;cursor:pointer;font-family:inherit}'
+  +'.vns-save{background:#fff;color:#0a1633}.vns-send{background:#128c4a;color:#fff}'
+  +'.vnset [data-vn36btn]{display:none!important}'
+  +'body[data-watab=voice] #waLangCard,body[data-watab=voice] #waGapCard{display:none!important}'
+  +'.vns-adv{margin-top:10px}.vns-adv summary{font-weight:700;cursor:pointer;padding:8px 0}'
+  +'#vn36bar{display:flex!important;padding:14px!important;gap:10px!important;flex-wrap:wrap!important;align-items:center!important}'
+  +'#vn36bar b{font-size:15.5px!important;width:100%!important;white-space:normal!important}'
+  +'#vn36names,#vn36saved{display:block!important;width:100%!important}'
+  +'#vn36savebtn{padding:16px 18px!important;font-size:16.5px!important;font-weight:900!important;border-radius:14px!important;flex:1!important}'
+  +'#vn36autobtn{padding:16px 18px!important;font-size:16.5px!important;font-weight:900!important;border-radius:14px!important;flex:1.4!important;white-space:normal!important}'
+  +'.vn36{padding-bottom:230px!important}'
+  +'@media(max-width:899px){.vns-bar{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}';
+ document.head.appendChild(st);
+ window.__vnSimpleGap=function(mn,mx){try{if(window.__waGap)__waGap.set(mn,mx)}catch(e){}try{vnPaint()}catch(e){}};
+ window.__vnSimpleSave=function(btn){try{save()}catch(e){}
+   var old=btn.textContent;btn.textContent=T('Saved ✓','सहेजा गया ✓');
+   setTimeout(function(){btn.textContent=old},1800)};
+ window.__vnSimpleTest=function(){
+   var hiLang=false;try{hiLang=(VN().lang==='hi')}catch(e){}
+   var shop='';try{shop=(D&&D.shop)||''}catch(e){}
+   var txt=hiLang?('नमस्ते जी, मैं '+shop+' से बोल रहा हूँ। आपके खाते में कुछ बकाया है। कृपया भुगतान कर दीजिए। धन्यवाद।')
+                  :('Namaste, this is '+shop+'. Some amount is pending in your account. Please pay at your convenience. Thank you.');
+   var box=document.getElementById('vns_test_txt');if(box)box.textContent=txt;
+   var a=document.getElementById('vns_test_audio');
+   if(a){a.style.display='block';a.src='https://lazy-tts.chandwanisourabh.workers.dev/tts?tl='+(hiLang?'hi':'en-IN')+'&q='+encodeURIComponent(txt);
+     var p=a.play();if(p&&p.catch)p.catch(function(){if(box)box.textContent=txt+' '+T('(Sound could not play. Check internet.)','(आवाज़ नहीं चली। इंटरनेट जाँच लें।)')})}};
+ try{vnPaint()}catch(e){}
 })();
 </script>
 </body>
