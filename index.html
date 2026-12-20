@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v148 (2.47) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
+<!-- Lazy Billing v150 (2.49) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3344,14 +3344,16 @@ function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).selec
 /* what kind of message is this? (used for the per-type auto-send switches) */
 var AW_TYPES=[
  ['bill','Sale bill','Bill details sent to a customer'],
- ['receipt','Payment receipt','Received / paid / return confirmations'],
+ ['receipt','Payment receipt','Received / paid / return confirmations, including edits'],
  ['reminder','Reminder button','The "Send reminder" button on a party'],
  ['stmt','Party statement','Statement text from Parties or Reports'],
  ['dispatch','Dispatch update','Items sent / items remaining'],
- ['upd','Invoice update','When you edit a saved bill, estimate, order, challan or payment, the updated copy is sent again'],
- ['other','Estimate, order, challan','Everything else']];
+ ['upd','Bill update','When you edit a saved sale bill, the updated bill is sent again. Estimate, order, challan and payment updates follow their own switches'],
+ ['other','Estimate, order, challan','New and edited estimate, order, challan and purchase messages']];
 function awKind(t){t=String(t||'');
- if(/^\*Updated (invoice|copy|payment)\*/.test(t))return 'upd';
+ if(/^\*Updated invoice\*/.test(t))return 'upd';
+ if(/^\*Updated copy\*/.test(t))return 'other';
+ if(/^\*Updated payment\*/.test(t))return 'receipt';
  if(/Kindly clear it|gentle reminder|soft reminder|auto-generated reminder|विनम्र याद|विनम्र निवेदन|स्वतः भेजा गया/i.test(t))return 'reminder';
  if(/\*Party Statement\*|account statement|खाते का विवरण/i.test(t))return 'stmt';
  if(/Remaining to be sent|All items dispatched|items are on the way|सामान निकल गया|सामान की जानकारी/i.test(t))return 'dispatch';
@@ -3751,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v148 (2.47)';window.LB_VERSION='v148 (2.47)';
+var APPV='Lazy Billing v150 (2.49)';window.LB_VERSION='v150 (2.49)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -3764,7 +3766,7 @@ window.confirm=function(m){
 var _ow10=openWA;
 var _awUpd=0;
 openWA=function(p,text){if(_awQ){_awQ=0;if(!(p&&phone(p).length>=10))return}
- if(_awUpd&&text)text='*Updated '+(_awUpd==='bill'?'invoice':_awUpd==='pay'?'payment':'copy')+'*\nThe details below have changed. Please use this latest copy.\n\n'+text;
+ if(_awUpd&&text&&!/^\*Updated (invoice|copy|payment)\*/.test(text))text='*Updated '+(_awUpd==='bill'?'invoice':_awUpd==='pay'?'payment':'copy')+'*\nThe details below have changed. Please use this latest copy.\n\n'+text;
  _ow10(p,text)};
 /* new sale bill */
 var _sbAW=saveBill2;
@@ -3782,12 +3784,12 @@ saveRet=function(){var p0=findP(rdraft.name),n0=D.pays.length;_srAW();
 var _sdcAW=saveDoc;
 saveDoc=function(){var e0=ddraft&&ddraft.edit,d0=e0?docById(e0):null,s0=d0?JSON.stringify(d0):'',n0=D.docs.length;_sdcAW();
  if(D.docs.length>n0){var d=D.docs[D.docs.length-1],p=P(d.pid);if((d.t==='est'||d.t==='so'||d.t==='chal')&&awGo('other',p))docWA(d.id)}
- else if(d0&&s0&&(d0.t==='est'||d0.t==='so'||d0.t==='chal')&&JSON.stringify(docById(e0))!==s0){var p2=P(d0.pid);if(awGo('upd',p2)){_awUpd='doc';try{docWA(d0.id)}finally{_awUpd=0}}}};
+ else if(d0&&s0&&(d0.t==='est'||d0.t==='so'||d0.t==='chal')&&JSON.stringify(docById(e0))!==s0){var p2=P(d0.pid);if(awGo('other',p2)){_awUpd='doc';try{docWA(d0.id)}finally{_awUpd=0}}}};
 /* edited payment */
 var _epAW=editPay;
 editPay=function(id){var x=D.pays.find(function(q){return q.id===id}),s0=x?x.amt+'|'+(x.note||''):'';_epAW(id);
  var y=D.pays.find(function(q){return q.id===id});
- if(y&&s0&&(y.amt+'|'+(y.note||''))!==s0){var p=P(y.pid);if(awGo('upd',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}};
+ if(y&&s0&&(y.amt+'|'+(y.note||''))!==s0){var p=P(y.pid);if(awGo('receipt',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}};
 /* edited bill */
 var _seAW=saveEdit;
 saveEdit=function(){var no=draft&&draft.edit,b0=no!=null?bl(no):null,s0=b0?JSON.stringify(b0):'';_seAW();
@@ -7989,7 +7991,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   var ts=dkTs(pdraft);if(ts)x.date=ts;
   save();var id=x.id,ch=s0!==(x.amt+'|'+(x.note||'')+'|'+x.pid);
   pdraft={name:'',amt:'',note:'',out:0};sub=null;
-  try{if(ch&&awGo('upd',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}catch(e){}
+  try{if(ch&&awGo('receipt',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}catch(e){}
   render()};
  var _sr=saveRet;
  saveRet=function(){
@@ -23595,7 +23597,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v148 (2.47)';
+   d.textContent='Lazy Billing v150 (2.49)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -24927,8 +24929,11 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
  var _ow=openWA;
  openWA=function(p,text){
   var k=hint||(typeof awKind==='function'?awKind(text):'other');
-  var upd=/^\*Updated (invoice|copy|payment)\*/.test(String(text||''));
-  if(upd)k='upd';
+  var upd=/^\*Updated (invoice|copy|payment)\*/.exec(String(text||''));
+  if(upd)k=upd[1]==='invoice'?'upd':upd[1]==='payment'?'receipt':'other';
+  else if(window._awUpd){var uk=window._awUpd;
+   k=uk==='bill'?'upd':uk==='pay'?'receipt':'other';
+   text='*Updated '+(uk==='bill'?'invoice':uk==='pay'?'payment':'copy')+'*\nThe details below have changed. Please use this latest copy.\n\n'+text;}
   if(autoOn(k)&&typeof obOk==='function'&&obOk()&&p&&!/attached/i.test(text||'')){
    var ph=norm(phone(p));
    if(ph.length<10){try{obToast('Auto message not sent: this party has no valid phone number.')}catch(e){}return}
@@ -24979,9 +24984,9 @@ window.__vn55={queue:queueParties,selected:selectedParties,session:sessionInfo};
       if(autoOn('other')&&p&&norm(phone(p)).length>=10)docWA(d.id)}}
     else if(d0&&(d0.t==='pur'||d0.t==='pret')&&JSON.stringify(docById(e0))!==s0){
      var p2=P(d0.pid);
-     if(autoOn('upd')&&p2&&norm(phone(p2)).length>=10){
-      var prev=hint;hint='upd';
-      try{docWA(d0.id)}finally{hint=prev}
+     if(autoOn('other')&&p2&&norm(phone(p2)).length>=10){
+      var prev=hint;hint='other';
+      try{window._awUpd='doc';docWA(d0.id)}finally{window._awUpd=0;hint=prev}
      }}
    }catch(e){}
    return r;
