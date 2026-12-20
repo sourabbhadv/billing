@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v144 (2.43) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
+<!-- Lazy Billing v148 (2.47) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -2347,7 +2347,7 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   if(h>room){box.style.maxHeight=room+'px';h=box.offsetHeight}
   var top=up?r.top-h-4:r.bottom+3;box.style.top=Math.max(vt+4,Math.min(top,vt+vh-h-4))+'px'}
  function show(inp){
-  if(inp.id==='bn'&&window.innerWidth<900&&document.body.classList.contains('sfm')){hide();return}
+  if(window.innerWidth<900&&/^(bn|dn|pn2|rn)$/.test(inp.id)){hide();return}
   if(/flt\(/.test(inp.getAttribute('oninput')||'')){hide();return}
   var l=document.getElementById(inp.dataset.dl);if(!l){hide();return}
   var q=inp.value.trim().toLowerCase(),ws=q.split(/\s+/).filter(Boolean),wp=null,M=[],sph=window.sugPh||function(x){return x};
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v144 (2.43)';window.LB_VERSION='v144 (2.43)';
+var APPV='Lazy Billing v148 (2.47)';window.LB_VERSION='v148 (2.47)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -12191,9 +12191,11 @@ st.textContent='@media(max-width:899px){'+
 '@media(min-width:900px){#pkd{display:none!important}}';
 document.head.appendChild(st);
 
-function ok(){return typeof isM==='function'&&isM()&&document.body.classList.contains('sfm')}
+function ok(){return typeof isM==='function'&&isM()}
+var CFG={bn:{d:function(){return draft},ph:'bph',fn:function(){fillP()}},dn:{d:function(){return ddraft},ph:'dph',fn:function(){docInfo()}},pn2:{d:function(){return pdraft},ph:null,fn:function(){pinInfo()}},rn:{d:function(){return rdraft},ph:null,fn:function(){retInfo()}}};
+var curId='bn';
 function esc2(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function inp(){return document.getElementById('bn')}
+function inp(){return document.getElementById(curId)}
 function closeD(){var d=document.getElementById('pkd');if(d)d.remove()}
 function amt(p){
  var b=0;try{b=bal(p)}catch(e){}
@@ -12210,7 +12212,7 @@ function build(){
   var n=String(p.name||'').toLowerCase(),ph=String(p.phone||'').replace(/\D/g,'');
   return n.indexOf(q)>=0||(qd&&ph.indexOf(qd)>=0)
  });
- var w=e.closest('.fl');if(!w)return;w.classList.add('pkw');
+ var w=e.closest('.fl');if(!w){w=e.parentElement;if(!w)return;if(!w.classList.contains('pkw')){var wr=document.createElement('div');wr.className='pkw';w.insertBefore(wr,e);wr.appendChild(e);w=wr}}w.classList.add('pkw');
  var d=document.getElementById('pkd');
  if(!d){d=document.createElement('div');d.id='pkd';w.appendChild(d)}
  d.innerHTML='<div class="pkh"><span>Showing Saved Parties</span><button type="button" class="pkn" id="pknew">+ New Party</button></div><div class="pkl">'+
@@ -12218,22 +12220,22 @@ function build(){
 }
 function pick(id){
  var p=D.parties.find(function(x){return x.id===id});if(!p)return;
- var e=inp();draft.name=p.name;if(e)e.value=p.name;
+ var e=inp(),c=CFG[curId],dr=c&&c.d();if(dr)dr.name=p.name;if(e)e.value=p.name;
  closeD();
- try{fillP()}catch(x){}
- var ph=document.getElementById('bph');if(ph&&p.phone){ph.value=p.phone;draft.phone=p.phone}
+ try{c.fn()}catch(x){}
+ var ph=c.ph&&document.getElementById(c.ph);if(ph&&p.phone){ph.value=p.phone;if(dr)dr.phone=p.phone}
  if(e)e.blur();
 }
-function stripList(){var e=inp();if(e&&ok()&&e.hasAttribute('list'))e.removeAttribute('list')}
+function stripList(){if(!ok())return;Object.keys(CFG).forEach(function(id){var e=document.getElementById(id);if(e&&e.hasAttribute('list'))e.removeAttribute('list')})}
 
-document.addEventListener('focusin',function(ev){if(ev.target&&ev.target.id==='bn'&&ok()){stripList();build()}});
-document.addEventListener('input',function(ev){if(ev.target&&ev.target.id==='bn'&&ok()){stripList();build()}});
+document.addEventListener('focusin',function(ev){if(ev.target&&CFG[ev.target.id]&&ok()){curId=ev.target.id;stripList();build()}});
+document.addEventListener('input',function(ev){if(ev.target&&CFG[ev.target.id]&&ok()){curId=ev.target.id;stripList();build()}});
 document.addEventListener('click',function(ev){
  var t=ev.target;if(!t||!t.closest)return;
  if(t.closest('#pknew')){
-  closeD();var ph=document.getElementById('bph');if(ph)ph.focus();return}
+  closeD();var c2=CFG[curId],ph=c2.ph&&document.getElementById(c2.ph);if(ph)ph.focus();else{var e2=inp();if(e2)e2.blur()}return}
  var r=t.closest('#pkd .pkr');if(r){pick(r.getAttribute('data-id'));return}
- if(!t.closest('#pkd')&&t.id!=='bn')closeD();
+ if(!t.closest('#pkd')&&!CFG[t.id])closeD();
 });
 var _rPK=render;render=function(){_rPK.apply(this,arguments);try{stripList()}catch(e){}if(!ok())closeD()};
 window.addEventListener('resize',function(){if(!ok())closeD()});
@@ -23593,7 +23595,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v144 (2.43)';
+   d.textContent='Lazy Billing v148 (2.47)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
