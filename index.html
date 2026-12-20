@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v157 (2.56) PARTIES LATEST-TRANSACTION ORDER + TRANSACTION TIME EVERYWHERE: Parties default latest transaction first with date/time, no-transaction parties last, filters optional; every transaction card/row shows date + 12-hour time (old no-time records date only); base v156 -->
+<!-- Lazy Billing v161 (2.60) BETA PARTIES LATEST-TRANSACTION ORDER + TRANSACTION TIME EVERYWHERE: Parties default latest transaction first with date/time, no-transaction parties last, filters optional; every transaction card/row shows date + 12-hour time (old no-time records date only); base v160 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v157 (2.56)';window.LB_VERSION='v157 (2.56)';
+var APPV='Lazy Billing v161 (2.60) BETA';window.LB_VERSION='v161 (2.60) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -9757,7 +9757,7 @@ window.bcNext=function(){
    if(!c){c=make();i.bc=c;made++}
    if(!valid(c)&&!/^[A-Za-z0-9 .$/+%]{3,13}$/.test(c)){skip.push(i.name);return}
    var n=Math.max(1,Math.min(500,+(document.getElementById('bcq_'+i.id)||{}).value||1));done.push([i,n]);
-   var uni=(D.ps||{}).f_unit!==0,pc=window.bcPartyCode?bcPartyCode(i):'',mr=((D.ps||{}).f_mrp!==0&&+i.mrp>0)?'MRP Rs.'+i.mrp:'';
+   var uni=(D.ps||{}).f_unit!==0,pc=window.bcPartyCode?bcPartyCode(i):'',mr=((D.ps||{}).f_mrp!==0&&+i.mrp>0)?(+i.pd>0?'Rs.'+(window.custPrice?custPrice(i.mrp,i.pd):Math.round(i.mrp*(1-i.pd/100)*100)/100)+'  (MRP Rs.'+i.mrp+' - '+i.pd+'%)':'MRP Rs.'+i.mrp):'';
    for(var k=0;k<n;k++){var uc=uni?c+'-'+(bcOff(i)+k+1):c;var pc1=window.bcPartyCode?bcPartyCode(i,uni?bcOff(i)+k+1:0):pc;cells.push('<div class="lb"><div class="nm">'+esc(i.name)+'</div>'+(mr?'<div class="mr">'+esc(mr)+'</div>':'')+((uni||!valid(c))?svg39(uc):svg(c))+(pc1?'<div class="pc">'+esc(pc1)+'</div>':'')+'</div>')}});
   if(made)save();
   if(!cells.length)return alert('These items have a code that cannot be printed here. Open the item, clear the shop code box, press Make for your own short code, and Save.');
@@ -9775,8 +9775,9 @@ window.bcNext=function(){
 (function(){
  function on(k){return (D.ps||{})[k]!==0}
  window.mrpOn=function(){return on('f_bc')&&on('f_mrp')};
- window.scanPrice=function(it){var d=+(D.ps||{}).scd||0;return(on('f_mrp')&&+it.mrp>0)?Math.round(it.mrp*(1-d/100)*100)/100:it.rate};
- window.scanNote=function(it){var d=+(D.ps||{}).scd||0;return(on('f_mrp')&&+it.mrp>0&&d>0)?'MRP '+it.mrp+' - '+d+'%':''};
+ window.custPrice=function(mrp,disc){mrp=+mrp||0;disc=Math.max(0,Math.min(100,+disc||0));return mrp>0?Math.round(mrp*(1-disc/100)*100)/100:0};
+ window.scanPrice=function(it){var d=+it.pd>0?+it.pd:(+(D.ps||{}).scd||0);return(on('f_mrp')&&+it.mrp>0)?custPrice(it.mrp,d):it.rate};
+ window.scanNote=function(it){var d=+it.pd>0?+it.pd:(+(D.ps||{}).scd||0);return(on('f_mrp')&&+it.mrp>0&&d>0)?'MRP '+it.mrp+' - '+d+'%':''};
  window.gdOn=function(){return on('f_gd')};window.bcOn=function(){return on('f_bc')};
  window.bcCell=function(l,k){var i=findI(l.name),c=l.bc||(i&&i.bc)||'';
   return c?'<span style="font-size:13px">'+esc(String(c))+'</span>':'<span class="mu" style="font-size:12px">Auto on Save</span> <button type="button" class="s" style="padding:3px 8px;font-size:12px" onclick="bcRowMake('+k+')">Make</button>'};
@@ -9790,12 +9791,12 @@ window.bcNext=function(){
    if(!v){var a=prompt('Scanned: '+String(c).slice(0,90)+'\n\nThis code has no MRP inside. Type the MRP:','');v=parseFloat(a);if(!(v>0))return}
    done(v)}})}
  window.mrpCell=function(l,k){var ph=(window.isM&&isM());
-  return '<span style="white-space:normal;display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%"><input type="number" inputmode="decimal" value="'+esc(l.mrp||'')+'" placeholder="MRP" style="width:64px;max-width:30vw" onchange="mrpSet('+k+',this.value)"><input type="number" inputmode="decimal" value="'+esc(l.pd||'')+'" placeholder="Disc %" title="Discount on MRP in percent. Purchase price = MRP minus this." style="width:64px;margin-left:4px" onchange="pdSet('+k+',this.value)"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScan('+k+')">'+(ph?'📷 MRP':'MRP')+'</button></span>'};
+  return '<span style="white-space:normal;display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%"><input type="number" inputmode="decimal" value="'+esc(l.mrp||'')+'" placeholder="MRP" style="width:64px;max-width:30vw" onchange="mrpSet('+k+',this.value)"><input type="number" inputmode="decimal" value="'+esc(l.pd||'')+'" placeholder="Cust Disc %" title="Customer discount on MRP for the barcode label. Purchase price will not change." style="width:82px;margin-left:4px" onchange="pdSet('+k+',this.value)"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScan('+k+')">'+(ph?'📷 MRP':'MRP')+'</button>'+(+l.mrp>0&&+l.pd>0?'<span class="mu" style="font-size:12px">Customer Rs.'+custPrice(l.mrp,l.pd)+'</span>':'')+'</span>'};
  window.mrpEntry=function(){var ph=(window.isM&&isM());
-  return '<td style="white-space:nowrap"><input id="dmr" type="number" inputmode="decimal" placeholder="MRP" style="width:78px"><input id="dpd2" type="number" inputmode="decimal" placeholder="Disc %" title="Discount on MRP in percent. Purchase price = MRP minus this." style="width:64px;margin-left:4px"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScanEntry()">'+(ph?'📷 MRP':'MRP')+'</button></td>'};
- function recalc(l){if(+l.mrp>0&&+l.pd>0){l.rate=Math.round(l.mrp*(1-l.pd/100)*100)/100;l.amt=Math.round((+l.qty||0)*l.rate*100)/100}}
+  return '<td style="white-space:nowrap"><input id="dmr" type="number" inputmode="decimal" placeholder="MRP" style="width:78px"><input id="dpd2" type="number" inputmode="decimal" placeholder="Cust Disc %" title="Customer discount on MRP for the barcode label. Purchase price will not change." style="width:82px;margin-left:4px"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScanEntry()">'+(ph?'📷 MRP':'MRP')+'</button> <span id="dcp" class="mu" style="font-size:12px"></span></td>'};
+ function recalc(l){/* Customer Disc% is only for barcode label/customer price. Purchase rate/amt stay exactly as entered. */if(+l.mrp>0)l.cprice=custPrice(l.mrp,l.pd);else delete l.cprice}
  function entryCalc(id){var g=function(i){var x=document.getElementById(i);return x?(+x.value||0):0};
-  if(id==='dmr'||id==='dpd2'){var m=g('dmr'),d=g('dpd2'),e=document.getElementById('drt');if(m>0&&d>0&&e)e.value=Math.round(m*(1-d/100)*100)/100}
+  if(id==='dmr'||id==='dpd2'){var m=g('dmr'),d=g('dpd2'),cp=document.getElementById('dcp');if(cp)cp.textContent=(m>0&&d>0)?'Customer Rs.'+custPrice(m,d):''}
   var a=document.getElementById('dam');if(a)a.textContent=(g('dqt')&&g('drt'))?money(Math.round(g('dqt')*g('drt')*100)/100):''}
  document.addEventListener('input',function(e){var id=e.target&&e.target.id;if(id==='dmr'||id==='dpd2'||id==='dqt'||id==='drt')entryCalc(id)},true);
  window.pdSet=function(k,v){var l=ddraft.lines[k];if(l){l.pd=+v>0?+v:'';recalc(l);render()}};
@@ -9803,8 +9804,8 @@ window.bcNext=function(){
  window.mrpScan=function(k){readMrp(function(v){var l=ddraft.lines[k];if(l){l.mrp=v;recalc(l);render()}})};
  window.mrpScanEntry=function(){readMrp(function(v){var e=document.getElementById('dmr');if(e){e.value=v;entryCalc('dmr')}})};
  var _al=window.addDocLine;
- if(typeof _al==='function')window.addDocLine=addDocLine=function(){var e=document.getElementById('dmr'),pe=document.getElementById('dpd2'),pdv=pe?+pe.value:0,v=e?+e.value:0;if(v>0&&pdv>0){var re=document.getElementById('drt');if(re)re.value=Math.round(v*(1-pdv/100)*100)/100}var n0=(window.ddraft&&ddraft.lines||[]).length;
-  var r=_al.apply(this,arguments);try{if(v>0&&ddraft&&ddraft.lines.length>n0){var nl=ddraft.lines[ddraft.lines.length-1];nl.mrp=v;if(pdv>0)nl.pd=pdv}}catch(x){}return r};
+ if(typeof _al==='function')window.addDocLine=addDocLine=function(){var e=document.getElementById('dmr'),pe=document.getElementById('dpd2'),pdv=pe?+pe.value:0,v=e?+e.value:0;var n0=(window.ddraft&&ddraft.lines||[]).length;
+  var r=_al.apply(this,arguments);try{if(v>0&&ddraft&&ddraft.lines.length>n0){var nl=ddraft.lines[ddraft.lines.length-1];nl.mrp=v;if(pdv>0)nl.pd=pdv;recalc(nl)}}catch(x){}return r};
  window.bcRowMake=function(k){var l=ddraft.lines[k];if(!l)return;l.bc=make();render()};
  var _op=window.op;window.op=op=function(k){return(k==='trn'&&!on('f_dsp'))?false:_op.apply(this,arguments)};
  function SMS(){D.sms=D.sms||[];return D.sms}
@@ -9858,10 +9859,10 @@ window.bcNext=function(){
  function make(){return window.bcNext()}
  var _sd=window.saveDoc;
  window.saveDoc=saveDoc=function(){
-  var d=window.ddraft,pur=d&&d.t==='pur',names=pur?(d.lines||[]).map(function(l){return [l.name,l.bc,l.mrp,l.qty]}):[],n0=(D.docs||[]).length;
+  var d=window.ddraft,pur=d&&d.t==='pur',names=pur?(d.lines||[]).map(function(l){return [l.name,l.bc,l.mrp,l.qty,l.pd]}):[],n0=(D.docs||[]).length;
   var r=_sd.apply(this,arguments);
   try{if(pur&&on('f_bc')&&(D.docs||[]).length>n0||(pur&&on('f_bc')&&d.edit)){
-   var c=0,c2=0,tot=0,nw=(D.docs||[]).length>n0;names.forEach(function(nm){var i=findI(nm[0]);if(!i)return;if(nw&&+nm[3]>0){i.bn=(+i.bn||0)+(+nm[3]);tot+=(+nm[3])}if(!String(i.bc||'').trim()){var cc=nm[1];if(!cc||used(String(cc).trim()))cc=make();i.bc=cc;c++}if(on('f_mrp')&&+nm[2]>0&&(+i.rate!==+nm[2]||+i.mrp!==+nm[2])){i.rate=+nm[2];i.mrp=+nm[2];c2++}});if((c2||tot)&&!c)save();
+   var c=0,c2=0,tot=0,nw=(D.docs||[]).length>n0;names.forEach(function(nm){var i=findI(nm[0]);if(!i)return;if(nw&&+nm[3]>0){i.bn=(+i.bn||0)+(+nm[3]);tot+=(+nm[3])}if(!String(i.bc||'').trim()){var cc=nm[1];if(!cc||used(String(cc).trim()))cc=make();i.bc=cc;c++}if(on('f_mrp')&&+nm[2]>0){var cp=custPrice(nm[2],nm[4]);if(+i.rate!==cp||+i.mrp!==+nm[2]||+i.pd!==(+nm[4]||0)){i.rate=cp;i.mrp=+nm[2];if(+nm[4]>0)i.pd=+nm[4];else delete i.pd;c2++}}});if((c2||tot)&&!c)save();
    if(c||tot){save();setTimeout(function(){if(d.pbc)return;if(confirm((tot?tot+' label'+(tot>1?'s':'')+' to print for this purchase.':c+' new shop code'+(c>1?'s':'')+' made.')+' Open the label printing screen now?')&&window.bcLabels)bcLabels()},300)}}}catch(e){}
   return r};
 })();
@@ -13631,10 +13632,13 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
    a4x4 = A4 sheet 4 per row (old layout, default) | a4x3 = A4 sheet 3 per row (bigger) |
    r50x25 / r38x25 / r75x50 = sticker roll printer, one label per page. Additive: wraps vSettings; bcPrint calls bcLabelCss(). */
 (function(){
- var SZ={a4x4:'A4 sheet, 4 per row (default)',a4x3:'A4 sheet, 3 per row (bigger)',r50x25:'Roll 50 x 25 mm',r38x25:'Roll 38 x 25 mm',r75x50:'Roll 75 x 50 mm'};
+ var SZ={a4x4:'A4 sheet, 4 per row (default)',nova40:'NovaJet 40L — A4 sheet, 40 labels (39 x 35 mm)',custom:'Custom A4 label size (apna size likho)',a4x3:'A4 sheet, 3 per row (bigger)',r50x25:'Roll 50 x 25 mm',r38x25:'Roll 38 x 25 mm',r75x50:'Roll 75 x 50 mm'};
  var base='body{margin:0;font-family:Arial,sans-serif}.lb{border:1px dashed #bbb;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-weight:700}.pc{line-height:1;color:#000}.lb svg{width:100%}';
  function roll(w,h,nm,sv,pc){return '@page{size:'+w+'mm '+h+'mm;margin:0}'+base+'.g{display:block}.lb{border:0;width:'+w+'mm;height:'+h+'mm;padding:1mm;box-sizing:border-box;break-after:page;page-break-after:always}.nm{font-size:'+nm+'pt}.mr{font-size:'+nm+'pt}.pc{font-size:'+pc+'pt}.lb svg{height:'+sv+'mm}'}
+ function sheet(w,h,cols,rows){var mx=Math.max(0,(210-cols*w)/2),my=Math.max(0,(297-rows*h)/2);var fs=w<45?7.5:9;return '@page{size:A4;margin:0}'+base+'.g{display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:0;padding:'+my+'mm '+mx+'mm;box-sizing:border-box}.lb{border:0;width:'+w+'mm;height:'+h+'mm;padding:1.2mm;box-sizing:border-box}.nm{font-size:'+fs+'pt}.mr{font-size:'+fs+'pt}.pc{font-size:6pt}.lb svg{height:'+Math.max(8,h*0.42)+'mm}'}
  window.bcLabelCss=function(){var z=(D.ps||{}).lbsz||'a4x4';
+  if(z==='nova40')return sheet(39,35,5,8);
+  if(z==='custom'){var c=(D.ps||{}).lbcust||{};var w=Math.min(200,Math.max(15,+c.w||39)),h=Math.min(280,Math.max(10,+c.h||35)),cols=Math.min(10,Math.max(1,Math.round(+c.cols||5))),rows=Math.min(30,Math.max(1,Math.round(+c.rows||8)));return sheet(w,h,cols,rows)}
   if(z==='a4x3')return '@page{size:A4;margin:8mm}'+base+'.g{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm}.lb{height:42mm}.nm{font-size:10pt}.mr{font-size:10pt}.pc{font-size:8pt}.lb svg{height:20mm}';
   if(z==='r50x25')return roll(50,25,7,10,6);
   if(z==='r38x25')return roll(38,25,6.5,10,6);
@@ -13644,7 +13648,7 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
  vSettings=window.vSettings=function(){var h=_vs.apply(this,arguments);
   try{if(typeof h!=='string'||h.indexOf('<h3>Barcode labels</h3>')<0)return h;
    var cur=(D.ps||{}).lbsz||'a4x4';
-   var sel='<div style="margin:8px 0"><div class="hint">Label size</div><select onchange="D.ps=D.ps||{};D.ps.lbsz=this.value;save()" style="margin:4px 0 0;max-width:100%">'+Object.keys(SZ).map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+SZ[k]+'</option>'}).join('')+'</select><div class="mu" style="margin-top:4px">Roll sizes print one label per page. In the print window choose your sticker printer, paper size as above, margins none, scale 100%.</div></div>';
+   var sel='<div style="margin:8px 0"><div class="hint">Label size</div><select onchange="D.ps=D.ps||{};D.ps.lbsz=this.value;save();var b=document.getElementById(\'lbcustbox\');if(b)b.style.display=this.value===\'custom\'?\'flex\':\'none\'" style="margin:4px 0 0;max-width:100%">'+Object.keys(SZ).map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+SZ[k]+'</option>'}).join('')+'</select><div id="lbcustbox" style="display:'+(cur==='custom'?'flex':'none')+';gap:6px;flex-wrap:wrap;margin-top:6px;align-items:end">'+[['w','Width mm',39],['h','Height mm',35],['cols','Columns',5],['rows','Rows',8]].map(function(f){var cv=((D.ps||{}).lbcust||{})[f[0]]||f[2];return '<label class="mu" style="font-size:12px">'+f[1]+'<br><input type="number" min="1" value="'+cv+'" style="width:76px" onchange="D.ps=D.ps||{};D.ps.lbcust=D.ps.lbcust||{};D.ps.lbcust.'+f[0]+'=+this.value;save()"></label>'}).join('')+'</div><div class="mu" style="margin-top:4px">NovaJet 40L: A4 sheet par 40 label, har label 39 x 35 mm (5 column x 8 row). Print window mein A4, margins none, scale 100% rakho. Roll sizes print one label per page.</div></div>';
    return h.replace('<h3>Barcode labels</h3>','<h3>Barcode labels</h3>'+sel)}catch(e){return h}};
 })();
 </script>
@@ -21890,9 +21894,42 @@ function trkLoadLeaflet(cb){
 
 /* Detailed free vector map (OpenFreeMap Liberty, no key) over OSM fallback.
    If vector/CDN fails, the OSM raster underneath stays visible. */
+
+/* v147 BETA: free dukaan-naam overlay. Base OpenFreeMap (no key) +
+   Overture Maps Places POI (release 2026-12-16.0, Gondia test extract,
+   825 places confidence>=0.5). Beta test data sirf Gondia area ka hai;
+   poore India ke liye POI tiles apne server se dene honge (live se pehle).
+   Places (c) Overture Maps Foundation, CDLA-Permissive-2.0 / Apache-2.0. */
+var LB_OVERTURE_POI_GONDIA=[["Axis Bank",21.4403,80.21639,1.0],["Axis Bank",21.42296,80.23512,1.0],["Axis Bank Branch",21.44822,80.20109,1.0],["Star Union Dai-ichi",21.45498,80.19601,1.0],["Axis Bank",21.46805,80.2014,1.0],["Axis Bank ATM",21.45335,80.20383,1.0],["Axis Bank ATM",21.45847,80.19315,1.0],["St. Xavier High School Gondia",21.47869,80.20836,1.0],["HDFC Bank",21.45737,80.19115,0.99],["Samsung SmartCafé",21.46004,80.19,0.99],["Tata Motors Cars Showroom - Aditya Cars, Gondiya",21.44452,80.20152,0.99],["Tata Motors Cars Service Centre - Aditya Auto, Khamari",21.42497,80.22894,0.99],["Next Drive Automobiles . . TVS (2 wheeler & EV) - Fulchur Naka",21.4454,80.20259,0.99],["NOBEL GYM  Crossfit",21.47731,80.20654,0.98],["Royal Enfield Ved Automobiles",21.44411,80.20112,0.98],["Cartooncomedy",21.45881,80.19604,0.98],["Domino's Pizza | Eiffel Tower, Gondia",21.4722,80.19318,0.98],["Swaraj Tractor - M/S Model Automobiles",21.45036,80.20068,0.98],["AU Small Finance Bank",21.45569,80.19386,0.98],["Ananya Hospital",21.47649,80.19473,0.98],["Hotel Pacific",21.46378,80.19376,0.98],["Hindustan Petroleum",21.45479,80.19585,0.97],["OYO 61566 Hotel Babul Inn",21.45446,80.19593,0.97],["ICICI Bank Gondia Pal Chowk",21.46414,80.18936,0.97],["Fuzion The Family Salon",21.45222,80.19678,0.97],["Central Hospital Gondia",21.45607,80.19695,0.97],["HDFC Bank ATM",21.46569,80.18908,0.97],["Sequel Ford",21.42853,80.19587,0.97],["IndusInd Bank",21.45291,80.19371,0.97],["HDFC Bank",21.45241,80.17541,0.97],["HDFC Bank",21.49432,80.14664,0.97],["Genericart Medicine Store",21.46447,80.19118,0.97],["Patanjali Chikitsalay",21.46334,80.21983,0.97],["Vi - Vodafone Idea mini Store",21.46354,80.18993,0.97],["Shriram Finance Limited",21.45452,80.19618,0.97],["CEAT Shoppe, Manpreet Tyres",21.4391,80.19838,0.97],["Ujjivan Small Finance Bank - Fulchurnaka Branch",21.44473,80.20252,0.97],["Aakash Institute",21.45007,80.1937,0.97],["MRF T&S - Kartik Tyres",21.45462,80.19598,0.97],["Indian Overseas Bank",21.45467,80.19426,0.97],["Indian Overseas Bank - ATM",21.45467,80.19426,0.97],["Apollo Tyres - Tyre World",21.46355,80.18564,0.97],["Lee Cooper Exclusive Store",21.46051,80.19475,0.97],["United Superspeciality Hospital & Trauma Centre - Gondia, Maharasthtra",21.45881,80.19604,0.97],["Taj Hotel Gondia",21.48272,80.20693,0.96],["Ananya Hospital",21.45307,80.20328,0.96],["Gold Cinema",21.45337,80.2038,0.96],["Toms Gym",21.47339,80.18839,0.96],["DigiTronic",21.45516,80.19443,0.96],["Maruti Suzuki Arena",21.43778,80.19695,0.96],["Nisha Boutique",21.45414,80.2004,0.96],["Sahayog Hospital Gondia",21.43824,80.20184,0.96],["Janki Newlife Superspeciality Hospital for Brain Spine and Neurocare",21.46897,80.20253,0.96],["Reliance Petroleum",21.44407,80.20325,0.95],["The Eyry Family cafe",21.45077,80.20119,0.95],["Sahayog Hospital Gondia",21.4474,80.19418,0.95],["Mount Camet Public School",21.44083,80.2001,0.95],["Hindustan Petroleum",21.47647,80.18341,0.95],["Hindustan Petroleum",21.47479,80.20595,0.95],["Hindustan Petroleum",21.47048,80.14016,0.95],["Punjab National Bank",21.45563,80.19426,0.95],["Hindustan Petroleum",21.45262,80.17976,0.95],["Hindustan Petroleum",21.45848,80.17262,0.95],["Punjab National Bank",21.4759,80.18471,0.95],["Riverdale World School Gondia",21.48764,80.20885,0.95],["Ginger Gondia, Balaghat Road",21.4824,80.2075,0.95],["Yokohama Club Network - Nagpur Trading & Service LLP, Gondia City",21.45459,80.19486,0.95],["Bank of Maharashtra ATM",21.46046,80.1964,0.95],["Bharat Smiles Kids and Family Dental Centre",21.45464,80.19578,0.95],["Janki Newlife Superspeciality Hospital for Brain Spine and Neurocare",21.47362,80.19745,0.95],["Bank of India",21.46559,80.18901,0.95],["Solis Yanmar - K T Tractors",21.45052,80.19744,0.94],["Haldiram's Express",21.45583,80.1932,0.94],["Ali Electronics",21.46345,80.18961,0.94],["Jaquar Authorized Dealer - Shivaji Nagar",21.46484,80.19836,0.94],["Indianoil",21.43658,80.21414,0.93],["Vaibhav Lawns",21.47577,80.18545,0.93],["Karlekar Gynaecology Hospital",21.47671,80.25003,0.93],["Ayushya Hospital Gondia",21.4638,80.19058,0.93],["Saket Public School",21.44573,80.19936,0.93],["Progressive International School",21.45078,80.23199,0.93],["Supernova Public School Kudwa Gondia",21.46587,80.18627,0.93],["Supernova Public School Kudwa Gondia",21.47649,80.19473,0.93],["Siddhivinayak Education Institute",21.46045,80.19611,0.93],["Vivo Exclusive Store",21.46031,80.19419,0.93],["Beauty Zone",21.45727,80.18949,0.92],["Mohabe Multispeciality Hospital - Gondia",21.46321,80.19804,0.92],["Shree Gurunanak Kids Wear",21.45932,80.19445,0.92],["CarzSpa Gondia",21.45881,80.19604,0.92],["Swastik Cycle Stores",21.45598,80.19312,0.92],["Nagpur Enterprises",21.45972,80.19377,0.92],["Study Circle Gondia  Library",21.45881,80.19604,0.92],["Family Dental Centre",21.45785,80.19977,0.92],["MLZS Gondia",21.47292,80.16169,0.91],["Radhekrishna Supreme Hospital",21.45815,80.1929,0.91],["Dr. Bisen's Dental Kare",21.45732,80.19489,0.91],["Shivaay Men's Wear",21.46848,80.19658,0.91],["MMS Gondia",21.48461,80.17722,0.91],["Airborne Aviation Academy",21.45881,80.19604,0.91],["Radiance Dental Clinic Orthodontic and Implant Centre",21.45,80.2,0.91],["Laadali",21.45843,80.19308,0.91],["Vivek Mandir Play School",21.45276,80.19739,0.9],["UCMAS Shastri Ward Center, Gondia",21.44864,80.20052,0.9],["Gondia Gramin Police Station",21.4409,80.21357,0.9],["St Pauls Church",21.46326,80.19468,0.9],["Sanskar International School",21.43164,80.19112,0.9],["Shree Ramniklal Jewellers",21.45868,80.1926,0.9],["Swagat Hotel",21.4498,80.19395,0.9],["B. J. Hospital and Research Institute",21.4523,80.19735,0.9],["Satnaam Deaddiction Centre",21.45314,80.20406,0.89],["Ayush Motors Car",21.43977,80.20972,0.89],["pinjara.the.restro&cafe",21.47649,80.19473,0.89],["Fashion centre",21.45881,80.19604,0.89],["Indane - Kalpana",21.45462,80.19633,0.89],["The Grand Sita Hotel",21.47525,80.18505,0.89],["Ashish Enterprises",21.45643,80.19292,0.89],["Sahayog Hospital",21.47247,80.19637,0.89],["Shriram Vidyalaya, Khamari",21.45,80.2,0.89],["Bajaj Hospital",21.464,80.19928,0.88],["Little Woods International School, Gondia",21.45017,80.20037,0.88],["Shri Balaji Infotech",21.4588,80.19604,0.88],["Nagra Temple",21.49642,80.20514,0.88],["Akash Jewellers",21.45902,80.19306,0.88],["ICICI Bank",21.45456,80.19612,0.88],["pinjara.the.restro&cafe",21.46386,80.19375,0.88],["Digi Plaza",21.45517,80.19457,0.88],["D.B. Science College.",21.45621,80.19394,0.88],["Bangali Primary School",21.46327,80.19502,0.88],["Gammat Jammat Fast Food",21.4748,80.1864,0.88],["𝗗𝗘𝗘𝗣𝗔𝗞 𝗖𝗥𝗘𝗔𝗧𝗜𝗢𝗡 𝗪𝗛𝗢𝗟𝗘𝗦𝗔𝗟𝗘 𝗕𝟮𝗕",21.47649,80.19473,0.88],["Haveli Dabha & Restaurant Gondia",21.47649,80.19473,0.87],["Career Xone",21.45943,80.21333,0.87],["Cafe momo magic",21.47428,80.1869,0.87],["Acute Public School",21.47663,80.19919,0.87],["TyreSafe Gondia",21.47143,80.20492,0.87],["TyreSafe Gondia",21.48764,80.20885,0.87],["Hotel Sagarika Premier",21.46606,80.19978,0.87],["Electroworld Gondia",21.45424,80.1919,0.87],["Tata Motors",21.43768,80.19908,0.87],["Yash Coaching Classes",21.47051,80.19265,0.87],["Kavita Men's Shopee",21.45,80.2,0.87],["Babuji Ki Kutiya Restaurant and Bar",21.44693,80.20152,0.87],["D.B. Science College.",21.47478,80.18884,0.87],["Hi Aquaa Purification Experts",21.45881,80.19604,0.87],["Jeevan Jyoti Hospital – Best Child Specialist & Eye Clinic in Gondia | Dr. Rakesh & Dr. Aparna Gupta",21.45787,80.19431,0.87],["JUNK HOUSE",21.45881,80.19604,0.86],["Hotel Harmony",21.45942,80.19296,0.86],["𝗗𝗘𝗘𝗣𝗔𝗞 𝗖𝗥𝗘𝗔𝗧𝗜𝗢𝗡 𝗪𝗛𝗢𝗟𝗘𝗦𝗔𝗟𝗘 𝗕𝟮𝗕",21.46386,80.19375,0.86],["Acute Public School",21.48767,80.18559,0.86],["Sahayog Multistate - HEAD OFFICE",21.47285,80.19644,0.86],["New Balaji Hospital",21.47034,80.18519,0.86],["Citi Collection Sales and Accessories",21.4609,80.1946,0.86],["Divyam Ayurved Panchakarma Hospital and Homeopathy Clinic",21.44231,80.20087,0.86],["World Wide Computer Education",21.45325,80.21136,0.86],["Efforts Gym",21.45107,80.20104,0.86],["Efforts Gym",21.43638,80.19787,0.86],["Mahindra Provincial Automobile Company Service Centre and Spare Parts",21.44489,80.20147,0.86],["Lavish Inn",21.45481,80.19455,0.86],["द GupShup Restaurant",21.46607,80.19908,0.86],["Asati's Mrunal Coaching Classes",21.48223,80.19402,0.86],["Galaxy Infotech Services Gondia",21.47649,80.19473,0.85],["Mundipar Bus Stop",21.47338,80.15263,0.85],["Mundipar Bus Stop",21.47176,80.14274,0.85],["Galaxy Infotech Services Gondia",21.45198,80.20619,0.85],["Shree Boutique",21.47589,80.18415,0.85],["EstateLive - Sale/Rent Property",21.48313,80.20798,0.85],["INTERIOR WORLD | Ashu traders | Shankar glass | Jaquar Authorised Dealer",21.45368,80.1927,0.85],["Bank of Maharashtra - Gondia Branch",21.453,80.19332,0.85],["SPOT ON 64629 Hotel Surai Bar & Restaurant",21.4361,80.21159,0.85],["Advocate Pramod Agrawal",21.45416,80.19752,0.85],["HDFC Life",21.45499,80.19639,0.85],["Shriram City Union Finance Limited",21.4546,80.19609,0.85],["Stryder Experience Centre - Swastik Agencies",21.45581,80.19324,0.85],["Greenply - Ajmera Associates",21.45584,80.19324,0.85],["Patanjali Chikitsalay",21.45865,80.19306,0.85],["Bajaj Finance Branch",21.4998,80.25443,0.85],["Muthoot Finance Gold Loan",21.45897,80.19393,0.85],["SBI Life Insurance Co",21.4591,80.19441,0.85],["Prestige Xclusive - Sindhi Colony",21.45808,80.19448,0.85],["Bank of Maharashtra",21.4598,80.195,0.85],["Bank of Maharashtra ATM",21.4598,80.19499,0.85],["vivo & iQOO Authorised Service Center",21.46066,80.19573,0.85],["Yash Computer",21.46074,80.19582,0.85],["Authorised Samsung CE Service Center - Crystal Electronics & Services",21.46171,80.19637,0.85],["Guru Travels",21.46248,80.19427,0.85],["SPOT ON 63377 Hotel City Heart",21.46066,80.19418,0.85],["SPOT ON 63083 Hotel Kamakshi",21.46016,80.19182,0.85],["Bajaj Allianz Life Insurance Company",21.4623,80.19198,0.85],["Bank of Maharashtra ATM",21.4594,80.1915,0.85],["Sk Connect (Online, Offline Work & Banking Services)",21.46747,80.18861,0.85],["Digixe Designer's",21.46593,80.18586,0.85],["Mount Litera Zee School Gondia",21.468,80.16335,0.85],["Capital O 63630 Hotel Royal Orchid",21.47313,80.18818,0.85],["OYO 41969 Sahyog Hotel",21.47239,80.18926,0.85],["Axis Bank ATM",21.46858,80.1883,0.85],["Birla Opus Paint Gallery - Om Sai Traders",21.45711,80.19111,0.85],["Authorised Samsung Service Center - Wave Net",21.44865,80.19296,0.85],["Authorised Samsung Service Center - Hpl Mobile Care Center",21.45093,80.20033,0.85],["Tours & Travels",21.45238,80.20396,0.85],["Podar International School Gondia (CBSE)",21.48989,80.1656,0.85],["My Idea Store",21.45494,80.20959,0.85],["Mahindra Finance - Gondia Branch",21.44493,80.20212,0.85],["Patanjali Mega Store",21.44454,80.20184,0.85],["HDFC Bank",21.45266,80.20161,0.85],["Motilal Oswal Financial Services Limited",21.46633,80.18406,0.85],["The Gateway Hotel Balaghat Road",21.47663,80.1992,0.85],["JK Tyre Steel Wheels, Mona Tyre Shopee",21.44436,80.20054,0.85],["Ceat Shoppe, Mona Tyre Shoppy",21.44344,80.19899,0.85],["Axis Bank ATM",21.43894,80.19942,0.85],["HDFC Bank ATM",21.47515,80.18565,0.85],["Palette - The Grand Sita",21.47519,80.18501,0.85],["Renault",21.43879,80.19891,0.85],["Muthoot FinCorp Gold Loan",21.45812,80.1911,0.85],["Maruti Suzuki Arena (Arya Cars, Gondia, Fulchur Road)",21.42857,80.19587,0.85],["EuroKids Pre-School",21.46238,80.22136,0.85],["HDFC Bank ATM",21.42414,80.19396,0.85],["Muthoot Finance Gold Loan",21.45454,80.19662,0.85],["Sleepwell",21.45466,80.1898,0.85],["India Shelter Home Loans",21.45443,80.19604,0.85],["OYO 61135 Halwai Association",21.45959,80.19431,0.85],["Tata Motors Commercial Vehicle Dealer - Nangia Motors",21.43611,80.2138,0.85],["VAInd Technologies",21.45985,80.19818,0.85],["Patanjali Arogya Kendra",21.47454,80.1961,0.85],["HDFC Bank ATM",21.45446,80.17465,0.85],["Shree Ambika Mobiles",21.4596,80.19435,0.85],["Mahindra First Choice (NK Motors)",21.47287,80.2054,0.85],["My Idea Store",21.46354,80.18993,0.85],["Sant Shri Asharamji Ashram",21.44497,80.18778,0.85],["HDFC Bank ATM",21.45982,80.17715,0.85],["Motilal Oswal Financial Services Limited",21.46394,80.18893,0.85],["Jai Durga Cement Agency - Ambuja Cement",21.46601,80.19959,0.85],["Brahma Kumaris Gondia",21.4708,80.19619,0.85],["Muthoot FinCorp Gold Loan",21.45443,80.19591,0.85],["OYO 44918 Sri Shivam Hotel",21.47314,80.19247,0.85],["Mahindra Home Finance",21.46864,80.20261,0.85],["Cholamandalam Investment and Finance Company Limited",21.43814,80.2058,0.85],["Chauhan Goldfish and aquarium",21.46459,80.17837,0.85],["Poonawalla Fincorp",21.45451,80.19206,0.85],["Narmada Family Store",21.45773,80.19311,0.85],["Epiderm Skincare Clinic",21.45204,80.19635,0.85],["InkBlue Gondia",21.45872,80.19295,0.85],["Ampere-gondia",21.4439,80.20126,0.85],["Aadhya Multispeciality. Hospital Gondia",21.47649,80.19473,0.84],["Royale Sports Club & Resorts , Gondia",21.44812,80.20373,0.84],["Anoop Textiles & Apparels",21.44441,80.20174,0.84],["SSS Academy",21.45,80.2,0.84],["Shri Vrindavan Sales",21.45881,80.19604,0.84],["M.S. Ayurvedic Medical College, Gondia",21.47757,80.18586,0.84],["Prakash Traders",21.47649,80.19473,0.84],["Montina Shoe",21.45931,80.19353,0.84],["Gondia railway station",21.4615,80.1922,0.84],["Pehlwaan Fitness Studio - Best Gym in Gondia",21.47265,80.20325,0.84],["Anandam Farms",21.45792,80.15121,0.84],["PARAM Computer Education -54210101",21.47331,80.1784,0.84],["Nirmal paramedical College Gondia",21.45299,80.17896,0.84],["Dr. Abhishek Bhalotia - Robotic Knee Surgeon",21.45128,80.20019,0.84],["SHUBH Hospital",21.47023,80.19369,0.84],["Housekeeping material store",21.45881,80.19604,0.84],["VIBGYOR Family Salon & Institute, Gondia",21.45,80.2,0.84],["Haveli Dabha & Restaurant Gondia",21.47266,80.15189,0.83],["Gokul Plastics",21.45799,80.19445,0.83],["L B Batteries & Inverter",21.4474,80.19418,0.83],["Anoop Textiles Gondia",21.47649,80.19473,0.83],["Navegaon Unlimited",21.44112,80.20029,0.83],["Piplewar Engineers and Architects",21.45483,80.19312,0.83],["Bramhankar Hospital, The Complete Surgical Solution",21.45719,80.20661,0.83],["Shadabs Dress Code",21.45806,80.19666,0.83],["Bramhankar Hospital, The Complete Surgical Solution",21.45881,80.19604,0.82],["Prakash Traders",21.45,80.2,0.82],["Vaikuntha Computers",21.47326,80.21307,0.82],["Anoop Textiles Gondia",21.46386,80.19375,0.82],["Ananya Hospital",21.46004,80.21281,0.82],["SS Cricket Academy",21.44429,80.21174,0.82],["Furniture House",21.44218,80.20352,0.82],["Kinetic Green Gondia",21.47478,80.18884,0.82],["Sequel Ford Gondia",21.44105,80.20026,0.82],["Pal Agro Tourism Farms",21.43719,80.18973,0.81],["Narmada art gallery",21.45868,80.19289,0.81],["Ayurvedic neuro hospital Gondia",21.45881,80.19604,0.81],["Pratap Lawns",21.47649,80.19473,0.81],["Pratap Lawns",21.46386,80.19375,0.81],["Al-Zaika Non Veg Hotel",21.47276,80.18929,0.81],["Ayurvadic Medical College",21.48098,80.17877,0.81],["Saanvi By Shraddha Agrawal",21.47663,80.19919,0.8],["Anand colour lab",21.45,80.2,0.8],["SIP Abacus Gondia",21.45726,80.20041,0.8],["ICICI Bank",21.47104,80.18982,0.8],["SPOT ON Sweet Leman",21.43772,80.21552,0.8],["HDFC Bank",21.45318,80.19176,0.8],["HDFC Bank ATM",21.46245,80.22097,0.8],["Jockey Exclusive Store",21.45177,80.19987,0.8],["Bank of Baroda",21.45582,80.19418,0.8],["Monginis",21.4581,80.19126,0.8],["Bank of Baroda",21.46004,80.19427,0.8],["Gondia - The Rice City",21.45881,80.19604,0.8],["Shree Ganesh Gramin Vikas Shikshan Sanstha Gondia",21.47256,80.18941,0.8],["Nagzira National Park",21.45881,80.19604,0.8],["Nagpur Cycle Stores",21.45,80.2,0.8],["Vinod Agrawal",21.45465,80.19332,0.8],["Ruchi Biochemicals ( रूचि बायोकेमिकल्स )",21.47428,80.1869,0.79],["Mahek Biryani House",21.47284,80.1888,0.79],["Royal Orchid,gondia",21.47351,80.188,0.79],["Kinetic Green Gondia",21.47479,80.20598,0.79],["GMC Gondia",21.46386,80.19375,0.79],["New Raj Framing",21.46052,80.19607,0.78],["Shree Ganesh Gramin Vikas Shikshan Sanstha Gondia",21.45,80.2,0.78],["Gondia City Hospital",21.45686,80.20543,0.78],["Chandani Chowk Gondia",21.45636,80.19114,0.78],["Swastik Auto Spares",21.45625,80.19343,0.78],["Pet Shop HK",21.45881,80.19604,0.78],["Archie's Vogue",21.44039,80.2001,0.77],["Shri Ram Car Decore and Automobiles",21.45427,80.19736,0.77],["Prakash Agency",21.46036,80.19467,0.77],["Jio-bp",21.47864,80.18,0.77],["Bajaj Finserv - Personal Loan",21.46611,80.19861,0.77],["Nuvoco - Nikhil Traders",21.45134,80.17967,0.77],["Nuvoco - Shree Balaji Narsingh Traders",21.43541,80.21261,0.77],["HDFC ERGO Insurance Agent: Shital Devendra Nimje",21.43769,80.19334,0.77],["Nuvoco - Sankat Mochan Traders",21.43231,80.19431,0.77],["Tata Motors Cars Showroom - Aditya Autocare Private Limited",21.43881,80.19913,0.77],["Mount Litera Zee School (MLZS) - MIDC Road",21.46811,80.16335,0.77],["Royal Enfield Showroom",21.44394,80.19901,0.77],["TVS iQube - Next Drive Automobiles Pvt. Ltd.",21.44542,80.20261,0.77],["Angel One Ltd. - Naresh N Tembhurnikar",21.44642,80.20419,0.77],["Kia Car Showroom - Aryodaya Kia, Gondia",21.44848,80.20168,0.77],["Monginis Cake Shop",21.4581,80.19126,0.77],["Cantabil",21.4513,80.19994,0.77],["V-Trans - Margad Road Branch | Gondia, Maharashtra | Logisctics Services",21.45001,80.19001,0.77],["Nuvoco - Tirupati Agency",21.45281,80.1804,0.77],["Asian Paints Beautiful Homes Painting Service",21.45745,80.19102,0.77],["Pehnawa For Her",21.45432,80.19158,0.77],["Sintex - Kripan Sheti Shevalay",21.46613,80.19966,0.77],["Bajaj Finance Personal Loan",21.45494,80.19607,0.77],["Hero Cycles Authorised Dealer - Swastik Cycle Stores",21.4558,80.19324,0.77],["EPSON CERTIFIED CHANNEL PARTNER - Odyssey Computers",21.45914,80.19421,0.77],["EPSON CERTIFIED CHANNEL PARTNER - Computer Workshop",21.45977,80.19102,0.77],["Dr. Fixit Waterproofing Centre",21.4575,80.19302,0.77],["AU Small Finance Bank",21.46858,80.18839,0.77],["Tata Capital Limited",21.45488,80.19489,0.77],["Exide Care - Umang Traders",21.4639,80.19193,0.77],["Motilal Oswal Home Finance Limited",21.46604,80.19954,0.77],["Asian Paints Beautiful Homes Painting Service",21.47963,80.20672,0.77],["Nuvoco - Dahare Traders & Building Material Suppl",21.47732,80.1854,0.77],["Nuvoco - Geeta Agarbatti",21.48489,80.25164,0.77],["Mirae Asset Sharekhan - Authorised Partner",21.47078,80.19343,0.77],["HDFC Securities - Gondia",21.45737,80.19115,0.77],["Sintex - Sudhirkumar Gupta/ S R Enterprises",21.45755,80.19306,0.77],["HDFC ERGO Insurance Agent: Pramod Kumar Jain",21.45574,80.19834,0.77],["Shriram Finance Limited",21.45847,80.19315,0.77],["My Jio Store",21.4583,80.19025,0.77],["Vi - Vodafone Idea mini Store",21.45546,80.19439,0.77],["HDFC ERGO Insurance Agent: Anju Mahesh Patle",21.45656,80.20604,0.77],["Jaipuriya Nursing Home",21.45634,80.20348,0.77],["Cake story",21.45081,80.1823,0.77],["GMC Gondia",21.45715,80.18958,0.77],["Deekay Motors Gondia",21.44105,80.20026,0.76],["Janki Newlife Multispeciality Hospital",21.45576,80.18603,0.76],["N.M.D. College, Gondia",21.45341,80.19411,0.76],["Little Flower High School",21.4562,80.21281,0.76],["Shivayu Piles and Dental Hospital",21.47307,80.19692,0.76],["Gayatri Hospital",21.45005,80.19633,0.76],["Dashmesh CHILD HEALTH CARE CLINIC",21.46692,80.19488,0.76],["Shri Sant Gajanan Maharaj Mandir",21.45929,80.20737,0.76],["Zila Parishad",21.4377,80.21676,0.76],["Mandav Devi Temple, Gondiya",21.45625,80.19136,0.75],["देशहित राजनीति सर्वधर्म समभाव",21.47558,80.206,0.75],["Agrasen Bhavan, Gondia",21.45,80.2,0.75],["Shanti Care ENT Hospital, Gondia",21.47254,80.18877,0.75],["Bachpan.khilonewala",21.45862,80.19321,0.75],["Man's Photography",21.45293,80.19302,0.75],["Bai Ganga Bai Women Hospital",21.45958,80.19765,0.75],["Gyanada Computers",21.45095,80.17712,0.75],["Mandav Devi Temple, Gondiya",21.46494,80.20416,0.75],["Radhika Collection",21.47649,80.19473,0.75],["Shri Sai Hardware and Plywood",21.45883,80.19492,0.75],["IGM Computer Education Gondia",21.47214,80.19036,0.74],["Panchamrut Ayurved",21.4591,80.19476,0.74],["Critical Care Centre Hospital",21.46384,80.19949,0.74],["Dr Sandeep Agrawal Agrasen Hospital Gondia India",21.45881,80.19604,0.74],["Orkids children's hospital and critical care center, Gondia",21.4638,80.19058,0.74],["Indira Gandhi Stadium",21.45889,80.19535,0.74],["Jalaram Electric and Hardware",21.46782,80.20119,0.74],["Gondia Hospital",21.44869,80.2002,0.74],["Vidarbha Hardwares",21.45829,80.19555,0.74],["Maruti Suzuki Arya Cars Service Centre and Spare Parts",21.43778,80.19932,0.74],["BGW Blood Bank Gondia",21.45645,80.2069,0.74],["Pir Shivnathji Madhi, Shrinagar Gondia",21.45695,80.19205,0.74],["Mayank Photo Studio",21.47545,80.18545,0.73],["Dhanianali Ashram school ଧନିଆନାଳି ଆଶ୍ରମ",21.45,80.2,0.73],["ADA Dance Studio",21.47034,80.18519,0.73],["Hanuman Mandir",21.45814,80.19812,0.73],["Gurukripa Online Services",21.45474,80.19382,0.73],["Gurukripa Online Services",21.45354,80.18871,0.73],["Cafe Yuva Gondia",21.46548,80.18886,0.73],["Cafe Yuva Gondia",21.45881,80.19604,0.73],["SS Girls College Gondia",21.4567,80.19506,0.73],["Jai Appaji Corporation",21.45712,80.18977,0.73],["Sangam Stores",21.45,80.2,0.73],["Deepak Automobiles",21.45568,80.19412,0.73],["Hattimare Homoeopathic Chikitshalaya and Child Healthcare Institute",21.45741,80.20226,0.73],["GMC Gondia",21.47649,80.19473,0.73],["Shiv Thakrani Architects",21.45332,80.19657,0.73],["L B Batteries & Inverter",21.45708,80.20303,0.72],["Mahadeorao Shivankar Ayurved Maha Vidyalaya and Research",21.48077,80.17935,0.72],["Kantode Homoeopathic Clinic",21.45693,80.20535,0.72],["EOS Cinemas",21.46549,80.18941,0.72],["Kathi N Kabab",21.45079,80.20005,0.72],["Dr Lal PathLabs",21.45642,80.20684,0.72],["Model Automobiles Gondia",21.48764,80.20885,0.72],["Ahar Restaurant Gondia",21.45996,80.19418,0.72],["Kmj Hospital",21.45863,80.19312,0.72],["Gondiya Bus Stand",21.46913,80.20273,0.72],["Shiv Dham",21.43549,80.20264,0.72],["Archmirage Design Studio",21.46098,80.19592,0.72],["Gondiya Bus Stand",21.46838,80.20219,0.72],["E-Firstep",21.44919,80.19878,0.71],["Sai Mangalam Residency",21.474,80.19423,0.71],["RelToli, Gondia.",21.46565,80.19591,0.71],["Shri Guru Nanak Tradelinks",21.47649,80.19473,0.71],["Indusind Bank",21.45071,80.19984,0.71],["Sachin Homoeopathy Clinic",21.47428,80.1869,0.71],["Artistic Tatoo Studio",21.45973,80.19486,0.71],["Artistic Tatoo Studio",21.44901,80.20007,0.71],["Dhote Bungalow",21.46596,80.18517,0.71],["Sappu's biryani",21.45881,80.19604,0.71],["M B Patel Military School Kudwa",21.48357,80.17803,0.71],["Coat collection",21.45881,80.19604,0.71],["Shri paradise main road gondiya",21.45881,80.19604,0.71],["Curiosity Classes",21.47121,80.19592,0.71],["Funde Science and IT Junior College",21.4376,80.20543,0.71],["C J Patel College Tirora",21.45894,80.1954,0.71],["Radhika Collection",21.46386,80.19375,0.71],["C J Patel College Tirora",21.45,80.2,0.71],["Dr.pandhare's Ossicare The fracture and joint clinic",21.45881,80.19604,0.71],["Arham Bullion",21.45561,80.19534,0.71],["Food Junction Gondia",21.45881,80.19604,0.7],["Benito Water",21.4713,80.13089,0.7],["Computer Infopedia",21.48141,80.20737,0.7],["Hariom Pipes",21.45372,80.19275,0.7],["Fitness Studio",21.4642,80.18935,0.7],["Parvati Vocational Training College, Goregaon",21.44105,80.20026,0.7],["Fuzion 2 Salon",21.45775,80.19992,0.7],["Artistic Tatoo Studio",21.45564,80.19376,0.7],["Dwaraka Lawn",21.47246,80.2028,0.7],["Ramabai Ambedkar School",21.46235,80.18098,0.7],["Indian Oil Petrol Pump",21.46827,80.20165,0.7],["Nirmal English Medium School",21.46339,80.19474,0.7],["Jalaram Lawns",21.43699,80.21134,0.7],["One Bite Gondia",21.4552,80.19781,0.7],["Ms-Cit-Param Computer Education",21.47878,80.18247,0.7],["Amit Traders",21.45881,80.19604,0.7],["Gurudwara Shree Gurusingh Sabha",21.46341,80.1954,0.7],["Vishal Arts",21.45881,80.19604,0.7],["Lucky Stores",21.45,80.2,0.7],["Jain Bakery",21.45969,80.19298,0.7],["Future Inspire",21.44283,80.20088,0.7],["Balaji Temple",21.44953,80.19321,0.69],["Sweekar special children school gondia",21.4602,80.19659,0.69],["Shri Gujarati National High School",21.46373,80.19298,0.69],["Jai Appaji Corporation",21.45616,80.19512,0.69],["Navin Electricals",21.45551,80.18835,0.69],["Jai Durgaa Traders Gondia",21.45646,80.19118,0.69],["Hills Momos and Fast Food",21.47242,80.19077,0.69],["Evergreen Hotel",21.43942,80.19964,0.69],["Gas chula & spares sellers by part gondia",21.45,80.2,0.69],["Only She",21.46069,80.19587,0.69],["Subhash Garden",21.45714,80.19698,0.69],["Gayatri Sales",21.47089,80.18974,0.68],["Disan Architects",21.43694,80.20186,0.68],["Kakke Da Dhaba",21.43349,80.19457,0.68],["Kakke Da Dhaba",21.43694,80.20186,0.68],["ZP School Chulod",21.45729,80.24731,0.68],["Gondia District of Tobacco Free Schools",21.45881,80.19604,0.68],["Khalsa sewa dal gondia",21.4419,80.19517,0.68],["RJ's Wine and Dine",21.47337,80.18805,0.68],["Yogshala",21.45929,80.19476,0.68],["Jungle Retreat Hotel and  Resort",21.47649,80.19473,0.68],["Yogshala",21.48696,80.20888,0.68],["Swaruchi Restaurant",21.45831,80.19426,0.68],["VL Shri Tea",21.45881,80.19604,0.68],["Kesar Family Restaurent",21.46666,80.20036,0.68],["G E S  High school & Jr. college Dasgaon. BK",21.45,80.2,0.68],["What A Sandwich",21.44687,80.20151,0.67],["Gayatri Borewell and submersible pumps",21.47694,80.1829,0.67],["Dr. Rahele Multispeciality Dental Clinic",21.45,80.19999,0.67],["Devanshi MultiSpeciality Hospital",21.45837,80.19237,0.67],["Vibrant Family Restaurant and Bar",21.48451,80.18153,0.67],["Abhinav graphics & flex printing",21.4542,80.17849,0.67],["Gondia District Court",21.45557,80.19755,0.67],["Government Polytechnic College",21.43575,80.19843,0.67],["Ratnaparkhi Nursing Home",21.46942,80.19749,0.67],["Shree Radhe Krishna Critical Hospital",21.45723,80.19246,0.67],["Maa Jagdamba Dham",21.45888,80.19048,0.66],["Balaji Collection",21.45881,80.19604,0.66],["Vaishnavi Tours & Travels",21.45881,80.19604,0.66],["Muktaram Medical Stores",21.45974,80.19476,0.66],["St. Mother Teresa National English School",21.46934,80.13624,0.66],["Baghele Diagnostic Center",21.46844,80.19559,0.66],["Shashwat Homoeopathy",21.44686,80.19579,0.66],["Punjabi's Grill",21.45332,80.19878,0.66],["Shri Guru Nanak Tradelinks",21.45695,80.19302,0.66],["Jungle Retreat Hotel and  Resort",21.49161,80.20988,0.66],["Jain jewellers",21.45907,80.19347,0.66],["Dhakni Bus Stop",21.46022,80.15112,0.66],["Pahunchar Dhaba",21.50326,80.15319,0.66],["Model Automobiles Gondia",21.45564,80.19625,0.65],["Ramnagar M High School",21.464,80.18147,0.65],["Shivam dairy & cake corner",21.47331,80.1784,0.65],["Sai Mandir Govindpur",21.45555,80.2058,0.65],["Shyam Traders",21.46483,80.1984,0.65],["The Wine Samrat",21.45607,80.19133,0.65],["Gondia District Central Cooperative Bank",21.47124,80.18998,0.65],["Lokmanya Blood Centre, Gondia",21.45525,80.20197,0.65],["Suryadeo Mando Devi Temple",21.44103,80.20013,0.65],["Kidzee Pre-School Ganesh Nagar",21.45028,80.1983,0.65],["RI Dhara Pipes",21.47731,80.20654,0.65],["Hitanshi Homoeopathy Clinic Gondia",21.45881,80.19604,0.65],["New Bharat Tyre Remoulding work Mundipar MIDC Gondia",21.47729,80.15119,0.65],["Life Insurance Corporation of India",21.4545,80.19688,0.65],["Vaishnavi Tours & Travels",21.47672,80.1947,0.65],["Gayatri Mandir",21.47173,80.19018,0.65],["Sri Shivam Hotel",21.4731,80.19244,0.65],["Eva Matching and Collection",21.45913,80.19411,0.65],["Vision Optical Railtoli",21.45881,80.19604,0.65],["Rajlaxmi Complex",21.46335,80.18951,0.64],["Fashion Point, Gondia",21.4512,80.20012,0.64],["Vanjari agro engg. Co. Gondia",21.45,80.2,0.64],["Ajmera Associate",21.45579,80.19323,0.64],["Jaystambh Chowk Gondia",21.45494,80.19608,0.64],["Anamika jewellers",21.45,80.2,0.64],["Appaji Mens Wear",21.4585,80.19441,0.64],["Nobel Gym and Crossfit",21.46597,80.1991,0.64],["Maya Impex",21.45771,80.1908,0.64],["Purushottam Super Bazar",21.45613,80.19509,0.64],["Beginning Cafe",21.47678,80.18301,0.63],["Hotel Kesar",21.46673,80.20028,0.63],["Shukla Dental Clinic and implant centre",21.46034,80.19617,0.63],["Nirmal High School",21.46324,80.1946,0.63],["GPGondia",21.43694,80.20186,0.63],["Police Station-Gondiya",21.42272,80.19449,0.63],["Ujjwal Ayurveda Hospital Gondia",21.45681,80.20904,0.63],["Vicky Mobile Plaza",21.44105,80.20026,0.63],["Shankar Electricals",21.46085,80.19473,0.63],["Bahekar Nursing Home and Intensive Care Unit",21.45689,80.2053,0.63],["Radhekrishna Hospital",21.45834,80.20979,0.63],["Gourav Traders",21.45,80.2,0.63],["Gondia Jilha Parishad Office",21.44846,80.20058,0.63],["Sushil Fabrication and Engineering Works",21.48593,80.18177,0.63],["Aahar Restaurant",21.45955,80.19457,0.63],["Gurukul Computer Education",21.45092,80.20067,0.63],["Dr.pandhare's Ossicare The fracture and joint clinic",21.47672,80.1947,0.63],["Nagradham P.H.",21.49043,80.19855,0.63],["Department of Botany, D. B. Science College, Gondia",21.47428,80.1869,0.63],["S R Holidays",21.46322,80.18954,0.62],["MKCL Gondia",21.45387,80.20387,0.62],["MKCL Gondia",21.44869,80.20087,0.62],["Ahmed Brothers Commerce Hub",21.44732,80.19903,0.62],["Datta Mandir",21.45181,80.21089,0.62],["shreejeemenswear",21.47649,80.19473,0.62],["shreejeemenswear",21.45267,80.19994,0.62],["Dr. Desktop",21.46319,80.19167,0.62],["Progressive Science Junior College",21.46105,80.20786,0.62],["Sardaar ji",21.47649,80.19473,0.62],["IHP & JDC school kudawa Gondia",21.45,80.2,0.62],["Anupam Beauty Parlour",21.45794,80.19424,0.62],["Aart Point",21.45684,80.20686,0.62],["Payal Jewellers",21.4591,80.19346,0.62],["Jai Bamleshwari Rice Mill",21.43567,80.21171,0.62],["Saraswati Tutorials",21.47291,80.19524,0.62],["J.D.C High School",21.45,80.2,0.62],["Apsara family restaurant",21.45533,80.19527,0.61],["Apsara family restaurant",21.47649,80.19473,0.61],["Diamond Competitive Academy Gondia",21.45839,80.19224,0.61],["Swara Medical & General Stores Gondia",21.44246,80.20068,0.61],["Diamond Competitive Academy Gondia",21.47649,80.19473,0.61],["Sahayog Multistate Credit Co-Oparative Society Ltd",21.43486,80.20746,0.61],["Sahayog Multistate Credit Co-Oparative Society Ltd",21.47649,80.19473,0.61],["Studio Cube Architects",21.46414,80.19013,0.61],["Dhote Bandhu Science College",21.47657,80.19539,0.61],["Bombay Pavbhaji",21.45693,80.19871,0.61],["Ketan Hyundai Gondia",21.46853,80.18837,0.61],["Shree Prem Prakash Ashram",21.45772,80.18564,0.6],["Linesky Architects india",21.45543,80.19376,0.6],["Vicky Studio Photography",21.45994,80.19445,0.6],["Jaika Motors Gondia",21.45881,80.19604,0.6],["Zilla Parishad Upper Primary Shala Ratnara",21.50402,80.15112,0.6],["Shree Shakti Enterprise",21.4244,80.19409,0.6],["Pangoli River",21.45757,80.1912,0.6],["Dada Motors",21.44191,80.20354,0.6],["Industrial Training Institute Gondia",21.4588,80.19626,0.6],["Academy of Premier Professional Studies",21.45,80.2,0.6],["Mundra Electricals",21.47649,80.19473,0.6],["Juice Factory - Gondia",21.46393,80.19044,0.6],["Shree Laxmi Computer Institute",21.45881,80.19604,0.6],["Bajpai Chowk",21.44986,80.17915,0.6],["Durga Chowk",21.45882,80.19129,0.6],["Happy Hearts Preschool, Gondia",21.45881,80.19604,0.6],["Nakshatra Jyotishi Janma Kundali Works",21.45821,80.20008,0.6],["SHREE Packaging",21.4416,80.19318,0.6],["Gondiya College",21.4643,80.17171,0.6],["Homi Nashine Architects",21.45929,80.19476,0.6],["Homi Nashine Architects",21.46481,80.18311,0.6],["Hanuman Mandir",21.46049,80.19618,0.59],["Balaji Clinic",21.46516,80.18656,0.59],["New Bharat Tyre Remoulding work Mundipar MIDC Gondia",21.47672,80.1947,0.59],["Manohar Municipal Higher Secondary School",21.4601,80.1955,0.59],["Yash Garment",21.45838,80.19446,0.59],["Vidya Niketan Public School, Gondia",21.47802,80.19518,0.59],["Laxmi jewellers Gondia",21.45387,80.20387,0.59],["Laxmi jewellers Gondia",21.45314,80.19342,0.59],["Oxygen NEET JEE Pre-Foundation",21.4601,80.19617,0.59],["Ansari Computer Shop",21.45977,80.19505,0.59],["Sarasvati Shishu Mandir Primary School Ramngr",21.46427,80.18197,0.59],["Shree Gajanan auto spare parts & repairing & water services",21.47023,80.19369,0.59],["Khamari Bus Stop",21.44288,80.25331,0.59],["Manoharbhai Patel Institute of Engineering and Technology",21.48704,80.17554,0.59],["Laxmi Finance",21.44402,80.20132,0.59],["Gupta Homoeo Clinic",21.45787,80.20139,0.58],["Shyam Sales",21.4586,80.18639,0.58],["Rangoli Designer Studio",21.46463,80.19301,0.58],["Arora Tours and Travels",21.45,80.2,0.58],["J M High School, Gondia",21.45881,80.19604,0.58],["Mundra Electricals",21.44333,80.20103,0.58],["IndianOil",21.46949,80.18841,0.58],["Menghani Agencies",21.45844,80.19119,0.58],["Seeta agencies",21.45,80.2,0.58],["Kali Mata Mandir",21.46552,80.18758,0.58],["Gadget Palace",21.47331,80.1784,0.58],["Divine Gifts Gondia",21.44426,80.19137,0.58],["Ms-Cit-Gondia Public School Gondia",21.45847,80.21935,0.58],["MIET Gondia",21.47607,80.18945,0.58],["Agarwal College",21.46463,80.17134,0.58],["MIET Gondia",21.48565,80.17748,0.58],["Sai Krupa Rice Mill",21.43662,80.21203,0.58],["IndianOil",21.45061,80.20073,0.58],["Janta Diagnostics & Day Care Polyclinic",21.45881,80.19604,0.58],["Adhunik Foam",21.45928,80.19254,0.58],["Milife Classes",21.50513,80.21483,0.57],["Gangabai Hospital",21.4592,80.19759,0.57],["Sharjahan Biryani Centre",21.47332,80.18834,0.57],["World of Computer and Air Cafe",21.45708,80.20303,0.57],["Hope Hrudayalay & Sonography X-Ray Center",21.45881,80.19604,0.57],["Dr.Pandhare's Ossicare The fracture & joint clinic",21.47467,80.18681,0.57],["Nagpur Tyres",21.42806,80.19339,0.57],["Pratap Lawns",21.45388,80.19769,0.57],["Progressive Hindi High School Gondia",21.46027,80.20801,0.57],["Modative Architects",21.45477,80.1937,0.57],["Mudaliar Madam's Coaching Classes",21.44686,80.19579,0.57],["Shri Jain Kushal Bhavan",21.45491,80.19228,0.57],["Ramani Bajaj",21.43694,80.20186,0.57],["Satguru Steel Railing's & Pipe",21.45,80.2,0.57],["Sharda Conv School",21.44488,80.19425,0.57],["Hotel Rasna",21.42729,80.19395,0.57],["Blue Diamond Restaurant and Bar",21.47006,80.13776,0.57],["Shriram Cloth Stores Gondia",21.44441,80.20174,0.57],["Saur urja Gondia",21.46463,80.19301,0.57],["Mudaliar Madam's Coaching Classes",21.47412,80.19671,0.57],["Aasoli Bus Stop",21.4771,80.26721,0.57],["Aasoli Bus Stop",21.47932,80.2656,0.57],["Sardaar ji",21.46386,80.19375,0.57],["Khudanawali Mata Mandir",21.45692,80.19347,0.57],["Vibrant Restaurant",21.47726,80.1724,0.57],["Limra Fruits & Juice Center",21.46398,80.19067,0.57],["Sushma upper primary school chichtoli gondia",21.48329,80.1933,0.57],["BARVE Opticals",21.46463,80.19301,0.57],["Satguru Steel Railing's & Pipe",21.46269,80.19574,0.57],["JMB Enfield OWNER service POINT",21.47428,80.1869,0.57],["Asian Fire Engineering College",21.47443,80.16602,0.57],["Om Hospital",21.46407,80.19116,0.57],["Shri Gurunanak Junior College",21.45622,80.19402,0.57],["Soham Menswear and Boyswear",21.43694,80.20186,0.56],["Khalsa Sewa Dal GONDIA",21.44042,80.20027,0.56],["H.B.T Mobile care",21.45997,80.19461,0.56],["Mahavir Marwadi Science College",21.46583,80.19841,0.56],["Sarika Restaurant",21.46605,80.19977,0.56],["MAHEK THALI GHAR Gondia",21.47649,80.19473,0.56],["Balajjee Cars",21.45715,80.19485,0.56],["Siddharth Printing Press",21.45839,80.18819,0.56],["Shiv Temple",21.45927,80.19307,0.56],["Mahindra Provincial Automobile Company",21.44491,80.2017,0.56],["Dr.Khobragade Piles & Laser Centre, Gondia",21.44686,80.19579,0.56],["Swaraj Public School Gondia M.H.",21.43562,80.19707,0.56],["Ram Bharose Iron Stores",21.45153,80.19725,0.56],["Mittal Vihar",21.45,80.2,0.56],["Tapping Feets",21.45881,80.19604,0.56],["tappingfeets",21.45589,80.19848,0.56],["Indo-American Montessori Pre School",21.45833,80.19256,0.56],["Nirmal Talkies",21.45134,80.20049,0.56],["Limra Fruits & Juice Center",21.46383,80.19748,0.56],["Gondia Bus Depot",21.46993,80.20086,0.56],["Gondia Bus Stop",21.47029,80.20254,0.56],["Digital Baghele",21.42089,80.19353,0.56],["Jalaram Mandir",21.46333,80.18813,0.56],["Ap Restaurant",21.47239,80.20363,0.56],["HDFC Life",21.46245,80.22098,0.56],["Chutiya Post Office",21.43672,80.14954,0.56],["Greeno Hitech Nursery",21.45107,80.20104,0.56],["Shree Bhagwati Construction Material Suppliers",21.45395,80.19881,0.56],["Tapping Feets",21.44823,80.19691,0.56],["Indo-American Montessori Pre School",21.47649,80.19473,0.56],["Juice Factory",21.45862,80.19491,0.56],["Ascent Public School Gondia",21.45774,80.18143,0.55],["Brahmvadi Mandir Ambaji Dham",21.45665,80.19086,0.55],["Top Fitness Academy",21.46976,80.21008,0.55],["Anil opticals",21.45881,80.19604,0.55],["Bahekar Superspeciality Hospital and Medical Research Centre",21.45689,80.20539,0.55],["Mona Tyres Group",21.43439,80.20934,0.55],["Prabhu's Parlour.",21.45,80.2,0.55],["Ganesh Online & Digital Banking Services",21.45881,80.19604,0.55],["Shree Ganga Traders",21.43631,80.19791,0.55],["The Konark Urban Credit Co-Operative Society Ltd., Gondia Karanja",21.42799,80.19357,0.55],["Aaj Newsroom",21.45184,80.1988,0.55],["CAFE Expresso",21.464,80.19098,0.55],["Nagewar Medical gondia",21.47649,80.19473,0.55],["Mobile Covers + Smart Fone Accesories",21.45881,80.19604,0.55],["Batana Post Office",21.49611,80.26396,0.55],["Fulchur High School",21.43583,80.20537,0.55],["dgupshupgondia",21.46918,80.20297,0.55],["Sindhi School",21.45512,80.18881,0.55],["Saint Joseph's Church",21.46332,80.19462,0.55],["Shiwaji dhaba",21.45881,80.19604,0.55],["Gayatri General Store",21.45715,80.20293,0.55],["Bhaskar Tattoo",21.46777,80.18848,0.55],["Kesar Familye Resturent Gondia",21.47731,80.20654,0.55],["Shoe Bazar",21.45801,80.19446,0.55],["Manewada Transport Private Limited",21.45113,80.2038,0.55],["Manewada Transport Private Limited",21.45347,80.2112,0.55],["Maharashtra Jeevan Pradhikaran",21.46433,80.19534,0.55],["Maya Builders and Devolopers",21.47281,80.1937,0.55],["Maya Builders and Devolopers",21.48422,80.19749,0.55],["Navusha Garments LLP",21.46314,80.17883,0.54],["Dr Lal Pathlab Gondia",21.45881,80.19604,0.54],["Peer Shivanth Ji Ka Mandir",21.45722,80.18491,0.54],["Sanskar play school ,Gondia",21.46983,80.17869,0.54],["Shri Balaji Building Material Supplier",21.45602,80.19096,0.54],["Sahayog Multistate Credit Co-Oparative Society Ltd",21.4492,80.20001,0.54],["Vibrant Academy",21.43962,80.20148,0.54],["Star Academy",21.47331,80.1784,0.54],["क्रांतिज्योती सावित्रीबाई फुले वाचनालय, टेमनी",21.46951,80.20345,0.54],["Ganj Bazaar",21.45471,80.19055,0.54],["Adarsh Convent School",21.45583,80.21054,0.54],["CSC Center Indiranagar Shioni",21.45881,80.19604,0.54],["Rishit Infracon Pvt Ltd",21.45,80.2,0.54],["Sainath Mandir",21.47256,80.19637,0.54],["Commerce Academy Gondia",21.47428,80.1869,0.54],["Ravi Building Material Supplier",21.45158,80.17731,0.54],["Mahalaxmi Electricals",21.45625,80.19289,0.54],["Navusha Garments LLP",21.45733,80.19218,0.54],["D.B. Science College, Gondia",21.47802,80.19518,0.54],["MS Hospital",21.48184,80.1785,0.54],["Aaj Newsroom",21.4502,80.19317,0.54],["MAHEK THALI GHAR Gondia",21.46386,80.19375,0.54],["Besure sainik canteen Fulchur Gondia",21.45628,80.19629,0.54],["Hyundai India",21.46853,80.18831,0.54],["JB Shoes Collection",21.47649,80.19473,0.54],["Navinstudio",21.47331,80.1784,0.54],["Crystal Gps",21.42417,80.23196,0.54],["BrainCheckergondia",21.45672,80.20502,0.54],["VIKAS Medical Stores RE.",21.45881,80.19604,0.54],["Hotel Riya Imperrial",21.45502,80.1954,0.54],["Chaii Tapri",21.44105,80.20026,0.54],["Kripan Sheti Sewalaya",21.47731,80.20654,0.54],["Cafe Hashtag",21.4588,80.19626,0.54],["Gondia Post Office",21.46024,80.19652,0.53],["Chakradhar Swami Temple",21.47428,80.1869,0.53],["BHJ College",21.465,80.20385,0.53],["S M Patel Jr College Rail Toli",21.46363,80.19354,0.53],["Bhagat Steel Works",21.45347,80.2112,0.53],["Manuja Agency",21.45466,80.1898,0.53],["IIDM Best Instiute for Interior Design Program",21.44686,80.19579,0.53],["UCMAS Abacus Ring Road Gondia",21.47071,80.198,0.53],["Shri Balaji Buildcon",21.43694,80.20186,0.53],["Buddha Vihar",21.43256,80.187,0.53],["Matashakati Mandir",21.46544,80.17676,0.53],["Gondiya Freight Company",21.45195,80.19218,0.53],["Shoe centre",21.45861,80.19465,0.53],["Santosh Coaching Classes",21.45,80.2,0.53],["Greeno Hitech Nursery",21.45347,80.2112,0.53],["Green Land Loan",21.47244,80.20411,0.53],["D.B. Science College Gondia",21.45749,80.1872,0.53],["Dr.Pandhare's Ossicare The fracture & joint clinic",21.47288,80.19677,0.53],["Dr.Pandhare's Ossicare The fracture & joint clinic",21.45867,80.18574,0.53],["Zilla Parishad Upper Prathamik Shala",21.47427,80.14027,0.53],["Vishnu Rice Mill, Gondia",21.43977,80.20972,0.53],["Gondiya Medical",21.45866,80.19479,0.53],["Genius Kids Convent",21.49498,80.1993,0.53],["Laxmi Traders",21.4409,80.20402,0.53],["Maharashtra.artsnprints.com Gondia",21.45881,80.19604,0.53],["Anand Garments",21.45866,80.19279,0.53],["JB Shoes Collection",21.4509,80.18835,0.53],["New Delhi Hotel",21.45532,80.19505,0.53],["Chanchal Ben School",21.47518,80.19306,0.52],["LucK Parlour",21.45881,80.19604,0.52],["Dr. Vikas Jain BJ Hospital Gondia",21.44686,80.19579,0.52],["Genius Kids Convent",21.45448,80.19849,0.52],["Odyssey Computers",21.45892,80.19452,0.52],["Sant Gadge Baba School",21.46495,80.17374,0.52],["Indian Oil Corporation Ltd.",21.45631,80.20795,0.52],["Success Computer Institute",21.43324,80.19431,0.52],["Pranay Agrawal Electricals",21.43694,80.20186,0.52],["Jaan Gondia",21.45881,80.19604,0.52],["Turkar Agarbatti Gruh Udyog",21.45881,80.19604,0.52],["Karemore,s restro",21.4588,80.19604,0.52],["Zafar Printz",21.46451,80.19161,0.52],["Gabaru's Cake Corner",21.45798,80.1991,0.52],["Chaiosa",21.45881,80.19604,0.52],["Milan Lawn",21.45929,80.20592,0.52],["Kakaji Bakery",21.48288,80.20799,0.52],["Maitry Vidyalay Chulod",21.43705,80.23978,0.52],["KodeKalp Global Technologies",21.43341,80.20741,0.52],["Sri Saileela agencies",21.45768,80.18938,0.52],["AP Restaurant",21.47251,80.18909,0.52],["Shree Homeo Clinic",21.4548,80.19438,0.52],["Soni Electrical",21.45896,80.1946,0.51],["Sai Mandir",21.42483,80.23759,0.51],["Bharat Laxmi Store",21.45928,80.19363,0.51],["NEXA",21.45576,80.18603,0.51],["Boys Hostel",21.48498,80.17766,0.51],["Palan Super Market",21.45828,80.19215,0.51],["Gondia Market",21.47188,80.18991,0.51],["MSAMC College",21.48106,80.17882,0.51],["Maharashtra Industrial Development Corporation",21.47746,80.13588,0.51],["Guru Gorakhnath Hospital",21.45625,80.18417,0.51],["Shivaji Dhaba and Family Restaurant",21.43005,80.19317,0.51],["Vibha Hardware Gallery",21.45662,80.19261,0.5]];
+function lbOverturePoi(map){
+ if(!window.L||map._lbPoi)return;
+ map._lbPoi=L.layerGroup().addTo(map);
+ try{map.attributionControl.addAttribution('Places \u00a9 Overture Maps Foundation')}catch(e){}
+ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function draw(){
+  map._lbPoi.clearLayers();
+  var z=map.getZoom();if(z<15)return;
+  var b=map.getBounds();
+  var rows=LB_OVERTURE_POI_GONDIA.filter(function(r){return b.contains([r[1],r[2]])});
+  rows.sort(function(a,c){return c[3]-a[3]});
+  var cap=z>=17?110:z>=16?70:40,placed=[],shown=0;
+  rows.forEach(function(r){
+   if(shown>=cap)return;
+   var pt=map.latLngToContainerPoint([r[1],r[2]]),w=r[0].length*6.5+14;
+   var box=[pt.x-w/2,pt.y-8,pt.x+w/2,pt.y+8];
+   for(var i=0;i<placed.length;i++){var b2=placed[i];if(!(box[2]<b2[0]||box[0]>b2[2]||box[3]<b2[1]||box[1]>b2[3]))return}
+   placed.push(box);shown++;
+   var icon=L.divIcon({className:'lb-poi-label',html:'<span style="display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 system-ui,sans-serif;color:#334155;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 3px #fff"><span style="color:#b45309">\u2022</span> '+esc(r[0])+'</span>',iconSize:[0,0]});
+   L.marker([r[1],r[2]],{icon:icon,interactive:false,keyboard:false}).addTo(map._lbPoi);
+  });
+ }
+ map.on('moveend zoomend',draw);draw();
+}
+
 function lbDetailedTiles(map,lang){
  var osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
  osm.addTo(map);
+ try{lbOverturePoi(map)}catch(e){}
  function load(src,cb){var sc=document.createElement('script');sc.src=src;sc.onload=function(){cb(true)};sc.onerror=function(){cb(false)};document.head.appendChild(sc)}
  if(!document.getElementById('lbMaplibreCss')){var l=document.createElement('link');l.id='lbMaplibreCss';l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(l)}
  load('https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js',function(ok){
@@ -21901,6 +21938,7 @@ function lbDetailedTiles(map,lang){
    if(!ok2||!L.maplibreGL)return;
    fetch('https://tiles.openfreemap.org/styles/liberty').then(function(r){return r.json()}).then(function(style){
     (style.layers||[]).forEach(function(ly){
+     if(ly.id&&ly.id.indexOf('poi_')===0&&ly.minzoom!=null)ly.minzoom=Math.max(14,ly.minzoom-1);
      if(ly.layout&&ly.layout['text-field']&&JSON.stringify(ly.layout['text-field']).indexOf('name')>-1){
       ly.layout['text-field']=lang==='hi'
        ?['coalesce',['get','name:hi'],['get','name:nonlatin'],['get','name']]
@@ -23603,7 +23641,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v157 (2.56)';
+   d.textContent='Lazy Billing v161 (2.60) BETA';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27181,6 +27219,410 @@ if(typeof _vS98==='function'){
 
 })();
 </script>
+<script id="beta-vyapar-v116">
+/* v116 BETA ONLY (staging): Vyapar-style lacking features, apne style mein.
+   v116 fix: Party Groups ab existing system (PS().pgroups + p.grp array) use karta hai,
+   aur Recycle Bin restore sync tombstone (D._del) saaf karke _u naya karta hai.
+   1) Bank + Cash balance  2) Party groups  3) Recycle bin (30 din)
+   4) Cheque list  5) Aging report (udhar kitna purana)
+   Live par tabhi jayega jab user Beta mein test karke haan bole. */
+(function(){
+'use strict';
+function t(en,hi){try{return (window.lbHi&&lbHi())?hi:en}catch(e){return en}}
+function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function mny(n){try{return money(n)}catch(e){return '₹'+Math.round(+n||0).toLocaleString('en-IN')}}
+function uid2(){try{return uid()}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}}
+/* Party Groups: EXISTING system hi use hota hai — PS().pgroups=[{id,name}],
+   party.grp = group ids ka ARRAY (ek party kai groups mein ho sakti hai).
+   v115 Beta ka alag D.pgroups (strings) + p.grp=string yahan migrate ho jata hai. */
+function psGroups(){try{var p=PS();p.pgroups=p.pgroups||[];return p.pgroups}catch(e){return[]}}
+function grpByName(n){n=String(n||'').trim().toLowerCase();
+ return psGroups().filter(function(g){return String(g.name||'').trim().toLowerCase()===n})[0]||null}
+function ensureGroup(name){var g=grpByName(name);
+ if(!g){g={id:'pg'+uid2(),name:String(name).trim()};psGroups().push(g)}return g}
+function grpMembers(gid){
+ if(typeof pgMembers==='function'){try{return pgMembers(gid)}catch(e){}}
+ return (D.parties||[]).filter(function(p){return Array.isArray(p.grp)&&p.grp.indexOf(gid)>=0})}
+function migrateGroups(){
+ var changed=false;
+ if(Array.isArray(D.pgroups)){
+  D.pgroups.forEach(function(g){
+   var n=(typeof g==='string')?g:(g&&g.name);
+   if(n&&String(n).trim()&&!grpByName(n))
+    psGroups().push({id:(g&&g.id)||('pg'+uid2()),name:String(n).trim()});
+  });
+  delete D.pgroups;changed=true;
+ }
+ (D.parties||[]).forEach(function(p){
+  if(typeof p.grp==='string'){
+   var n=p.grp.trim();
+   if(n)p.grp=[ensureGroup(n).id];else delete p.grp;
+   changed=true;
+  }else if(p.grp&&!Array.isArray(p.grp)){delete p.grp;changed=true}
+ });
+ return changed;
+}
+function ensure(){
+ if(typeof D==='undefined'||!D)return false;
+ D.bankAccts=D.bankAccts||[];D.cheques=D.cheques||[];D.bin=D.bin||[];
+ D.transfers=D.transfers||[];
+ if(D.cashOpen==null)D.cashOpen=0;
+ /* 30 din se purana bin saaf */
+ var cut=Date.now()-30*864e5;
+ D.bin=D.bin.filter(function(x){return x.at>cut});
+ if(migrateGroups()){try{save()}catch(e){}}
+ return true;
+}
+function modeOf(x){var v=String((x&&x.pt)||'Cash');return v}
+function balances(){
+ ensure();
+ var cash=+D.cashOpen||0,bank=0,upi=0,chqIn=0;
+ D.bankAccts.forEach(function(a){bank+=+a.open||0});
+ (D.pays||[]).forEach(function(x){
+  if(x.x||x.ret)return;
+  var a=+x.amt||0,md=modeOf(x),sgn=x.out?-1:1;
+  if(md==='Cash')cash+=sgn*a;
+  else if(md==='UPI'){bank+=sgn*a;upi+=sgn*a}
+  else if(md==='Bank Transfer')bank+=sgn*a;
+  else if(md==='Cheque'&&!x.out)chqIn+=a;
+ });
+ (D.exps||[]).forEach(function(x){
+  var a=+x.amt||0,md=modeOf(x);
+  if(md==='Cash')cash-=a;else if(md==='UPI'||md==='Bank Transfer')bank-=a;
+ });
+ (D.transfers||[]).forEach(function(x){
+  var a=+x.amt||0;
+  if(x.from==='cash'&&x.to==='bank'){cash-=a;bank+=a}
+  if(x.from==='bank'&&x.to==='cash'){bank-=a;cash+=a}
+ });
+ (D.cheques||[]).forEach(function(c){
+  if(c.status!=='cleared')return;
+  var a=+c.amt||0;
+  if(c.dir==='in')bank+=a;else bank-=a;
+ });
+ return {cash:cash,bank:bank,upi:upi,chqPending:chqIn};
+}
+window.lbBetaBal=balances;
+
+/* ---------- Recycle bin: delete se pehle snapshot ---------- */
+function labelOf(kind,o){
+ try{
+  if(kind==='bills')return t('Sale bill','बिक्री बिल')+' #'+o.no+' · '+mny(o.total);
+  if(kind==='docs')return (o.t||'doc')+' #'+o.no+' · '+mny(o.total);
+  if(kind==='pays')return (o.out?t('Payment-Out','भुगतान दिया'):t('Payment-In','भुगतान मिला'))+' · '+mny(o.amt)+(o.note?' · '+o.note:'');
+  if(kind==='parties')return t('Party','पार्टी')+' · '+(o.name||'');
+  if(kind==='items')return t('Item','आइटम')+' · '+(o.name||'');
+  if(kind==='exps')return t('Expense','खर्च')+' · '+mny(o.amt)+(o.note?' · '+o.note:'');
+ }catch(e){}
+ return kind;
+}
+var BIN_KINDS={bills:1,docs:1,pays:1,parties:1,items:1,exps:1};
+function snap(kind,o){
+ if(!ensure()||!BIN_KINDS[kind]||!o)return;
+ var key=kind+'/'+(o.id||o.no);
+ if(D.bin.some(function(x){return x.key===key&&Date.now()-x.at<5000}))return;
+ D.bin.unshift({id:uid2(),key:key,kind:kind,at:Date.now(),label:labelOf(kind,o),
+   data:JSON.parse(JSON.stringify(o))});
+ if(D.bin.length>200)D.bin.length=200;
+}
+if(typeof delRec==='function'&&!delRec.__betaBin){
+ var _delRec=delRec;
+ var wrapped=function(c,o){try{snap(c,o)}catch(e){}return _delRec(c,o)};
+ wrapped.__betaBin=1;
+ try{delRec=wrapped}catch(e){}
+ window.delRec=wrapped;
+}
+window.lbBetaRestore=function(id){
+ ensure();
+ var i=D.bin.findIndex(function(x){return x.id===id});if(i<0)return;
+ var e=D.bin[i],o=JSON.parse(JSON.stringify(e.data)),kind=e.kind;
+ D[kind]=D[kind]||[];
+ var exists=D[kind].some(function(x){return (o.id&&x.id===o.id)||(kind==='bills'&&x.no===o.no)});
+ if(exists){alert(t('This is already back in the app.','यह पहले से ऐप में वापस है।'));return}
+ /* Sync tombstone saaf + _u naya: warna mergeAll restored record ko
+    purana samajh kar dobara delete kar dega. Bill ke saath wale
+    'With bill #' payments bhi isi function se restore hote hain. */
+ var _tb=(D._del&&o.id&&D._del[kind+'/'+o.id])||0;
+ if(D._del&&o.id)delete D._del[kind+'/'+o.id];
+ o._u=Math.max(Date.now(),_tb+1);
+ D[kind].push(o);
+ migrateGroups();
+ /* stock wapas theek karo: delete par stock jud gaya tha, restore par ghatega */
+ try{
+  if(kind==='bills'&&!o.x)(o.lines||[]).forEach(function(l){
+   var it=(l.iid&&typeof I==='function'&&I(l.iid))||(typeof findI==='function'&&findI(l.name));
+   if(it)it.qty=Math.round((it.qty-(+l.qty||0))*100)/100;});
+  if(kind==='docs'&&typeof stockFx==='function'&&!o.x)stockFx(o,1);
+  if(kind==='pays'&&o.ret&&!o.x)(o.lines||[]).forEach(function(l){
+   var it=(l.iid&&typeof I==='function'&&I(l.iid))||(typeof findI==='function'&&findI(l.name));
+   if(it)it.qty=Math.round((it.qty+(+l.qty||0))*100)/100;});
+ }catch(err){}
+ D.bin.splice(i,1);
+ /* bill ke saath gaya payment bhi wapas */
+ if(kind==='bills'){
+  var note='With bill #'+o.no;
+  D.bin.filter(function(x){return x.kind==='pays'&&x.data.note===note}).slice()
+   .forEach(function(x){window.lbBetaRestore(x.id)});
+ }
+ save();render();window.lbBeta('bin');
+};
+window.lbBetaBinDel=function(id){
+ ensure();D.bin=D.bin.filter(function(x){return x.id!==id});save();window.lbBeta('bin');
+};
+
+/* ---------- Aging: udhar kitna purana (FIFO: payment sabse purane bill se kata) ---------- */
+function aging(){
+ ensure();
+ var now=Date.now(),buckets=[0,0,0,0],rows=[];
+ (D.parties||[]).forEach(function(p){
+  var due=[];
+  if((+p.open||0)>0)due.push({date:now-91*864e5,amt:+p.open});
+  (D.bills||[]).forEach(function(b){
+   if(b.pid===p.id&&!b.x)due.push({date:+b.date||now,amt:+b.total||0});});
+  due.sort(function(a,b){return a.date-b.date});
+  var paid=0;
+  (D.pays||[]).forEach(function(x){
+   if(x.pid===p.id&&!x.x)paid+=x.out?-(+x.amt||0):(+x.amt||0);});
+  (D.docs||[]).forEach(function(d){
+   if(d.pid!==p.id||d.x)return;
+   if(d.t==='pur')paid+=+d.total||0;
+   if(d.t==='pret')paid-=+d.total||0;});
+  var pb=[0,0,0,0];
+  due.forEach(function(d){
+   var left=d.amt;
+   if(paid>0){var cut=Math.min(paid,left);left-=cut;paid-=cut}
+   if(left<=0.009)return;
+   var days=Math.floor((now-d.date)/864e5);
+   var bi=days<=30?0:days<=60?1:days<=90?2:3;
+   pb[bi]+=left;buckets[bi]+=left;
+  });
+  var tot=pb[0]+pb[1]+pb[2]+pb[3];
+  if(tot>0.009)rows.push({name:p.name,phone:p.phone||'',b:pb,tot:tot});
+ });
+ rows.sort(function(a,b){return b.tot-a.tot});
+ return {buckets:buckets,rows:rows};
+}
+window.lbBetaAging=aging;
+
+/* ---------- Panel UI ---------- */
+var TAB='bank';
+function btn(tab,label){return '<button onclick="lbBeta(\''+tab+'\')" style="flex:1;padding:10px 4px;border-radius:10px;border:1px solid #d7e3e3;font-weight:700;font-size:13px;cursor:pointer;'+
+ (TAB===tab?'background:#006b6b;color:#fff':'background:#fff;color:#0d2b45')+'">'+label+'</button>'}
+function row(l,r,sub){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #eef3f3"><div><b>'+l+'</b>'+
+ (sub?'<div style="color:#7a8794;font-size:12.5px">'+sub+'</div>':'')+'</div><div style="text-align:right;font-weight:800">'+r+'</div></div>'}
+function inp(id,ph,type){return '<input id="'+id+'" type="'+(type||'text')+'" placeholder="'+ph+'" style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #cfdede;border-radius:10px;margin:4px 0;font-size:15px">'}
+function bigBtn(label,fn){return '<button onclick="'+fn+'" style="width:100%;padding:13px;border:0;border-radius:12px;background:#006b6b;color:#fff;font-weight:800;font-size:15px;margin-top:8px;cursor:pointer">'+label+'</button>'}
+
+function vBank(){
+ var b=balances(),h='';
+ h+='<div style="display:flex;gap:10px;margin-bottom:6px">'
+  +'<div style="flex:1;background:#e8f4f1;border-radius:14px;padding:14px"><div style="color:#5b6b7a;font-size:13px">'+t('Cash in hand','हाथ में नकद')+'</div><div style="font-size:24px;font-weight:900">'+mny(b.cash)+'</div></div>'
+  +'<div style="flex:1;background:#eaf0fb;border-radius:14px;padding:14px"><div style="color:#5b6b7a;font-size:13px">'+t('Bank balance','बैंक बैलेंस')+'</div><div style="font-size:24px;font-weight:900">'+mny(b.bank)+'</div></div></div>';
+ h+='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('UPI + Bank Transfer payments go to Bank. Cheque goes to Bank only after it clears.','UPI + बैंक ट्रांसफर भुगतान बैंक में जाता है। चेक क्लियर होने पर ही बैंक में जुड़ता है।')+'</div>';
+ h+='<h3 style="margin:14px 0 4px">'+t('Bank accounts','बैंक खाते')+'</h3>';
+ if(!D.bankAccts.length)h+='<div style="color:#7a8794">'+t('No bank account added yet.','अभी कोई बैंक खाता नहीं जोड़ा।')+'</div>';
+ D.bankAccts.forEach(function(a){
+  h+=row(escH(a.name),mny(a.open),t('Opening balance','शुरुआती बैलेंस'))
+   +'<button onclick="lbBetaDelBank(\''+a.id+'\')" style="border:0;background:none;color:#c0392b;font-size:13px;cursor:pointer;padding:2px 0">'+t('Remove','हटाएँ')+'</button>';
+ });
+ h+=inp('bbName',t('Bank name (example: SBI Gondia)','बैंक का नाम (जैसे SBI Gondia)'))
+   +inp('bbOpen',t('Opening balance ₹','शुरुआती बैलेंस ₹'),'number')
+   +bigBtn(t('Add bank account','बैंक खाता जोड़ें'),'lbBetaAddBank()');
+ h+='<h3 style="margin:18px 0 4px">'+t('Cash opening + transfer','नकद शुरुआत + ट्रांसफर')+'</h3>'
+   +inp('bbCash',t('Cash opening balance ₹ (now: ','नकद शुरुआती बैलेंस ₹ (अभी: ')+mny(D.cashOpen)+')','number')
+   +bigBtn(t('Save cash opening','नकद शुरुआत सेव करें'),'lbBetaCashOpen()')
+   +inp('bbTrAmt',t('Transfer amount ₹','ट्रांसफर रकम ₹'),'number')
+   +'<div style="display:flex;gap:8px"><button onclick="lbBetaTransfer(\'cash\',\'bank\')" style="flex:1;padding:12px;border-radius:12px;border:1px solid #006b6b;background:#fff;color:#006b6b;font-weight:800;cursor:pointer">'+t('Cash → Bank','नकद → बैंक')+'</button>'
+   +'<button onclick="lbBetaTransfer(\'bank\',\'cash\')" style="flex:1;padding:12px;border-radius:12px;border:1px solid #006b6b;background:#fff;color:#006b6b;font-weight:800;cursor:pointer">'+t('Bank → Cash','बैंक → नकद')+'</button></div>';
+ var recent=(D.pays||[]).filter(function(x){return !x.x&&!x.ret}).slice(-8).reverse();
+ if(recent.length){
+  h+='<h3 style="margin:18px 0 4px">'+t('Recent payments','हाल के भुगतान')+'</h3>';
+  recent.forEach(function(x){
+   var p=(D.parties||[]).find(function(q){return q.id===x.pid});
+   h+=row(escH(p?p.name:'—'),(x.out?'−':'+')+mny(x.amt),escH(modeOf(x))+' · '+new Date(+x.date||Date.now()).toLocaleDateString('en-IN'));
+  });
+ }
+ return h;
+}
+function vGroups(){
+ var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Make groups like Mistri, Area, Builder. See group balance together. One party can be in many groups.','मिस्त्री, एरिया, बिल्डर जैसे ग्रुप बनाएँ। ग्रुप का बैलेंस एक साथ देखें। एक पार्टी कई ग्रुप में हो सकती है।')+'</div>';
+ h+=inp('bgName',t('New group name','नए ग्रुप का नाम'))+bigBtn(t('Make group','ग्रुप बनाएँ'),'lbBetaAddGroup()');
+ var groups=psGroups().slice();
+ if(!groups.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No group yet.','अभी कोई ग्रुप नहीं।')+'</div>';
+ groups.forEach(function(g){
+  var members=grpMembers(g.id);
+  var tot=0;members.forEach(function(p){try{tot+=bal(p)}catch(e){}});
+  h+='<h3 style="margin:16px 0 2px">'+escH(g.name)+' <span style="color:#7a8794;font-size:13px">· '+members.length+' '+t('parties','पार्टी')+' · '+t('balance','बैलेंस')+' '+mny(tot)+'</span></h3>';
+  members.forEach(function(p){
+   var b=0;try{b=bal(p)}catch(e){}
+   h+=row(escH(p.name),mny(b),escH(p.phone||''));
+  });
+  if(members.length)h+='<button onclick="lbBetaGroupNums(\''+g.id+'\')" style="border:1px solid #006b6b;background:#fff;color:#006b6b;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;margin-top:6px">'+t('Copy group numbers (for reminder)','ग्रुप के नंबर कॉपी करें (रिमाइंडर के लिए)')+'</button>';
+ });
+ if(groups.length){
+  h+='<h3 style="margin:18px 0 4px">'+t('Put party in a group (tap to add or remove)','पार्टी को ग्रुप में डालें (जोड़ने या हटाने के लिए दबाएँ)')+'</h3>';
+  (D.parties||[]).slice(0,60).forEach(function(p){
+   var chips=groups.map(function(g){
+    var on=Array.isArray(p.grp)&&p.grp.indexOf(g.id)>=0;
+    return '<button onclick="lbBetaToggleGroup(\''+p.id+'\',\''+g.id+'\')" style="padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #006b6b;'+(on?'background:#006b6b;color:#fff':'background:#fff;color:#006b6b')+'">'+(on?'✓ ':'')+escH(g.name)+'</button>';
+   }).join(' ');
+   h+='<div style="padding:8px 2px;border-bottom:1px solid #eef3f3"><b>'+escH(p.name)+'</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+chips+'</div></div>';
+  });
+  if((D.parties||[]).length>60)h+='<div style="color:#7a8794;font-size:13px;margin-top:6px">'+t('First 60 parties shown in Beta.','Beta में पहली 60 पार्टी दिख रही हैं।')+'</div>';
+ }
+ return h;
+}
+function vBin(){
+ var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Deleted bills, payments, parties and items stay here for 30 days. Restore is free for everyone.','हटाए गए बिल, भुगतान, पार्टी और आइटम 30 दिन यहाँ रहते हैं। वापस लाना सबके लिए मुफ़्त है।')+'</div>';
+ if(!D.bin.length)return h+'<div style="color:#7a8794">'+t('Recycle bin is empty.','रिसाइकल बिन खाली है।')+'</div>';
+ D.bin.forEach(function(x){
+  h+=row(escH(x.label),'<button onclick="lbBetaRestore(\''+x.id+'\')" style="border:0;background:#006b6b;color:#fff;border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer">'+t('Restore','वापस लाएँ')+'</button>',
+    new Date(x.at).toLocaleString('en-IN')+' · <a href="#" onclick="lbBetaBinDel(\''+x.id+'\');return false" style="color:#c0392b">'+t('delete forever','हमेशा के लिए हटाएँ')+'</a>');
+ });
+ return h;
+}
+function vCheque(){
+ var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('Cheque received or given. Mark cleared when money reaches the bank.','चेक मिला या दिया। पैसा बैंक में आने पर क्लियर करें।')+'</div>';
+ var list=D.cheques.slice().sort(function(a,b){return (+a.date||0)-(+b.date||0)});
+ if(!list.length)h+='<div style="color:#7a8794">'+t('No cheque yet.','अभी कोई चेक नहीं।')+'</div>';
+ list.forEach(function(c){
+  var st=c.status==='cleared'?t('Cleared','क्लियर'):c.status==='bounced'?t('Bounced','बाउंस'):t('Pending','बाकी');
+  var col=c.status==='cleared'?'#1e8449':c.status==='bounced'?'#c0392b':'#b7791f';
+  h+=row((c.dir==='in'?'⬇ ':'⬆ ')+escH(c.party||'—')+' · '+mny(c.amt),
+    '<span style="color:'+col+'">'+st+'</span>',
+    t('Cheque','चेक')+' '+(escH(c.no||'—'))+' · '+new Date(+c.date||Date.now()).toLocaleDateString('en-IN')
+    +(c.status==='pending'?' · <a href="#" onclick="lbBetaChqStatus(\''+c.id+'\',\'cleared\');return false">'+t('mark cleared','क्लियर करें')+'</a> · <a href="#" onclick="lbBetaChqStatus(\''+c.id+'\',\'bounced\');return false" style="color:#c0392b">'+t('bounced','बाउंस')+'</a>':''));
+ });
+ h+='<h3 style="margin:16px 0 4px">'+t('Add cheque','चेक जोड़ें')+'</h3>'
+  +'<div style="display:flex;gap:8px"><button id="bcDirIn" onclick="lbBetaChqDir(\'in\')" style="flex:1;padding:11px;border-radius:10px;border:1px solid #006b6b;font-weight:800;cursor:pointer">'+t('Received','मिला')+'</button>'
+  +'<button id="bcDirOut" onclick="lbBetaChqDir(\'out\')" style="flex:1;padding:11px;border-radius:10px;border:1px solid #006b6b;font-weight:800;cursor:pointer">'+t('Given','दिया')+'</button></div>'
+  +inp('bcParty',t('Party name','पार्टी का नाम'))
+  +inp('bcNo',t('Cheque number','चेक नंबर'))
+  +inp('bcAmt',t('Amount ₹','रकम ₹'),'number')
+  +inp('bcDate','','date')
+  +bigBtn(t('Save cheque','चेक सेव करें'),'lbBetaAddCheque()');
+ return h;
+}
+function vAging(){
+ var a=aging(),labels=['0–30 '+t('days','दिन'),'31–60 '+t('days','दिन'),'61–90 '+t('days','दिन'),'90+ '+t('days','दिन')];
+ var cols=['#e8f4f1','#fff7e0','#ffe9d6','#fde8e8'];
+ var h='<div style="color:#7a8794;font-size:13px;margin-bottom:8px">'+t('How old is the money to receive. Oldest bills are settled first.','लेना कितना पुराना है। सबसे पुराना बिल पहले चुकता माना जाता है।')+'</div>';
+ h+='<div style="display:flex;gap:8px;flex-wrap:wrap">'+a.buckets.map(function(v,i){
+  return '<div style="flex:1;min-width:70px;background:'+cols[i]+';border-radius:12px;padding:12px;text-align:center"><div style="font-size:12.5px;color:#5b6b7a">'+labels[i]+'</div><div style="font-weight:900;font-size:17px">'+mny(v)+'</div></div>'}).join('')+'</div>';
+ if(!a.rows.length)h+='<div style="color:#7a8794;margin-top:12px">'+t('No money pending.','कोई पैसा बाकी नहीं।')+'</div>';
+ a.rows.slice(0,50).forEach(function(r){
+  h+=row(escH(r.name),mny(r.tot),labels.map(function(l,i){return r.b[i]>0.009?l+': '+mny(r.b[i]):''}).filter(Boolean).join(' · '));
+ });
+ return h;
+}
+window.lbBeta=function(tab){
+ if(!ensure())return;
+ TAB=tab||TAB;
+ var old=document.getElementById('lbBetaPanel');if(old)old.remove();
+ var d=document.createElement('div');d.id='lbBetaPanel';
+ d.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(10,22,51,.55);overflow:auto;padding:14px;box-sizing:border-box';
+ var body=TAB==='bank'?vBank():TAB==='groups'?vGroups():TAB==='bin'?vBin():TAB==='cheque'?vCheque():vAging();
+ d.innerHTML='<div style="max-width:760px;margin:10px auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 18px 50px rgba(0,0,0,.3)">'
+  +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:20px">'+t('New Beta features','नए Beta फीचर')+'</h2>'
+  +'<button onclick="document.getElementById(\'lbBetaPanel\').remove()" style="border:0;background:#eef3f3;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer">✕</button></div>'
+  +'<div style="color:#b7791f;font-size:13px;font-weight:700;margin:4px 0 12px">🧪 BETA — '+t('testing only, not live yet','सिर्फ़ टेस्टिंग, अभी लाइव नहीं')+'</div>'
+  +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">'
+  +btn('bank',t('Bank/Cash','बैंक/नकद'))+btn('groups',t('Groups','ग्रुप'))+btn('bin',t('Recycle Bin','रिसाइकल बिन'))+btn('cheque',t('Cheque','चेक'))+btn('aging',t('Aging','पुराना उधार'))
+  +'</div>'+body+'</div>';
+ document.body.appendChild(d);
+ if(TAB==='cheque')window.lbBetaChqDir(window.__bcDir||'in');
+};
+window.lbBetaAddBank=function(){
+ var n=document.getElementById('bbName').value.trim(),o=+document.getElementById('bbOpen').value||0;
+ if(!n)return alert(t('Write the bank name.','बैंक का नाम लिखें।'));
+ ensure();D.bankAccts.push({id:uid2(),name:n,open:o});save();render();lbBeta('bank');
+};
+window.lbBetaDelBank=function(id){ensure();D.bankAccts=D.bankAccts.filter(function(a){return a.id!==id});save();render();lbBeta('bank')};
+window.lbBetaCashOpen=function(){ensure();D.cashOpen=+document.getElementById('bbCash').value||0;save();render();lbBeta('bank')};
+window.lbBetaTransfer=function(from,to){
+ var a=+document.getElementById('bbTrAmt').value||0;
+ if(!(a>0))return alert(t('Write the transfer amount.','ट्रांसफर रकम लिखें।'));
+ ensure();D.transfers.push({id:uid2(),date:Date.now(),amt:a,from:from,to:to});save();render();lbBeta('bank');
+};
+window.lbBetaAddGroup=function(){
+ var n=document.getElementById('bgName').value.trim();
+ if(!n)return alert(t('Write the group name.','ग्रुप का नाम लिखें।'));
+ ensure();
+ if(grpByName(n))return alert(t('You already have a group with this name.','इस नाम का ग्रुप पहले से है।'));
+ psGroups().push({id:'pg'+uid2(),name:n});save();lbBeta('groups');
+};
+window.lbBetaToggleGroup=function(pid,gid){
+ ensure();
+ var p=(D.parties||[]).find(function(x){return x.id===pid});
+ if(p){
+  if(!Array.isArray(p.grp))p.grp=[];
+  var k=p.grp.indexOf(gid);
+  if(k>=0)p.grp.splice(k,1);else p.grp.push(gid);
+  if(!p.grp.length)delete p.grp;
+  save();
+ }
+ lbBeta('groups');
+};
+window.lbBetaGroupNums=function(gid){
+ ensure();
+ var nums=grpMembers(gid).filter(function(p){return p.phone})
+  .map(function(p){return p.name+': '+p.phone}).join('\n');
+ if(!nums)return alert(t('No phone number in this group.','इस ग्रुप में कोई नंबर नहीं है।'));
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(nums).catch(function(){});
+ alert(t('Copied:\n','कॉपी हो गया:\n')+nums);
+};
+window.lbBetaChqDir=function(dir){
+ window.__bcDir=dir;
+ var a=document.getElementById('bcDirIn'),b=document.getElementById('bcDirOut');
+ if(a){a.style.background=dir==='in'?'#006b6b':'#fff';a.style.color=dir==='in'?'#fff':'#006b6b'}
+ if(b){b.style.background=dir==='out'?'#006b6b':'#fff';b.style.color=dir==='out'?'#fff':'#006b6b'}
+};
+window.lbBetaAddCheque=function(){
+ var party=document.getElementById('bcParty').value.trim(),
+     no=document.getElementById('bcNo').value.trim(),
+     amt=+document.getElementById('bcAmt').value||0,
+     dt=document.getElementById('bcDate').value;
+ if(!party||!(amt>0))return alert(t('Write party name and amount.','पार्टी का नाम और रकम लिखें।'));
+ ensure();
+ D.cheques.push({id:uid2(),dir:window.__bcDir||'in',party:party,no:no,amt:amt,
+   date:dt?new Date(dt+'T12:00:00').getTime():Date.now(),status:'pending'});
+ save();lbBeta('cheque');
+};
+window.lbBetaChqStatus=function(id,st){
+ ensure();var c=D.cheques.find(function(x){return x.id===id});
+ if(c){c.status=st;save();render()}lbBeta('cheque');
+};
+
+/* ---------- Home card ---------- */
+function paintHome(){
+ try{
+  if(!ensure())return;
+  if(typeof pg!=='undefined'&&pg!=='home')return;
+  var v=document.getElementById('v');if(!v||document.getElementById('lbBetaCard'))return;
+  var b=balances();
+  var card=document.createElement('div');card.id='lbBetaCard';
+  card.style.cssText='background:#fff;border:1.5px dashed #e0a100;border-radius:16px;padding:14px;margin:10px 0';
+  card.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'
+   +'<b>🧪 '+t('Beta: Bank / Cash','Beta: बैंक / नकद')+'</b>'
+   +'<span style="font-weight:800">'+t('Cash','नकद')+' '+mny(b.cash)+' · '+t('Bank','बैंक')+' '+mny(b.bank)+'</span></div>'
+   +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'
+   +[['bank',t('Bank/Cash','बैंक/नकद')],['groups',t('Party Groups','पार्टी ग्रुप')],['bin',t('Recycle Bin','रिसाइकल बिन')],['cheque',t('Cheque','चेक')],['aging',t('Aging Report','पुराना उधार')]]
+     .map(function(x){return '<button onclick="lbBeta(\''+x[0]+'\')" style="flex:1;min-width:100px;padding:11px 6px;border-radius:11px;border:1px solid #006b6b;background:#f2faf8;color:#006b6b;font-weight:800;cursor:pointer">'+x[1]+'</button>'}).join('')
+   +'</div>';
+  v.insertBefore(card,v.firstChild);
+ }catch(e){}
+}
+if(typeof render==='function'&&!render.__beta116){
+ var _render=render;
+ var wrappedRender=function(){var r=_render.apply(this,arguments);setTimeout(paintHome,40);return r};
+ wrappedRender.__beta116=1;
+ try{render=wrappedRender}catch(e){}
+ window.render=wrappedRender;
+}
+setInterval(paintHome,1200);setTimeout(paintHome,700);
+})();
+</script>
+
 
 <script id="voice-selected-only-v117">
 /* v117: voice note galti se sabko kabhi nahi. Explicit selected list +
@@ -27298,8 +27740,8 @@ if(typeof _vS98==='function'){
 })();
 </script>
 
-<script id="desktop-settings-lightcards-v142">
-/* v142 Option B Light Cards: DESKTOP ONLY. Phone (<900px) bilkul untouched:
+<script id="desktop-settings-lightcards-v137">
+/* v137 Option B Light Cards: DESKTOP ONLY. Phone (<900px) bilkul untouched:
    CSS media query ke andar hai aur JS bhi width check karke hi chalta hai.
    Koi setting hatayi nahi, sirf desktop par sajawat + search joda hai. */
 (function(){
@@ -27371,8 +27813,8 @@ if(typeof _vS98==='function'){
  function decorate(){
    if(!desk())return;
    var nav=document.querySelector('.ssnav'),body=document.querySelector('.ssbody');
-   if(!nav||!body||nav.dataset.lb142)return;
-   nav.dataset.lb142='1';
+   if(!nav||!body||nav.dataset.lb137)return;
+   nav.dataset.lb137='1';
    var title=nav.querySelector('.sst');if(title)title.textContent='Settings';
    /* search box */
    var sw=document.createElement('div');sw.className='lbset-search';
@@ -27432,8 +27874,190 @@ if(typeof _vS98==='function'){
 })();
 </script>
 
-<script id="parties-tx-order-time-v157">
-/* v157: Parties default latest-transaction order + transaction date/time everywhere.
+<!-- v146 BETA: Mappls (MapmyIndia) tracking map. Static key chahiye:
+     auth.mappls.com/console par signup -> Web project -> Credentials -> Static Key,
+     domain whitelist me test.lazybilling.in (Beta) add karo. Key yahan hardcode nahi hai;
+     map modal me ek baar paste karne par is device par save ho jati hai (lbMapplsKey).
+     Key na ho / SDK fail ho toh purana free map hi chalta hai, kuch tootta nahi. -->
+<script id="lb-mappls-beta">
+(function(){
+ var origOpen=window.trkOpenShopMap;
+ if(typeof origOpen!=='function')return;
+ function key(){try{return (localStorage.getItem('lbMapplsKey')||'').trim()}catch(e){return ''}}
+ function sess(id){try{var l=(window.__trk&&__trk.list())||[];return l.find(function(x){return x.id===id})||null}catch(e){return null}}
+ function keyBar(id){
+  var box=document.getElementById('trkShopBox');if(!box||document.getElementById('lbMapplsBar'))return;
+  var d=document.createElement('div');d.id='lbMapplsBar';
+  d.style.cssText='margin-top:12px;padding:10px;border:1px dashed #94a3b8;border-radius:12px;font-size:13px';
+  d.innerHTML='<b>MapmyIndia (Mappls) map — Beta</b><div style="color:#64748b;margin:4px 0 8px">'
+   +(key()?'Key saved hai is device par. Mappls map load na ho toh free map dikhega.':'Static key paste karo (auth.mappls.com/console se milegi), phir Mappls map chalega. Bina key free map chal raha hai.')
+   +'</div><div style="display:flex;gap:8px"><input id="lbMapplsKeyIn" type="text" placeholder="Mappls static key" style="flex:1;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:10px">'
+   +'<button type="button" id="lbMapplsSave" style="padding:10px 14px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700">Save</button></div>';
+  box.appendChild(d);
+  var inp=document.getElementById('lbMapplsKeyIn');if(key())inp.value=key();
+  document.getElementById('lbMapplsSave').onclick=function(){
+   try{localStorage.setItem('lbMapplsKey',(inp.value||'').trim())}catch(e){}
+   if(window.trkCloseShopMap)trkCloseShopMap();
+   setTimeout(function(){window.trkOpenShopMap(id)},60);
+  };
+ }
+ var sdkState=0; /* 0 idle 1 loading 2 ok 3 fail */
+ function loadSdk(cb){
+  if(window.mappls&&window.mappls.Map){sdkState=2;return cb(true)}
+  if(sdkState===3)return cb(false);
+  var sc=document.createElement('script');
+  sc.src='https://sdk.mappls.com/map/sdk/web?v=3.0&access_token='+encodeURIComponent(key());
+  sc.onload=function(){sdkState=(window.mappls&&window.mappls.Map)?2:3;cb(sdkState===2)};
+  sc.onerror=function(){sdkState=3;cb(false)};
+  document.head.appendChild(sc);
+ }
+ window.trkOpenShopMap=function(id){
+  var s=sess(id);
+  if(!key()||!s||s.lat==null){origOpen(id);setTimeout(function(){keyBar(id)},80);return}
+  origOpen(id); /* modal + info + buttons purane wale hi; sirf map area Mappls lega */
+  setTimeout(function(){keyBar(id)},80);
+  loadSdk(function(ok){
+   var el=document.getElementById('trkShopMap');if(!el)return;
+   if(!ok){return} /* free map fallback already painted */
+   try{
+    el.innerHTML='';
+    var map=new mappls.Map('trkShopMap',{center:{lat:s.lat,lng:s.lng},zoom:15});
+    var marker=new mappls.Marker({map:map,position:{lat:s.lat,lng:s.lng}});
+    var trail=(s.trail||[]).map(function(p){return{lat:p[0],lng:p[1]}});
+    if(trail.length>1&&mappls.Polyline)new mappls.Polyline({map:map,path:trail,strokeColor:'#006b6b',strokeWeight:4});
+    if(s.dest&&s.dest.lat!=null)new mappls.Marker({map:map,position:{lat:s.dest.lat,lng:s.dest.lng}});
+    window.__lbMappls={map:map,marker:marker,id:id};
+   }catch(e){/* Mappls fail: modal band-khol par free map wapas */}
+  });
+ };
+})();
+</script>
+
+<script id="phone-settings-more-compact-v160">
+/* v160 BETA: PHONE ONLY settings + More redesign. Desktop (>=900px) untouched:
+   every CSS rule is inside max-width:899px and every JS transform checks width. */
+(function(){
+ function phone(){return window.innerWidth<900}
+ var st=document.createElement('style');st.id='lb160-css';st.textContent=
+ '@media(max-width:899px){'+
+ /* settings home */
+ '.lbset-home{max-width:640px;margin:0 auto}'+'#v:has(.lbset-home) h2{display:none}'+
+ '.lbset-title{font-size:21px;font-weight:800;margin:4px 2px 10px}'+
+ '.lbset-search{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--bd,#dbe2ec);border-radius:12px;font-size:15px;margin:0 0 12px;background:var(--cd,#fff);color:inherit}'+
+ '.lbset-grp{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.55;margin:14px 4px 6px}'+
+ '.lbset-card{background:var(--cd,#fff);border:1px solid var(--bd,#e3e7ee);border-radius:14px;overflow:hidden}'+
+ '.lbset-row{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;min-height:52px;box-sizing:border-box}'+
+ '.lbset-row+.lbset-row{border-top:1px solid var(--bd,#eef1f6)}'+
+ '.lbset-row:active{background:rgba(0,107,107,.07)}'+
+ '.lbset-ic{width:34px;height:34px;flex:none;border-radius:10px;background:rgba(0,107,107,.10);display:flex;align-items:center;justify-content:center;color:#006b6b}'+
+ '.lbset-tx{flex:1;min-width:0}.lbset-tx b{display:block;font-size:15.5px;line-height:1.25}.lbset-tx small{display:block;font-size:12.5px;opacity:.62;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+ '.lbset-ch{opacity:.4;font-size:20px;line-height:1}'+
+ '.lbset-none{display:none;text-align:center;opacity:.6;padding:18px;font-size:14px}'+
+ /* settings category page: ONE column, compact */
+ '.lbset-page{max-width:640px;margin:0 auto}'+
+ '.lbset-head{display:flex;align-items:center;gap:10px;margin:2px 0 10px}'+
+ '.lbset-head button{flex:none;padding:8px 12px!important}'+
+ '.lbset-head h2{font-size:19px!important;margin:0!important}'+
+ '.lbset-page .sgrid{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;max-width:none!important}'+
+ '.lbset-page .fgrid{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}'+
+ '.lbset-page .card,.lbset-page .sec{max-width:none!important;padding:13px 14px!important;margin:0 0 10px!important;border-radius:14px!important;box-sizing:border-box}'+
+ '.lbset-page .sec h3,.lbset-page .card h3{font-size:15.5px!important;margin:0 0 8px!important}'+
+ '.lbset-page .hint,.lbset-page .mu{font-size:12.5px;line-height:1.45}'+
+ '.lbset-page input:not([type=checkbox]):not([type=radio]),.lbset-page select,.lbset-page textarea{width:100%!important;max-width:100%!important;box-sizing:border-box;font-size:15px}'+
+ '.lbset-page .pills{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden;gap:6px;padding-bottom:4px;scrollbar-width:none}'+
+ '.lbset-page .pills button{flex:none!important;padding:8px 12px!important;font-size:13.5px!important;white-space:nowrap}'+
+ '.lbset-page .row{flex-wrap:wrap;gap:8px}'+'.lbset-page div:has(>button[data-wabtn]){display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;padding-bottom:4px}'+'.lbset-page button[data-wabtn]{flex:none!important;padding:9px 12px!important;font-size:13.5px!important;white-space:nowrap}'+
+ '.lbset-page table{max-width:100%}'+
+ /* More menu: limited, compact */
+ '.lbmore .mg{margin:0 0 10px!important;padding:8px!important}'+
+ '.lbmore .mgt{font-size:11.5px!important;margin:2px 4px 6px!important}'+
+ '.lbmore .mr{padding:11px 12px!important;margin:3px 0!important;font-size:15px!important;min-height:44px;box-sizing:border-box}'+
+ '.lbmore:not(.open) .lbhide{display:none!important}'+
+ '.lbmore .lbmore-toggle{font-weight:700;color:#006b6b;cursor:pointer}'+
+ '.lbmore .lbmore-toggle .mrc{transition:transform .15s}'+
+ '.lbmore.open .lbmore-toggle .mrc{transform:rotate(90deg)}'+
+ '}';
+ document.head.appendChild(st);
+ function parse(h){var d=new DOMParser().parseFromString('<body>'+h+'</body>','text/html');return d.body}
+ var SUB={gen:'Shop, language, passcode',trn:'Bill, estimate, payment options',msg:'Auto WhatsApp, voice note, templates',wa:'Auto WhatsApp, voice note, templates',prt:'Paper, logo, invoice design',bill:'Bill photo on WhatsApp',item:'Barcode, slab sizes, profit',gd:'Godown list',chk:'Stock counting',gst:'GST number and tax',cmp:'Firms and companies',firms:'Firm names',all:'Everything on one long page'};
+ var GRP=[['Daily work',['trn','wa','msg','prt']],['Shop',['gen','item','gd','chk']],['Tax & company',['gst','cmp','firms']]];
+ window.lbSetQ=function(q){q=(q||'').toLowerCase().trim();var any=false;
+  document.querySelectorAll('.lbset-row').forEach(function(r){var show=!q||(r.getAttribute('data-q')||'').indexOf(q)>=0;r.style.display=show?'':'none';if(show)any=true});
+  document.querySelectorAll('.lbset-grp').forEach(function(g){var n=g.nextElementSibling,vis=false;if(n)n.querySelectorAll('.lbset-row').forEach(function(r){if(r.style.display!=='none')vis=true});g.style.display=vis?'':'none';if(n)n.style.display=vis?'':'none'});
+  var none=document.querySelector('.lbset-none');if(none)none.style.display=any?'none':'block'};
+ var _vs=window.vSettings;
+ if(typeof _vs==='function'){window.vSettings=vSettings=function(){
+  var h=_vs.apply(this,arguments);
+  if(!phone()||typeof pg==='undefined'||pg!=='set')return h;
+  var r=parse(h),rows=[].slice.call(r.querySelectorAll('div[onclick^="sOpen"]'));
+  if(rows.length>=5){ /* settings home -> grouped compact list */
+   var by={};rows.forEach(function(row){var m=/sOpen\('(\w+)'\)/.exec(row.getAttribute('onclick')||'');if(!m)return;
+    var svg=row.querySelector('svg'),spans=row.querySelectorAll('span'),t='';
+    spans.forEach(function(sp){if(!t&&sp.textContent.trim()&&sp.textContent.trim()!=='›')t=sp.textContent.trim()});
+    by[m[1]]={t:t||m[1],ic:svg?svg.outerHTML:''}});
+   var used={},out='<div class="lbset-home"><div class="lbset-title">Settings</div>'+
+    '<input class="lbset-search" type="search" placeholder="Search settings (print, GST, voice)" oninput="lbSetQ(this.value)" autocomplete="off">';
+   GRP.forEach(function(g){var ks=g[1].filter(function(k){return by[k]});if(!ks.length)return;
+    out+='<div class="lbset-grp">'+g[0]+'</div><div class="lbset-card">'+ks.map(function(k){used[k]=1;
+     return '<div class="lbset-row" data-q="'+(by[k].t+' '+(SUB[k]||'')).toLowerCase()+'" onclick="sOpen(\''+k+'\')"><span class="lbset-ic">'+by[k].ic+'</span><span class="lbset-tx"><b>'+by[k].t+'</b><small>'+(SUB[k]||'')+'</small></span><span class="lbset-ch">›</span></div>'}).join('')+'</div>'});
+   var rest=Object.keys(by).filter(function(k){return !used[k]});
+   if(rest.length)out+='<div class="lbset-grp">More</div><div class="lbset-card">'+rest.map(function(k){
+     return '<div class="lbset-row" data-q="'+(by[k].t+' '+(SUB[k]||'')).toLowerCase()+'" onclick="sOpen(\''+k+'\')"><span class="lbset-ic">'+by[k].ic+'</span><span class="lbset-tx"><b>'+by[k].t+'</b><small>'+(SUB[k]||'')+'</small></span><span class="lbset-ch">›</span></div>'}).join('')+'</div>';
+   return out+'<div class="lbset-none">No setting found. Try print, GST or voice.</div></div>';
+  }
+  /* category page: compact head + single column wrapper */
+  var back=r.querySelector('button'),h2=r.querySelector('h2');
+  if(back&&h2&&/Settings/.test(back.textContent)){var head=document.createElement('div');head.className='lbset-head';
+   back.parentNode.insertBefore(head,back);head.appendChild(back);head.appendChild(h2)}
+  return '<div class="lbset-page">'+r.innerHTML+'</div>';
+ }}
+ var HIDE=['godowns','daily collection','salesmen','transporters','analytics','insights','ask ai','activity history','choose person','plan & upgrade','google drive backup','print shop-code labels','pro · parties','pro · items','pro · purchase','pro · reports','pro · analytics','pro · backup','sign in for free trial','language','हिन्दी','change to english','app version','lazy billing v'];
+ function isHide(t){t=(t||'').trim().toLowerCase();return HIDE.some(function(x){return t.indexOf(x)===0||t.indexOf(x)>=0&&x.length>8})}
+ function markMore(root){
+  var rows=[].slice.call(root.querySelectorAll('.mr,button.s'));
+  var hidden=0;
+  rows.forEach(function(row){if(row.classList.contains('lbmore-toggle')||row.classList.contains('sub'))return;
+   if(isHide(row.textContent)){row.classList.add('lbhide');hidden++}});
+  root.querySelectorAll('.mg').forEach(function(g){var t=(g.querySelector('.mgt')||{}).textContent||'';
+   if(/language|app version/i.test(t)){g.classList.add('lbhide');hidden++}});
+  return hidden;
+ }
+ window.lbMoreToggle=function(el){var w=el.closest('.lbmore');if(w)w.classList.toggle('open')};
+ var _vm=window.vMore;
+ if(typeof _vm==='function'){window.vMore=vMore=function(){
+  var h=_vm.apply(this,arguments);
+  if(!phone())return h;
+  var r=parse(h),hidden=markMore(r);
+  if(!hidden)return '<div class="lbmore">'+r.innerHTML+'</div>';
+  var tog=document.createElement('div');tog.className='mr lbmore-toggle';tog.setAttribute('onclick','lbMoreToggle(this)');
+  tog.innerHTML='<span>More options</span><span class="mrc">›</span>';
+  var lang=null;r.querySelectorAll('.mg').forEach(function(g){var t=(g.querySelector('.mgt')||{}).textContent||'';if(/language|app version/i.test(t)&&!lang)lang=g});
+  if(lang&&lang.parentNode)lang.parentNode.insertBefore(tog,lang);
+  else{var setRow=null;r.querySelectorAll('.mr,button.s').forEach(function(x){if(x.textContent.trim()==='Settings')setRow=x});
+   if(setRow&&setRow.parentNode){/* free menu: Settings stays visible, toggle after it */
+     if(setRow.nextSibling)setRow.parentNode.insertBefore(tog,setRow.nextSibling);else setRow.parentNode.appendChild(tog)}
+   else r.appendChild(tog)}
+  return '<div class="lbmore">'+r.innerHTML+'</div>';
+ }}
+ /* rows injected after render (voice/person) get the same treatment, phone More only */
+ var busy=false;
+ function fixMoreDom(){var v=document.getElementById('v');if(!v)return;
+  if(!v.querySelector('.lbmore')&&!v.classList.contains('lbmore')){ /* free-plan menu replaces #v after render */
+   var card=v.querySelector('.card');if(!card||!/Menu|Free plan/.test(card.textContent))return;
+   v.classList.add('lbmore');var hidden=markMore(v);if(!hidden)return;
+   var tog=document.createElement('button');tog.className='s lbmore-toggle';tog.setAttribute('onclick','lbMoreToggle(this)');
+   tog.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;padding:13px;color:#006b6b;font-weight:700';
+   tog.innerHTML='More options <span class="mrc" style="float:right">›</span>';
+   var setBtn=null;v.querySelectorAll('button.s').forEach(function(x){if(x.textContent.trim()==='Settings')setBtn=x});
+   if(setBtn&&setBtn.nextSibling)setBtn.parentNode.insertBefore(tog,setBtn.nextSibling);else card.appendChild(tog);
+  }else markMore(v)}
+ try{new MutationObserver(function(){if(typeof pg!=='undefined'&&pg!=='more'){var vv=document.getElementById('v');if(vv)vv.classList.remove('lbmore','open');return}if(busy||!phone()||typeof pg==='undefined')return;busy=true;
+  try{fixMoreDom()}catch(e){}busy=false}).observe(document.documentElement,{childList:true,subtree:true})}catch(e){}
+})();
+</script>
+
+<script id="parties-tx-order-time-v161">
+/* v161: Parties default latest-transaction order + transaction date/time everywhere.
    Old records with no real time (exact midnight) show date only, never a made-up time. */
 (function(){
  window.lbDT=function(ts){var d=new Date(ts);if(isNaN(d.getTime()))return '';
