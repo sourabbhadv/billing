@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v145 (2.44) BETA SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v143 -->
+<!-- Lazy Billing v146 (2.45) BETA MAPPLS (MAPMYINDIA) TRACKING MAP: Mappls SDK shop live map when static key saved (lbMapplsKey), existing free map fallback bina key/fail par; base v145 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v145 (2.44) BETA';window.LB_VERSION='v145 (2.44) BETA';
+var APPV='Lazy Billing v146 (2.45) BETA';window.LB_VERSION='v146 (2.45) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23593,7 +23593,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v145 (2.44) BETA';
+   d.textContent='Lazy Billing v146 (2.45) BETA';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27816,6 +27816,65 @@ setInterval(paintHome,1200);setTimeout(paintHome,700);
  function start(){var v=document.getElementById('v')||document.body;mo.observe(v,{childList:true,subtree:false});decorate()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  setInterval(decorate,900);
+})();
+</script>
+
+<!-- v146 BETA: Mappls (MapmyIndia) tracking map. Static key chahiye:
+     auth.mappls.com/console par signup -> Web project -> Credentials -> Static Key,
+     domain whitelist me test.lazybilling.in (Beta) add karo. Key yahan hardcode nahi hai;
+     map modal me ek baar paste karne par is device par save ho jati hai (lbMapplsKey).
+     Key na ho / SDK fail ho toh purana free map hi chalta hai, kuch tootta nahi. -->
+<script id="lb-mappls-beta">
+(function(){
+ var origOpen=window.trkOpenShopMap;
+ if(typeof origOpen!=='function')return;
+ function key(){try{return (localStorage.getItem('lbMapplsKey')||'').trim()}catch(e){return ''}}
+ function sess(id){try{var l=(window.__trk&&__trk.list())||[];return l.find(function(x){return x.id===id})||null}catch(e){return null}}
+ function keyBar(id){
+  var box=document.getElementById('trkShopBox');if(!box||document.getElementById('lbMapplsBar'))return;
+  var d=document.createElement('div');d.id='lbMapplsBar';
+  d.style.cssText='margin-top:12px;padding:10px;border:1px dashed #94a3b8;border-radius:12px;font-size:13px';
+  d.innerHTML='<b>MapmyIndia (Mappls) map — Beta</b><div style="color:#64748b;margin:4px 0 8px">'
+   +(key()?'Key saved hai is device par. Mappls map load na ho toh free map dikhega.':'Static key paste karo (auth.mappls.com/console se milegi), phir Mappls map chalega. Bina key free map chal raha hai.')
+   +'</div><div style="display:flex;gap:8px"><input id="lbMapplsKeyIn" type="text" placeholder="Mappls static key" style="flex:1;min-width:0;padding:10px;border:1px solid #cbd5e1;border-radius:10px">'
+   +'<button type="button" id="lbMapplsSave" style="padding:10px 14px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700">Save</button></div>';
+  box.appendChild(d);
+  var inp=document.getElementById('lbMapplsKeyIn');if(key())inp.value=key();
+  document.getElementById('lbMapplsSave').onclick=function(){
+   try{localStorage.setItem('lbMapplsKey',(inp.value||'').trim())}catch(e){}
+   if(window.trkCloseShopMap)trkCloseShopMap();
+   setTimeout(function(){window.trkOpenShopMap(id)},60);
+  };
+ }
+ var sdkState=0; /* 0 idle 1 loading 2 ok 3 fail */
+ function loadSdk(cb){
+  if(window.mappls&&window.mappls.Map){sdkState=2;return cb(true)}
+  if(sdkState===3)return cb(false);
+  var sc=document.createElement('script');
+  sc.src='https://sdk.mappls.com/map/sdk/web?v=3.0&access_token='+encodeURIComponent(key());
+  sc.onload=function(){sdkState=(window.mappls&&window.mappls.Map)?2:3;cb(sdkState===2)};
+  sc.onerror=function(){sdkState=3;cb(false)};
+  document.head.appendChild(sc);
+ }
+ window.trkOpenShopMap=function(id){
+  var s=sess(id);
+  if(!key()||!s||s.lat==null){origOpen(id);setTimeout(function(){keyBar(id)},80);return}
+  origOpen(id); /* modal + info + buttons purane wale hi; sirf map area Mappls lega */
+  setTimeout(function(){keyBar(id)},80);
+  loadSdk(function(ok){
+   var el=document.getElementById('trkShopMap');if(!el)return;
+   if(!ok){return} /* free map fallback already painted */
+   try{
+    el.innerHTML='';
+    var map=new mappls.Map('trkShopMap',{center:{lat:s.lat,lng:s.lng},zoom:15});
+    var marker=new mappls.Marker({map:map,position:{lat:s.lat,lng:s.lng}});
+    var trail=(s.trail||[]).map(function(p){return{lat:p[0],lng:p[1]}});
+    if(trail.length>1&&mappls.Polyline)new mappls.Polyline({map:map,path:trail,strokeColor:'#006b6b',strokeWeight:4});
+    if(s.dest&&s.dest.lat!=null)new mappls.Marker({map:map,position:{lat:s.dest.lat,lng:s.dest.lng}});
+    window.__lbMappls={map:map,marker:marker,id:id};
+   }catch(e){/* Mappls fail: modal band-khol par free map wapas */}
+  });
+ };
 })();
 </script>
 </body>
