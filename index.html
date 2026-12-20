@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v156 (2.55) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
+<!-- Lazy Billing v157 (2.56) PARTIES LATEST-TRANSACTION ORDER + TRANSACTION TIME EVERYWHERE: Parties default latest transaction first with date/time, no-transaction parties last, filters optional; every transaction card/row shows date + 12-hour time (old no-time records date only); base v156 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -448,7 +448,7 @@ function vBill(){
  draft.lines.forEach(function(l,k){tot+=l.amt;h+='<div class="row" style="margin-top:6px"><span>'+esc(l.name)+'<br><span class="mu">'+l.qty+' × '+l.rate+'</span></span><span>'+money(l.amt)+' <button class="s" onclick="draft.lines.splice('+k+',1);render()">✕</button></span></div>'});
  if(draft.lines.length){h+='<div class="row" style="margin-top:8px"><b>Total</b><b>'+money(tot)+'</b></div><input id="bp" type="number" inputmode="decimal" placeholder="Paid now (optional)"><button class="b" style="width:100%;margin-top:6px" onclick="saveBill()">Save bill</button>'}
  h+='</div><h2>Recent bills</h2>';
- D.bills.slice(-15).reverse().forEach(function(b){var p=P(b.pid);h+='<div class="card row"><span style="cursor:pointer" onclick="viewB='+b.no+';render()">#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+dt(b.date)+pend(b)+'</span></span><span>'+money(b.total)+'<br><button class="s" onclick="openB='+b.no+';render()">Dispatch</button> <button class="s" onclick="wa('+b.no+')">WhatsApp</button></span></div>'});
+ D.bills.slice(-15).reverse().forEach(function(b){var p=P(b.pid);h+='<div class="card row"><span style="cursor:pointer" onclick="viewB='+b.no+';render()">#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+lbDT(b.date)+pend(b)+'</span></span><span>'+money(b.total)+'<br><button class="s" onclick="openB='+b.no+';render()">Dispatch</button> <button class="s" onclick="wa('+b.no+')">WhatsApp</button></span></div>'});
  return h;
 }
 function addLine(){
@@ -488,7 +488,7 @@ function vBill2(){
  h+='<div class="card" style="overflow-x:auto"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><table class="tbl"><tr><th>#</th><th>Item</th><th>Qty</th><th>Unit</th><th>Price/Unit</th><th>Amount</th><th>Sent</th><th></th></tr>'+rows+'<tr><td>+</td><td style="min-width:160px"><input id="bi" list="il" placeholder="Item name" autocomplete="off" oninput="fillI(this.value)"></td><td style="width:80px"><input id="bq" type="number" inputmode="decimal" placeholder="Qty" oninput="rowAmt()"></td><td style="width:90px"><input id="bu" placeholder="Unit"></td><td style="width:100px"><input id="br" type="number" inputmode="decimal" placeholder="Rate" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" style="width:90px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:84px;margin:0" oninput="bsType()"></td><td><button class="s addb" onclick="addLine2()">Add</button></td></tr></table></div>';
  h+='<div class="card" style="max-width:420px;margin-left:auto"><div class="row"><b>Total</b><b>'+money(tot)+'</b></div><input id="bp" type="number" inputmode="decimal" placeholder="Received (leave empty if none)" value="'+(draft.paid||'')+'" oninput="draft.paid=this.value;draft.paidManual=true;dueNow('+tot+')"><div id="dn" class="mu" style="margin:2px 2px 8px">Balance: full '+money(tot)+' will stay pending</div><button class="b" style="width:100%" onclick="if(!draft.lines.length)return alert(\'Add at least one item first\');draft.edit?saveEdit():saveBill2()">'+(eb?'Save changes':'Save bill')+'</button></div>';
  h+='<h2>Recent bills</h2>';
- D.bills.slice(-15).reverse().forEach(function(b){var p=P(b.pid);h+='<div class="card row"><span style="cursor:pointer" onclick="viewB='+b.no+';render()">#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+dt(b.date)+pend(b)+'</span></span><span>'+money(b.total)+'<br><button class="s" onclick="openB='+b.no+';render()">Dispatch</button> <button class="s" onclick="wa('+b.no+')">WhatsApp</button></span></div>'});
+ D.bills.slice(-15).reverse().forEach(function(b){var p=P(b.pid);h+='<div class="card row"><span style="cursor:pointer" onclick="viewB='+b.no+';render()">#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+lbDT(b.date)+pend(b)+'</span></span><span>'+money(b.total)+'<br><button class="s" onclick="openB='+b.no+';render()">Dispatch</button> <button class="s" onclick="wa('+b.no+')">WhatsApp</button></span></div>'});
  setTimeout(function(){fillP();var e=$('#bp');if(e&&e.value)dueNow(tot)},0);
  return h;
 }
@@ -496,7 +496,7 @@ function bLink(no,t){return '<a href="#" style="color:var(--ac);font-weight:600"
 function vBillView(){
  var b=bl(viewB);if(!b){viewB=null;return vBill2()}
  var p=P(b.pid),pd=paidOn(b),due=Math.max(b.total-pd,0),h='<button class="s" onclick="viewB=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">Bill #'+b.no+(b.x?' <span class="red">(Cancelled)</span>':'')+'</h2>';
- h+='<div class="card row"><span><b>'+esc(p?p.name:'?')+'</b><br><span class="mu">'+esc(p&&p.phone||'')+'</span></span><span class="mu">'+dt(b.date)+'</span></div>';
+ h+='<div class="card row"><span><b>'+esc(p?p.name:'?')+'</b><br><span class="mu">'+esc(p&&p.phone||'')+'</span></span><span class="mu">'+lbDT(b.date)+'</span></div>';
  h+='<div class="card">'+tbl(['#','Item','Qty','Unit','Rate','Amount','Sent'],b.lines.map(function(l,k){return [k+1,esc(l.name)+locTag(l),l.qty,esc(l.unit),l.rate,money(l.amt),dq(l)+'/'+l.qty]}))+'<div class="row" style="margin-top:8px"><b>Total</b><b>'+money(b.total)+'</b></div><div class="row"><span>'+LB_T('Received','मिला')+'</span><span class="grn">'+money(pd)+'</span></div><div class="row"><span>Due</span><b class="'+(due>0?'red':'grn')+'">'+money(due)+'</b></div></div>';
  h+='<div style="display:flex;gap:6px;flex-wrap:wrap">'+(b.x?'<button class="b" onclick="restoreBill('+b.no+')">Restore bill</button>':'<button class="b" onclick="editBill('+b.no+')">Edit bill</button><button class="s" onclick="recvBill('+b.no+')">Receive</button><button class="s" onclick="openB='+b.no+';render()">Dispatch</button><button class="s" onclick="wa('+b.no+')">WhatsApp</button><button class="s" onclick="shareBill('+b.no+')">Bill picture</button><button class="s" onclick="cancelBill('+b.no+')">Cancel bill</button>')+'</div>';
  return h;
@@ -534,7 +534,7 @@ function vHome(){
  h+='<div class="card"><b>Sale, last 7 days</b><div class="bars">'+days.map(function(x){return '<div><i style="height:'+Math.round(x[1]/mx*90)+'px"></i>'+x[0]+'<br>'+(x[1]?money(x[1]):'')+'</div>'}).join('')+'</div></div>';
  var low=D.items.filter(function(x){return x.low>0&&x.qty<=x.low});
  if(low.length)h+='<div class="card"><b class="red">Low stock</b>'+low.map(function(x){return '<div class="row" style="margin-top:4px"><span>'+esc(x.name)+'</span><span class="red">'+x.qty+' '+esc(x.unit)+'</span></div>'}).join('')+'</div>';
- h+='<div class="card"><b>Recent bills</b>'+tbl(['Bill','Date','Party','Amount','Due'],D.bills.filter(function(b){return !b.x}).slice(-6).reverse().map(function(b){var p=P(b.pid);return [bLink(b.no),dt(b.date),esc(p?p.name:'?'),money(b.total),money(Math.max(b.total-paidOn(b),0))]}))+'</div>';
+ h+='<div class="card"><b>Recent bills</b>'+tbl(['Bill','Date','Party','Amount','Due'],D.bills.filter(function(b){return !b.x}).slice(-6).reverse().map(function(b){var p=P(b.pid);return [bLink(b.no),lbDT(b.date),esc(p?p.name:'?'),money(b.total),money(Math.max(b.total-paidOn(b),0))]}))+'</div>';
  h+='<div class="card"><b>Most used reports</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="s" onclick="rtab=\'sale\';go(\'rep\')">Sale report</button><button class="s" onclick="rtab=\'party\';go(\'rep\')">All parties</button><button class="s" onclick="rtab=\'stock\';go(\'rep\')">Stock summary</button><button class="s" onclick="rtab=\'day\';go(\'rep\')">Day book</button></div></div>';
  return h;
 }
@@ -542,7 +542,7 @@ var rtab='sale';
 function tbl(h,rows){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr>'+rows.map(function(r){return '<tr>'+r.map(function(x){return '<td>'+x+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>'}
 function vRep(){
  var T=[['sale','Sale report'],['party','All parties'],['stock','Stock summary'],['day','Day book']],h='<h2 style="font-size:20px;margin-top:4px">Reports</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+T.map(function(t){return '<button class="'+(rtab===t[0]?'b':'s')+'" onclick="rtab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card">';
- if(rtab==='sale'){var tt=0,tp=0;h+=tbl(['Date','Bill','Party','Amount','Received','Due'],D.bills.filter(function(b){return !b.x}).reverse().map(function(b){var p=P(b.pid),pd=paidOn(b);tt+=b.total;tp+=pd;return [dt(b.date),bLink(b.no),esc(p?p.name:'?'),money(b.total),money(pd),money(Math.max(b.total-pd,0))]}))+'<p><b>Total sale '+money(tt)+' · Received '+money(tp)+'</b></p>'}
+ if(rtab==='sale'){var tt=0,tp=0;h+=tbl(['Date','Bill','Party','Amount','Received','Due'],D.bills.filter(function(b){return !b.x}).reverse().map(function(b){var p=P(b.pid),pd=paidOn(b);tt+=b.total;tp+=pd;return [lbDT(b.date),bLink(b.no),esc(p?p.name:'?'),money(b.total),money(pd),money(Math.max(b.total-pd,0))]}))+'<p><b>Total sale '+money(tt)+' · Received '+money(tp)+'</b></p>'}
  else if(rtab==='party')h+=tbl(['Party','Phone','Balance'],D.parties.slice().sort(function(a,b){return bal(b)-bal(a)}).map(function(p){return [esc(p.name),esc(p.phone||''),balTxt(bal(p))]}));
  else if(rtab==='stock'){var sv=0;h+=tbl(['Item','Qty','Unit','Rate','Value'],D.items.map(function(x){var v=Math.max(+x.qty||0,0)*(+x.rate||0);sv+=v;return [esc(x.name),x.qty,esc(x.unit),money(x.rate),money(v)]}))+'<p><b>Total stock value (at sale rate) '+money(sv)+'</b></p>'}
  else{var t0=new Date().setHours(0,0,0,0),r=[];D.bills.forEach(function(b){if(!b.x&&b.date>=t0){var p=P(b.pid);r.push([b.date,'Sale #'+b.no,esc(p?p.name:'?'),money(b.total)])}});D.pays.forEach(function(x){if(!x.x&&x.date>=t0){var p=P(x.pid);r.push([x.date,'Received',esc(p?p.name:'?'),money(x.amt)])}});r.sort(function(a,b){return a[0]-b[0]});h+='<b>Today</b>'+tbl(['Time','Type','Party','Amount'],r.map(function(x){return [new Date(x[0]).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})].concat(x.slice(1))}))}
@@ -579,7 +579,7 @@ function pend(b){var n=b.lines.filter(function(l){return !l.sent}).length;return
 function vDispatch(){
  var b=D.bills.find(function(x){return x.no===openB}),p=P(b.pid);
  var h='<button class="s" onclick="openB=null;render()">← Back</button><div class="card"><b>Bill #'+b.no+' · '+esc(p?p.name:'?')+'</b><div class="mu">Tick the items sent in this trip</div>';
- b.lines.forEach(function(l,k){h+='<label class="row" style="margin-top:10px;cursor:pointer"><span style="display:flex;align-items:center"><input type="checkbox" style="width:22px;height:22px;margin:0 10px 0 0" '+(l.sent?'checked':'')+' onchange="tick('+b.no+','+k+',this.checked)"><span>'+esc(l.name)+'<br><span class="mu">'+l.qty+' '+esc(l.unit)+(l.sent&&l.sentOn?' · sent '+dt(l.sentOn):'')+'</span></span></span>'+(l.sent?'<span class="grn">Sent</span>':'<span class="red">Pending</span>')+'</label>'});
+ b.lines.forEach(function(l,k){h+='<label class="row" style="margin-top:10px;cursor:pointer"><span style="display:flex;align-items:center"><input type="checkbox" style="width:22px;height:22px;margin:0 10px 0 0" '+(l.sent?'checked':'')+' onchange="tick('+b.no+','+k+',this.checked)"><span>'+esc(l.name)+'<br><span class="mu">'+l.qty+' '+esc(l.unit)+(l.sent&&l.sentOn?' · sent '+lbDT(l.sentOn):'')+'</span></span></span>'+(l.sent?'<span class="grn">Sent</span>':'<span class="red">Pending</span>')+'</label>'});
  return h+'</div><button class="b" style="width:100%" onclick="waRem('+b.no+')">Send dispatch update on WhatsApp</button>';
 }
 function tick(no,k,v){var l=D.bills.find(function(x){return x.no===no}).lines[k];l.sent=v;l.sentOn=v?Date.now():null;save();render()}
@@ -620,7 +620,7 @@ function vLedger(){
  D.pays.forEach(function(x){if(x.pid===p.id)rows.push({d:x.date,t:'Payment'+(x.note?' ('+x.note+')':''),a:-x.amt})});
  rows.sort(function(a,b){return a.d-b.d});
  var run=+p.open||0,h='<button class="s" onclick="openP=null;render()">← Back</button><div class="card"><b>'+esc(p.name)+'</b><div style="margin-top:4px">'+balTxt(bal(p))+'</div><div class="row" style="margin-top:8px"><button class="b" onclick="receive()">Receive payment</button><button class="s" onclick="remind()">Send reminder</button></div></div><div class="card"><div class="row mu"><span>Opening balance</span><span>'+money(run)+'</span></div>';
- rows.forEach(function(r){run+=r.a;h+='<div class="row" style="margin-top:6px"><span>'+dt(r.d)+' · '+esc(r.t)+'</span><span class="'+(r.a<0?'grn':'')+'">'+(r.a<0?'−':'+')+money(Math.abs(r.a))+'<br><span class="mu">Bal '+money(run)+'</span></span></div>'});
+ rows.forEach(function(r){run+=r.a;h+='<div class="row" style="margin-top:6px"><span>'+lbDT(r.d)+' · '+esc(r.t)+'</span><span class="'+(r.a<0?'grn':'')+'">'+(r.a<0?'−':'+')+money(Math.abs(r.a))+'<br><span class="mu">Bal '+money(run)+'</span></span></div>'});
  return h+'</div>';
 }
 function receive(){var a=+prompt('Amount received');if(a>0){D.pays.push({id:uid(),pid:openP,date:Date.now(),amt:a,note:''});save();var p=P(openP);if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nआपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+'. Thank you!\nRemaining balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));render()}}
@@ -681,7 +681,7 @@ function vLedger(){
  D.pays.forEach(function(x){if(x.pid===p.id)rows.push({d:x.date,t:'Payment'+(x.note?' ('+x.note+')':''),a:-x.amt,id:x.id,x:x.x})});
  rows.sort(function(a,b){return a.d-b.d});
  var run=+p.open||0,h='<button class="s" onclick="openP=null;render()">← Back</button><div class="card"><b>'+esc(p.name)+'</b><div style="margin-top:4px">'+balTxt(bal(p))+'</div><div class="row" style="margin-top:8px"><button class="b" onclick="receive()">Receive payment</button><button class="s" onclick="remind()">Send reminder</button></div></div><div class="card"><div class="row mu"><span>Opening balance</span><span>'+money(run)+'</span></div>';
- rows.forEach(function(r){if(!r.x)run+=r.a;h+='<div class="row" style="margin-top:6px;'+(r.x?'opacity:.5':'')+'"><span>'+dt(r.d)+' · '+(r.n?bLink(r.n,esc(r.t)):esc(r.t))+(r.x?' (cancelled)':'')+(r.id?'<br><button class="s" data-i="'+r.id+'" onclick="togPay(this.dataset.i)">'+(r.x?'Restore':'Cancel')+'</button>':'')+'</span><span class="'+(r.a<0?'grn':'')+'">'+(r.a<0?'−':'+')+money(Math.abs(r.a))+(r.x?'':'<br><span class="mu">Bal '+money(run)+'</span>')+'</span></div>'});
+ rows.forEach(function(r){if(!r.x)run+=r.a;h+='<div class="row" style="margin-top:6px;'+(r.x?'opacity:.5':'')+'"><span>'+lbDT(r.d)+' · '+(r.n?bLink(r.n,esc(r.t)):esc(r.t))+(r.x?' (cancelled)':'')+(r.id?'<br><button class="s" data-i="'+r.id+'" onclick="togPay(this.dataset.i)">'+(r.x?'Restore':'Cancel')+'</button>':'')+'</span><span class="'+(r.a<0?'grn':'')+'">'+(r.a<0?'−':'+')+money(Math.abs(r.a))+(r.x?'':'<br><span class="mu">Bal '+money(run)+'</span>')+'</span></div>'});
  return h+'</div>';
 }
 function saveBill2(){
@@ -1019,10 +1019,10 @@ function waRem(no,now){
 }
 function vPendDisp(){
  var bs=D.bills.filter(function(b){return !b.x&&b.lines.some(function(l){return rem(l)>0})}),hl=[];try{hl=dhList()}catch(e){}
- var hn=hl.length,hint=hn?hn+' dispatch'+(hn===1?'':'es')+' · last '+dt(hl[0].d):'No dispatches recorded yet';
+ var hn=hl.length,hint=hn?hn+' dispatch'+(hn===1?'':'es')+' · last '+lbDT(hl[0].d):'No dispatches recorded yet';
  if(!bs.length)return '<div class="card clk" role="button" tabindex="0" style="cursor:pointer" onclick="dhOpen()" onkeydown="if(event.key===\'Enter\')dhOpen()"><div class="row"><span><b>Remaining dispatch</b> <span class="mu">(0 bills)</span></span></div><p class="grn" style="margin:8px 0 0">✔ Nothing pending. All sent.</p><div class="dhlink"><span>'+dxI('hist')+'<span>View dispatch history<small>'+hint+'</small></span></span><span class="dhch">›</span></div></div>';
  var h='<div class="card"><div class="row"><span><b>Remaining dispatch</b><br><span class="mu">'+bs.length+' bill'+(bs.length===1?'':'s')+' waiting</span></span><span style="display:flex;gap:6px;flex:none"><button class="s" style="white-space:nowrap" onclick="pdOpen()">View all</button><button class="s" style="white-space:nowrap" onclick="dhOpen()">'+dxI('hist')+' History</button></span></div><div class="pend">';
- (window.__pendAll?bs:bs.slice(0,20)).forEach(function(b){var p=P(b.pid);h+='<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px;cursor:pointer" onclick="pdOpen('+b.no+')"><b>#'+b.no+' '+esc(p?p.name:'?')+'</b> <span class="mu">'+dt(b.date)+'</span>'+b.lines.filter(function(l){return rem(l)>0}).map(function(l){return '<div class="row mu" style="margin-top:2px"><span>'+esc(l.name)+locTag(l)+'</span><span class="red">'+rem(l)+' of '+l.qty+' '+esc(l.unit)+'</span></div>'}).join('')+'</div>'});
+ (window.__pendAll?bs:bs.slice(0,20)).forEach(function(b){var p=P(b.pid);h+='<div style="margin-top:10px;border-top:1px solid var(--bd);padding-top:8px;cursor:pointer" onclick="pdOpen('+b.no+')"><b>#'+b.no+' '+esc(p?p.name:'?')+'</b> <span class="mu">'+lbDT(b.date)+'</span>'+b.lines.filter(function(l){return rem(l)>0}).map(function(l){return '<div class="row mu" style="margin-top:2px"><span>'+esc(l.name)+locTag(l)+'</span><span class="red">'+rem(l)+' of '+l.qty+' '+esc(l.unit)+'</span></div>'}).join('')+'</div>'});
  if(!window.__pendAll&&bs.length>20)h+='<button class="s" style="margin-top:12px;width:100%" onclick="pdOpen()">Show all ('+bs.length+' bills)</button>';
  return h+'</div></div>';
 }
@@ -1045,12 +1045,12 @@ function vStock(){
   (cur.log||[]).forEach(function(g){tx.push({d:g.d,t:g.t,q:g.q,u:cur.unit,r:'',s:'',pl:1})});
   tx.sort(function(a,b){return b.d-a.d});
   R='<button class="s mob" onclick="openI=null;render()">← Back</button><div class="card"><div class="row"><h2 style="font-size:18px;margin:0">'+esc(cur.name)+'</h2><span><button class="s" onclick="buy(\''+cur.id+'\')">+ Purchase</button> <button class="s" onclick="setRate(\''+cur.id+'\')">Rate</button> <button class="s" onclick="fixQty(\''+cur.id+'\')">Fix qty</button></span></div><div class="stats" style="margin-top:8px"><div><span class="mu">Sale price</span><br><b>'+money(cur.rate)+'</b></div><div><span class="mu">Stock quantity</span><br><b class="'+(low?'red':'grn')+'">'+cur.qty+' '+esc(cur.unit)+(low?' ⚠':'')+'</b></div><div><span class="mu">Stock value</span><br><b>'+money(Math.max(cur.qty,0)*cur.rate)+'</b></div></div></div>';
-  R+='<div class="card" style="overflow-x:auto"><b>Transactions</b><table class="tbl"><tr><th>Date</th><th>Type</th><th>Invoice</th><th>Name</th><th>Quantity</th><th>Price/Unit</th><th>Status</th></tr>'+tx.map(function(x){return '<tr'+(x.no?' style="cursor:pointer" onclick="tab=\'bill\';openB=null;viewB='+x.no+';render()"':'')+'><td>'+dt(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+(x.no||'')+'</td><td>'+esc(x.n||'')+'</td><td>'+(x.pl?(x.q>0?'+':'')+x.q:x.q)+' '+esc(x.u||'')+'</td><td>'+(x.r===''?'':money(x.r))+'</td><td class="'+(x.s==='Paid'?'grn':x.s==='Unpaid'?'red':'mu')+'">'+x.s+'</td></tr>'}).join('')+'</table>'+(tx.length?'':'<p class="mu">No transactions yet</p>')+'</div>';
+  R+='<div class="card" style="overflow-x:auto"><b>Transactions</b><table class="tbl"><tr><th>Date</th><th>Type</th><th>Invoice</th><th>Name</th><th>Quantity</th><th>Price/Unit</th><th>Status</th></tr>'+tx.map(function(x){return '<tr'+(x.no?' style="cursor:pointer" onclick="tab=\'bill\';openB=null;viewB='+x.no+';render()"':'')+'><td>'+lbDT(x.d)+'</td><td>'+esc(x.t)+'</td><td>'+(x.no||'')+'</td><td>'+esc(x.n||'')+'</td><td>'+(x.pl?(x.q>0?'+':'')+x.q:x.q)+' '+esc(x.u||'')+'</td><td>'+(x.r===''?'':money(x.r))+'</td><td class="'+(x.s==='Paid'?'grn':x.s==='Unpaid'?'red':'mu')+'">'+x.s+'</td></tr>'}).join('')+'</table>'+(tx.length?'':'<p class="mu">No transactions yet</p>')+'</div>';
  }
  return '<div class="split"><div class="'+(sel?'hid':'')+'">'+L+'</div><div>'+R+'</div></div>';
 }
 /* ---------- EDIT DISPATCH ---------- */
-function tripRows(no,k,l){return (l.trips||[]).map(function(t,j){return '<div class="row" style="margin-top:4px;font-size:14px"><span>✔ '+dt(t.d)+' · <b>'+t.q+' '+esc(l.unit)+'</b></span><span><button class="s" onclick="editTrip('+no+','+k+','+j+')">Edit</button> <button class="s" onclick="delTrip('+no+','+k+','+j+')">Delete</button></span></div>'}).join('')}
+function tripRows(no,k,l){return (l.trips||[]).map(function(t,j){return '<div class="row" style="margin-top:4px;font-size:14px"><span>✔ '+lbDT(t.d)+' · <b>'+t.q+' '+esc(l.unit)+'</b></span><span><button class="s" onclick="editTrip('+no+','+k+','+j+')">Edit</button> <button class="s" onclick="delTrip('+no+','+k+','+j+')">Delete</button></span></div>'}).join('')}
 function reTrips(l){var t=0;(l.trips||[]).forEach(function(x){t+=x.q});l.dq=Math.round(t*100)/100;l.sent=l.dq>=l.qty;var z=l.trips&&l.trips[l.trips.length-1];l.sentOn=z?z.d:null}
 function editTrip(no,k,j){
  var l=bl(no).lines[k],t=l.trips[j],mx=Math.round((rem(l)+t.q)*100)/100,v=prompt('Quantity sent in this trip (up to '+mx+')',t.q);
@@ -1078,7 +1078,7 @@ function vTx(){
  rows=rows.filter(function(r){return txf==='all'||r.k===txf});rows=window.__ordInv(rows);
  var ts=0,tp=0;rows.forEach(function(r){if(r.k==='sale')ts+=r.amt;if(r.k==='pay')tp+=r.amt});
  var h='<h2 style="font-size:20px;margin-top:4px">All Transactions</h2><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+F.map(function(f){return '<button class="'+(txf===f[0]?'b':'s')+'" onclick="txf=\''+f[0]+'\';render()">'+f[1]+'</button>'}).join('')+'</div><input placeholder="Search party name" oninput="flt(this.value)">';
- h+='<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Date</th><th>Type</th><th>No</th><th>Party</th><th>Amount</th><th>Balance</th><th>Status</th></tr>'+rows.map(function(r){return '<tr data-n="'+esc(r.n.toLowerCase())+'" style="cursor:pointer'+(r.k==='cancel'?';opacity:.6':'')+'" onclick="'+r.go+';render()"><td>'+dt(r.d)+'</td><td>'+r.t+'</td><td>'+r.no+'</td><td>'+esc(r.n)+'</td><td>'+money(r.amt)+'</td><td>'+(r.bal===''?'':money(r.bal))+'</td><td class="'+(r.st==='Unpaid'?'red':r.st==='Paid'||r.st==='Received'?'grn':'mu')+'">'+r.st+'</td></tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu">No transactions yet</p>')+'<p><b>Sale '+money(ts)+' · Payment-In '+money(tp)+'</b></p></div>';
+ h+='<div class="card" style="overflow-x:auto"><table class="tbl"><tr><th>Date</th><th>Type</th><th>No</th><th>Party</th><th>Amount</th><th>Balance</th><th>Status</th></tr>'+rows.map(function(r){return '<tr data-n="'+esc(r.n.toLowerCase())+'" style="cursor:pointer'+(r.k==='cancel'?';opacity:.6':'')+'" onclick="'+r.go+';render()"><td>'+lbDT(r.d)+'</td><td>'+r.t+'</td><td>'+r.no+'</td><td>'+esc(r.n)+'</td><td>'+money(r.amt)+'</td><td>'+(r.bal===''?'':money(r.bal))+'</td><td class="'+(r.st==='Unpaid'?'red':r.st==='Paid'||r.st==='Received'?'grn':'mu')+'">'+r.st+'</td></tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu">No transactions yet</p>')+'<p><b>Sale '+money(ts)+' · Payment-In '+money(tp)+'</b></p></div>';
  return h;
 }
 function tickAll(k,r,v){var e=$('#dq'+k);if(e)e.value=v?r:''}
@@ -1272,7 +1272,7 @@ vSI=function(){
  var list=D.bills.filter(function(b){if(!inPer('si',b.date))return false;var s=saleStatus(b);return sif==='all'||(sif==='unpaid'&&s==='Unpaid')||(sif==='part'&&s==='Partly paid')||(sif==='paid'&&s==='Paid')||(sif==='cancel'&&s==='Cancelled')}).sort(function(a,b){return b.no-a.no});
  var ts=0,tr=0,tb=0;list.forEach(function(b){if(b.x)return;var pd=paidOn(b);ts+=b.total;tr+=Math.min(pd,b.total);tb+=Math.max(b.total-pd,0)});
  var head=['Date','Invoice no','Party Name','Transaction','Amount','Balance','Status'];
- var rows=list.map(function(b){var p=P(b.pid),nm=p?p.name:'?',pd=paidOn(b);return {n:nm+' '+b.no,k:"viewB="+b.no+";render()",c:[dt(b.date),b.no,esc(nm),'Sale',money(b.total),b.x?'':money(Math.max(b.total-pd,0)),stH(saleStatus(b))],a:'<button class="s" onclick="printBill('+b.no+')">🖨</button> <button class="s" onclick="wa('+b.no+')">↗</button> <button class="s" onclick="billMenu('+b.no+')">⋮</button>'}});
+ var rows=list.map(function(b){var p=P(b.pid),nm=p?p.name:'?',pd=paidOn(b);return {n:nm+' '+b.no,k:"viewB="+b.no+";render()",c:[lbDT(b.date),b.no,esc(nm),'Sale',money(b.total),b.x?'':money(Math.max(b.total-pd,0)),stH(saleStatus(b))],a:'<button class="s" onclick="printBill('+b.no+')">🖨</button> <button class="s" onclick="wa('+b.no+')">↗</button> <button class="s" onclick="billMenu('+b.no+')">⋮</button>'}});
  RCUR={name:'sale-invoices',h:head,r:rows.map(function(r){return r.c})};
  return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">Sale Invoices</h2><button class="b addb" onclick="newSale()">+ Add Sale</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>Filter by:</b><select style="width:auto;margin:0" onchange="sif=this.value;render()">'+F.map(function(f){return '<option value="'+f[0]+'"'+(sif===f[0]?' selected':'')+'>'+f[1]+'</option>'}).join('')+'</select>'+perUI('si')+'<input placeholder="Search party or number" oninput="flt(this.value)" style="width:200px;margin:0"></div>'+
  '<div class="card"><div class="mu">Total Sales Amount</div><b style="font-size:22px">'+money(ts)+'</b><div class="mu" style="margin-top:4px">Received: <b>'+money(tr)+'</b> · Balance: <b>'+money(tb)+'</b></div></div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'};
@@ -1282,7 +1282,7 @@ function vPayList(k){
  var list=D.pays.filter(function(x){if(!inPer(k,x.date))return false;if(k==='sret')return !!x.ret;if(x.ret)return false;if(k==='pout')return !!x.out&&!/^With purchase/.test(x.note||'');return !x.out&&!/^With bill/.test(x.note||'')}).sort(function(a,b){return b.date-a.date}),tot=0;
  list.forEach(function(x){if(!x.x&&!x.disc)tot+=x.amt});var totDisc=0;list.forEach(function(x){if(!x.x)totDisc+=(+x.pdisc||0)});
  var head=['Date','Party',k==='sret'?'Items':'Note','Amount','Status'];
- var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),k:"mxPay('"+x.id+"')",c:[dt(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc((x.note||'')+(window.payBreakTxt&&payBreakTxt(x)?((x.note?' · ':'')+payBreakTxt(x)):'' )),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
+ var rows=list.map(function(x){var p=P(x.pid),nm=p?p.name:'?',st=x.x?'Cancelled':(k==='sret'?'Returned':k==='pout'?'Paid':'Received');return {n:nm+' '+(x.note||''),k:"mxPay('"+x.id+"')",c:[lbDT(x.date),esc(nm),k==='sret'?esc((x.lines||[]).map(function(l){return l.name+' ×'+l.qty+(window.smRetTxt?smRetTxt(l):'')}).join(', ')):esc((x.note||'')+(window.payBreakTxt&&payBreakTxt(x)?((x.note?' · ':'')+payBreakTxt(x)):'' )),money(x.amt),stH(st)],a:'<button class="s" onclick="payWA(\''+x.id+'\')">↗</button> <button class="s" data-i="'+x.id+'" onclick="togPay(this.dataset.i)">'+(x.x?'Restore':'Cancel')+'</button>'}});
  RCUR={name:T[0].replace(/\W+/g,'-').toLowerCase(),h:head,r:rows.map(function(r){return r.c})};
  return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">'+T[0]+'</h2><button class="b addb" onclick="'+T[2]+'">'+T[1]+'</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+perUI(k)+'<input placeholder="Search party" oninput="flt(this.value)" style="width:200px;margin:0"></div><div class="card"><div class="mu">Total balance cleared</div><b style="font-size:22px">'+money(tot)+'</b>'+(totDisc?'<div class="mu" style="margin-top:4px">Actual '+(k==='pout'?'paid':'received')+' '+money(tot-totDisc)+' + Discount '+money(totDisc)+'</div>':'')+'</div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'}
 vPayIn=function(){setTimeout(pinInfo,0);var o=pdraft.out;
@@ -1297,7 +1297,7 @@ function vDocList(t){
  var c=DT[t],list=D.docs.filter(function(d){return d.t===t&&inPer(t,d.date)}).sort(function(a,b){return b.no-a.no}),ts=0,tp=0,tb=0;
  list.forEach(function(d){if(d.x)return;ts+=d.total;if(t==='pur'){var pd=paidDoc(d);tp+=Math.min(pd,d.total);tb+=Math.max(d.total-pd,0)}});
  var head=t==='pur'?['Date','No','Party','Amount','Paid','Balance','Status']:['Date','No','Party','Amount','Status'];
- var rows=list.map(function(d){var p=P(d.pid),nm=p?p.name:'?',pd=paidDoc(d),cl=[dt(d.date),d.no,esc(nm),money(d.total)];if(t==='pur')cl.push(money(Math.min(pd,d.total)),money(Math.max(d.total-pd,0)));cl.push(stH(docStatus(d)));
+ var rows=list.map(function(d){var p=P(d.pid),nm=p?p.name:'?',pd=paidDoc(d),cl=[lbDT(d.date),d.no,esc(nm),money(d.total)];if(t==='pur')cl.push(money(Math.min(pd,d.total)),money(Math.max(d.total-pd,0)));cl.push(stH(docStatus(d)));
   return {n:nm+' '+d.no,k:"viewD='"+d.id+"';render()",c:cl,a:'<button class="s" onclick="docWA(\''+d.id+'\')">↗</button> <button class="s" onclick="docMenu(\''+d.id+'\')">⋮</button>'}});
  RCUR={name:c.s.replace(/\W+/g,'-').toLowerCase()+'-list',h:head,r:rows.map(function(r){return r.c})};
  return '<div class="row" style="margin:6px 0"><h2 style="font-size:20px;margin:0">'+c.n+'</h2><button class="b addb" onclick="newDoc(\''+t+'\')">+ Add '+c.s+'</button></div><div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+perUI(t)+'<input placeholder="Search party or number" oninput="flt(this.value)" style="width:200px;margin:0"></div><div class="card"><div class="mu">Total amount</div><b style="font-size:22px">'+money(ts)+'</b>'+(t==='pur'?'<div class="mu" style="margin-top:4px">Paid: <b>'+money(tp)+'</b> · Balance: <b>'+money(tb)+'</b></div>':'')+'</div><div class="card"><div class="row"><b>Transactions</b><button class="s" onclick="csvCur()">Excel (CSV)</button></div>'+tbl2(head,rows,1)+'</div>'}
@@ -1306,7 +1306,7 @@ function docMenu(id){var d=docById(id),c=DT[d.t],a=[['View',"viewD='"+id+"';rend
  a.push(['WhatsApp',"docWA('"+id+"')"],['Print',"printDoc('"+id+"')"],d.x?['Restore',"restoreDoc('"+id+"')"]:['Cancel',"cancelDoc('"+id+"')"]);mItems(c.s+' #'+d.no,a)}
 function vDocView(){var d=docById(viewD);if(!d){viewD=null;return vPage()}
  var c=DT[d.t],p=P(d.pid),pd=paidDoc(d),h='<button class="s" onclick="viewD=null;render()">← Back</button><h2 style="font-size:20px;margin:8px 0">'+c.s+' #'+d.no+(d.x?' <span class="red">(Cancelled)</span>':'')+'</h2>';
- h+='<div class="card row"><span><b>'+esc(p?p.name:'?')+'</b><br><span class="mu">'+esc(p&&p.phone||'')+'</span></span><span class="mu">'+dt(d.date)+'</span></div>';
+ h+='<div class="card row"><span><b>'+esc(p?p.name:'?')+'</b><br><span class="mu">'+esc(p&&p.phone||'')+'</span></span><span class="mu">'+lbDT(d.date)+'</span></div>';
  if(d.t==='pur'&&d.gd)h+='<div class="card"><span class="mu">Godown / Block</span> &nbsp;<b>'+esc(d.gd)+'</b></div>';h+='<div class="card">'+tbl(['#','Item','Qty','Unit','Rate','Amount'],d.lines.map(function(l,k){return [k+1,esc(l.name)+(d.t==='pur'&&l.loc&&l.loc!==d.gd?'<div class="mu">'+esc(l.loc)+'</div>':''),l.qty,esc(l.unit),l.rate,money(l.amt)]}))+'<div class="row" style="margin-top:8px"><b>Total</b><b>'+money(d.total)+'</b></div>';
  if(d.t==='pur')h+='<div class="row"><span>Paid</span><span class="grn">'+money(pd)+'</span></div><div class="row"><span>Balance</span><b class="'+(d.total-pd>0.009?'red':'grn')+'">'+money(Math.max(d.total-pd,0))+'</b></div>';
  if(d.bn)h+='<div class="mu" style="margin-top:6px">Converted to Sale '+bLink(d.bn,'#'+d.bn)+'</div>';
@@ -1353,13 +1353,13 @@ function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,lbWaFoot((window.lbHi&
 function stmtOf(id){var p=P(id);pst=p?p.name:'';rsel='pst';nav('rep')}
 vParties=function(){
  var ps=D.parties.slice().sort(partyCmp).filter(pFilt),sel=P(selP),cur=sel||(window.innerWidth>=900&&!pform?ps[0]:null),hide=!!(sel||pform);
- var L='<div class="row" style="margin-bottom:6px"><button class="b" onclick="pform={};render()">+ Add Party</button><button class="s" onclick="csvParties()">Excel (CSV)</button></div><input placeholder="Search party name or phone number" oninput="flt(this.value)">'+pChip()+'<select style="margin:0 0 8px" onchange="setPSort(this.value)">'+[['az','Name: A to Z'],['za','Name: Z to A'],['hi','Amount: High to Low'],['lo','Amount: Low to High']].map(function(o){return '<option value="'+o[0]+'"'+(PSORT===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="card" style="padding:0">'+ps.map(function(p){return '<div class="row" data-n="'+esc((p.name+' '+(p.phone||'')+' '+String(p.phone||'').replace(/\D/g,'')).toLowerCase())+'" style="padding:10px;cursor:pointer;border-bottom:1px solid var(--bd);'+(cur&&cur.id===p.id&&!pform?'background:var(--ac2)':'')+'" onclick="selP=\''+p.id+'\';pform=null;render()"><span>'+esc(p.name)+'</span><b>'+(function(b){return b>0.009?'<span class="grn">'+money(b)+'</span>':b<-0.009?'<span class="red">'+money(-b)+'</span>':'<span class="mu">0.00</span>'})(bal(p))+'</b></div>'}).join('')+(ps.length?'':'<p class="mu" style="padding:10px">No parties yet</p>')+'</div>';
+ var L='<div class="row" style="margin-bottom:6px"><button class="b" onclick="pform={};render()">+ Add Party</button><button class="s" onclick="csvParties()">Excel (CSV)</button></div><input placeholder="Search party name or phone number" oninput="flt(this.value)">'+pChip()+'<select style="margin:0 0 8px" onchange="setPSort(this.value)">'+[['az','Name: A to Z'],['za','Name: Z to A'],['hi','Amount: High to Low'],['lo','Amount: Low to High']].map(function(o){return '<option value="'+o[0]+'"'+(PSORT===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="card" style="padding:0">'+ps.map(function(p){return '<div class="row" data-n="'+esc((p.name+' '+(p.phone||'')+' '+String(p.phone||'').replace(/\D/g,'')).toLowerCase())+'" style="padding:10px;cursor:pointer;border-bottom:1px solid var(--bd);'+(cur&&cur.id===p.id&&!pform?'background:var(--ac2)':'')+'" onclick="selP=\''+p.id+'\';pform=null;render()"><span>'+esc(p.name)+'<br><span style="font-size:12px;opacity:.65">'+(lbLastTx(p.id)?lbDT(lbLastTx(p.id)):'No transaction')+'</span></span><b>'+(function(b){return b>0.009?'<span class="grn">'+money(b)+'</span>':b<-0.009?'<span class="red">'+money(-b)+'</span>':'<span class="mu">0.00</span>'})(bal(p))+'</b></div>'}).join('')+(ps.length?'':'<p class="mu" style="padding:10px">No parties yet</p>')+'</div>';
  var R='';
  if(pform)R=vPartyForm();
  else if(cur){if(cur.id!==_pdSel){_pdSel=cur.id;PDN=60}var b2=bal(cur),lrAll=ledgerRows(cur).slice().reverse(),lr=lrAll.slice(0,PDN);
   R='<button class="s mob" onclick="selP=null;render()">← Back</button><div class="card"><div class="row"><h2 style="font-size:18px;margin:0">'+esc(cur.name)+'</h2><button class="s" onclick="pform={id:\''+cur.id+'\'};render()">✎ Edit</button></div><div class="mu" style="margin-top:4px">Phone: '+esc(cur.phone||'not added')+'</div><div style="margin-top:6px">'+balTxt(b2)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="b" onclick="payFor(\''+cur.id+'\',0)">Receive payment</button><button class="s" onclick="payFor(\''+cur.id+'\',1)">Pay (Payment-Out)</button><button class="s" onclick="remindP(\''+cur.id+'\')">WhatsApp reminder</button><button class="s" onclick="stmtOf(\''+cur.id+'\')">Party Statement</button></div></div>';
   var head=['Type','Number','Date','Total','Balance','Status'];
-  R+='<div class="card"><b>Transactions</b>'+tbl2(head,lr.map(function(x){return {k:x.k||'',c:[x.ty,x.no,dt(x.d),money(x.tot),balShort(x.bl),stH(x.st)],a:x.a}}),1)+(lrAll.length>PDN?'<button class="s" style="width:100%;margin:8px 0" onclick="PDN+=60;render()">Show older transactions ('+(lrAll.length-PDN)+' more)</button>':'')+'<div class="mu" style="margin-top:6px">Opening balance: '+balShort(+cur.open||0)+' (Dr = party owes you, Cr = you owe party)</div></div>'}
+  R+='<div class="card"><b>Transactions</b>'+tbl2(head,lr.map(function(x){return {k:x.k||'',c:[x.ty,x.no,lbDT(x.d),money(x.tot),balShort(x.bl),stH(x.st)],a:x.a}}),1)+(lrAll.length>PDN?'<button class="s" style="width:100%;margin:8px 0" onclick="PDN+=60;render()">Show older transactions ('+(lrAll.length-PDN)+' more)</button>':'')+'<div class="mu" style="margin-top:6px">Opening balance: '+balShort(+cur.open||0)+' (Dr = party owes you, Cr = you owe party)</div></div>'}
  else R='<div class="card mu">Click a party to see its transactions</div>';
  return '<div class="split"><div class="'+(hide?'hid':'')+'">'+L+'</div><div>'+R+'</div></div>'};
 function vPartyForm(){var p=pform.id?P(pform.id):null,o=p?+p.open||0:0;
@@ -1385,7 +1385,7 @@ vItems=function(){
   (cur.log||[]).forEach(function(g){if(g.t==='Sale return')return;tx.push({d:g.d,t:g.t,no:'',n:g.t==='Opening stock'?'Opening Stock':'Stock adjustment',q:g.q,r:'',s:'',dot:'#222',pl:1})});
   tx.sort(function(a,b){return b.d-a.d});
   R='<button class="s mob" onclick="selI=null;render()">← Back</button><div class="card"><div class="row"><h2 style="font-size:18px;margin:0">'+esc(cur.name)+'</h2><button class="b" style="background:var(--k47,#1565c0)" onclick="itemMenu(\''+cur.id+'\')">ADJUST ITEM</button></div><div class="stats" style="margin-top:8px"><div><span class="mu">Sale price</span><br><b>'+money(cur.rate)+'</b></div><div><span class="mu">Purchase price</span><br><b>'+money(cur.buy||0)+'</b></div><div><span class="mu">Stock quantity</span><br><b class="'+(low?'red':'grn')+'">'+cur.qty+' '+esc(cur.unit)+(low?' ⚠':'')+'</b></div><div><span class="mu">Stock value</span><br><b>'+money(Math.max(cur.qty,0)*((+cur.buy>0)?+cur.buy:cur.rate))+'</b></div><div><span class="mu">Godown / Block</span><br><b>'+esc(cur.loc||'-')+'</b></div></div></div>';
-  R+='<div class="card"><b>Transactions</b>'+tbl2(['Type','Invoice / Ref','Name','Date','Quantity','Price / Unit','Status'],tx.map(function(x){return {k:x.k||'',c:['<span style="color:'+x.dot+'">●</span> '+esc(x.t),x.no,esc(x.n),dt(x.d),(x.pl&&x.q>0?'+':'')+x.q+' '+esc(cur.unit),x.r===''?'':money(x.r),x.s?stH(x.s):'']}}),0)+'</div>'}
+  R+='<div class="card"><b>Transactions</b>'+tbl2(['Type','Invoice / Ref','Name','Date','Quantity','Price / Unit','Status'],tx.map(function(x){return {k:x.k||'',c:['<span style="color:'+x.dot+'">●</span> '+esc(x.t),x.no,esc(x.n),lbDT(x.d),(x.pl&&x.q>0?'+':'')+x.q+' '+esc(cur.unit),x.r===''?'':money(x.r),x.s?stH(x.s):'']}}),0)+'</div>'}
  else R='<div class="card mu">Click an item to see its transactions</div>';
  return '<div class="split"><div class="'+(hide?'hid':'')+'">'+L+'</div><div>'+R+'</div></div>'};
 function vItemForm(){var i=iform.id?I(iform.id):null,m=iform.msg?'<div class="ok">'+esc(iform.msg)+'</div>':'';
@@ -1467,8 +1467,8 @@ function plHtml(A,net,cost,gp){
  return h}
 function missNote(m){var n=Object.keys(m).length;return n?'<div class="mu" style="margin-top:6px">⚠ '+n+' item(s) sold have no purchase price set (Items tab, Edit). Their cost is counted as 0, so profit looks higher than real.</div>':''}
 function rep(k){var f=function(ts){return inPer('rep',ts)};
- if(k==='sale'){var tt=0,tp=0,tb=0,r=D.bills.filter(function(b){return !b.x&&f(b.date)}).sort(function(a,b){return b.no-a.no}).map(function(b){var p=P(b.pid),pd=Math.min(paidOn(b),b.total);tt+=b.total;tp+=pd;tb+=b.total-pd;return {c:[dt(b.date),bLink(b.no),esc(p?p.name:'?'),money(b.total),money(pd),money(b.total-pd)]}});return {per:1,h:['Date','Bill','Party','Amount','Received','Balance'],r:r,foot:'Total sale '+money(tt)+' · Received '+money(tp)+' · Balance '+money(tb)}}
- if(k==='purr'){var t2=0,p2=0,r2=D.docs.filter(function(d){return d.t==='pur'&&!d.x&&f(d.date)}).sort(function(a,b){return b.no-a.no}).map(function(d){var p=P(d.pid),pd=Math.min(paidDoc(d),d.total);t2+=d.total;p2+=pd;return {c:[dt(d.date),d.no,esc(p?p.name:'?'),money(d.total),money(pd),money(d.total-pd)]}});return {per:1,h:['Date','No','Party','Amount','Paid','Balance'],r:r2,foot:'Total purchase '+money(t2)+' · Paid '+money(p2)+' · Balance '+money(t2-p2)}}
+ if(k==='sale'){var tt=0,tp=0,tb=0,r=D.bills.filter(function(b){return !b.x&&f(b.date)}).sort(function(a,b){return b.no-a.no}).map(function(b){var p=P(b.pid),pd=Math.min(paidOn(b),b.total);tt+=b.total;tp+=pd;tb+=b.total-pd;return {c:[lbDT(b.date),bLink(b.no),esc(p?p.name:'?'),money(b.total),money(pd),money(b.total-pd)]}});return {per:1,h:['Date','Bill','Party','Amount','Received','Balance'],r:r,foot:'Total sale '+money(tt)+' · Received '+money(tp)+' · Balance '+money(tb)}}
+ if(k==='purr'){var t2=0,p2=0,r2=D.docs.filter(function(d){return d.t==='pur'&&!d.x&&f(d.date)}).sort(function(a,b){return b.no-a.no}).map(function(d){var p=P(d.pid),pd=Math.min(paidDoc(d),d.total);t2+=d.total;p2+=pd;return {c:[lbDT(d.date),d.no,esc(p?p.name:'?'),money(d.total),money(pd),money(d.total-pd)]}});return {per:1,h:['Date','No','Party','Amount','Paid','Balance'],r:r2,foot:'Total purchase '+money(t2)+' · Paid '+money(p2)+' · Balance '+money(t2-p2)}}
  if(k==='day'||k==='alltx'){var e=[];
   D.bills.forEach(function(b){var p=P(b.pid);e.push({d:b.date,ty:'Sale',f:'sale',no:b.no,n:p?p.name:'?',a:b.total,x:b.x,k:"viewB="+b.no+";render()"})});
   D.pays.forEach(function(x){if(k==='day'&&/^With (bill|purchase)/.test(x.note||''))return;var p=P(x.pid);e.push({d:x.date,ty:(x.ret?'Sale Return':x.disc?(x.out?'Payment-Out Discount':'Payment-In Discount'):x.out?'Payment-Out':'Payment-In')+(window.payBreakTxt&&payBreakTxt(x)?' ('+payBreakTxt(x)+')':''),f:x.ret?'sret':x.out?'pout':'pin',no:'',n:p?p.name:'?',a:x.amt,x:x.x,k:"openP='"+x.pid+"';render()"})});
@@ -1476,9 +1476,9 @@ function rep(k){var f=function(ts){return inPer('rep',ts)};
   var F=[['all','All'],['sale','Sale'],['pin','Payment-In'],['sret','Sale Return'],['pur','Purchase'],['pout','Payment-Out'],['pret','Purchase Return'],['est','Estimate'],['so','Sale Order'],['chal','Challan']];
   var q=(txq||'').toLowerCase(),r3=e.filter(function(x){return f(x.d)&&(k==='day'||txk==='all'||x.f===txk)&&(k==='day'||!q||(x.n.toLowerCase().indexOf(q)>=0||String(x.no)===q))}).sort(function(a,b){return b.d-a.d});
   var extra=k==='alltx'?'<select style="width:auto;margin:0" onchange="txk=this.value;render()">'+F.map(function(z){return '<option value="'+z[0]+'"'+(txk===z[0]?' selected':'')+'>'+z[1]+'</option>'}).join('')+'</select> <input placeholder="Search party or number" value="'+esc(txq)+'" oninput="txq=this.value" onkeydown="if(event.key===\'Enter\')render()" style="width:200px;margin:0">':'';
-  return {per:1,x:extra,h:['Date','Type','No','Party','Amount','Status'],r:r3.map(function(x){return {k:x.k,c:[dt(x.d),x.ty,x.no,esc(x.n),money(x.a),x.x?stH('Cancelled'):'']}}),foot:r3.length+' transactions'}}
+  return {per:1,x:extra,h:['Date','Type','No','Party','Amount','Status'],r:r3.map(function(x){return {k:x.k,c:[lbDT(x.d),x.ty,x.no,esc(x.n),money(x.a),x.x?stH('Cancelled'):'']}}),foot:r3.length+' transactions'}}
  if(k==='pl'){var A=profitOf(),net=A.sale-A.sret,cost=A.cogs-A.rcost,gp=net-cost-(A.pid||0)+(A.pod||0),pur=A.pur-A.pret;return {per:1,h:['Particulars','Amount'],r:[['Sale (+)',money(A.sale)],['Sale Return (-)',money(A.sret)],['Net Sale',money(net)],['Cost of goods sold (-)',money(cost)],['Payment In Discount (-)',money(A.pid||0)],['Payment Out Discount (+)',money(A.pod||0)],['Gross Profit / (Loss)',money(gp)],['Net Profit / (Loss)',money(gp)],['Purchases made in this period (for information)',money(pur)]].map(function(c){return {c:c}}),foot:missNote(A.miss),html:plHtml(A,net,cost,gp)}}
- if(k==='bwp'){var tg=0,ts2=0,m={},r4=D.bills.filter(function(b){return !b.x&&f(b.date)}).sort(function(a,b){return b.no-a.no}).map(function(b){var p=P(b.pid),c=0;b.lines.forEach(function(l){c+=l.qty*itemBuy(l);if(!itemBuy(l))m[l.name]=1});var g=b.total-c;tg+=g;ts2+=b.total;return {c:[dt(b.date),bwLink(b.no),esc(p?p.name:'?'),money(b.total),money(c),'<span class="'+(g>=0?'grn':'red')+'">'+money(g)+'</span>']}});return {per:1,h:['Date','Bill','Party','Sale','Cost','Profit / (Loss)'],r:r4,foot:'Total sale '+money(ts2)+' · Total profit '+money(tg)+missNote(m)}}
+ if(k==='bwp'){var tg=0,ts2=0,m={},r4=D.bills.filter(function(b){return !b.x&&f(b.date)}).sort(function(a,b){return b.no-a.no}).map(function(b){var p=P(b.pid),c=0;b.lines.forEach(function(l){c+=l.qty*itemBuy(l);if(!itemBuy(l))m[l.name]=1});var g=b.total-c;tg+=g;ts2+=b.total;return {c:[lbDT(b.date),bwLink(b.no),esc(p?p.name:'?'),money(b.total),money(c),'<span class="'+(g>=0?'grn':'red')+'">'+money(g)+'</span>']}});return {per:1,h:['Date','Bill','Party','Sale','Cost','Profit / (Loss)'],r:r4,foot:'Total sale '+money(ts2)+' · Total profit '+money(tg)+missNote(m)}}
  if(k==='pwp'){var M={},mm={};D.bills.forEach(function(b){if(b.x||!f(b.date))return;var o=M[b.pid]||(M[b.pid]={s:0,c:0});o.s+=b.total;b.lines.forEach(function(l){o.c+=l.qty*itemBuy(l);if(!itemBuy(l))mm[l.name]=1})});
   D.pays.forEach(function(x){if(x.x||!x.ret||!f(x.date))return;var o=M[x.pid]||(M[x.pid]={s:0,c:0});o.s-=x.amt;(x.lines||[]).forEach(function(l){o.c-=l.qty*itemBuy(l)})});
   var tg2=0,r5=Object.keys(M).map(function(id){var p=P(id),o=M[id];return {n:p?p.name:'?',s:o.s,c:o.c,g:o.s-o.c}}).sort(function(a,b){return b.g-a.g});r5.forEach(function(x){tg2+=x.g});
@@ -2215,9 +2215,9 @@ function sArr(on,up){return on?'<span style="color:var(--k53,#1a73e8);font-weigh
 function sHdr(l1,f1,on1,up1,l2,f2,on2,up2){return '<div class="row" style="padding:9px 10px;background:var(--k37,#f4f6fb);border:1px solid var(--bd);border-radius:6px;font-weight:600;font-size:13px;color:var(--k38,#5d647a);margin:6px 0"><span style="cursor:pointer;user-select:none" onclick="'+f1+'">'+l1+' '+sArr(on1,up1)+'</span><span style="cursor:pointer;user-select:none" onclick="'+f2+'">'+l2+' '+sArr(on2,up2)+'</span></div>'}
 /* parties */
 partyCmp=function(a,b){var n=NCMP(a.name,b.name);if(PSORT==='az')return n;if(PSORT==='za')return -n;var d=bal(a)-bal(b);return PSORT==='hi'?(-d||n):(d||n)};
-function togPS(k){setPSort(k==='n'?(PSORT==='az'?'za':'az'):(PSORT==='hi'?'lo':'hi'))}
+function togPS(k){setPSort(k==='n'?(PSORT==='tx'?'az':PSORT==='az'?'za':'tx'):(PSORT==='hi'?'lo':'hi'))}
 var _vpS=vParties;
-vParties=function(){return _vpS().replace(/<select style="margin:0 0 8px" onchange="setPSort\(this\.value\)">[\s\S]*?<\/select>/,function(){var n=PSORT==='az'||PSORT==='za';return sHdr('Party Name','togPS(\'n\')',n,PSORT==='az','Amount','togPS(\'a\')',!n,PSORT==='lo')})};
+vParties=function(){return _vpS().replace(/<select style="margin:0 0 8px" onchange="setPSort\(this\.value\)">[\s\S]*?<\/select>/,function(){var n=PSORT==='az'||PSORT==='za';return sHdr(PSORT==='tx'?'Latest transaction':'Party Name','togPS(\'n\')',PSORT==='tx'||n,PSORT!=='za','Amount','togPS(\'a\')',PSORT==='hi'||PSORT==='lo',PSORT==='lo')})};
 /* items */
 var ISORT=(function(){try{return localStorage.getItem('isort')||'az'}catch(e){return 'az'}})();
 function setISort(v){ISORT=v;try{localStorage.setItem('isort',v)}catch(e){}render()}
@@ -2735,10 +2735,10 @@ function vGdForm(){var old=gform.old,note=old?((PS().gnotes||{})[old]||''):'';
 function vGdProfile(name,R){var o=R[gdKey(name)]||{items:{},hist:[],last:0},its=gdItemsOf(o),isNo=gdKey(name)===gdKey(GNO),note=(PS().gnotes||{})[name]||'',inC=its.filter(function(x){return x.now>0.0001}).length;
  var h='<button class="s mob" onclick="gsel=null;render()">← Back</button><div class="card"><div class="row"><h2 style="font-size:18px;margin:0">'+esc(name)+'</h2>'+(isNo?'':'<span><button class="s" data-g="'+esc(name)+'" onclick="gform={old:this.dataset.g};render()">✎ Edit</button> <button class="s dlb" data-g="'+esc(name)+'" onclick="delGodown(this.dataset.g)">🗑 Delete</button></span>')+'</div>'
  +(note?'<div class="mu" style="margin-top:4px">'+nl2(note)+'</div>':'')+(isNo?'<div class="mu" style="margin-top:4px">Goods whose purchase bill had no godown / block written, or old stock with no place saved. Open the item and write its Godown / Block to move it.</div>':'')
- +'<div class="stats" style="margin-top:8px"><div><span class="mu">Different goods now</span><br><b>'+inC+'</b></div><div><span class="mu">Stock now (estimate)</span><br><b>'+gdUnits(o,'now')+'</b></div><div><span class="mu">Total received so far</span><br><b>'+gdUnits(o,'recv')+'</b></div><div><span class="mu">Last received</span><br><b>'+(o.last?dt(o.last):'-')+'</b></div></div></div>';
+ +'<div class="stats" style="margin-top:8px"><div><span class="mu">Different goods now</span><br><b>'+inC+'</b></div><div><span class="mu">Stock now (estimate)</span><br><b>'+gdUnits(o,'now')+'</b></div><div><span class="mu">Total received so far</span><br><b>'+gdUnits(o,'recv')+'</b></div><div><span class="mu">Last received</span><br><b>'+(o.last?lbDT(o.last):'-')+'</b></div></div></div>';
  h+='<div class="card"><b>Goods in this godown</b>'+tbl2(['Item','Stock now','Unit','Received so far'],its.map(function(x){return {k:"selI='"+x.id+"';nav('items')",c:[esc(x.name),'<b>'+rnd(x.now)+'</b>',esc(x.unit),rnd(x.recv)]}}),0)+'<div class="mu" style="margin-top:6px">Stock now is an estimate: an item\'s current stock is counted against its newest purchases first (oldest goods are assumed sold first). Older or opening stock is placed in the item\'s saved Godown / Block.</div></div>';
  var hs=(o.hist||[]).slice().sort(function(a,b){return b.d-a.d});
- h+='<div class="card"><b>History: goods received here</b>'+tbl2(['Date','Purchase','Supplier','Item','Qty','Rate','Status'],hs.map(function(x){return {k:"viewD='"+x.id+"';render()",c:[dt(x.d),'#'+x.no,esc(x.party),esc(x.item),x.qty+' '+esc(x.unit),money(x.rate),x.x?stH('Cancelled'):stH('Received')]}}),0)+'</div>';
+ h+='<div class="card"><b>History: goods received here</b>'+tbl2(['Date','Purchase','Supplier','Item','Qty','Rate','Status'],hs.map(function(x){return {k:"viewD='"+x.id+"';render()",c:[lbDT(x.d),'#'+x.no,esc(x.party),esc(x.item),x.qty+' '+esc(x.unit),money(x.rate),x.x?stH('Cancelled'):stH('Received')]}}),0)+'</div>';
  return h}
 function vGodowns(){var R=gdCalc(),names=gdAllNames(R),sel=gsel?names.find(function(n){return gdKey(n)===gdKey(gsel)}):null,cur=sel||(window.innerWidth>=900&&!gform&&names.length?names[0]:null),hide=!!(sel||gform);
  var L='<div class="row" style="margin-bottom:6px"><button class="b" onclick="gform={};render()">+ Add Godown</button><button class="s" onclick="csvGodowns()">Excel (CSV)</button></div><input placeholder="Find godown" oninput="flt(this.value)"><div class="card" style="padding:0">'+names.map(function(n){var o=R[gdKey(n)]||{items:{}},c=Object.keys(o.items).filter(function(k){return o.items[k].now>0.0001}).length;
@@ -2853,7 +2853,7 @@ vDispatch=function(){
  var b=bl(openB);if(!b){openB=null;return vBill2()}
  var p=P(b.pid)||{name:'?'},ad=bAddr(b),addr=ad.s||ad.a||'',pend=b.lines.filter(function(l){return rem(l)>0}),done=!pend.length;
  var h='<button class="s dxback" onclick="lastDisp=null;openB=null;render()">← Back</button><div class="dx"><div class="dxmain">';
- h+='<div class="dxc"><div class="dxh"><div style="min-width:0"><div class="dxk">Dispatch · Bill #'+b.no+'</div><div class="dxt">'+esc(p.name)+'</div><div class="dxm">'+dt(b.date)+' · '+b.lines.length+' item'+(b.lines.length>1?'s':'')+'</div></div>'+(done?'<span class="dxchip g">'+dxI('check')+' All dispatched</span>':'<span class="dxchip r">'+pend.length+' pending</span>')+'</div>'
+ h+='<div class="dxc"><div class="dxh"><div style="min-width:0"><div class="dxk">Dispatch · Bill #'+b.no+'</div><div class="dxt">'+esc(p.name)+'</div><div class="dxm">'+lbDT(b.date)+' · '+b.lines.length+' item'+(b.lines.length>1?'s':'')+'</div></div>'+(done?'<span class="dxchip g">'+dxI('check')+' All dispatched</span>':'<span class="dxchip r">'+pend.length+' pending</span>')+'</div>'
   +((addr||p.phone)?'<div class="dxaddr">'+(addr?'<div>'+dxI('pin')+'<span>'+nl2(addr)+'</span></div>':'')+(p.phone?'<div>'+dxI('phone')+'<a href="tel:'+esc(String(p.phone).replace(/[^\d+]/g,''))+'">'+esc(p.phone)+'</a></div>':'')+'</div>':'')+'</div>';
  if(lastDisp&&lastDisp.no===b.no){
   h+='<div class="dxc dxok"><div class="dxokh">'+dxI('check')+'<b>Dispatch saved</b></div>'+lastDisp.items.map(function(x){return '<div class="dxokr"><span>'+esc(x.name)+'</span><b>'+x.q+' '+esc(x.unit)+'</b></div>'}).join('')
@@ -2868,7 +2868,7 @@ vDispatch=function(){
   h+='</div><div class="dxpg"><i'+(r<=0?' class="g"':'')+' style="width:'+pct+'%"></i></div>';
   if(loc)h+='<div class="dxloc">'+dxI('pin')+'<span>Godown / Block</span><b>'+esc(loc)+'</b></div>';
   if(r>0)h+='<div class="dxsend"><div class="dxq"><input id="dq'+k+'" type="number" inputmode="decimal" min="0" placeholder="Send now (max '+r+')" oninput="syncTick('+k+','+r+')"><span class="dxu">'+esc(l.unit)+'</span></div><button class="dxall" onclick="dxAll('+k+','+r+')">All '+r+'</button></div>';
-  if(tr.length)h+='<div class="dxtr"><div class="dxk">Earlier trips</div>'+tr.map(function(t,j){return '<div class="dxtrr"><span>'+dxI('check')+dt(t.d)+' · <b>'+t.q+' '+esc(l.unit)+'</b></span><span><button class="dxlnk" onclick="editTrip('+b.no+','+k+','+j+')">Edit</button><button class="dxlnk dxdel" onclick="delTrip('+b.no+','+k+','+j+')">Delete</button></span></div>'}).join('')+'</div>';
+  if(tr.length)h+='<div class="dxtr"><div class="dxk">Earlier trips</div>'+tr.map(function(t,j){return '<div class="dxtrr"><span>'+dxI('check')+lbDT(t.d)+' · <b>'+t.q+' '+esc(l.unit)+'</b></span><span><button class="dxlnk" onclick="editTrip('+b.no+','+k+','+j+')">Edit</button><button class="dxlnk dxdel" onclick="delTrip('+b.no+','+k+','+j+')">Delete</button></span></div>'}).join('')+'</div>';
   else if(sent>0)h+='<button class="dxlnk" onclick="fixSent('+b.no+','+k+')">Fix sent quantity</button>';
   h+='</div>';
  });
@@ -2933,12 +2933,12 @@ function vTrProfile(t){
  var h='<button class="s dxback" onclick="tsel=null;render()">← Back</button><div class="dxc"><div class="dxh"><div style="display:flex;gap:12px;align-items:center;min-width:0"><span class="dxav big">'+dxIni(t.name)+'</span><div style="min-width:0"><div class="dxt" style="margin:0">'+esc(t.name)+'</div><div class="dxm">'+esc(t.phone||'')+(t.veh?' · '+esc(t.veh):'')+'</div></div></div></div>'
  +(t.note?'<div class="dxm" style="margin-top:10px">'+nl2(t.note)+'</div>':'')
  +'<div class="dxbtns" style="margin-top:12px"><a class="dxsec" href="tel:'+esc(ph)+'">'+dxI('phone')+' Call</a><a class="dxsec" target="_blank" rel="noopener" href="https://wa.me/91'+esc(ph)+'">'+dxI('chat')+' WhatsApp</a></div>'
- +'<div class="dxst"><div><span>Dispatches given</span><b>'+hs.length+'</b></div><div><span>Last assigned</span><b>'+(hs.length?dt(hs[0].date):'-')+'</b></div></div>'
+ +'<div class="dxst"><div><span>Dispatches given</span><b>'+hs.length+'</b></div><div><span>Last assigned</span><b>'+(hs.length?lbDT(hs[0].date):'-')+'</b></div></div>'
  +'<div class="dxbtns" style="margin-top:12px;gap:8px"><button class="dxsm" style="flex:1;justify-content:center" data-t="'+esc(t.id)+'" onclick="tform={old:this.dataset.t};render()">✎ Edit</button><button class="dxsm dxdel" style="flex:1;justify-content:center" data-t="'+esc(t.id)+'" onclick="delTr(this.dataset.t)">🗑 Delete</button></div></div>';
  h+='<div class="dxlh"><b>History</b><span class="dxm">'+hs.length+' dispatch'+(hs.length===1?'':'es')+'</span></div>';
  if(!hs.length)return h+'<div class="dxc dxm">Nothing assigned yet. Choose this transporter on the Dispatch screen.</div>';
  hs.forEach(function(d){
-  h+='<div class="dxc"><div class="dxh"><div style="min-width:0"><div class="dxk">Bill #'+d.no+' · '+dt(d.date)+'</div><div class="dxt" style="font-size:16px">'+esc(d.cust)+'</div></div><button class="dxsm" data-d="'+esc(d.id)+'" onclick="sendTr(this.dataset.d)">'+dxI('chat')+' Resend</button></div>'
+  h+='<div class="dxc"><div class="dxh"><div style="min-width:0"><div class="dxk">Bill #'+d.no+' · '+lbDT(d.date)+'</div><div class="dxt" style="font-size:16px">'+esc(d.cust)+'</div></div><button class="dxsm" data-d="'+esc(d.id)+'" onclick="sendTr(this.dataset.d)">'+dxI('chat')+' Resend</button></div>'
   +(d.addr?'<div class="dxaddr"><div>'+dxI('pin')+'<span>'+nl2(d.addr)+'</span></div></div>':'')
   +d.items.map(function(x){return '<div class="dxhi"><div>'+esc(x.name)+(x.loc?'<small>📍 '+esc(x.loc)+'</small>':'')+'</div><b>'+x.q+' '+esc(x.unit)+'</b></div>'}).join('')+'</div>';
  });
@@ -3057,7 +3057,7 @@ function vDH(){
  dhAuto=(!dhSel&&cur)?cur.id:null;
  var h=(sel?'':'<button class="s dhbk" onclick="nav(\'home\')">← Back</button>')
   +'<div class="pdhead"><div class="dxdesk"><h2 style="font-size:20px">Deliveries</h2></div>'+(sel&&isM()?'':pdTabs('h',pdList().length))+'<button class="s pdback dxdesk" onclick="nav(\'home\')">← Back</button></div>';
- var Lt='<div class="dxst" style="margin:0 0 12px"><div><span>Dispatches</span><b>'+L.length+'</b></div><div><span>Last dispatch</span><b>'+(L.length?dt(L[0].d):'-')+'</b></div></div>'
+ var Lt='<div class="dxst" style="margin:0 0 12px"><div><span>Dispatches</span><b>'+L.length+'</b></div><div><span>Last dispatch</span><b>'+(L.length?lbDT(L[0].d):'-')+'</b></div></div>'
   +'<div class="dhfilt"><input placeholder="Search party, bill no or item" value="'+esc(dhQ)+'" oninput="dhSearch(this.value)">'+perUI('dh')+'</div><div id="dhl">'+dhRows()+'</div>';
  var R=cur?(dhEd?dhForm(cur):dhView(cur)):'<div class="dxc dxm dxdesk">Click a dispatch to see its details</div>';
  return h+'<div class="split"><div class="'+(sel?'hid':'')+'">'+Lt+'</div><div>'+R+'</div></div>'}
@@ -3195,7 +3195,7 @@ function pdRows(L,cur){
  return '<div class="dxc" style="padding:0;overflow:hidden">'+L.map(function(b){
   var p=P(b.pid)||{name:'?'},it=pdLeft(b),age=Math.floor((now-(+b.date||now))/864e5),n=it.length;
   return '<div class="dxtrow dhrow pdrow'+(cur&&cur.no===b.no?' on':'')+'" onclick="pdPick('+b.no+')"><span class="dxav">'+dxIni(p.name)+'</span><span class="dxtm"><b>'+esc(p.name)+'</b>'
-   +'<small>Bill #'+b.no+' · '+dt(b.date)+(age>=1?' · <span class="'+(age>=7?'pdold':'')+'">'+age+' day'+(age===1?'':'s')+' waiting</span>':' · today')+'</small>'
+   +'<small>Bill #'+b.no+' · '+lbDT(b.date)+(age>=1?' · <span class="'+(age>=7?'pdold':'')+'">'+age+' day'+(age===1?'':'s')+' waiting</span>':' · today')+'</small>'
    +'<small class="pdit">'+esc(it.slice(0,2).map(function(l){return l.name+' '+rem(l)+' '+l.unit}).join(', '))+(n>2?' +'+(n-2)+' more':'')+'</small></span>'
    +'<span class="dxchip r">'+n+' item'+(n===1?'':'s')+'</span></div>'}).join('')+'</div>'}
 function pdSearch(v){pdQ=v;var e=document.getElementById('pdl');if(e)e.innerHTML=pdRows(pdList(),pdCur(pdList()))}
@@ -3594,13 +3594,13 @@ mItems=function(t,a){if(!isM())return _miVy(t,a);vSheet('More Options',a)};
 function pLast(){var m={};function up(id,d){if(id&&(!m[id]||d>m[id]))m[id]=d}
  D.bills.forEach(function(b){up(b.pid,b.date)});D.pays.forEach(function(x){up(x.pid,x.date)});(D.docs||[]).forEach(function(d){up(d.pid,d.date)});return m}
 var MPF='all';
-function mPSort(){vSheet('Sort Parties',[['Name: A to Z',"setPSort('az')"],['Name: Z to A',"setPSort('za')"],['Amount: High to Low',"setPSort('hi')"],['Amount: Low to High',"setPSort('lo')"]])}
+function mPSort(){vSheet('Sort Parties',[['Latest transaction first',"setPSort('tx')"],['Name: A to Z',"setPSort('az')"],['Name: Z to A',"setPSort('za')"],['Amount: High to Low',"setPSort('hi')"],['Amount: Low to High',"setPSort('lo')"]])}
 function mPFilt(){vSheet('Show Parties',[['All parties',"MPF='all';render()"],["You'll Get",'MPF=\'get\';render()'],["You'll Give",'MPF=\'give\';render()']])}
 function vMParties(){var last=pLast(),ps=D.parties.slice().sort(partyCmp);
  ps=ps.filter(function(p){var b=bal(p);return MPF==='get'?b>0.009:MPF==='give'?b<-0.009:true});
  var h='<div class="pbar"><div class="psb">'+VIC.search+'<input placeholder="Search any party" oninput="flt(this.value)"><span class="vd"></span><button onclick="mPFilt()">'+VIC.filter+'</button></div><button class="pso" onclick="mPSort()">'+VIC.sort+'</button></div>';
  h+='<div class="prl">'+ps.map(function(p){var b=bal(p),c=b>0.009?'g':b<-0.009?'d':'',amt=c?money(Math.abs(b)):money(0);
-  return '<div class="pr" data-n="'+esc((p.name+' '+(p.phone||'')).toLowerCase())+'" onclick="selP=\''+p.id+'\';pform=null;render()"><div class="l"><b>'+esc(p.name)+'</b><span>'+(last[p.id]?mDate(last[p.id]):'')+'</span></div><div class="r '+c+'"><b>'+amt+'</b>'+(c?'<span>'+(c==='g'?"You’ll Get":"You’ll Give")+'</span>':'')+'</div></div>'}).join('')+(ps.length?'':'<div class="mu" style="padding:14px 0">No parties yet</div>')+'</div>';
+  return '<div class="pr" data-n="'+esc((p.name+' '+(p.phone||'')).toLowerCase())+'" onclick="selP=\''+p.id+'\';pform=null;render()"><div class="l"><b>'+esc(p.name)+'</b><span>'+(last[p.id]?lbDT(last[p.id]):'No transaction')+'</span></div><div class="r '+c+'"><b>'+amt+'</b>'+(c?'<span>'+(c==='g'?"You’ll Get":"You’ll Give")+'</span>':'')+'</div></div>'}).join('')+(ps.length?'':'<div class="mu" style="padding:14px 0">No parties yet</div>')+'</div>';
  return h}
 /* transaction rows, with id and party (bills + payments) */
 function mTxRows(pid){var rows=[];
@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v156 (2.55)';window.LB_VERSION='v156 (2.55)';
+var APPV='Lazy Billing v157 (2.56)';window.LB_VERSION='v157 (2.56)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -3883,7 +3883,7 @@ function itemTx(cur){var tx=[];
  (cur.log||[]).forEach(function(g){if(g.t==='Sale return')return;tx.push({d:g.d,t:g.t,no:'',n:g.t==='Opening stock'?'Opening Stock':'Stock adjustment',q:g.q,r:'',s:'',pl:1})});
  tx.sort(function(a,b){return b.d-a.d});return tx}
 function txAmt(x,c){return x.r!==''?(+x.q||0)*(+x.r||0):Math.abs(+x.q||0)*((+c.buy>0)?+c.buy:(+c.rate||0))}
-function csvItem(id){var c=I(id);if(!c)return;csvOut('item-'+c.name.replace(/[^\w]+/g,'_'),['Name','Type','Invoice / Ref','Date','Quantity','Unit','Price / Unit','Amount','Status'],itemTx(c).map(function(x){return [x.n,x.t,x.no,dt(x.d),x.q,c.unit,x.r,rnd(txAmt(x,c)),x.s]}))}
+function csvItem(id){var c=I(id);if(!c)return;csvOut('item-'+c.name.replace(/[^\w]+/g,'_'),['Name','Type','Invoice / Ref','Date','Quantity','Unit','Price / Unit','Amount','Status'],itemTx(c).map(function(x){return [x.n,x.t,x.no,lbDT(x.d),x.q,c.unit,x.r,rnd(txAmt(x,c)),x.s]}))}
 function itemFilterMenu(){mItems('Filter items',[['All items',"IFL='all';render()"],['In stock',"IFL='in';render()"],['Low stock',"IFL='low';render()"],['Out of stock / negative',"IFL='out';render()"]])}
 function itemOk(i){var low=i.qty<0||(i.low>0&&i.qty<=i.low);return IFL==='in'?i.qty>0:IFL==='low'?low:IFL==='out'?i.qty<=0:true}
 var _vMIdesk=vMItems;vMItems=function(){if(!isM())return _vMIdesk.apply(this,arguments);var it=D.items.slice().sort(itemCmp).filter(itemOk);
@@ -3896,7 +3896,7 @@ function vMItem(c){var low=c.qty<0||(c.low>0&&c.qty<=c.low),tx=itemTx(c),st=c.qt
  '<div><small>Stock Value</small><b>'+money(Math.max(c.qty,0)*((+c.buy>0)?+c.buy:(+c.rate||0)))+'</b></div><div><small>Godown / Block</small><b>'+esc(c.loc||'-')+'</b></div><div><small>Status</small><b class="'+(low?'red':'grn')+'">'+st+'</b></div></div>'+
  '<div class="iab"><button onclick="buy(\''+c.id+'\')">+ Add Stock</button><button onclick="fixQty(\''+c.id+'\')">Set Stock</button><button onclick="itemMenu(\''+c.id+'\')">Adjust Item</button></div>'+
  '<div class="itb"><div class="h"><span>Transactions</span><span>Quantity</span><span>Total Amount</span></div>'+
- tx.map(function(x){var sc=/unpaid|cancel/i.test(x.s)?'red':'grn';return '<div class="r" '+(x.k?'onclick="'+x.k+'" style="cursor:pointer"':'')+'><div><b>'+esc(x.n)+'</b><small>'+esc(x.t)+(x.no?' #'+x.no:'')+' · '+dt(x.d)+(x.s?' · <span class="'+sc+'" style="font-weight:500">'+esc(x.s)+'</span>':'')+'</small></div><div class="q">'+(x.pl&&x.q>0?'+':'')+fmtQ(x.q)+' '+esc(c.unit)+'</div><div class="a">'+money(txAmt(x,c))+'</div></div>'}).join('')+(tx.length?'':'<div class="r mu">No transactions yet</div>')+'</div>'}
+ tx.map(function(x){var sc=/unpaid|cancel/i.test(x.s)?'red':'grn';return '<div class="r" '+(x.k?'onclick="'+x.k+'" style="cursor:pointer"':'')+'><div><b>'+esc(x.n)+'</b><small>'+esc(x.t)+(x.no?' #'+x.no:'')+' · '+lbDT(x.d)+(x.s?' · <span class="'+sc+'" style="font-weight:500">'+esc(x.s)+'</span>':'')+'</small></div><div class="q">'+(x.pl&&x.q>0?'+':'')+fmtQ(x.q)+' '+esc(c.unit)+'</div><div class="a">'+money(txAmt(x,c))+'</div></div>'}).join('')+(tx.length?'':'<div class="r mu">No transactions yet</div>')+'</div>'}
 var _vPi=vPage;vPage=function(){if(isM()&&pg==='items'&&I(selI)&&!iform&&!form)return vMItem(I(selI));return _vPi()};
 (function(){var st=document.createElement('style');st.textContent='@media(max-width:899px){.msrw{display:flex;align-items:center;background:var(--k26,#fff);border-radius:8px;box-shadow:0 1px 4px rgba(25,35,80,.1);margin:0 0 6px}.msrw input.msr{flex:1;min-width:0;box-shadow:none;margin:0;background:none}.mflt{border:0;border-left:1px solid var(--k169,#e3e7ee);background:none;padding:6px 14px;color:var(--k53,#1a73e8);display:flex;align-items:center}.mflt svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}.mflt.on{color:var(--k90,#e8213a)}'+
 '#v .mc{padding:9px 12px;margin:6px 0}'+
@@ -4203,12 +4203,12 @@ function rpSharePay(id){var x=D.pays.find(function(q){return q.id===id}),p=x&&P(
 function rpFl(i){return '<svg class="fi'+(RF.col[i]?' on':'')+'" viewBox="0 0 24 24" onclick="event.stopPropagation();RF.open=RF.open===' +i+'?-1:'+i+';render();setTimeout(function(){var e=document.getElementById(\'rpfi\');if(e)e.focus()},30)"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>'}
 function rpSort(i){RF.dir=RF.sk===i?-RF.dir:1;RF.sk=i;render()}
 function rpTx(){var H=['#','DATE','REF NO.','PARTY NAME','CATEGORY','TYPE','TOTAL','RECEIVED','BALANCE','STATUS','PRINT / SHARE'],list=rpRows().filter(function(x){return (txk==='all'||x.f===txk)&&(RF.pay==='all'||x.pt===RF.pay)}),q=(RF.q||'').toLowerCase();
- var cell=function(x,i){return i===1?dt(x.d):i===2?String(x.no):i===3?x.n:i===4?(x.firmLabel||''):i===5?x.ty:i===6?money(x.tot):i===7?money(x.rec):i===8?money(x.bal):i===9?x.st:''};
+ var cell=function(x,i){return i===1?lbDT(x.d):i===2?String(x.no):i===3?x.n:i===4?(x.firmLabel||''):i===5?x.ty:i===6?money(x.tot):i===7?money(x.rec):i===8?money(x.bal):i===9?x.st:''};
  list=list.filter(function(x){for(var i in RF.col){if(RF.col[i]&&cell(x,+i).toLowerCase().indexOf(RF.col[i].toLowerCase())<0)return false}return !q||(x.n+' '+x.no+' '+x.ty+' '+(x.firmLabel||'')).toLowerCase().indexOf(q)>=0});
  var key=RF.sk,sv=function(x){return key===1?x.d:key===2?+x.no||0:key===3?x.n.toLowerCase():key===5?x.ty:key===6?x.tot:key===7?x.rec:key===8?x.bal:key===9?x.st:x.d};
  list.sort(function(a,b){var u=sv(a),v=sv(b);return (u<v?-1:u>v?1:a.d-b.d)*(key<0?1:RF.dir)});
  var th=H.map(function(h,i){var fl=[1,2,3,5,6,7,8,9].indexOf(i)>=0,r=(i>=6&&i<=8)?' class="n"':'';return '<th'+r+'>'+(fl?'<span class="sr" onclick="rpSort('+i+')">'+h+(RF.sk===i?(RF.dir>0?' ▲':' ▼'):'')+'</span>'+rpFl(i)+(RF.open===i?'<div class="pop"><input id="rpfi" placeholder="Filter '+h.toLowerCase()+'" value="'+esc(RF.col[i]||'')+'" onchange="RF.col['+i+']=this.value;RF.open=-1;render()" onkeydown="if(event.key===\'Escape\'){RF.col['+i+']=\'\';RF.open=-1;render()}"></div>':''):h)+'</th>'}).join('');
- var rows=list.slice(0,500).map(function(x,i){var c=x.st==='Paid'||x.st==='Cancelled'||x.st==='Converted'?'s2':'s1';return '<tr class="r" style="cursor:pointer" onclick="'+x.k+'"><td>'+(i+1)+'</td><td>'+dt(x.d)+'</td><td>'+esc(String(x.no))+'</td><td>'+esc(x.n)+'</td><td></td><td>'+x.ty+'</td><td class="n">'+money(x.tot)+'</td><td class="n">'+money(x.rec)+'</td><td class="n">'+money(x.bal)+'</td><td class="'+c+'">'+x.st+'</td><td onclick="event.stopPropagation()"><div class="vsi"><button title="Print" onclick="'+x.pr+'">'+DIC.pr+'</button><button title="Share" onclick="'+x.sh+'">'+DIC.sh+'</button><button title="More" onclick="'+x.mo+'">'+DIC.mo+'</button></div></td></tr>'}).join('');
+ var rows=list.slice(0,500).map(function(x,i){var c=x.st==='Paid'||x.st==='Cancelled'||x.st==='Converted'?'s2':'s1';return '<tr class="r" style="cursor:pointer" onclick="'+x.k+'"><td>'+(i+1)+'</td><td>'+lbDT(x.d)+'</td><td>'+esc(String(x.no))+'</td><td>'+esc(x.n)+'</td><td></td><td>'+x.ty+'</td><td class="n">'+money(x.tot)+'</td><td class="n">'+money(x.rec)+'</td><td class="n">'+money(x.bal)+'</td><td class="'+c+'">'+x.st+'</td><td onclick="event.stopPropagation()"><div class="vsi"><button title="Print" onclick="'+x.pr+'">'+DIC.pr+'</button><button title="Share" onclick="'+x.sh+'">'+DIC.sh+'</button><button title="More" onclick="'+x.mo+'">'+DIC.mo+'</button></div></td></tr>'}).join('');
  RCUR={name:'all-transactions',h:H.slice(1,10),r:list.map(function(x,i){return [i+1,dt(x.d),x.no,x.n,'',x.ty,x.tot,x.rec,x.bal,x.st]})};
  return {list:list,html:'<div class="rpsr"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input placeholder="Search party, ref no or type" value="'+esc(RF.q)+'" oninput="RF.q=this.value;clearTimeout(window._rq);window._rq=setTimeout(function(){var p=document.activeElement.selectionStart;render();var e=document.querySelector(\'.rpsr input\');if(e){e.focus();e.setSelectionRange(p,p)}},350)"></div><div style="overflow-x:auto"><table class="rpt"><tr>'+th+'</tr>'+rows+'</table></div>'+(list.length?'':'<p class="mu" style="padding:16px">No transactions in this period</p>')+(list.length>500?'<p class="mu" style="padding:10px">Showing first 500. Narrow the dates or use filters.</p>':'')}}
 function rpAcct(){if(!RCUR||!RCUR.h.length){alert('Nothing to share');return}
@@ -9918,7 +9918,7 @@ window.bcNext=function(){
   h+='<div class="dxlh"><b>Bills</b><span class="dxm">'+rows.length+' bill'+(rows.length===1?'':'s')+'</span></div>';
   if(!rows.length)return h+'<div class="dxc dxm">No bills yet. On a Sale bill, choose this salesman on the items.</div>';
   rows.forEach(function(r){var b=r.b,p=P(b.pid);
-   h+='<div class="dxc" style="cursor:pointer" data-b="'+b.no+'" onclick="slsBill(+this.dataset.b)"><div class="dxh"><div style="min-width:0"><div class="dxk">Bill #'+b.no+' · '+dt(b.date)+'</div><div class="dxt" style="font-size:16px">'+esc(p?p.name:'?')+'</div></div><div style="text-align:right"><b>'+(b.x?'<span class="red">Cancelled</span>':money(r.amt))+'</b></div></div>'
+   h+='<div class="dxc" style="cursor:pointer" data-b="'+b.no+'" onclick="slsBill(+this.dataset.b)"><div class="dxh"><div style="min-width:0"><div class="dxk">Bill #'+b.no+' · '+lbDT(b.date)+'</div><div class="dxt" style="font-size:16px">'+esc(p?p.name:'?')+'</div></div><div style="text-align:right"><b>'+(b.x?'<span class="red">Cancelled</span>':money(r.amt))+'</b></div></div>'
    +r.ls.map(function(l){return '<div class="dxhi"><div>'+esc(l.name)+'</div><b>'+(l.qty||'')+' '+esc(l.unit||l.u||'')+' · '+money(+l.amt||0)+'</b></div>'}).join('')+'</div>'});
   return h}
 
@@ -16524,7 +16524,7 @@ new MutationObserver(tagStmtTable).observe(document.body,{childList:true,subtree
   if(bills.length){
    h+='<div class="card" style="max-width:760px"><b>Recent sale bills</b>'
     +bills.map(function(b){var p=(typeof P==='function')?P(b.pid):null;
-      return '<div class="row" style="padding:9px 0;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer" onclick="leave();pg=\'si\';viewB='+b.no+';render()"><span>#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+esc(dt(b.date))+(b.x?' · Cancelled':'')+'</span></span><b>'+esc(money(b.total))+'</b></div>'}).join('')
+      return '<div class="row" style="padding:9px 0;border-bottom:1px solid var(--bd,#e3e7ee);cursor:pointer" onclick="leave();pg=\'si\';viewB='+b.no+';render()"><span>#'+b.no+' '+esc(p?p.name:'?')+'<br><span class="mu">'+esc(lbDT(b.date))+(b.x?' · Cancelled':'')+'</span></span><b>'+esc(money(b.total))+'</b></div>'}).join('')
     +'</div>'}
   h+='<div class="card" style="max-width:760px"><b>More with Pro</b><p class="mu" style="margin:6px 0 10px">Reports, purchase, returns, orders, parties &amp; stock management, Drive backup and live sync.</p>'
    +btn('s',"nav('rep')",'PRO · Reports')
@@ -19570,7 +19570,7 @@ function historyHtml(b){
  var h='<div class="card"><div class="dx2h"><h3>'+LB_T('Dispatch history','पहले भेजा गया')+'</h3><span class="dx2hint">'+trips.length+' '+LB_T(trips.length===1?'trip':'trips','यात्रा')+'</span></div>';
  if(!trips.length)return h+'<p class="dx2hint">'+LB_T('Nothing has been sent yet. Save the first dispatch above.','अभी कुछ नहीं भेजा गया है। पहला डिस्पैच ऊपर से सेव करें।')+'</p></div>';
  h+='<div class="dx2hist">'+trips.map(function(x){
-  return '<div class="dx2trip"><span><b>'+esc(x.l.name)+'</b><br><span class="w">'+dt(x.t.d)+' · '+fmt(x.t.q)+' '+esc(x.l.unit)+' '+LB_T('sent','भेजा गया')+'</span></span>'
+  return '<div class="dx2trip"><span><b>'+esc(x.l.name)+'</b><br><span class="w">'+lbDT(x.t.d)+' · '+fmt(x.t.q)+' '+esc(x.l.unit)+' '+LB_T('sent','भेजा गया')+'</span></span>'
    +'<span><button class="dx2lnk" onclick="editTrip('+b.no+','+x.k+','+x.j+')">Edit</button>'
    +'<button class="dx2lnk del" onclick="delTrip('+b.no+','+x.k+','+x.j+')">Delete</button></span></div>';
  }).join('')+'</div><p class="dx2hint">'+LB_T('If there is a mistake, edit or delete it. Stock and balance will not change — stock was reduced when the bill was made.','गलती हो तो बदलें या मिटाएँ। स्टॉक और बकाया नहीं बदलेगा — स्टॉक बिल बनते ही घट गया था।')+'</p></div>';
@@ -19597,7 +19597,7 @@ window.vDispatch=function(){
 
  var h='<button class="s dx2back" onclick="lastDisp=null;openB=null;render()">← Back</button><div class="dx2">';
  /* summary header */
- h+='<div class="dx2hero"><div class="k">Dispatch · Bill #'+b.no+' · '+dt(b.date)+'</div>'
+ h+='<div class="dx2hero"><div class="k">Dispatch · Bill #'+b.no+' · '+lbDT(b.date)+'</div>'
   +'<h2>'+esc(p.name)+'</h2>'
   +'<div class="m">'+(done?LB_T('All items dispatched ✔','सभी सामान भेज दिया गया है ✔'):LB_T('Some items are still left — enter the quantity below and save.','कुछ भेजना बाकी है — नीचे मात्रा लिखकर सेव करें।'))+'</div>'
   +((addr||p.phone)?'<div class="m" style="margin-top:6px">'+(addr?esc(addr)+' · ':'')+(p.phone?esc(p.phone):'')+'</div>':'')
@@ -23603,7 +23603,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v156 (2.55)';
+   d.textContent='Lazy Billing v157 (2.56)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25930,7 +25930,7 @@ strip();
      +'<button class="s" style="white-space:nowrap" onclick="dhOpen()">'+dxI('hist')+' History</button></span></div>'
      +'<div class="lb-dsp-hint">';
     bs.slice(0,3).forEach(function(b){var p=P(b.pid);
-     h+='<div class="r" onclick="pdOpen('+b.no+')"><span><b>'+esc(p?p.name:'?')+'</b> <span class="mu">#'+b.no+'</span></span><span class="mu">'+dt(b.date)+'</span></div>'});
+     h+='<div class="r" onclick="pdOpen('+b.no+')"><span><b>'+esc(p?p.name:'?')+'</b> <span class="mu">#'+b.no+'</span></span><span class="mu">'+lbDT(b.date)+'</span></div>'});
     if(bs.length>3)h+='<div class="lb-dsp-more mu">+'+(bs.length-3)+' more waiting</div>';
     return h+'</div></div>';
    }catch(e){return _vp.apply(this,arguments)}
@@ -27429,6 +27429,37 @@ if(typeof _vS98==='function'){
  function start(){var v=document.getElementById('v')||document.body;mo.observe(v,{childList:true,subtree:false});decorate()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  setInterval(decorate,900);
+})();
+</script>
+
+<script id="parties-tx-order-time-v157">
+/* v157: Parties default latest-transaction order + transaction date/time everywhere.
+   Old records with no real time (exact midnight) show date only, never a made-up time. */
+(function(){
+ window.lbDT=function(ts){var d=new Date(ts);if(isNaN(d.getTime()))return '';
+  var date=d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  if(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0)return date;
+  return date+', '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase()};
+ var _map=null,_key='';
+ window.lbLastMap=function(){
+  var b=D.bills||[],p=D.pays||[],d=D.docs||[];
+  var key=[b.length,p.length,d.length,(b[b.length-1]||{}).date||0,(p[p.length-1]||{}).date||0,(d[d.length-1]||{}).date||0].join('|');
+  if(_map&&key===_key)return _map;
+  var m={};function up(id,ts){ts=+ts||0;if(id&&ts&&(!m[id]||ts>m[id]))m[id]=ts}
+  b.forEach(function(x){up(x.pid,x.date)});p.forEach(function(x){up(x.pid,x.date)});d.forEach(function(x){up(x.pid,x.date)});
+  _map=m;_key=key;return m};
+ window.lbLastTx=function(id){return lbLastMap()[id]||0};
+ if(typeof pLast==='function')pLast=function(){return lbLastMap()};
+ var _save=save;save=function(){_map=null;_key='';return _save.apply(this,arguments)};
+ var _cmp=partyCmp;
+ partyCmp=function(a,b){
+  if(PSORT!=='tx')return _cmp(a,b);
+  var la=lbLastTx(a.id),lb=lbLastTx(b.id),n=a.name.localeCompare(b.name);
+  if(la&&lb)return (lb-la)||n;
+  if(la)return -1;if(lb)return 1;return n};
+ PSORT='tx';
+ var _nav=nav;nav=function(k){if(k==='party')PSORT='tx';return _nav.apply(this,arguments)};
+ if(typeof mDate==='function')mDate=function(d){return lbDT(d)};
 })();
 </script>
 </body>
