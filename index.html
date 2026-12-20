@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v150 (2.49) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
+<!-- Lazy Billing v152 (2.51) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3356,7 +3356,7 @@ function awKind(t){t=String(t||'');
  if(/^\*Updated payment\*/.test(t))return 'receipt';
  if(/Kindly clear it|gentle reminder|soft reminder|auto-generated reminder|विनम्र याद|विनम्र निवेदन|स्वतः भेजा गया/i.test(t))return 'reminder';
  if(/\*Party Statement\*|account statement|खाते का विवरण/i.test(t))return 'stmt';
- if(/Remaining to be sent|All items dispatched|items are on the way|सामान निकल गया|सामान की जानकारी/i.test(t))return 'dispatch';
+ if(/Remaining to be sent|All items dispatched|items are on the way|please load these items|Your items to load|लोड कर दीजिए|लोड करने का सामान|सामान निकल गया|सामान की जानकारी/i.test(t))return 'dispatch';
  if(/\nReceived |We have paid|has been credited|received your payment|भुगतान हमें मिल गया|भेज दिए हैं|जमा कर दी/i.test(t))return 'receipt';
  if(/Bill #|बिल #|Total pending balance|कुल बाकी बकाया/i.test(t))return 'bill';
  return 'other'}
@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v150 (2.49)';window.LB_VERSION='v150 (2.49)';
+var APPV='Lazy Billing v152 (2.51)';window.LB_VERSION='v152 (2.51)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -20835,6 +20835,7 @@ window.savePin=function(){
  var editId=pdraft.edit||null,x=editId?D.pays.find(function(q){return q.id===editId}):null;
  if(editId&&!x)return alert(LB_T('This payment no longer exists.','यह पेमेंट अब मौजूद नहीं है।'));
  var isNew=!x;
+ var _payBefore=x?[x.pid,x.amt,x.pdisc||0,x.note||'',x.pt||'',x.out?1:0,x.date].join('|'):'';
  if(isNew){x={id:uid()};D.pays.push(x)}
  x.pid=p.id;x.date=draftTs();x.amt=r2(a+d);
  if(d>0)x.pdisc=d;else delete x.pdisc;
@@ -20863,9 +20864,11 @@ window.savePin=function(){
   save();
  }
  var id=x.id,out=x.out;
+ var _payAfter=[x.pid,x.amt,x.pdisc||0,x.note||'',x.pt||'',x.out?1:0,x.date].join('|');
  pdraft={name:'',amt:'',note:'',out:0};sub=null;
  try{BC=null}catch(e){}
  if(isNew&&p.phone&&confirm('Payment saved. Send message on WhatsApp?')){try{payWA(id)}catch(e){}}
+ else if(!isNew&&_payBefore&&_payAfter!==_payBefore){try{if(typeof awGo==='function'&&awGo('receipt',p)){_awUpd='pay';try{payWA(id)}finally{_awUpd=0}}}catch(e){}}
  render();
 };
 try{savePin=window.savePin}catch(e){}
@@ -21681,7 +21684,10 @@ function trkCustMsg(s){
   +'\n\n*Your items:*\n'+(s.items||[]).map(function(x){return '✔ '+x.name+': '+x.q+' '+x.unit}).join('\n')
   +'\n\nThis link is valid for 1 hour. Thank you! 🙏\n— '+D.shop);
 }
-function trkSendWA(person,text){
+function trkSendWA(person,text,manual){
+ /* Dispatch switch OFF = no auto tracking message (driver or customer).
+    Explicit Resend tap (manual=1) still sends. */
+ try{if(!manual&&typeof awOn==='function'&&!awOn('dispatch'))return 'off';}catch(e){}
  /* owner cloud sender via Outbox when auto-send is on; manual wa.me otherwise */
  try{
   if(PS().autoWA&&typeof obOk==='function'&&obOk()&&typeof obAdd==='function'&&phone(person).length>=10){
@@ -21762,7 +21768,7 @@ function trkAutoCustomer(s){
  /* Fully automatic only through the owner cloud sender (Outbox).
     Other users: status card button opens WhatsApp manually — no surprise popups. */
  var auto=false;
- try{auto=!!(PS().autoWA&&typeof obOk==='function'&&obOk())}catch(e){}
+ try{auto=!!(PS().autoWA&&typeof obOk==='function'&&obOk()&&(typeof awOn!=='function'||awOn('dispatch')))}catch(e){}
  if(!auto){trkPaint(s);return}
  s._sending=1;
  trkSendWA({name:s.partyName,phone:s.partyPhone},trkCustMsg(s));
@@ -21771,13 +21777,13 @@ function trkAutoCustomer(s){
 }
 window.trkSendCustomer=function(id,manual){
  var s=TRK()[id];if(!s)return;
- trkSendWA({name:s.partyName,phone:s.partyPhone},trkCustMsg(s));
+ if(trkSendWA({name:s.partyName,phone:s.partyPhone},trkCustMsg(s),manual)==='off')return;
  s.notified=1;TRK()[id]=s;save();trkPaint(s);
  trkApi('/api/shop/'+encodeURIComponent(s.shopToken)+'/notified','POST',{}).catch(function(){});
 };
 window.trkResendDriver=function(id){
  var s=TRK()[id];if(!s)return;
- trkSendWA({name:s.transporterName,phone:s.transporterPhone},trkDriverMsg(s));
+ trkSendWA({name:s.transporterName,phone:s.transporterPhone},trkDriverMsg(s),1);
 };
 window.trkExtend=function(id){
  var s=TRK()[id];if(!s)return;
@@ -21865,8 +21871,8 @@ if(typeof saveDisp==='function'){
     partyName:p.name||'',partyPhone:String(p.phone),notified:0,lang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en'),driverLang:(window.lbWaLang?lbWaLang('dispatchTransporter'):'hi'),customerLang:(window.lbWaLang?lbWaLang('deliveryCustomer'):'en')};
    TRK()[s.id]=s;save();trkPaint(s);
    /* transporter FIRST */
-   trkSendWA({name:tr.name,phone:tr.phone},trkDriverMsg(s));
-   if(typeof obToast==='function')obToast(LB_T('Tracking link sent to the transporter. The party will get the live link after the driver allows location.','ट्रैकिंग लिंक ट्रांसपोर्टर को भेज दिया गया है। चालक के स्थान की अनुमति देने पर पार्टी को लाइव लिंक मिलेगा।'));
+   var _trkR=trkSendWA({name:tr.name,phone:tr.phone},trkDriverMsg(s));
+   if(typeof obToast==='function')obToast(_trkR==='off'?LB_T('Tracking link created, but not sent — Dispatch update is OFF in Auto WhatsApp settings. Use Resend to send it.','ट्रैकिंग लिंक बन गया है, लेकिन भेजा नहीं गया — Auto WhatsApp settings में Dispatch update बंद है। भेजने के लिए Resend दबाएँ।'):LB_T('Tracking link sent to the transporter. The party will get the live link after the driver allows location.','ट्रैकिंग लिंक ट्रांसपोर्टर को भेज दिया गया है। चालक के स्थान की अनुमति देने पर पार्टी को लाइव लिंक मिलेगा।'));
   }).catch(function(){
    alert(LB_T('The tracking link could not be created (internet problem). The dispatch has been saved.','ट्रैकिंग लिंक नहीं बन पाया (इंटरनेट समस्या)। डिस्पैच सेव हो गया है।'));
   });
@@ -23597,7 +23603,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v150 (2.49)';
+   d.textContent='Lazy Billing v152 (2.51)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
