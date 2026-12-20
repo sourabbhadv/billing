@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v142 (2.41) DESKTOP SETTINGS OPTION B LIGHT CARDS live: categories left light nav, cards right 2-column, search settings; desktop-only (>=900px), phone untouched; base v140 sync guard -->
+<!-- Lazy Billing v144 (2.43) SYNC STALE-TAB GUARD v144: base-ahead-of-data divergence reset, no re-stamp of older/already-stamped copies, edit-time stamping, IDB newer-record union; base v142 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v142 (2.41)';window.LB_VERSION='v142 (2.41)';
+var APPV='Lazy Billing v144 (2.43)';window.LB_VERSION='v144 (2.43)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8554,7 +8554,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- merge ---------- */
  function stampLocal(t){   /* mark records changed on this device since the last sync; t = when they were EDITED (not when this sync runs), so a device offline for days cannot beat newer edits from other devices */
   var now=t||Date.now(),have={};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){r._u=now;stamped[k]=hs(r)}})});
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
   Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=now});
   /* v138: a dispatch trip that was in the last synced base and is gone now
@@ -8566,7 +8566,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   var mt=D._mt=D._mt||{},cl=colsOf(D);
   Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
    var cur=csc(D[k]===undefined?null:D[k]);
-   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){mt[k]=now;stampedM[k]=cur}})}
+   if(Object.prototype.hasOwnProperty.call(base.m||{},k)&&base.m[k]!==cur&&stampedM[k]!==cur){var bmt=base.mt?base.mt[k]:undefined;if(bmt!==undefined&&(mt[k]||0)<bmt)return;if(bmt!==undefined&&(mt[k]||0)>bmt&&!stampedM[k]){stampedM[k]=cur;return}mt[k]=now;stampedM[k]=cur}})}
  function rnd3(n){return Math.round(n*1000)/1000}
  /* v138: dispatch is a sub-record inside a bill (line trips/dq). A stale
     tab/device waking up must NEVER overwrite a dispatch made elsewhere just
@@ -8629,7 +8629,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     if(l&&r){
      if(lh===rh)pick=l;
      else if(lh===bh)pick=r;
-     else if(rh===bh)pick=l;
+     else if(rh===bh)pick=(base.u&&(+l._u||0)<(base.u[k]||0))?r:l;/* v144: older-than-base local copy never beats Drive */
      else{pick=((+l._u||0)>(+r._u||0))?l:r;
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
@@ -8674,7 +8674,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    var lv=csc(L[k]===undefined?null:L[k]),rv=csc(R[k]===undefined?null:R[k]),bh=base.m[k],v;
    var lt=+((L._mt||{})[k])||0,rt=+((R._mt||{})[k])||0;
    if(k==='seq'){v=Math.max(+L.seq||0,+R.seq||0)}
-   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=L[k];
+   else if(lv===rv)v=L[k];else if(lv===bh)v=R[k];else if(bh!==undefined&&rv===bh)v=(base.mt&&lt<base.mt[k])?R[k]:L[k];
    else if(lt!==rt)v=(lt>rt)?L[k]:R[k];          /* both changed (or history unknown): the NEWEST edit wins */
    else v=(bh===undefined&&R[k]!==undefined)?R[k]:L[k];   /* no edit times and no history: the shared Drive copy wins, a stale device must not overwrite it */
    out[k]=v;if(csc(v===undefined?null:v)!==lv)chL=true;if(csc(v===undefined?null:v)!==rv)chR=true});
@@ -8696,18 +8696,39 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return msg}
 
  function applyMerged(o){
-  suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});
+  suppress=true;try{Object.keys(o).forEach(function(k){D[k]=o[k]});if(base&&base.id)D._lvBase=base.id;
    colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){stamped[c+'/'+r.id]=hs(r)})});   /* records that came from Drive are not local edits */
    Object.keys(D).forEach(function(k){if(k.charAt(0)!=='_')stampedM[k]=csc(D[k]===undefined?null:D[k])});
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
  function makeBase(){
-  var b={h:{},q:{},m:{},bt:{}};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});
+  var b={h:{},q:{},m:{},bt:{},u:{},mt:{},id:dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)};
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);b.u[c+'/'+r.id]=+r._u||0;if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});Object.keys(D._mt||{}).forEach(function(k){b.mt[k]=D._mt[k]});
   (D.bills||[]).forEach(function(bl){var ids=[];(bl.lines||[]).forEach(function(l){(l.trips||[]).forEach(function(t){if(t&&t.id)ids.push(t.id)})});if(ids.length)b.bt[bl.id]=ids});
   Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=csc(D[k]===undefined?null:D[k])});
   return b}
- function snapshotBase(){base=makeBase();saveBase()}
+ function snapshotBase(){base=makeBase();try{D._lvBase=base.id}catch(e){}saveBase()}
+ /* v144: base must never be ahead of D. A stale tab can overwrite sb with old
+    data while lvBase (shared) already holds the newer synced state; after a
+    reload, stampLocal would re-stamp every old copy as a fresh edit and
+    tombstone records it never saw, reverting/deleting newer work from other
+    devices. Detect that (marker mismatch + missing records, or any copy
+    older than base) and reset base: merge then unions by record time and
+    this device deletes nothing. Genuine deletes (marker matches) untouched. */
+ function baseDiverged(){
+  if(!base||!Object.keys(base.h||{}).length)return false;
+  var marker=D._lvBase||'';
+  if(marker&&base.id&&marker===base.id)return false;
+  var have={},missing=0,older=0;
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;
+   if(base.h[k]!==undefined&&base.u&&(+r._u||0)<(base.u[k]||0)&&hs(r)!==base.h[k])older++})});
+  Object.keys(base.h).forEach(function(k){if(!have[k])missing++});
+  var sOlder=0;
+  if(base.mt)Object.keys(base.mt).forEach(function(k){if(((D._mt||{})[k]||0)<base.mt[k]&&csc(D[k]===undefined?null:D[k])!==base.m[k])sOlder++});
+  if(older||sOlder)return true;
+  if(marker&&base.id&&marker!==base.id&&missing>0)return true;
+  return false}
+ function checkBase(){try{if(baseDiverged()){lg('v144: this device data is older than the last synced state (stale tab). Merging by record time so nothing newer is reverted or deleted.');base={h:{},q:{},m:{}};saveBase();ls('lvDirtyAt',null);stamped={};stampedM={}}}catch(e){}}
  function pack(){var b=build();return {body:b,snap:makeBase(),id:lastId}}   /* body + the exact state it represents, taken in the same instant */
  function build(){var x={};Object.keys(D).forEach(function(k){x[k]=D[k]});x._app='Stock & Billing';x._format='ashirwad_billing_live';x._saved=new Date().toISOString();x._dev=dev;lastId=dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);x._id=lastId;x._chain=curChain.concat(curFrom?[curFrom]:[]).slice(-40);return JSON.stringify(x)}
 
@@ -8788,6 +8809,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
         Union any record that is missing here, was not in the last synced
         base (so it is genuinely new, not a local delete), and is not
         delete-marked -- before merging, so sync can never eat it. */
+     checkBase();
      try{var _sb=JSON.parse(localStorage.getItem('sb')||'null');
       if(_sb&&Array.isArray(_sb.bills)){var _added=0;
        colsOf(D,_sb).forEach(function(c){var have={};(D[c]||[]).forEach(function(r,i){have[r.id]={r:r,i:i}});
@@ -8855,7 +8877,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(suppress)return;
   if(!ls('lvDirtyAt'))ls('lvDirtyAt',String(Date.now()));   /* first change not yet in Drive: its time, not sync time, decides conflicts */
   if(!on)return;gen++;ls('lvDirty','1');
-  if((!tokOk()||navigator.onLine===false)&&Object.keys(base.h).length&&Date.now()-lastOffStamp>3000){lastOffStamp=Date.now();try{stampLocal()}catch(e){}}   /* offline edit: stamp NOW, while it is really being edited */
+  if(Object.keys(base.h).length&&Date.now()-lastOffStamp>3000){lastOffStamp=Date.now();try{checkBase();stampLocal()}catch(e){}}   /* v144: stamp at edit time (online too), so _u is when it was really edited, not first-dirty/sync time */
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* paused for Free; dirty flag kept so Pro syncs later */
   if(!tokOk()){setStatus('Saved on this device. Reconnect Google Drive to upload.');if(!needTap)getTok(false).then(function(){lastErr='';go('save')},function(e){armTapE(e)});else armTap();return}
   if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;go('save')},PUSH_DELAY)}
@@ -8870,7 +8892,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function wake(){if(on&&!document.hidden)go('wake')}
  document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);window.addEventListener('online',wake);
  window.addEventListener('beforeunload',function(){/* nothing to flush: every change is already saved on this device and marked dirty */});
- var oldSave=window.save;window.save=function(){var r=oldSave.apply(this,arguments);try{schedule()}catch(e){}return r};
+ var oldSave=window.save;window.save=function(){try{if(base&&base.id)D._lvBase=base.id}catch(e){}var r=oldSave.apply(this,arguments);try{schedule()}catch(e){}return r};
 
  /* PRO = live sync is ON by itself: when a Pro account is signed in with Google on any device, start it without anyone pressing Start.
     (If the browser blocks Google's window, "Tap once anywhere" connects it. Pressing Stop turns it off on this device until Start is pressed again.) */
@@ -12741,8 +12763,11 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
       into D first, so this write can never eat a new bill. */
    try{if(old&&old.s){var ox=JSON.parse(old.s),added=0;
     ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
-     if(!Array.isArray(ox[c]))return;var have={};(D[c]||[]).forEach(function(r){have[r.id]=1});
-     ox[c].forEach(function(r){if(r&&r.id!=null&&!have[r.id]&&!(D._del&&D._del[c+'/'+r.id])){D[c]=D[c]||[];D[c].push(r);have[r.id]=1;added++}})});
+     if(!Array.isArray(ox[c]))return;var have={};(D[c]||[]).forEach(function(r,i){have[r.id]={r:r,i:i}});
+     ox[c].forEach(function(r){if(!r||r.id==null)return;var ex=have[r.id];
+      if(!ex){if(!(D._del&&D._del[c+'/'+r.id])){D[c]=D[c]||[];D[c].push(r);have[r.id]={r:r,i:D[c].length-1};added++}}
+      else if((+r._u||0)>(+ex.r._u||0)&&JSON.stringify(r)!==JSON.stringify(ex.r)&&!((D._del||{})[c+'/'+r.id]>=(+r._u||0))){D[c][ex.i]=r;have[r.id]={r:r,i:ex.i};added++}})});
+    if(ox._mt)Object.keys(ox._mt).forEach(function(k){if((ox._mt[k]||0)>(((D._mt||{})[k])||0)){D[k]=ox[k];D._mt=D._mt||{};D._mt[k]=ox._mt[k];added++}});
     if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
    return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
   .then(function(){lastSig=sg;window.__idbOk=Date.now();window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;sched()}})}
@@ -23568,7 +23593,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v142 (2.41)';
+   d.textContent='Lazy Billing v144 (2.43)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
