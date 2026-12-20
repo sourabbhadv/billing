@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v157 (2.56) BETA MAPPLS (MAPMYINDIA) TRACKING MAP: Mappls SDK shop live map when static key saved (lbMapplsKey), existing free map fallback bina key/fail par; base v145 -->
+<!-- Lazy Billing v158 (2.57) BETA MAPPLS (MAPMYINDIA) TRACKING MAP: Mappls SDK shop live map when static key saved (lbMapplsKey), existing free map fallback bina key/fail par; base v145 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v157 (2.56) BETA';window.LB_VERSION='v157 (2.56) BETA';
+var APPV='Lazy Billing v158 (2.57) BETA';window.LB_VERSION='v158 (2.57) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -9757,7 +9757,7 @@ window.bcNext=function(){
    if(!c){c=make();i.bc=c;made++}
    if(!valid(c)&&!/^[A-Za-z0-9 .$/+%]{3,13}$/.test(c)){skip.push(i.name);return}
    var n=Math.max(1,Math.min(500,+(document.getElementById('bcq_'+i.id)||{}).value||1));done.push([i,n]);
-   var uni=(D.ps||{}).f_unit!==0,pc=window.bcPartyCode?bcPartyCode(i):'',mr=((D.ps||{}).f_mrp!==0&&+i.mrp>0)?'MRP Rs.'+i.mrp:'';
+   var uni=(D.ps||{}).f_unit!==0,pc=window.bcPartyCode?bcPartyCode(i):'',mr=((D.ps||{}).f_mrp!==0&&+i.mrp>0)?(+i.pd>0?'Rs.'+(window.custPrice?custPrice(i.mrp,i.pd):Math.round(i.mrp*(1-i.pd/100)*100)/100)+'  (MRP Rs.'+i.mrp+' - '+i.pd+'%)':'MRP Rs.'+i.mrp):'';
    for(var k=0;k<n;k++){var uc=uni?c+'-'+(bcOff(i)+k+1):c;var pc1=window.bcPartyCode?bcPartyCode(i,uni?bcOff(i)+k+1:0):pc;cells.push('<div class="lb"><div class="nm">'+esc(i.name)+'</div>'+(mr?'<div class="mr">'+esc(mr)+'</div>':'')+((uni||!valid(c))?svg39(uc):svg(c))+(pc1?'<div class="pc">'+esc(pc1)+'</div>':'')+'</div>')}});
   if(made)save();
   if(!cells.length)return alert('These items have a code that cannot be printed here. Open the item, clear the shop code box, press Make for your own short code, and Save.');
@@ -9775,8 +9775,9 @@ window.bcNext=function(){
 (function(){
  function on(k){return (D.ps||{})[k]!==0}
  window.mrpOn=function(){return on('f_bc')&&on('f_mrp')};
- window.scanPrice=function(it){var d=+(D.ps||{}).scd||0;return(on('f_mrp')&&+it.mrp>0)?Math.round(it.mrp*(1-d/100)*100)/100:it.rate};
- window.scanNote=function(it){var d=+(D.ps||{}).scd||0;return(on('f_mrp')&&+it.mrp>0&&d>0)?'MRP '+it.mrp+' - '+d+'%':''};
+ window.custPrice=function(mrp,disc){mrp=+mrp||0;disc=Math.max(0,Math.min(100,+disc||0));return mrp>0?Math.round(mrp*(1-disc/100)*100)/100:0};
+ window.scanPrice=function(it){var d=+it.pd>0?+it.pd:(+(D.ps||{}).scd||0);return(on('f_mrp')&&+it.mrp>0)?custPrice(it.mrp,d):it.rate};
+ window.scanNote=function(it){var d=+it.pd>0?+it.pd:(+(D.ps||{}).scd||0);return(on('f_mrp')&&+it.mrp>0&&d>0)?'MRP '+it.mrp+' - '+d+'%':''};
  window.gdOn=function(){return on('f_gd')};window.bcOn=function(){return on('f_bc')};
  window.bcCell=function(l,k){var i=findI(l.name),c=l.bc||(i&&i.bc)||'';
   return c?'<span style="font-size:13px">'+esc(String(c))+'</span>':'<span class="mu" style="font-size:12px">Auto on Save</span> <button type="button" class="s" style="padding:3px 8px;font-size:12px" onclick="bcRowMake('+k+')">Make</button>'};
@@ -9790,12 +9791,12 @@ window.bcNext=function(){
    if(!v){var a=prompt('Scanned: '+String(c).slice(0,90)+'\n\nThis code has no MRP inside. Type the MRP:','');v=parseFloat(a);if(!(v>0))return}
    done(v)}})}
  window.mrpCell=function(l,k){var ph=(window.isM&&isM());
-  return '<span style="white-space:normal;display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%"><input type="number" inputmode="decimal" value="'+esc(l.mrp||'')+'" placeholder="MRP" style="width:64px;max-width:30vw" onchange="mrpSet('+k+',this.value)"><input type="number" inputmode="decimal" value="'+esc(l.pd||'')+'" placeholder="Disc %" title="Discount on MRP in percent. Purchase price = MRP minus this." style="width:64px;margin-left:4px" onchange="pdSet('+k+',this.value)"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScan('+k+')">'+(ph?'📷 MRP':'MRP')+'</button></span>'};
+  return '<span style="white-space:normal;display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%"><input type="number" inputmode="decimal" value="'+esc(l.mrp||'')+'" placeholder="MRP" style="width:64px;max-width:30vw" onchange="mrpSet('+k+',this.value)"><input type="number" inputmode="decimal" value="'+esc(l.pd||'')+'" placeholder="Cust Disc %" title="Customer discount on MRP for the barcode label. Purchase price will not change." style="width:82px;margin-left:4px" onchange="pdSet('+k+',this.value)"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScan('+k+')">'+(ph?'📷 MRP':'MRP')+'</button>'+(+l.mrp>0&&+l.pd>0?'<span class="mu" style="font-size:12px">Customer Rs.'+custPrice(l.mrp,l.pd)+'</span>':'')+'</span>'};
  window.mrpEntry=function(){var ph=(window.isM&&isM());
-  return '<td style="white-space:nowrap"><input id="dmr" type="number" inputmode="decimal" placeholder="MRP" style="width:78px"><input id="dpd2" type="number" inputmode="decimal" placeholder="Disc %" title="Discount on MRP in percent. Purchase price = MRP minus this." style="width:64px;margin-left:4px"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScanEntry()">'+(ph?'📷 MRP':'MRP')+'</button></td>'};
- function recalc(l){if(+l.mrp>0&&+l.pd>0){l.rate=Math.round(l.mrp*(1-l.pd/100)*100)/100;l.amt=Math.round((+l.qty||0)*l.rate*100)/100}}
+  return '<td style="white-space:nowrap"><input id="dmr" type="number" inputmode="decimal" placeholder="MRP" style="width:78px"><input id="dpd2" type="number" inputmode="decimal" placeholder="Cust Disc %" title="Customer discount on MRP for the barcode label. Purchase price will not change." style="width:82px;margin-left:4px"><button type="button" class="s" style="padding:4px 8px;margin-left:4px" onclick="mrpScanEntry()">'+(ph?'📷 MRP':'MRP')+'</button> <span id="dcp" class="mu" style="font-size:12px"></span></td>'};
+ function recalc(l){/* Customer Disc% is only for barcode label/customer price. Purchase rate/amt stay exactly as entered. */if(+l.mrp>0)l.cprice=custPrice(l.mrp,l.pd);else delete l.cprice}
  function entryCalc(id){var g=function(i){var x=document.getElementById(i);return x?(+x.value||0):0};
-  if(id==='dmr'||id==='dpd2'){var m=g('dmr'),d=g('dpd2'),e=document.getElementById('drt');if(m>0&&d>0&&e)e.value=Math.round(m*(1-d/100)*100)/100}
+  if(id==='dmr'||id==='dpd2'){var m=g('dmr'),d=g('dpd2'),cp=document.getElementById('dcp');if(cp)cp.textContent=(m>0&&d>0)?'Customer Rs.'+custPrice(m,d):''}
   var a=document.getElementById('dam');if(a)a.textContent=(g('dqt')&&g('drt'))?money(Math.round(g('dqt')*g('drt')*100)/100):''}
  document.addEventListener('input',function(e){var id=e.target&&e.target.id;if(id==='dmr'||id==='dpd2'||id==='dqt'||id==='drt')entryCalc(id)},true);
  window.pdSet=function(k,v){var l=ddraft.lines[k];if(l){l.pd=+v>0?+v:'';recalc(l);render()}};
@@ -9803,8 +9804,8 @@ window.bcNext=function(){
  window.mrpScan=function(k){readMrp(function(v){var l=ddraft.lines[k];if(l){l.mrp=v;recalc(l);render()}})};
  window.mrpScanEntry=function(){readMrp(function(v){var e=document.getElementById('dmr');if(e){e.value=v;entryCalc('dmr')}})};
  var _al=window.addDocLine;
- if(typeof _al==='function')window.addDocLine=addDocLine=function(){var e=document.getElementById('dmr'),pe=document.getElementById('dpd2'),pdv=pe?+pe.value:0,v=e?+e.value:0;if(v>0&&pdv>0){var re=document.getElementById('drt');if(re)re.value=Math.round(v*(1-pdv/100)*100)/100}var n0=(window.ddraft&&ddraft.lines||[]).length;
-  var r=_al.apply(this,arguments);try{if(v>0&&ddraft&&ddraft.lines.length>n0){var nl=ddraft.lines[ddraft.lines.length-1];nl.mrp=v;if(pdv>0)nl.pd=pdv}}catch(x){}return r};
+ if(typeof _al==='function')window.addDocLine=addDocLine=function(){var e=document.getElementById('dmr'),pe=document.getElementById('dpd2'),pdv=pe?+pe.value:0,v=e?+e.value:0;var n0=(window.ddraft&&ddraft.lines||[]).length;
+  var r=_al.apply(this,arguments);try{if(v>0&&ddraft&&ddraft.lines.length>n0){var nl=ddraft.lines[ddraft.lines.length-1];nl.mrp=v;if(pdv>0)nl.pd=pdv;recalc(nl)}}catch(x){}return r};
  window.bcRowMake=function(k){var l=ddraft.lines[k];if(!l)return;l.bc=make();render()};
  var _op=window.op;window.op=op=function(k){return(k==='trn'&&!on('f_dsp'))?false:_op.apply(this,arguments)};
  function SMS(){D.sms=D.sms||[];return D.sms}
@@ -9858,10 +9859,10 @@ window.bcNext=function(){
  function make(){return window.bcNext()}
  var _sd=window.saveDoc;
  window.saveDoc=saveDoc=function(){
-  var d=window.ddraft,pur=d&&d.t==='pur',names=pur?(d.lines||[]).map(function(l){return [l.name,l.bc,l.mrp,l.qty]}):[],n0=(D.docs||[]).length;
+  var d=window.ddraft,pur=d&&d.t==='pur',names=pur?(d.lines||[]).map(function(l){return [l.name,l.bc,l.mrp,l.qty,l.pd]}):[],n0=(D.docs||[]).length;
   var r=_sd.apply(this,arguments);
   try{if(pur&&on('f_bc')&&(D.docs||[]).length>n0||(pur&&on('f_bc')&&d.edit)){
-   var c=0,c2=0,tot=0,nw=(D.docs||[]).length>n0;names.forEach(function(nm){var i=findI(nm[0]);if(!i)return;if(nw&&+nm[3]>0){i.bn=(+i.bn||0)+(+nm[3]);tot+=(+nm[3])}if(!String(i.bc||'').trim()){var cc=nm[1];if(!cc||used(String(cc).trim()))cc=make();i.bc=cc;c++}if(on('f_mrp')&&+nm[2]>0&&(+i.rate!==+nm[2]||+i.mrp!==+nm[2])){i.rate=+nm[2];i.mrp=+nm[2];c2++}});if((c2||tot)&&!c)save();
+   var c=0,c2=0,tot=0,nw=(D.docs||[]).length>n0;names.forEach(function(nm){var i=findI(nm[0]);if(!i)return;if(nw&&+nm[3]>0){i.bn=(+i.bn||0)+(+nm[3]);tot+=(+nm[3])}if(!String(i.bc||'').trim()){var cc=nm[1];if(!cc||used(String(cc).trim()))cc=make();i.bc=cc;c++}if(on('f_mrp')&&+nm[2]>0){var cp=custPrice(nm[2],nm[4]);if(+i.rate!==cp||+i.mrp!==+nm[2]||+i.pd!==(+nm[4]||0)){i.rate=cp;i.mrp=+nm[2];if(+nm[4]>0)i.pd=+nm[4];else delete i.pd;c2++}}});if((c2||tot)&&!c)save();
    if(c||tot){save();setTimeout(function(){if(d.pbc)return;if(confirm((tot?tot+' label'+(tot>1?'s':'')+' to print for this purchase.':c+' new shop code'+(c>1?'s':'')+' made.')+' Open the label printing screen now?')&&window.bcLabels)bcLabels()},300)}}}catch(e){}
   return r};
 })();
