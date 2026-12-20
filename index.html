@@ -1188,38 +1188,7 @@ function mItems(t,a){modal('<b>'+t+'</b>'+a.map(function(x){return '<button clas
 function tbl2(h,rows,act){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+(act?'<th></th>':'')+'</tr>'+rows.map(function(r){var a=Array.isArray(r)?{c:r}:r;return '<tr'+(a.n!=null?' data-n="'+esc(String(a.n).toLowerCase())+'"':'')+(a.k?' style="cursor:pointer" onclick="'+a.k+'"':'')+'>'+a.c.map(function(x){return '<td>'+x+'</td>'}).join('')+(act?'<td style="white-space:nowrap" onclick="event.stopPropagation()">'+(a.a||'')+'</td>':'')+'</tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu" style="padding:8px">Nothing to show</p>')+'</div>'}
 function csvOut(name,h,rows){var s=[h].concat(rows).map(function(r){return r.map(function(c){return '"'+plain(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');saveFile(name+'.csv',new Blob(['﻿'+s],{type:'text/csv'}))}
 function csvCur(){if(RCUR)csvOut(RCUR.name,RCUR.h,RCUR.r)}
-function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n
-<script id="parties-tx-order-time-v157">
-/* v157: Parties default latest-transaction order + transaction date/time everywhere.
-   Old records with no real time (exact midnight) show date only, never a made-up time. */
-(function(){
- window.lbDT=function(ts){var d=new Date(ts);if(isNaN(d.getTime()))return '';
-  var date=d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
-  if(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0)return date;
-  return date+', '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase()};
- var _map=null,_key='';
- window.lbLastMap=function(){
-  var b=D.bills||[],p=D.pays||[],d=D.docs||[];
-  var key=[b.length,p.length,d.length,(b[b.length-1]||{}).date||0,(p[p.length-1]||{}).date||0,(d[d.length-1]||{}).date||0].join('|');
-  if(_map&&key===_key)return _map;
-  var m={};function up(id,ts){ts=+ts||0;if(id&&ts&&(!m[id]||ts>m[id]))m[id]=ts}
-  b.forEach(function(x){up(x.pid,x.date)});p.forEach(function(x){up(x.pid,x.date)});d.forEach(function(x){up(x.pid,x.date)});
-  _map=m;_key=key;return m};
- window.lbLastTx=function(id){return lbLastMap()[id]||0};
- if(typeof pLast==='function')pLast=function(){return lbLastMap()};
- var _save=save;save=function(){_map=null;_key='';return _save.apply(this,arguments)};
- var _cmp=partyCmp;
- partyCmp=function(a,b){
-  if(PSORT!=='tx')return _cmp(a,b);
-  var la=lbLastTx(a.id),lb=lbLastTx(b.id),n=a.name.localeCompare(b.name);
-  if(la&&lb)return (lb-la)||n;
-  if(la)return -1;if(lb)return 1;return n};
- PSORT='tx';
- var _nav=nav;nav=function(k){if(k==='party')PSORT='tx';return _nav.apply(this,arguments)};
- if(typeof mDate==='function')mDate=function(d){return lbDT(d)};
-})();
-</script>
-</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
 function saleStatus(b){var pd=paidOn(b);return b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid')}
 function stH(s){var c=(s==='Paid'||s==='Received'||s==='Returned'||s==='Converted')?'grn':(s==='Cancelled'||s==='Open')?'mu':s==='Partly paid'?'':'red';return '<span class="'+c+'"'+(s==='Partly paid'?' style="color:#c77700;font-weight:600"':'')+'>'+s+'</span>'}
 function paidDoc(d){var s=0;D.pays.forEach(function(x){if(x.dn===d.id&&!x.x)s+=x.amt});return s}
@@ -1384,7 +1353,7 @@ function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,lbWaFoot((window.lbHi&
 function stmtOf(id){var p=P(id);pst=p?p.name:'';rsel='pst';nav('rep')}
 vParties=function(){
  var ps=D.parties.slice().sort(partyCmp).filter(pFilt),sel=P(selP),cur=sel||(window.innerWidth>=900&&!pform?ps[0]:null),hide=!!(sel||pform);
- var L='<div class="row" style="margin-bottom:6px"><button class="b" onclick="pform={};render()">+ Add Party</button><button class="s" onclick="csvParties()">Excel (CSV)</button></div><input placeholder="Search party name or phone number" oninput="flt(this.value)">'+pChip()+'<select style="margin:0 0 8px" onchange="setPSort(this.value)">'+[['az','Name: A to Z'],['za','Name: Z to A'],['hi','Amount: High to Low'],['lo','Amount: Low to High']].map(function(o){return '<option value="'+o[0]+'"'+(PSORT===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="card" style="padding:0">'+ps.map(function(p){return '<div class="row" data-n="'+esc((p.name+' '+(p.phone||'')+' '+String(p.phone||'').replace(/\D/g,'')).toLowerCase())+'" style="padding:10px;cursor:pointer;border-bottom:1px solid var(--bd);'+(cur&&cur.id===p.id&&!pform?'background:var(--ac2)':'')+'" onclick="selP=\''+p.id+'\';pform=null;render()"><span>'+esc(p.name)+'<br><span class="mu" style="font-size:12px">'+(lbLastTx(p.id)?lbDT(lbLastTx(p.id)):'No transaction')+'</span></span><b>'+(function(b){return b>0.009?'<span class="grn">'+money(b)+'</span>':b<-0.009?'<span class="red">'+money(-b)+'</span>':'<span class="mu">0.00</span>'})(bal(p))+'</b></div>'}).join('')+(ps.length?'':'<p class="mu" style="padding:10px">No parties yet</p>')+'</div>';
+ var L='<div class="row" style="margin-bottom:6px"><button class="b" onclick="pform={};render()">+ Add Party</button><button class="s" onclick="csvParties()">Excel (CSV)</button></div><input placeholder="Search party name or phone number" oninput="flt(this.value)">'+pChip()+'<select style="margin:0 0 8px" onchange="setPSort(this.value)">'+[['az','Name: A to Z'],['za','Name: Z to A'],['hi','Amount: High to Low'],['lo','Amount: Low to High']].map(function(o){return '<option value="'+o[0]+'"'+(PSORT===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="card" style="padding:0">'+ps.map(function(p){return '<div class="row" data-n="'+esc((p.name+' '+(p.phone||'')+' '+String(p.phone||'').replace(/\D/g,'')).toLowerCase())+'" style="padding:10px;cursor:pointer;border-bottom:1px solid var(--bd);'+(cur&&cur.id===p.id&&!pform?'background:var(--ac2)':'')+'" onclick="selP=\''+p.id+'\';pform=null;render()"><span>'+esc(p.name)+'<br><span style="font-size:12px;opacity:.65">'+(lbLastTx(p.id)?lbDT(lbLastTx(p.id)):'No transaction')+'</span></span><b>'+(function(b){return b>0.009?'<span class="grn">'+money(b)+'</span>':b<-0.009?'<span class="red">'+money(-b)+'</span>':'<span class="mu">0.00</span>'})(bal(p))+'</b></div>'}).join('')+(ps.length?'':'<p class="mu" style="padding:10px">No parties yet</p>')+'</div>';
  var R='';
  if(pform)R=vPartyForm();
  else if(cur){if(cur.id!==_pdSel){_pdSel=cur.id;PDN=60}var b2=bal(cur),lrAll=ledgerRows(cur).slice().reverse(),lr=lrAll.slice(0,PDN);
@@ -27460,6 +27429,37 @@ if(typeof _vS98==='function'){
  function start(){var v=document.getElementById('v')||document.body;mo.observe(v,{childList:true,subtree:false});decorate()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
  setInterval(decorate,900);
+})();
+</script>
+
+<script id="parties-tx-order-time-v157">
+/* v157: Parties default latest-transaction order + transaction date/time everywhere.
+   Old records with no real time (exact midnight) show date only, never a made-up time. */
+(function(){
+ window.lbDT=function(ts){var d=new Date(ts);if(isNaN(d.getTime()))return '';
+  var date=d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+  if(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0)return date;
+  return date+', '+d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase()};
+ var _map=null,_key='';
+ window.lbLastMap=function(){
+  var b=D.bills||[],p=D.pays||[],d=D.docs||[];
+  var key=[b.length,p.length,d.length,(b[b.length-1]||{}).date||0,(p[p.length-1]||{}).date||0,(d[d.length-1]||{}).date||0].join('|');
+  if(_map&&key===_key)return _map;
+  var m={};function up(id,ts){ts=+ts||0;if(id&&ts&&(!m[id]||ts>m[id]))m[id]=ts}
+  b.forEach(function(x){up(x.pid,x.date)});p.forEach(function(x){up(x.pid,x.date)});d.forEach(function(x){up(x.pid,x.date)});
+  _map=m;_key=key;return m};
+ window.lbLastTx=function(id){return lbLastMap()[id]||0};
+ if(typeof pLast==='function')pLast=function(){return lbLastMap()};
+ var _save=save;save=function(){_map=null;_key='';return _save.apply(this,arguments)};
+ var _cmp=partyCmp;
+ partyCmp=function(a,b){
+  if(PSORT!=='tx')return _cmp(a,b);
+  var la=lbLastTx(a.id),lb=lbLastTx(b.id),n=a.name.localeCompare(b.name);
+  if(la&&lb)return (lb-la)||n;
+  if(la)return -1;if(lb)return 1;return n};
+ PSORT='tx';
+ var _nav=nav;nav=function(k){if(k==='party')PSORT='tx';return _nav.apply(this,arguments)};
+ if(typeof mDate==='function')mDate=function(d){return lbDT(d)};
 })();
 </script>
 </body>
