@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v133 (2.32) LIVE DISPATCH HOME: waiting driver card + resend, trk sync stamp, no-transporter toast; base v111 -->
+<!-- Lazy Billing v135 (2.34) LIVE DISPATCH HOME: sirf rider location share kare tab dikhe, waiting/orphan/hint hide; base v133 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v133 (2.32)';window.LB_VERSION='v133 (2.32)';
+var APPV='Lazy Billing v135 (2.34)';window.LB_VERSION='v135 (2.34)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23491,7 +23491,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v133 (2.32)';
+   d.textContent='Lazy Billing v135 (2.34)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27136,6 +27136,46 @@ if(typeof _vS98==='function'){
  setTimeout(track,4000);
  var _sv=window.save;
  if(typeof _sv==='function'){window.save=function(){var r=_sv.apply(this,arguments);try{track()}catch(e){}return r}}
+})();
+</script>
+<script id="live-dispatch-only-sharing-v135">
+/* v135: Home Live Dispatch sirf tab dikhe jab rider asal mein location
+   share kar raha ho (status live + lat/lng + fresh update + expiry baki).
+   Waiting / orphan / "no delivery live" hint Home par bilkul nahi dikhega.
+   Dispatch screen ka tracking card waise hi rehta hai (link/resend ke liye). */
+(function(){
+ function sharing(s){
+  if(!s||s.status!=='live')return false;
+  var now=Date.now();
+  if(s.expiresAt&&s.expiresAt<=now)return false;
+  var lat=parseFloat(s.lat),lng=parseFloat(s.lng);
+  if(!isFinite(lat)||!isFinite(lng))return false;
+  if(!s.lastAt||now-s.lastAt>10*60000)return false;
+  return true;
+ }
+ function ago(t){var sec=Math.max(0,Math.round((Date.now()-t)/1000));return sec<60?sec+' '+LB_T('sec ago','सेकंड पहले'):Math.round(sec/60)+' '+LB_T('min ago','मिनट पहले')}
+ function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
+  var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
+ window.lbLiveBox=function(){
+  var live=[];
+  try{var all=(window.__trk&&__trk.list)?__trk.list():Object.keys((window.D&&D.trk)||{}).map(function(k){return D.trk[k]});live=all.filter(sharing)}catch(e){live=[]}
+  if(!live.length)return '';
+  var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
+   +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
+  live.forEach(function(s){
+   h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
+    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+ago(s.lastAt):'')+'</span></span>'
+    +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
+  });
+  return h+'</div>';
+ };
+ function paint(){var e=document.getElementById('lbLiveBox');if(e)e.innerHTML=window.lbLiveBox()}
+ window.lbLivePaint=paint;
+ /* location aate/band hote hi Home box khule/band ho: har 15s repaint
+    (server refresh v112 wala interval pehle se karta hai) */
+ setInterval(paint,15000);
+ setTimeout(paint,500);
+ window.__liveOnlySharing135=1;
 })();
 </script>
 </body>
