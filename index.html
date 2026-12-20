@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v158 (2.57) BETA MAPPLS (MAPMYINDIA) TRACKING MAP: Mappls SDK shop live map when static key saved (lbMapplsKey), existing free map fallback bina key/fail par; base v145 -->
+<!-- Lazy Billing v159 (2.58) BETA MAPPLS (MAPMYINDIA) TRACKING MAP: Mappls SDK shop live map when static key saved (lbMapplsKey), existing free map fallback bina key/fail par; base v145 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v158 (2.57) BETA';window.LB_VERSION='v158 (2.57) BETA';
+var APPV='Lazy Billing v159 (2.58) BETA';window.LB_VERSION='v159 (2.58) BETA';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -13632,10 +13632,13 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
    a4x4 = A4 sheet 4 per row (old layout, default) | a4x3 = A4 sheet 3 per row (bigger) |
    r50x25 / r38x25 / r75x50 = sticker roll printer, one label per page. Additive: wraps vSettings; bcPrint calls bcLabelCss(). */
 (function(){
- var SZ={a4x4:'A4 sheet, 4 per row (default)',a4x3:'A4 sheet, 3 per row (bigger)',r50x25:'Roll 50 x 25 mm',r38x25:'Roll 38 x 25 mm',r75x50:'Roll 75 x 50 mm'};
+ var SZ={a4x4:'A4 sheet, 4 per row (default)',nova40:'NovaJet 40L — A4 sheet, 40 labels (39 x 35 mm)',custom:'Custom A4 label size (apna size likho)',a4x3:'A4 sheet, 3 per row (bigger)',r50x25:'Roll 50 x 25 mm',r38x25:'Roll 38 x 25 mm',r75x50:'Roll 75 x 50 mm'};
  var base='body{margin:0;font-family:Arial,sans-serif}.lb{border:1px dashed #bbb;padding:1.5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;break-inside:avoid}.nm{font-weight:700;line-height:1.1;max-height:2.2em;overflow:hidden;text-align:center}.mr{font-weight:700}.pc{line-height:1;color:#000}.lb svg{width:100%}';
  function roll(w,h,nm,sv,pc){return '@page{size:'+w+'mm '+h+'mm;margin:0}'+base+'.g{display:block}.lb{border:0;width:'+w+'mm;height:'+h+'mm;padding:1mm;box-sizing:border-box;break-after:page;page-break-after:always}.nm{font-size:'+nm+'pt}.mr{font-size:'+nm+'pt}.pc{font-size:'+pc+'pt}.lb svg{height:'+sv+'mm}'}
+ function sheet(w,h,cols,rows){var mx=Math.max(0,(210-cols*w)/2),my=Math.max(0,(297-rows*h)/2);var fs=w<45?7.5:9;return '@page{size:A4;margin:0}'+base+'.g{display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:0;padding:'+my+'mm '+mx+'mm;box-sizing:border-box}.lb{border:0;width:'+w+'mm;height:'+h+'mm;padding:1.2mm;box-sizing:border-box}.nm{font-size:'+fs+'pt}.mr{font-size:'+fs+'pt}.pc{font-size:6pt}.lb svg{height:'+Math.max(8,h*0.42)+'mm}'}
  window.bcLabelCss=function(){var z=(D.ps||{}).lbsz||'a4x4';
+  if(z==='nova40')return sheet(39,35,5,8);
+  if(z==='custom'){var c=(D.ps||{}).lbcust||{};var w=Math.min(200,Math.max(15,+c.w||39)),h=Math.min(280,Math.max(10,+c.h||35)),cols=Math.min(10,Math.max(1,Math.round(+c.cols||5))),rows=Math.min(30,Math.max(1,Math.round(+c.rows||8)));return sheet(w,h,cols,rows)}
   if(z==='a4x3')return '@page{size:A4;margin:8mm}'+base+'.g{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm}.lb{height:42mm}.nm{font-size:10pt}.mr{font-size:10pt}.pc{font-size:8pt}.lb svg{height:20mm}';
   if(z==='r50x25')return roll(50,25,7,10,6);
   if(z==='r38x25')return roll(38,25,6.5,10,6);
@@ -13645,7 +13648,7 @@ html[data-theme=glass] body .mptb button:not(.on):not(.sel):not(.act){background
  vSettings=window.vSettings=function(){var h=_vs.apply(this,arguments);
   try{if(typeof h!=='string'||h.indexOf('<h3>Barcode labels</h3>')<0)return h;
    var cur=(D.ps||{}).lbsz||'a4x4';
-   var sel='<div style="margin:8px 0"><div class="hint">Label size</div><select onchange="D.ps=D.ps||{};D.ps.lbsz=this.value;save()" style="margin:4px 0 0;max-width:100%">'+Object.keys(SZ).map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+SZ[k]+'</option>'}).join('')+'</select><div class="mu" style="margin-top:4px">Roll sizes print one label per page. In the print window choose your sticker printer, paper size as above, margins none, scale 100%.</div></div>';
+   var sel='<div style="margin:8px 0"><div class="hint">Label size</div><select onchange="D.ps=D.ps||{};D.ps.lbsz=this.value;save();var b=document.getElementById(\'lbcustbox\');if(b)b.style.display=this.value===\'custom\'?\'flex\':\'none\'" style="margin:4px 0 0;max-width:100%">'+Object.keys(SZ).map(function(k){return '<option value="'+k+'"'+(k===cur?' selected':'')+'>'+SZ[k]+'</option>'}).join('')+'</select><div id="lbcustbox" style="display:'+(cur==='custom'?'flex':'none')+';gap:6px;flex-wrap:wrap;margin-top:6px;align-items:end">'+[['w','Width mm',39],['h','Height mm',35],['cols','Columns',5],['rows','Rows',8]].map(function(f){var cv=((D.ps||{}).lbcust||{})[f[0]]||f[2];return '<label class="mu" style="font-size:12px">'+f[1]+'<br><input type="number" min="1" value="'+cv+'" style="width:76px" onchange="D.ps=D.ps||{};D.ps.lbcust=D.ps.lbcust||{};D.ps.lbcust.'+f[0]+'=+this.value;save()"></label>'}).join('')+'</div><div class="mu" style="margin-top:4px">NovaJet 40L: A4 sheet par 40 label, har label 39 x 35 mm (5 column x 8 row). Print window mein A4, margins none, scale 100% rakho. Roll sizes print one label per page.</div></div>';
    return h.replace('<h3>Barcode labels</h3>','<h3>Barcode labels</h3>'+sel)}catch(e){return h}};
 })();
 </script>
