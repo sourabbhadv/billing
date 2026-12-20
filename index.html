@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Lazy Billing v138 (2.37) SYNC DISPATCH GUARD: stale tab/device bill jeete tab bhi dispatch trips union se bachein, trip delete-marker, same-device storage rescue; base v135 -->
+<!-- Lazy Billing v140 (2.39) SYNC DISPATCH GUARD + D.dsp heal: stale tab/device bill jeete tab bhi dispatch trips union se bachein, trip delete-marker, same-device storage rescue; base v135 -->
 <html lang="en"><head>
 <script>/*perf-v80*/
 (function(){try{var _MO=window.MutationObserver;window.MutationObserver=function(cb){var t=null,last=null;return new _MO(function(m,o){last=[m,o];if(t)return;t=setTimeout(function(){t=null;try{cb(last[0],last[1])}catch(e){}},120)})};window.MutationObserver.prototype=_MO.prototype}catch(e){}
@@ -3751,7 +3751,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v138 (2.37)';window.LB_VERSION='v138 (2.37)';
+var APPV='Lazy Billing v140 (2.39)';window.LB_VERSION='v140 (2.39)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8643,6 +8643,32 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(res.length!==la.length||la.some(function(r){return om[r.id]!==hs(r)}))chL=true;
    if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hs(r)}))chR=true;
   });
+  /* v140 heal: D.dsp dispatch record hai par bill line ke trips kisi stale
+     sync mein ud gaye hon toh pending galat dikhta hai. Record se trips
+     wapas banao (delete par record bhi hat-ta hai, isliye ye safe hai). */
+  try{(out.dsp||[]).forEach(function(rec){
+   if(!rec||rec.no==null)return;
+   var bl=(out.bills||[]).find(function(b){return b.no===rec.no});if(!bl||!Array.isArray(bl.lines))return;
+   var perLine={};
+   (rec.items||[]).forEach(function(it){
+    if(it.tripId&&T['trip/'+it.tripId])return;
+    var idx=(typeof it.k==='number'&&bl.lines[it.k]&&bl.lines[it.k].name===it.name)?it.k
+      :bl.lines.findIndex(function(l){return l.name===it.name});
+    if(idx<0)return;perLine[idx]=(perLine[idx]||0)+(+it.q||0)});
+   Object.keys(perLine).forEach(function(idx){
+    var l=bl.lines[idx],qty=+l.qty||0;
+    var dq=l.dq!=null?+l.dq:(l.sent?qty:0);
+    var want=Math.min(perLine[idx],qty||perLine[idx]);
+    if(dq>=want-1e-9)return;
+    var hid='heal-'+bl.id+'-'+idx+'-'+perLine[idx];
+    if(T['trip/'+hid])return;
+    l.trips=l.trips||[];
+    if(!l.trips.some(function(t){return t&&t.id===hid}))
+     l.trips.push({d:+rec.date||bl.date||0,q:Math.round((want-dq)*100)/100,id:hid,dspId:rec.id});
+    l.trips.sort(function(a,b){return (+a.d||0)-(+b.d||0)});
+    l.dq=Math.round(want*100)/100;l.sent=qty>0?l.dq>=qty-1e-9:l.dq>0;
+    if(rec.date)l.sentOn=Math.max(+l.sentOn||0,+rec.date);
+    chL=true;chR=true})})}catch(e){}
   var keys={};Object.keys(L).concat(Object.keys(R)).forEach(function(k){if(cols.indexOf(k)<0&&k.charAt(0)!=='_')keys[k]=1});
   Object.keys(keys).forEach(function(k){
    var lv=csc(L[k]===undefined?null:L[k]),rv=csc(R[k]===undefined?null:R[k]),bh=base.m[k],v;
@@ -23542,7 +23568,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v138 (2.37)';
+   d.textContent='Lazy Billing v140 (2.39)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
