@@ -27153,17 +27153,18 @@ if(typeof _vS98==='function'){
   if(!s.lastAt||now-s.lastAt>10*60000)return false;
   return true;
  }
+ function ago(t){var sec=Math.max(0,Math.round((Date.now()-t)/1000));return sec<60?sec+' '+LB_T('sec ago','सेकंड पहले'):Math.round(sec/60)+' '+LB_T('min ago','मिनट पहले')}
  function leftTxt(s){var ms=(s.expiresAt||0)-Date.now();if(ms<=0)return LB_T('ending','समाप्त हो रहा है');
   var m=Math.ceil(ms/60000);return m>=60?Math.floor(m/60)+' '+LB_T('hr','घंटा')+' '+(m%60)+' '+LB_T('min left','मिनट बचे'):m+' '+LB_T('min left','मिनट बचे')}
  window.lbLiveBox=function(){
   var live=[];
-  try{live=trkList().filter(sharing)}catch(e){live=[]}
+  try{var all=(window.__trk&&__trk.list)?__trk.list():Object.keys((window.D&&D.trk)||{}).map(function(k){return D.trk[k]});live=all.filter(sharing)}catch(e){live=[]}
   if(!live.length)return '';
   var h='<div class="card lb-live"><div class="row"><span><span class="dot"></span><b>'+LB_T('Live Dispatch','लाइव डिस्पैच')+'</b></span>'
    +'<span class="left">'+live.length+' '+LB_T('live','लाइव')+'</span></div>';
   live.forEach(function(s){
    h+='<div class="r" onclick="trkOpenShopMap(\''+s.id+'\')"><span><b>'+esc(s.partyName||'')+'</b> <span class="mu">#'+esc(s.billNo)+'</span><br>'
-    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+trkAgo(s.lastAt):'')+'</span></span>'
+    +'<span class="mu">'+esc(s.transporterName||'')+(s.lastAt?' · '+LB_T('Updated','अद्यतन')+' '+ago(s.lastAt):'')+'</span></span>'
     +'<span style="text-align:right"><span class="left">'+leftTxt(s)+'</span><br><span class="mu">📍 '+LB_T('View live map','लाइव मानचित्र देखें')+' ›</span></span></div>';
   });
   return h+'</div>';
