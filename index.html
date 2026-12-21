@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v180 (2.79)';window.LB_VERSION='v180 (2.79)';
+var APPV='Lazy Billing v181 (2.80)';window.LB_VERSION='v181 (2.80)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23651,7 +23651,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v180 (2.79)';
+   d.textContent='Lazy Billing v181 (2.80)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28164,6 +28164,59 @@ function control2(q){
       'मैं पूरा ऐप चला सकता हूँ। बोलें या लिखें:\n• बिल/पेमेंट/अनुमान/ऑर्डर/चालान/वापसी\n• बदलें/हटाएँ: “बिल 12 बदलो”, “बिल 12 हटाओ”, “रमेश की पेमेंट हटाओ”, “सीमेंट का रेट 380 करो”\n• पार्टी/आइटम जोड़ें और बदलें\n• डिस्पैच/प्रिंट/WhatsApp/स्टेटमेंट/रिमाइंडर\n• खर्च: “चाय का 200 खर्च लिखो”\n• रिपोर्ट/GST/बैकअप/वॉइस नोट खोलें\n• “डार्क मोड करो”, “ऐप हिंदी में करो”\n• स्टॉक, बकाया, आज/महीने की बिक्री, मुनाफ़ा, खर्च, बाकी डिस्पैच के जवाब\n• “Undo करो”\nहर सेव/हटाने से पहले जाँच कार्ड दिखाऊँगा।'));
   }
   if(how)return null;
+  /* v181 analytical-question guard: "kitne ki sale hui / how much sale"
+     is a question, not an edit command. Price/rate words alone must not
+     open item/party/payment/doc edit cards (Sourabbh, 2026-12-22: both
+     missing-price sale questions were hijacked by the item route). */
+  var qWord0=/kitna|kitni|kitne|kya|kaun|kiska|kiski|how much|how many|what|who|which|कितना|कितनी|कितने|क्या|कौन|किसका/.test(z);
+  var cmdVerb=/karo|kar do|kardo|banao|bana do|bhejo|kholo|badlo|hatao|delete|edit|add|create|open|send|change|likho|jodo|daalo|करो|बनाओ|भेजो|खोलो|बदलो|हटाओ|लिखो|जोड़ो/.test(z);
+  var qOnly=qWord0&&!cmdVerb&&!DEL.test(z)&&!EDIT.test(z);
+  /* Items without selling/purchase price: exact local answer from bills,
+     so Gemini never has to guess a breakdown its summary does not carry. */
+  var missWord=/(bina|without|missing|nahi|nhi|blank|empty|zero|not|बिना|नहीं)/.test(z)||/\bno\b/.test(z);
+  var missBuy=/(purchase|buying|buy|kharid|खरीद)/.test(z)&&missWord&&/(price|rate|bhav|रेट|भाव)/.test(z);
+  var missSell=!missBuy&&/(selling|sale price|sell price|bikri|बिक्री)/.test(z)&&missWord&&/(price|rate|bhav|रेट|भाव)/.test(z);
+  if(missBuy||missSell){
+    var now2=new Date(),m02=new Date(now2.getFullYear(),now2.getMonth(),1).getTime(),
+        pm02=new Date(now2.getFullYear(),now2.getMonth()-1,1).getTime(),
+        d02=new Date(now2.getFullYear(),now2.getMonth(),now2.getDate()).getTime();
+    var lastM=/last month|pichhle mahine|pichle mahine|पिछले महीने/.test(z),
+        isToday=(/\baaj\b|today|आज/.test(z))&&!lastM;
+    var a0=lastM?pm02:isToday?d02:m02,b0=lastM?m02:9e15;
+    var per=lastM?T('last month','पिछले महीने'):isToday?T('today','आज'):T('this month','इस महीने');
+    var lbl=missBuy?T('purchase price','खरीद रेट'):T('selling price','बिक्री रेट');
+    var noPrice=function(i){return i&&!i.pass&&!(+(missBuy?i.buy:i.rate)>0)};
+    var allNo=(D.items||[]).filter(noPrice);
+    var byId={},byName={};
+    (D.items||[]).forEach(function(i){byId[i.id]=i;var n=String(i.name||'').trim().toLowerCase();if(n&&!byName[n])byName[n]=i});
+    var sold={},tot2=0,billN={};
+    (D.bills||[]).forEach(function(b){if(b.x||b.date<a0||b.date>=b0)return;
+      var sAmt=0;(b.lines||[]).forEach(function(l){sAmt+=+l.amt||0});
+      var k=sAmt>0?(+b.total||0)/sAmt:1;if(!(k>0&&k<1.5))k=1;
+      (b.lines||[]).forEach(function(l){
+        var i=(l.iid&&byId[l.iid])||byName[String(l.name||'').trim().toLowerCase()];
+        if(!noPrice(i))return;
+        var o=sold[i.id]||(sold[i.id]={n:i.name,u:i.unit||'',q:0,v:0});
+        o.q+=+l.qty||0;o.v+=(+l.amt||0)*k;tot2+=(+l.amt||0)*k;billN[b.no]=1})});
+    var ks=Object.keys(sold).sort(function(x,y){return sold[y].v-sold[x].v});
+    var askSale=/sale|sold|bikri|bika|bike|becha|bechi|month|mahine|mahina|aaj|today|बिक्री|महीने|आज/.test(z);
+    if(askSale){
+      if(!ks.length)return ans(allNo.length
+        ?T('No item without a '+lbl+' was sold '+per+'. ('+allNo.length+' item(s) have no '+lbl+' set.)',
+           per+' बिना '+lbl+' वाला कोई आइटम नहीं बिका। ('+allNo.length+' आइटम में '+lbl+' नहीं है।)')
+        :T('All your items have a '+lbl+'.','सभी आइटम में '+lbl+' है।'));
+      return ans(T(per.charAt(0).toUpperCase()+per.slice(1)+', items without a '+lbl+' sold for '+money(tot2)
+          +' in '+Object.keys(billN).length+' bill(s) ('+ks.length+' item(s)):',
+          per+' बिना '+lbl+' वाले आइटम '+money(tot2)+' के बिके, '+Object.keys(billN).length+' बिल में ('+ks.length+' आइटम):')
+        +'\n'+ks.slice(0,15).map(function(id,n){var o=sold[id];
+          return (n+1)+'. '+o.n+': '+(Math.round(o.q*100)/100)+' '+o.u+', '+money(o.v)}).join('\n')
+        +(ks.length>15?T('\n...and '+(ks.length-15)+' more.','\n...और '+(ks.length-15)+' आइटम।'):''));
+    }
+    if(!allNo.length)return ans(T('All your items have a '+lbl+'.','सभी आइटम में '+lbl+' है।'));
+    return ans(T(allNo.length+' item(s) have no '+lbl+':',allNo.length+' आइटम में '+lbl+' नहीं है:')
+      +'\n'+allNo.slice(0,20).map(function(i,n){return (n+1)+'. '+i.name}).join('\n')
+      +(allNo.length>20?T('\n...and '+(allNo.length-20)+' more.','\n...और '+(allNo.length-20)+' आइटम।'):''));
+  }
   /* theme */
   if(/dark mode|dark theme|kala mode|डार्क/.test(z)){setTheme('dark');return ans(T('Dark mode on.','डार्क मोड चालू हो गया।'))}
   if(/light mode|light theme|ujala mode|लाइट मोड/.test(z)){setTheme('light');return ans(T('Light mode on.','लाइट मोड चालू हो गया।'))}
@@ -28185,7 +28238,7 @@ function control2(q){
   var docVerb=isDel?'delete':/cancel|radd|रद्द/.test(z)?'cancel':/restore|wapas lao|वापस लाओ/.test(z)?'restore'
     :/convert|bill banao|bill me badlo|बिल बनाओ/.test(z)?'convert':/print|प्रिंट/.test(z)?'print'
     :/whatsapp|व्हाट्सएप/.test(z)?'whatsapp':isEdit?'edit':null;
-  if(docVerb&&/estimate|quotation|sale order|challan|purchase|कोटेशन|चालान|खरीद/.test(z)
+  if(!qOnly&&docVerb&&/estimate|quotation|sale order|challan|purchase|कोटेशन|चालान|खरीद/.test(z)
      &&!/naya|nayi|new|नया|नई/.test(z)){
     var dr=resolveDoc2(z);
     if(!dr)return ans(T('No such document found. Say its number or party name.','ऐसा दस्तावेज़ नहीं मिला। नंबर या पार्टी का नाम बोलें।'));
@@ -28195,13 +28248,13 @@ function control2(q){
   var billVerb=isDel?'delete':/cancel|radd|रद्द/.test(z)?'cancel':/restore|wapas lao|वापस लाओ/.test(z)?'restore'
     :/duplicate|copy|dusra bill|कॉपी/.test(z)?'duplicate':isEdit?'edit'
     :/(bill|invoice|बिल).*(kholo|dikhao|open|show|खोलो|दिखाओ)/.test(z)?'open':null;
-  if(billVerb&&/bill|invoice|बिल|last|aakhri|आख़िरी/.test(z)){
+  if(!qOnly&&billVerb&&/bill|invoice|बिल|last|aakhri|आख़िरी/.test(z)){
     var b=resolveBill2(z);
     if(!b)return ans(T('No bill found. Say the bill number, like “bill 12 edit karo”.','कोई बिल नहीं मिला। बिल नंबर बोलें।'));
     return actBillVerb(b,billVerb);
   }
   /* payment edit/delete */
-  if((isDel||isEdit)&&/payment|paisa|rupaye|पेमेंट|पैसा|रुपये/.test(z)){
+  if(!qOnly&&(isDel||isEdit)&&/payment|paisa|rupaye|पेमेंट|पैसा|रुपये/.test(z)){
     var pr=resolvePay2(z);
     if(pr.many)return ambig(pr.many,'party');
     if(!pr.x)return ans(T('No payment found. Say party name and amount, like “Ramesh ki 5000 payment delete karo”.','कोई पेमेंट नहीं मिली। पार्टी और रकम बोलें।'));
@@ -28211,7 +28264,7 @@ function control2(q){
     return actPayVerb(pr.x,isDel?'delete':'edit',newAmt);
   }
   /* party edit/delete */
-  if((isDel||isEdit)&&/party|grahak|customer|supplier|phone|mobile|number|पार्टी|ग्राहक|फ़ोन|नंबर/.test(z)
+  if(!qOnly&&(isDel||isEdit)&&/party|grahak|customer|supplier|phone|mobile|number|पार्टी|ग्राहक|फ़ोन|नंबर/.test(z)
      &&!/nayi|naya|new|नई|नया/.test(z)){
     var pm2=mentioned2(D.parties||[],z);
     if(pm2.many.length)return ambig(pm2.many,'party');
@@ -28222,8 +28275,8 @@ function control2(q){
     return actEditParty(pm2.one,ph,opm?parseFloat(opm[1]):null);
   }
   /* item edit/delete/rate */
-  if((isDel||isEdit||/rate|price|bhav|रेट|भाव/.test(z))&&/item|rate|price|bhav|stock|आइटम|रेट|भाव|स्टॉक/.test(z)
-     &&!/naya|nayi|new|नया|नई/.test(z)&&!/kitna|कितना/.test(z)){
+  if(!qOnly&&(isDel||isEdit||/rate|price|bhav|रेट|भाव/.test(z))&&/item|rate|price|bhav|stock|आइटम|रेट|भाव|स्टॉक/.test(z)
+     &&!/naya|nayi|new|नया|नई/.test(z)&&!/kitna|kitni|kitne|how much|how many|कितना|कितनी|कितने/.test(z)){
     var im2=mentioned2(D.items||[],z);
     if(im2.many.length)return ambig(im2.many,'item');
     if(!im2.one)return ans(T('Which item? Say the full name.','कौन सा आइटम? पूरा नाम बोलें।'));
@@ -28398,7 +28451,7 @@ window.__aiControl=function(q){
   var txCreate=/(bill|invoice|estimate|quotation|order|challan|payment|return|बिल|कोटेशन|ऑर्डर|चालान|पेमेंट|वापसी)/.test(z)
     &&/banao|bana do|likho|mile|mila|diye|diya|बनाओ|लिखो|मिले|दिए/.test(z)
     &&!/edit|delete|cancel|duplicate|convert|print|whatsapp|dispatch|badlo|hatao|बदलो|हटाओ/.test(z);
-  if(imperative&&!txCreate&&!/kaise|how to|कैसे/.test(z)&&geminiKey2()){
+  if(imperative&&!txCreate&&!/kaise|how to|कैसे/.test(z)&&!/kitna|kitni|kitne|how much|how many|कितना|कितनी|कितने/.test(z)&&geminiKey2()){
     return geminiControl2(q).then(function(g){
       if(g)return g;
       return _oldCtl?_oldCtl(q):null;
