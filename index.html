@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v174 (2.73)';window.LB_VERSION='v174 (2.73)';
+var APPV='Lazy Billing v175 (2.74)';window.LB_VERSION='v175 (2.74)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23603,7 +23603,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v174 (2.73)';
+   d.textContent='Lazy Billing v175 (2.74)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27743,6 +27743,47 @@ if(typeof _vS98==='function'){
   });
  };
  delDoc174.__del174=1;window.delDoc=delDoc174;try{delDoc=delDoc174}catch(e){}
+})();
+</script>
+
+<script id="payment-edit-delete-v175">
+/* v175: Payment-In/Out Edit kabhi chalta tha kabhi nahi, Delete bhi atakta tha.
+   Wajah phone payment sheet (mxPay) ke mxAct me thi: Edit/Delete dabane ke
+   60ms baad woh sheet ko dobara bana deta tha. Edit form neeche khul jata
+   tha, lekin payment sheet uske upar wapas aa jati thi -- isliye Edit
+   dabane par kuch hua hi nahi lagta tha. Delete (v174 async confirm) me
+   bhi sheet confirm ke peeche dobara banti thi.
+   Fix: Edit par sheet band karke form kholo, dobara sheet mat banao.
+   Delete par sirf confirm kholo (sheet waise hi rahe, Cancel par kuch
+   nahi, Confirm par v174 wala delete sheet band kar deta hai).
+   Cancel/Restore (sale return) par sheet refresh waise hi rahega.
+   editPay kisi bhi raste se aaye (sheet, menu, list), khuli sheet/menu
+   pehle band hogi taaki form dab na jaye. Data/save/sync bilkul untouched:
+   edit ka save purana savePin hi hai, delete v174 wala hi hai. */
+(function(){
+ function closeSheets(){
+  try{if(window.mxClose)mxClose()}catch(e){}
+  try{var v=document.getElementById('vsheet');if(v)v.classList.remove('open')}catch(e){}
+ }
+ if(typeof window.editPay==='function'&&!window.editPay.__ed175){
+  var _ep=window.editPay;
+  var ep175=function(id){
+   var x=(D.pays||[]).find(function(q){return q.id===id});
+   if(x&&!x.ret)closeSheets();
+   return _ep.apply(this,arguments);
+  };
+  ep175.__ed175=1;window.editPay=ep175;try{editPay=ep175}catch(e){}
+ }
+ if(typeof window.mxAct==='function'&&!window.mxAct.__ed175){
+  var mx175=function(a,id){
+   if(a==='edit'){closeSheets();editPay(id);return}
+   if(a==='del'){delPay(id);return}
+   if(a==='tog'){togPay(id);
+    setTimeout(function(){if(D.pays.some(function(q){return q.id===id}))window.mxPay(id);else mxClose()},60);
+    return}
+  };
+  mx175.__ed175=1;window.mxAct=mx175;
+ }
 })();
 </script>
 </body>
