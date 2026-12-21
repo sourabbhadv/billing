@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v157 (2.56)';window.LB_VERSION='v157 (2.56)';
+var APPV='Lazy Billing v162 (2.61)';window.LB_VERSION='v162 (2.61)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23603,7 +23603,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v157 (2.56)';
+   d.textContent='Lazy Billing v162 (2.61)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27460,6 +27460,90 @@ if(typeof _vS98==='function'){
  PSORT='tx';
  var _nav=nav;nav=function(k){if(k==='party')PSORT='tx';return _nav.apply(this,arguments)};
  if(typeof mDate==='function')mDate=function(d){return lbDT(d)};
+})();
+</script>
+
+<style id="perf-rows-v162">
+/* v162 smoothness: off-screen list rows skip layout/paint until scrolled near */
+.pr,.mc.tx{content-visibility:auto;contain-intrinsic-size:auto 58px}
+</style>
+<script id="dispatch-save-perf-v162">
+/* v162: (1) bill-edit dispatch confirm no longer depends on replaying the Save
+   tap (that replay could be lost on a slow phone, so OK did nothing).
+   The question is asked in-app; on OK the save is called directly, once.
+   (2) a save error is shown instead of failing silently.
+   (3) date/time text is cached (Parties list was formatting every row fresh),
+   and opening a bill to edit renders once instead of twice. */
+(function(){
+ if(window.__v162)return;window.__v162=1;
+ /* --- date/time cache: same text, computed once per timestamp --- */
+ if(typeof window.lbDT==='function'&&!window.lbDT.__cached){
+  var _lbDT=window.lbDT,cache=new Map(),df=null,tf=null;
+  try{df=new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric'});
+      tf=new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})}catch(e){}
+  var cached=function(ts){var k=+ts||0,v=cache.get(k);
+   if(v!==undefined)return v;
+   if(cache.size>6000)cache.clear();
+   if(df&&tf){var d=new Date(ts);
+    if(isNaN(d.getTime()))v='';
+    else{var date=df.format(d);
+     v=(d.getHours()===0&&d.getMinutes()===0&&d.getSeconds()===0)?date
+       :date+', '+tf.format(d).toUpperCase()}}
+   else v=_lbDT(ts);
+   cache.set(k,v);return v};
+  cached.__cached=1;window.lbDT=cached;
+  try{lbDT=cached}catch(e){}
+  if(typeof mDate==='function')mDate=function(d){return cached(d)};
+ }
+ /* --- dispatch confirm: direct save on OK, no tap replay --- */
+ var okMsg=null,okReason=null,asking=false,lastMsg=null;
+ var _cf=window.confirm,_pr=window.prompt;
+ window.confirm=function(m){
+  var s=String(m||'');
+  if(s.indexOf('This bill has dispatched items. Save these dispatch changes?')===0){
+   if(okMsg===s){okMsg=null;return true}
+   if(asking)return false;
+   asking=true;lastMsg=s;
+   var done=function(v){asking=false;
+    if(!v)return;
+    okMsg=s;
+    try{saveEdit()}catch(e){okMsg=null;
+     try{alert('Save nahi hua. Dobara try karo.\n'+((e&&e.message)||e))}catch(_){}}};
+   if(window.snAsk&&snAsk.confirm)snAsk.confirm(s).then(done);
+   else done(_cf.call(window,s));
+   return false;
+  }
+  return _cf.apply(window,arguments);
+ };
+ window.prompt=function(m,d){
+  var s=String(m||'');
+  if(/^(Reducing or removing dispatched quantity|Deleting a dispatch needs a reason)/.test(s)){
+   if(okReason!==null){var v=okReason;okReason=null;return v}
+   if(asking)return null;
+   asking=true;
+   var done=function(v){asking=false;
+    if(v===null||v===undefined)return;
+    okReason=v;okMsg=lastMsg;
+    try{saveEdit()}catch(e){okReason=null;okMsg=null;
+     try{alert('Save nahi hua. Dobara try karo.\n'+((e&&e.message)||e))}catch(_){}}};
+   if(window.snAsk&&snAsk.prompt)snAsk.prompt(s,d).then(done);
+   else done(_pr.call(window,s,d));
+   return null;
+  }
+  return _pr.apply(window,arguments);
+ };
+ /* --- edit bill: one render at the end, not one per wrapper layer --- */
+ if(typeof window.editBill==='function'&&typeof render==='function'){
+  var _eb=window.editBill,_render=render,defer=0,pending=false;
+  render=function(){if(defer>0){pending=true;return}return _render.apply(this,arguments)};
+  try{window.render=render}catch(e){}
+  window.editBill=function(no){
+   defer++;pending=false;
+   try{return _eb.apply(this,arguments)}
+   finally{defer--;if(defer===0&&pending){pending=false;_render()}}
+  };
+  try{editBill=window.editBill}catch(e){}
+ }
 })();
 </script>
 </body>
