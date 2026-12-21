@@ -696,7 +696,7 @@ function saveBill2(){
 }
 /* backup, daily copies, restore */
 function mergeIn(x){COLS.forEach(function(c){(x[c]||[]).forEach(function(r){if(c==='bills'&&!r.id)r.id='b'+r.no;if(r.id)upsert(c,r.id,r)})});if(x.shop)D.shop=x.shop;save();render()}
-function rs(){try{var x=JSON.parse($('#bt').value);if(!x.items||!x.parties)throw 0;impGo(x)}catch(e){alert('Invalid backup text')}}
+function rs(){var t=$('#bt').value||'';if(!t.trim())return alert('Pehle backup text paste karo, phir Restore dabao.');if(t.length>2000000)return alert('Ye backup text bahut bada hai ('+Math.round(t.length/1048576*10)/10+' MB). Paste me bada data adhoora reh sakta hai. Backup file wala option use karo: Restore from file.');try{var x=JSON.parse(t);if(!x||!Array.isArray(x.items)||!Array.isArray(x.parties))return alert('Ye Lazy Billing ka backup text nahi lagta. Poora backup text paste karo ya backup file se restore karo.');impGo(x)}catch(e){alert('Backup text adhoora ya galat hai, isliye restore nahi hua. Kuch change nahi hua. Poora text paste karo, ya behtar hai backup file se restore karo (Restore from file).')}}
 function snapDaily(){
  var day=new Date().toISOString().slice(0,10),r=DB.doc('snapshots/'+day+'_1');
  try{DB.pruneSnaps(new Date(Date.now()-7*864e5).toISOString().slice(0,10)).catch(function(){})}catch(e){}
@@ -1669,6 +1669,7 @@ function impGo(x){
  var old=D.parties.length+D.items.length+D.bills.length+D.pays.length+D.docs.length,
  info='The backup has <b>'+x.parties.length+'</b> parties, <b>'+x.items.length+'</b> items, <b>'+x.bills.length+'</b> sale bills, <b>'+x.pays.length+'</b> payments and returns, <b>'+x.docs.length+'</b> purchases, orders and estimates.';
  window.__rx=x;
+ if(window.__LB_BETA__)info+='<br><b>Beta copy:</b> ye data sirf is Beta app me rahega. Original app ka data isse nahi badlega, aur yaha ke changes original app me nahi jayenge.';
  if(!old){return modal('<b style="font-size:16px">Restore this backup</b><p class="mu" style="margin:8px 0 12px">'+info+'</p><button class="b" style="width:100%" onclick="rxPick(0)">Restore now</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM();window.__rx=null">Cancel</button>')}
  modal('<b style="font-size:16px">Restore this backup</b><p class="mu" style="margin:8px 0">'+info+'</p><p class="mu" style="margin:0 0 12px">Your app already has <b>'+D.bills.length+'</b> bills, <b>'+D.parties.length+'</b> parties and <b>'+D.items.length+'</b> items. What should happen to them?</p>'
  +'<button class="b" style="width:100%;background:var(--k30,#e8213a)" onclick="rxPick(1)">Replace</button><p class="mu" style="margin:4px 0 14px;font-size:12px">Erases ALL current data. Only the data from this backup will remain.</p>'
@@ -1688,7 +1689,7 @@ function restoreSettings(src,rep){
  if(own&&n.owner!==own){var fid=n.emails&&n.emails[n.owner];n.owner=own;if(fid){n.emails[own]=fid}}
  D.ps=Object.assign({},cur,n)}
 function impRun(x,rep){
- var cols=RCOLS,db=(DB&&synced)?DB:null;
+ var cols=RCOLS,db=window.__LB_BETA__?null:((DB&&synced)?DB:null);
  /* DATA SAFETY v110: snapshot current data BEFORE any restore/merge.
     If the snapshot cannot be saved and data exists, refuse to restore.
     Delete-markers from a backup are stripped so they can never wipe sync. */
@@ -1698,6 +1699,7 @@ function impRun(x,rep){
  try{localStorage.setItem('sbGuardBackup',JSON.stringify(D))}catch(e){}
  Promise.resolve(snapP).then(function(ok){
   if(hasCur&&!ok){alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed. Save a backup file first, then restore.');return}
+  try{localStorage.removeItem('sbGuardBackup')}catch(e){}
   if(rep){try{dlBk()}catch(e){}}
   impRunGo(x,rep,cols,db)},function(){alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed.')})}
 function impRunGo(x,rep,cols,db){
@@ -1713,8 +1715,15 @@ function impRunGo(x,rep,cols,db){
    if(x.ps)restoreSettings(x.ps,rep);
   D.seq=Math.max(+D.seq||1,+x.seq||1);BC=null;
   try{openP=null;viewB=null;openB=null}catch(e){}
+  if(rep)window.__lbReplacePending=1;
   local();
-  if(!db){IMPORTING=0;impMsg('');render();return alert((rep?'Old data erased and backup restored':'Backup merged into the app')+' on THIS computer only. Sign in and connect Google Drive to back it up outside this device.')}
+  if(!db){var doneMsg=window.__LB_BETA__?(rep?'Beta copy ready hai: purana Beta data hata kar backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.':'Beta copy ready hai: backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.'):(rep?'Old data erased and backup restored on this device.':'Backup merged into the app on this device.');
+   var lsOk=false;try{var _sb=localStorage.getItem('sb');lsOk=!!_sb&&JSON.parse(_sb).bills.length===D.bills.length}catch(e){}
+   if(lsOk){IMPORTING=0;impMsg('');render();return alert(doneMsg)}
+   impMsg('Saving restored data on this device... please do not close this page.');
+   var saveP=window.__lbSaveNow?window.__lbSaveNow():Promise.reject(new Error('storage'));
+   return Promise.resolve(saveP).then(function(){IMPORTING=0;impMsg('');render();alert(doneMsg)},
+    function(){IMPORTING=0;impMsg('');render();alert('Restore screen par aa gaya hai, lekin is device par save nahi ho paya (storage full ya band hai). Page band mat karo. Kuch jagah khaali karke backup file se dobara restore karo, warna page band karte hi purana data wapas aa sakta hai.')})}
   wipe.then(function(){var ch=Promise.resolve();
    cols.forEach(function(c){ch=ch.then(function(){return db.bulk(c,x[c]||[],function(i,n){impMsg('Saving on this device: '+c+' '+i+' of '+n+' . Please do not close this page.')}).then(function(){(x[c]||[]).forEach(function(r){SM[c+'/'+r.id]=cs(r)})})})});
    return ch}).then(function(){IMPORTING=0;impMsg('');render();alert(rep?'Done! Old data erased. Only the backup data is now in the app on this device.':'Done! The backup is merged into your data on this device.')})
@@ -1909,8 +1918,8 @@ function vybHandle(f){
  rdr.onload=function(){
   var u8=new Uint8Array(rdr.result),c=u8[0];
   if(c===0x7b||c===0x5b||(c===0xef&&u8[1]===0xbb)){ /* JSON text */
-   var x;try{x=JSON.parse(new TextDecoder().decode(u8))}catch(e){impMsg('');return alert('This file is not a valid backup and not a backup of this app.')}
-   impMsg('');if(!x||!x.parties||!x.items||!x.bills||!x.pays)return alert('This JSON file is not a backup of this app.');return impGo(x)}
+   var x;try{x=JSON.parse(new TextDecoder().decode(u8))}catch(e){impMsg('');return alert('Ye backup file padhi nahi gayi (file adhoori ya kharab ho sakti hai). Kuch change nahi hua. Sahi backup .json file choose karo.')}
+   impMsg('');if(!x||!Array.isArray(x.parties)||!Array.isArray(x.items)||!Array.isArray(x.bills)||!Array.isArray(x.pays))return alert('Ye Lazy Billing ki backup file nahi hai. Backup wali .json file choose karo. Kuch change nahi hua.');return impGo(x)}
   setTimeout(function(){
    vybFromBytes(u8).then(function(x){impMsg('');impGo(x)},function(e){impMsg('');alert('Could not read the backup file.\n\n'+((e&&e.message)||e))})},30)};
  rdr.readAsArrayBuffer(f)}
@@ -3753,7 +3762,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v182 (2.81)';window.LB_VERSION='v182 (2.81)';
+var APPV='Lazy Billing v184 (2.83)';window.LB_VERSION='v184 (2.83)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8393,6 +8402,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    var x=JSON.parse(tx);if(!x||!Array.isArray(x.parties)||!Array.isArray(x.items)||!Array.isArray(x.bills)||!Array.isArray(x.pays))throw new Error('not a backup');impGo(x);return true})};
  window.gdDown=function(id,name){getTok(true).then(function(t){return api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{},t)}).then(function(r){return r.blob()}).then(function(b){saveFile(name,b)},function(e){alert(String(e&&e.message||e))})};
  window.gdRestore=function(id,name){
+  if(window.__LB_BETA__)return alert('Beta me Google Drive restore band hai, taaki original data safe rahe. Backup file se restore karo (Restore from file) — data sirf Beta me rahega.');
   if(!confirm('Restore from '+name+'?\nYou will be asked next whether to REPLACE the current data or ADD to it.'))return;
   getTok(true).then(function(t){return api('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media',{},t)}).then(function(r){return r.text()}).then(function(tx){
    var x=JSON.parse(tx);if(!x||!Array.isArray(x.parties)||!Array.isArray(x.items)||!Array.isArray(x.bills)||!Array.isArray(x.pays))throw new Error('This file is not a backup of this app.');
@@ -12838,7 +12848,7 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
    /* v131: another tab may have saved newer records to IndexedDB while
       this tab holds older data. Union missing records (not delete-marked)
       into D first, so this write can never eat a new bill. */
-   try{if(old&&old.s){var ox=JSON.parse(old.s),added=0;
+   try{if(old&&old.s&&!window.__lbReplacePending){var ox=JSON.parse(old.s),added=0;
     ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
      if(!Array.isArray(ox[c]))return;var have={};(D[c]||[]).forEach(function(r,i){have[r.id]={r:r,i:i}});
      ox[c].forEach(function(r){if(!r||r.id==null)return;var ex=have[r.id];
@@ -12847,7 +12857,7 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(ox._mt)Object.keys(ox._mt).forEach(function(k){if((ox._mt[k]||0)>(((D._mt||{})[k])||0)){D[k]=ox[k];D._mt=D._mt||{};D._mt[k]=ox._mt[k];added++}});
     if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
    return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
-  .then(function(){lastSig=sg;window.__idbOk=Date.now();window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;sched()}})}
+  .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;sched()}})}
  function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
  try{
   window.local=local=function(){
@@ -12877,6 +12887,8 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(!o){o=String(localStorage.getItem('sbOwner')||'').toLowerCase()}
     if(o&&!localStorage.getItem('sbLegacyOwner')){try{localStorage.setItem('sbLegacyOwner',o)}catch(x){}}
     if(o&&o===e&&use(old))sched()})})}).catch(function(){}).then(sd)}
+ window.__lbSaveNow=function(){var t0=Date.now();dirty=1;forceNext=1;put();return new Promise(function(res,rej){var iv=setInterval(function(){if(window.__idbOk&&window.__idbOk>=t0){clearInterval(iv);res(true)}else if(Date.now()-t0>20000){clearInterval(iv);rej(new Error('save timeout'))}},200)})};
+ if(window.__LB_BETA__){try{var _WS=window.WebSocket;window.WebSocket=function(u,p){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _WS(u,p)};window.WebSocket.prototype=_WS.prototype}catch(e){}try{var _ES=window.EventSource;if(_ES)window.EventSource=function(u,o){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _ES(u,o)}}catch(e){}}
  restore();
  setTimeout(function(){forceNext=1;put()},6000);
  var tk=0;setInterval(function(){tk++;if(tk%10===0)forceNext=1;put()},30000);
@@ -23676,7 +23688,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v182 (2.81)';
+   d.textContent='Lazy Billing v184 (2.83)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
