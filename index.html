@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v172 (2.71)';window.LB_VERSION='v172 (2.71)';
+var APPV='Lazy Billing v173 (2.72)';window.LB_VERSION='v173 (2.72)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8636,7 +8636,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
     if(pick&&c==='bills'&&l&&r)pick=dispUnion(pick,l,r,T);   /* v138: stale bill may win, dispatch trips from both sides always survive */
-    if(pick&&T[k]&&base.h[k]!==undefined&&(+pick._u||0)<=T[k])pick=null;   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
+    if(pick&&T[k]&&(+pick._u||0)<=T[k])pick=null;   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
     if(pick){res.push(pick)}
    });
    out[c]=res;
@@ -23603,7 +23603,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v172 (2.71)';
+   d.textContent='Lazy Billing v173 (2.72)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -27620,6 +27620,67 @@ if(typeof _vS98==='function'){
   };
   window.obAdd=ob; try{obAdd=ob}catch(e){}
  }
+})();
+</script>
+
+<script id="delete-sticks-v173">
+/* v173: deleted bill wapas kyun aata tha --
+   1) delRec delete-marker (D._del) likhta hi nahi tha. Marker sirf sync ke
+      time stampLocal se banta tha, aur uska time lvDirtyAt (pehli unsaved
+      change ka purana time) hota tha. Bill ka _u usse naya ho toh merge
+      marker ko hara kar bill wapas le aata tha, baar-baar.
+   2) v131 track() marker save() ke BAAD likhta tha, isliye woh us save me
+      persist hi nahi hota tha; aur marker pehle se ho toh time refresh
+      bhi nahi hota tha (dobara delete karne par bhi purana time).
+   Fix: har explicit delete par FRESH marker (abhi ka time) delRec ke andar,
+   caller ke save() se pehle, taaki wohi save use persist + sync kare.
+   Save-wrapper splice-wale drops par bhi marker persist se pehle likhta hai
+   (sirf jab marker na ho; merge se aaya delete refresh nahi hota, taaki
+   delete ke baad dusre device par hua asli edit data-safety se bacha rahe).
+   Mass-drop (restore/import/firm-swap) par kabhi marker nahi. */
+(function(){
+ function mark(c,id,fresh){
+  try{
+   if(!id&&id!==0)return;
+   if(typeof D==='undefined'||!D)return;
+   D._del=D._del||{};
+   var k=c+'/'+id;
+   if(fresh||!D._del[k])D._del[k]=Date.now();
+  }catch(e){}
+ }
+ /* 1) explicit delete: fresh marker, hamesha */
+ if(typeof window.delRec==='function'&&!window.delRec.__del173){
+  var _dr=window.delRec;
+  var w=function(c,o){if(o&&o.id!=null)mark(c,o.id,true);return _dr.apply(this,arguments)};
+  w.__del173=1;window.delRec=w;try{delRec=w}catch(e){}
+ }
+ /* 2) save se pehle drop-detection (splice wale raaste), marker persist ho */
+ var known=null;
+ function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
+ function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=1})});return k}
+ function track(){
+  try{
+   if(typeof D==='undefined'||!D)return;
+   var cur=snap();
+   if(known){
+    var drop=0,tot=0,added=0;
+    Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){tot++;if(!cur[c][id])drop++});Object.keys(cur[c]).forEach(function(id){if(!known[c][id])added++})});
+    /* mass drop ya mass add = restore/import/account-switch: marker kabhi nahi */
+    if(!(drop>Math.max(5,tot*0.2)||added>Math.max(5,tot*0.2))){
+     Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){
+      if(!cur[c][id])mark(c,id,false)})});
+    }
+   }
+   if(known){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]})}else known=cur;
+  }catch(e){}
+ }
+ setTimeout(track,4000);
+ if(typeof window.save==='function'&&!window.save.__del173){
+  var _sv=window.save;
+  var ws=function(){try{track()}catch(e){}return _sv.apply(this,arguments)};
+  ws.__del173=1;window.save=ws;try{save=ws}catch(e){}
+ }
+ window.__del173={mark:mark,track:track};
 })();
 </script>
 </body>
