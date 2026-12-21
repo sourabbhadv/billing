@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v179 (2.78)';window.LB_VERSION='v179 (2.78)';
+var APPV='Lazy Billing v180 (2.79)';window.LB_VERSION='v180 (2.79)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -5087,7 +5087,7 @@ function call(parts,sys,json,opt){opt=opt||{};var c=cfg();if(c.p==='own')return 
 function fmt(t){t=String(t==null?'':t);if(t.length>4000)t=t.slice(0,4000)+'\n… (Answer was very long, so it was cut here. Ask for a short answer. · जवाब बहुत लंबा था, यहाँ काट दिया गया है। छोटा जवाब माँगिए।)';return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
 var MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 var ORB='<span class="orb"><i></i><i></i><i></i></span>';
-var VL=[['en-IN','English'],['hi-IN','हिन्दी'],['mr-IN','मराठी']],SR=window.SpeechRecognition||window.webkitSpeechRecognition,V={rec:null,mr:null,st:'idle',tgt:'',o:null,fin:'',last:'',cancel:0};
+var VL=[['en-IN','English'],['hi-IN','हिन्दी'],['mr-IN','मराठी']],SR=window.SpeechRecognition||window.webkitSpeechRecognition,V={rec:null,mr:null,st:'idle',tgt:'',o:null,fin:'',last:'',cancel:0,gen:0,userStop:0};
 var CMD=/\b(bill|invoice|estimate|quotation|quote|challan|order|payment|received|receive|paid|jama|banao|bana|banaiye|banado|likho|create|make|add|entry|mile|mila|mili|diye|diya|liye|liya|bheje|bheja|udhar|credit|debit)\b|बिल|बना|बनवा|लिखो|जमा|मिले|मिला|दिए|दिये|पेमेंट|कोटेशन|ऑर्डर|तयार|करा/i;
 var PSYS='You turn a spoken request from an Indian shop owner into JSON. The speech may be English, Hindi or Marathi or a mix, written in Latin or Devanagari letters, and speech-to-text can make mistakes.\nChoose "action": "sale" (sale bill or invoice to a customer), "purchase" (purchase bill from a supplier), "estimate", "sale_order", "challan" (delivery challan), "sale_return" (customer returns goods), "purchase_return" (goods returned to supplier), "payment_in" (money received from a party), "payment_out" (money paid to a party), or "question" (anything else, such as asking about sales, profit, stock or balances, dispatch, print, WhatsApp, opening a screen or report, adding a party/item, stock changes, undo - those are handled by the app itself, so use question for them, never challan).\nReturn ONLY one valid JSON object. No explanation, no markdown, no Hindi sentence outside JSON, and no code fences. Use exactly this schema: {"action":"","party":"","items":[{"name":"","qty":0,"unit":"","rate":0}],"paid":0,"amount":0,"note":""}. Missing values must be empty string, 0, or an empty array; NEVER invent values.\nRules: party is the customer or supplier name. items only for bills. rate is 0 if it was not said. paid is money received or paid together with the bill (else 0). amount is only for payments. Turn spoken numbers (das, paanch, दस, पाँच, "10 thousand") into digits. A time-like number such as 5:55 spoken as a price means 555. NEVER guess or invent anything. Write party and item names ONLY exactly as spoken by the owner. CRITICAL: NEVER complete, expand, guess, or select a longer party/item name from the shop database. If the owner says "Raju", output party="Raju" even if saved names include "Raju Tidke" or "Raju Traders". If the owner says "cement", output item name="cement" even if saved items include several cement products. The APP, not Gemini, will match spoken words against the saved list and will ask the owner when there is more than one match. If the quantity or rate was not clearly said, use 0. Write names in Latin letters. IMPORTANT FOR NATURAL HINDI/HINGLISH: understand everyday shop speech, not only formal commands. Examples: \"Raju ka maal vapsi aaya hai\" means action=sale_return, party=Raju; \"Raju ke 5000 rupaye aaye hain\" means action=payment_in, party=Raju, amount=5000; \"Raju ko 2000 rupaye diye\" means action=payment_out, party=Raju, amount=2000. For a return, words like maal/samaan together with wapas/vapsi/return mean a return even if the sentence also contains aaya/aayi/aaye. Never classify a return as a payment merely because it says aaya. Ask through missing fields later; do not invent item or quantity.\n';
 var DVR=/[\u0900-\u097f]/,
@@ -5169,7 +5169,7 @@ function askQ(o){return new Promise(function(ok,no){
  d.innerHTML=h;document.body.appendChild(d);
  var inp=gid('aiqi'),sts=gid('aiqs'),cnt=gid('aiqc');
  if(vsay()){var hn=o.hi&&vlang()!=='en-IN',sp2=(hn?o.hi:o.t)+'. ';if(!many)opts.slice(0,5).forEach(function(x,i){var pr=String(x.l).split(' · ');sp2+=(i+1)+', '+(hn&&pr[1]?pr[1]:pr[0])+'. '});if(o.inp&&(!opts.length||many))sp2+=hn?(o.inp==='number'?'कृपया संख्या बोलिए।':'नाम बोलिए, लिखिए या सूची से चुनिए।'):(o.inp==='number'?'Please say the number.':'Say or type the name, or pick from the list.');speak(sp2)}
- function done(v,bad){try{speechSynthesis.cancel()}catch(e){}V.spk=Date.now();if(V.st==='listen'&&V.tgt==='q')vStop(true);d.remove();if(bad)no(new Error('Okay, cancelled. Nothing was opened. · ठीक है, रद्द किया। कुछ नहीं खुला।'));else ok(v)}
+ function done(v,bad){try{speechSynthesis.cancel()}catch(e){}V.spk=Date.now();if(V.st==='listen'||V.st==='work')vStop(true);d.remove();if(bad)no(new Error('Okay, cancelled. Nothing was opened. · ठीक है, रद्द किया। कुछ नहीं खुला।'));else ok(v)}
  d.querySelectorAll('.aiqo').forEach(function(b){b.onclick=function(){done({o:opts[+b.getAttribute('data-i')].v})}});
  gid('aiqx').onclick=function(){done(null,1)};
  function say(m,info){if(sts){sts.textContent=m||'';sts.className='mu vsm'+(info?'':' red')}}
@@ -5189,8 +5189,8 @@ function askQ(o){return new Promise(function(ok,no){
  var sa=gid('aiqa');if(sa)sa.onclick=function(){showAll=true;sa.style.display='none';filt()};
  if(txt&&inp){inp.addEventListener('input',function(){sure='';filt()});filt()}
  if(inp){gid('aiqok').onclick=submit;inp.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();submit()}};if(!isM())inp.focus();
-  var mb=gid('aiqm');mb.onclick=function(){try{speechSynthesis.cancel()}catch(e){}if(V.st==='listen'&&V.tgt==='q')return vStop();if(V.st!=='idle')vForce();V.tgt='q';say('');
-   vStart({onPartial:function(t){inp.value=t;filt()},onState:function(st){mb.classList.toggle('on',st==='listen');if(st==='listen')say('Listening... speak now. · सुन रहा हूँ... बोलिए।',1);else if(st==='work')say('Listening to the recording... · रिकॉर्डिंग सुन रहा हूँ...',1)},onErr:function(m){mb.classList.remove('on');say(m)},
+  var mb=gid('aiqm');mb.onclick=function(){try{speechSynthesis.cancel()}catch(e){}if((V.st==='listen'||V.st==='work')&&V.tgt==='q')return vStop();if(V.st!=='idle')vForce();V.tgt='q';say('');
+   vStart({onPartial:function(t){inp.value=t;filt()},onState:function(st){mb.classList.toggle('on',st==='listen');if(st==='listen')say('Listening... speak now. · सुन रहा हूँ... बोलिए।',1);else if(st==='work')say('Mic off. Understanding... · माइक बंद है, समझ रहा हूँ...',1)},onErr:function(m){mb.classList.remove('on');say(m)},
     onEnd:function(t){mb.classList.remove('on');t=String(t||'').trim();
      if(o.inp==='number'){var m=t.replace(/,/g,'').match(/\d+(\.\d+)?/),nn=m?+m[0]:null;if(nn===null){var tk=owTok(t);for(var z=0;z<tk.length;z++)if(tk[z].n!==undefined){nn=tk[z].n;break}}
       if(nn>0){inp.value=nn;return submit()}return say('I heard "'+t+'". Please type the number. · मैंने सुना "'+t+'"। कृपया संख्या लिखें।')}
@@ -5564,7 +5564,7 @@ function vErrName(e){var n=(e&&e.name)||'';
  if(n==='SecurityError')return 'Voice sirf secure https:// address par chalta hai. app.lazybilling.in kholkar mic dabayein.';
  if(n==='OverconstrainedError')return 'Microphone setting support nahi hui. Mic phir dabayein. · फिर कोशिश कीजिए।';
  return 'Microphone shuru nahi hua. Mic phir dabayein. · माइक शुरू नहीं हुआ, फिर दबाइए।'}
-function vFin(txt,err){var o=V.o;V.st='idle';V.rec=null;V.mr=null;V.pcm=null;V.tgt='';clearTimeout(V.tm);clearTimeout(V.fz);if(V.cancel){V.cancel=0;o&&o.onState('idle');return}if(!o)return;if(err)o.onErr(err);else if(!txt)o.onErr('I did not hear anything. Mic ke paas bolkar, phir mic dabayein. · कुछ सुनाई नहीं दिया। माइक के पास बोलिए।');else{o.onState('idle');o.onEnd(txt)}}
+function vFin(txt,err){var o=V.o;V.st='idle';V.rec=null;V.mr=null;V.pcm=null;V.tgt='';V.userStop=0;clearTimeout(V.tm);clearTimeout(V.fz);if(V.cancel){V.cancel=0;o&&o.onState('idle');return}if(!o)return;if(err)o.onErr(err);else if(!txt)o.onErr('I did not hear anything. Mic ke paas bolkar, phir mic dabayein. · कुछ सुनाई नहीं दिया। माइक के पास बोलिए।');else{o.onState('idle');o.onEnd(txt)}}
 function vLevel(lv,sec,heard){var o=V.o;if(!o||V.st!=='listen')return;var bars='●'.repeat(Math.max(0,Math.min(8,Math.round(lv*8))))+'○'.repeat(Math.max(0,8-Math.round(lv*8)));
  var msg=(heard?'Sun raha hoon ':'Boliye, sun raha hoon ')+bars+' '+sec+'s · khatam ho to mic dabayein';
  if(o.onLevel)o.onLevel(msg);else if(o.onPartial&&IOS)o.onPartial('') }
@@ -5574,7 +5574,7 @@ function vTranscribe(b64){var parts=[{role:'user',parts:[{text:'Transcribe this 
 function vGum(){var md=navigator.mediaDevices;
  return md.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
   .catch(function(e){if(e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError'))return md.getUserMedia({audio:true});throw e})}
-function mrStart(why){var o=V.o;
+function mrStart(why){var o=V.o,gen=V.gen;
  if(!vGem()){V.st='idle';return o.onErr(why||'Voice ke liye Setup mein free Google Gemini key daliye, phir mic chalega. Typing abhi bhi chalega. · आवाज़ के लिए Setup में Gemini key डालिए।')}
  if(window.isSecureContext===false){V.st='idle';return o.onErr('Voice sirf secure https:// address par chalta hai. app.lazybilling.in kholiye.')}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){V.st='idle';
@@ -5585,12 +5585,13 @@ function mrStart(why){var o=V.o;
  try{if(!ac){var AC0=window.AudioContext||window.webkitAudioContext;if(AC0)ac=new AC0()}if(ac&&ac.resume)ac.resume()}catch(e){ac=null}
  V.ac=ac;
  vGum().then(function(stream){
+  if(gen!==V.gen||V.cancel){stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}});return}
   var done=false,chunks=[],total=0,sr=ac?ac.sampleRate:48000,peak=0,heard=0,lastLoud=0,t0=Date.now(),iv=0,proc=null,src=null,gain=null,mr=null,mch=[];
-  function cleanup(){clearInterval(iv);try{proc&&(proc.onaudioprocess=null,proc.disconnect())}catch(e){}try{src&&src.disconnect()}catch(e){}try{gain&&gain.disconnect()}catch(e){}stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}})}
-  function finish(){if(done)return;done=true;cleanup();V.mr=null;V.pcm=null;
+  var cleaned=false;function cleanup(){if(cleaned)return;cleaned=true;clearInterval(iv);try{proc&&(proc.onaudioprocess=null,proc.disconnect())}catch(e){}try{src&&src.disconnect()}catch(e){}try{gain&&gain.disconnect()}catch(e){}stream.getTracks().forEach(function(t){try{t.stop()}catch(e){}})}
+  function finish(){if(done)return;done=true;cleanup();if(gen!==V.gen)return;V.mr=null;V.pcm=null;
    if(V.cancel)return vFin('');
    var dur=(Date.now()-t0)/1000;
-   if(!heard||peak<0.012)return vFin('');
+   if(peak<0.012)return vFin('');
    V.st='work';V.t0=Date.now();o.onState('work');
    var b64='';
    try{
@@ -5599,9 +5600,11 @@ function mrStart(why){var o=V.o;
        b64=wav(mono16(buf),16000)}
    }catch(e){b64=''}
    var go=b64?Promise.resolve(b64):(mch.length?toWav(new Blob(mch,{type:(mr&&mr.mimeType)||'audio/mp4'})):Promise.reject(new Error('empty')));
-   go.then(vTranscribe).then(function(t){vFin(t)},function(e){
-     /* last fallback: browser speech recognition once */
-     if(SR&&!V._srTried&&!V.cancel){V._srTried=1;V.st='listen';V.t0=Date.now();o.onState('listen');return srStart()}
+   go.then(vTranscribe).then(function(t){if(gen===V.gen)vFin(t)},function(e){
+     if(gen!==V.gen)return;
+     /* Safari/iOS: never restart the mic by itself after a failure or a user stop.
+        The owner taps the mic again if they want to speak again. */
+     if(!IOS&&SR&&!V._srTried&&!V.cancel&&!V.userStop){V._srTried=1;V.st='listen';V.t0=Date.now();o.onState('listen');return srStart()}
      vFin('',(e&&e.message)||'Awaaz samajh nahi aayi. Mic phir dabakar boliye. · फिर कोशिश कीजिए।')})}
   V.pcm={stop:finish};
   /* PCM capture (primary on iOS; also fine elsewhere) */
@@ -5613,7 +5616,7 @@ function mrStart(why){var o=V.o;
     proc.onaudioprocess=function(ev){if(done)return;var d=ev.inputBuffer.getChannelData(0),c=new Float32Array(d.length),mx=0,i;
       for(i=0;i<d.length;i++){c[i]=d[i];var a=Math.abs(d[i]);if(a>mx)mx=a}
       chunks.push(c);total+=c.length;if(mx>peak)peak=mx;
-      if(mx>0.02){heard=1;lastLoud=Date.now()}
+      if(mx>Math.max(0.03,peak*0.16)){heard=1;lastLoud=Date.now()}
       if(total>sr*50){chunks.shift();total-=4096}};
     src.connect(proc);proc.connect(gain);gain.connect(ac.destination);pcmOk=true}
   }catch(e){pcmOk=false}
@@ -5627,60 +5630,85 @@ function mrStart(why){var o=V.o;
     return o.onErr('Is browser mein recording nahi ho sakti. Safari/Chrome mein kholiye.')}
   V.st='listen';o.onState('listen');vLevel(0,0,0);
   var lastShown=-1;
-  iv=setInterval(function(){if(done)return;var now=Date.now(),sec=Math.floor((now-t0)/1000);
+  iv=setInterval(function(){if(done||gen!==V.gen){clearInterval(iv);return}var now=Date.now(),sec=Math.floor((now-t0)/1000);
     /* live level from latest chunk */
     var lv=0;if(chunks.length){var d=chunks[chunks.length-1],i;for(i=0;i<d.length;i+=16){var a=Math.abs(d[i]);if(a>lv)lv=a}}
     if(sec!==lastShown||lv>0.02){lastShown=sec;vLevel(Math.min(1,lv*4),sec,heard)}
-    if(heard&&now-lastLoud>2800&&now-t0>3000)finish();
-    else if(!heard&&now-t0>12000)finish();
-    else if(now-t0>45000)finish()},200);
+    if(heard&&now-lastLoud>2200&&now-t0>2500)finish();
+    else if(!heard&&now-t0>10000)finish();
+    else if(now-t0>30000)finish()},200);
   /* if user taps mic to stop, vStop calls V.pcm.stop; also stop MR */
-  var _fin=finish;V.pcm={stop:function(){try{if(mr&&mr.state==='recording')mr.stop()}catch(e){}setTimeout(_fin,mr?350:0)}};
- },function(e){V.st='idle';
-   /* SR may still work when getUserMedia is denied by dictation settings */
-   if(SR&&!V._srTried&&(e&&e.name==='NotAllowedError')){V._srTried=1;V.st='listen';V.t0=Date.now();return srStart()}
+  var _fin=finish;V.pcm={stop:function(){try{if(mr&&mr.state==='recording')mr.stop()}catch(e){}cleanup();setTimeout(_fin,mr?350:0)}};
+ },function(e){if(gen!==V.gen)return;V.st='idle';
+   if(!IOS&&SR&&!V._srTried&&!V.userStop&&(e&&e.name==='NotAllowedError')){V._srTried=1;V.st='listen';V.t0=Date.now();return srStart()}
    vFin('',vErrName(e))})}
-function srStart(){function boot(){if(V.cancel||V.st!=='listen')return;if(V.rec){try{V.rec._x=1;V.rec.abort()}catch(e){}V.rec=null}var r=new SR(),err='',o=V.o,tS=Date.now();V.rec=r;V.fin='';V.last='';V.t0=Date.now();r.lang=vlang();r.interimResults=!IOS;r.continuous=IOS?false:!isM();r.maxAlternatives=1;
- r.onstart=function(){if(r._x)return;V.st='listen';o.onState('listen')};
- r.onresult=function(e){if(r._x)return;var f='',i2='',i;for(i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)f+=t+' ';else i2+=t}V.fin=f;V.last=(f+i2).trim();o.onPartial(V.last);clearTimeout(V.tm);if(V.last)V.tm=setTimeout(function(){if(V.rec===r&&!r._x)vStop()},2000)};
- r.onerror=function(e){if(r._x)return;err=e.error||'error'};
- r.onend=function(){if(r._x)return;r._x=1;clearTimeout(V.tm);clearTimeout(V.fz);V.rec=null;if(V.cancel)return vFin('');
-  if((err==='aborted'||(err==='no-speech'&&Date.now()-tS<900))&&!V.last&&!(V.rt>=1)){V.rt=(V.rt||0)+1;V.st='listen';return setTimeout(function(){if(V.cancel||V.o!==o)return vFin('');srStart()},350)}V.rt=0;
-  if(err&&!V.last&&vGem()&&navigator.mediaDevices&&!V._mrTried){V._mrTried=1;V.st='listen';err='';return mrStart()}
+function srStart(){var gen=V.gen;function boot(){if(gen!==V.gen||V.cancel||V.st!=='listen')return;if(V.rec){try{V.rec._x=1;V.rec.abort()}catch(e){}V.rec=null}var r=new SR(),err='',o=V.o,tS=Date.now();V.rec=r;V.fin='';V.last='';V.t0=Date.now();r.lang=vlang();r.interimResults=!IOS;r.continuous=IOS?false:!isM();r.maxAlternatives=1;
+ r.onstart=function(){if(r._x||gen!==V.gen)return;V.st='listen';o.onState('listen')};
+ r.onresult=function(e){if(r._x||gen!==V.gen)return;var f='',i2='',i;for(i=0;i<e.results.length;i++){var t=e.results[i][0].transcript;if(e.results[i].isFinal)f+=t+' ';else i2+=t}V.fin=f;V.last=(f+i2).trim();o.onPartial(V.last);clearTimeout(V.tm);if(V.last)V.tm=setTimeout(function(){if(gen===V.gen&&V.rec===r&&!r._x)vStop()},2000)};
+ r.onerror=function(e){if(r._x||gen!==V.gen)return;err=e.error||'error'};
+ r.onend=function(){if(r._x||gen!==V.gen)return;r._x=1;clearTimeout(V.tm);clearTimeout(V.fz);V.rec=null;if(V.cancel)return vFin('');
+  if(!IOS&&!V.userStop&&(err==='aborted'||(err==='no-speech'&&Date.now()-tS<900))&&!V.last&&!(V.rt>=1)){V.rt=(V.rt||0)+1;V.st='listen';return setTimeout(function(){if(gen!==V.gen||V.cancel||V.o!==o)return vFin('');srStart()},350)}V.rt=0;
+  if(!IOS&&!V.userStop&&err&&!V.last&&vGem()&&navigator.mediaDevices&&!V._mrTried){V._mrTried=1;V.st='listen';err='';return mrStart()}
   if(err&&err!=='no-speech'&&err!=='aborted')return vFin('',verr(err));vFin(V.last)};
  try{if(navigator.onLine===false)r.processLocally=true}catch(e){}
- function go(n){try{r.start()}catch(e){if(n<3)setTimeout(function(){if(!r._x&&!V.cancel)go(n+1)},IOS?500:350);else{r._x=1;V.st='idle';V.rec=null;
-   if(vGem()&&!V._mrTried){V._mrTried=1;V.st='listen';mrStart()}else o.onErr('Mic shuru nahi hua. Mic phir dabayein. · माइक फिर दबाइए।')}}}go(0)}
+ function go(n){if(gen!==V.gen||r._x)return;try{r.start()}catch(e){if(!IOS&&!V.userStop&&n<3)setTimeout(function(){if(gen===V.gen&&!r._x&&!V.cancel)go(n+1)},350);else{r._x=1;V.st='idle';V.rec=null;
+   if(!IOS&&!V.userStop&&vGem()&&!V._mrTried){V._mrTried=1;V.st='listen';mrStart()}else if(gen===V.gen)o.onErr('Mic shuru nahi hua. Mic phir dabayein. · माइक फिर दबाइए।')}}}go(0)}
  boot()}
 function useMr(){/* iOS: always record+Gemini when a Gemini key exists (selected or Brain);
    webkitSpeechRecognition is unreliable there. Elsewhere honour user choice. */
  if(IOS&&vGem())return true;
  return !SR||(vp().eng!=='sr'&&vGem()&&!!navigator.mediaDevices)}
-function vForce(){V.cancel=0;clearTimeout(V.tm);clearTimeout(V.fz);if(V.rec){V.rec._x=1;try{V.rec.abort()}catch(e){}V.rec=null}try{if(V.pcm)V.pcm.stop()}catch(e){}try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.st='idle'}
-function vStart(o){if(V.st!=='idle')return;V.o=o;V.cancel=0;V.st='listen';V.t0=Date.now();V.rt=0;V._srTried=0;V._mrTried=0;
+function vForce(){var o=V.o,rec=V.rec,pcm=V.pcm,mr=V.mr;V.gen++;V.userStop=1;V.cancel=1;clearTimeout(V.tm);clearTimeout(V.fz);V.rec=null;V.pcm=null;V.mr=null;V.st='idle';V.tgt='';
+ if(rec){rec._x=1;try{rec.abort()}catch(e){}}
+ try{if(pcm)pcm.stop()}catch(e){}
+ try{if(mr&&mr.state==='recording')mr.stop()}catch(e){}
+ V.cancel=0;V.userStop=0;if(o&&o.onState)try{o.onState('idle')}catch(e){}}
+function vStart(o){if(V.st!=='idle')return;V.gen++;V.o=o;V.cancel=0;V.userStop=0;V.st='listen';V.t0=Date.now();V.rt=0;V._srTried=0;V._mrTried=0;
  /* iOS: mic must start in the same tap. Cancel speech, do NOT delay. */
  try{var ss=window.speechSynthesis;if(ss&&(ss.speaking||ss.pending))ss.cancel()}catch(e){}
  try{if(!V.ac){var AC0=window.AudioContext||window.webkitAudioContext;if(AC0)V.ac=new AC0()}if(V.ac&&V.ac.resume)V.ac.resume()}catch(e){}
  if(V.rec){V.rec._x=1;try{V.rec.abort()}catch(e){}V.rec=null}
  if(useMr())mrStart();else srStart()}
-function vStop(cancel){V.cancel=cancel?1:0;if(V.rec){var rr=V.rec;try{rr.stop()}catch(e){}clearTimeout(V.fz);V.fz=setTimeout(function(){if(V.rec===rr&&!rr._x){rr._x=1;V.rec=null;clearTimeout(V.tm);vFin(V.cancel?'':V.last)}},1500)}
- else if(V.pcm){try{V.pcm.stop()}catch(e){}}
- else if(V.mr&&V.mr.state==='recording'){try{V.mr.stop()}catch(e){}}
- else if(V.st==='listen'){vFin('')}}
+/* One tap on the mic always stops it. Safari notes:
+   - if getUserMedia is still pending, the session is invalidated (gen++)
+     so the late stream is stopped the moment it arrives, never recorded;
+   - the button turns off immediately (work state), tracks stop at once;
+   - a user stop never falls back to another engine that restarts the mic;
+   - tapping again while transcribing cancels the pending answer. */
+function vStop(cancel){
+ if(V.st==='idle')return;
+ var o=V.o;
+ if(cancel||V.st==='work'){
+  var rec=V.rec,pcm=V.pcm,mr=V.mr;
+  V.gen++;V.userStop=1;V.cancel=1;clearTimeout(V.tm);clearTimeout(V.fz);
+  V.rec=null;V.pcm=null;V.mr=null;
+  if(rec){rec._x=1;try{rec.abort()}catch(e){}}
+  try{if(pcm)pcm.stop()}catch(e){}
+  try{if(mr&&mr.state==='recording')mr.stop()}catch(e){}
+  return vFin('');
+ }
+ if(!V.rec&&!V.pcm&&!(V.mr&&V.mr.state==='recording')&&V.st==='listen'){V.gen++;V.cancel=1;return vFin('')}
+ V.userStop=1;V.cancel=0;V.t0=Date.now();
+ if(o&&o.onState)try{o.onState('work')}catch(e){}
+ if(V.rec){var rr=V.rec,gen=V.gen;V.st='work';try{rr.stop()}catch(e){}clearTimeout(V.fz);
+  V.fz=setTimeout(function(){if(gen===V.gen&&V.rec===rr&&!rr._x){rr._x=1;V.rec=null;try{rr.abort()}catch(e){}clearTimeout(V.tm);vFin(V.last)}},800)}
+ else if(V.pcm){V.st='work';try{V.pcm.stop()}catch(e){vFin('')}}
+ else if(V.mr&&V.mr.state==='recording'){V.st='work';try{V.mr.stop()}catch(e){}vFin('')}
+}
 
 /* safety net: if the browser never reports that listening ended, free the mic so the next tap works */
-setInterval(function(){if((V.st==='listen'||V.st==='work')&&V.t0&&Date.now()-V.t0>50000){try{if(V.rec){V.rec._x=1;V.rec.abort()}}catch(e){}V.rec=null;try{if(V.pcm)V.pcm.stop()}catch(e){}try{if(V.mr&&V.mr.state==='recording')V.mr.stop()}catch(e){}V.cancel=0;vFin('','Voice band ho gaya. Mic phir dabayein. · फिर कोशिश कीजिए।')}},2000);
+setInterval(function(){var lim=V.st==='listen'?35000:75000;if((V.st==='listen'||V.st==='work')&&V.t0&&Date.now()-V.t0>lim){var o=V.o;vStop(true);if(o&&o.onErr)o.onErr('Voice band ho gaya. Mic phir dabayein. · फिर कोशिश कीजिए।')}},2000);
 /* microphone beside the Ask box (types what you say, then asks) */
-function pgSt(s,m){var b=gid('aimic'),t=gid('aivs2');if(b)b.classList.toggle('on',s==='listen');if(t){t.className='mu vsm'+(m?' red':'');t.textContent=m||(s==='listen'?'Listening... tap the mic when done':s==='work'?'Listening to the recording...':'Try saying: “'+VEX[0]+'” or “'+VEX[1]+'”')}}
-window.aiMic=function(){if(V.st==='listen'&&V.tgt==='page')return vStop();if(V.st!=='idle')return;if(!ready()){AI.setup=true;AI.msg={t:'First add your free AI key below.',c:'red'};return render()}
- V.tgt='page';pgSt('listen');vStart({onPartial:function(t){var e=gid('aiQ');if(e&&t)e.value=t},onLevel:function(m){pgSt('listen',m)},onState:function(s){pgSt(s)},onErr:function(m){pgSt('idle',m)},onEnd:function(t){var e=gid('aiQ');if(e)e.value=t;aiAsk(t)}})};
+function pgSt(s,m){var b=gid('aimic'),t=gid('aivs2');if(b)b.classList.toggle('on',s==='listen');if(t){t.className='mu vsm'+(m?' red':'');t.textContent=m||(s==='listen'?'Listening... tap the mic when done':s==='work'?'Mic off. Understanding...':'Try saying: “'+VEX[0]+'” or “'+VEX[1]+'”')}}
+window.aiMic=function(){if((V.st==='listen'||V.st==='work')&&V.tgt==='page')return vStop();if(V.st!=='idle')return;if(!ready()){AI.setup=true;AI.msg={t:'First add your free AI key below.',c:'red'};return render()}
+ V.tgt='page';pgSt('listen');vStart({onPartial:function(t){var e=gid('aiQ');if(e&&t)e.value=t},onLevel:function(m){pgSt('listen',m)},onState:function(s){pgSt(s)},onErr:function(m){pgSt('idle',m)},onEnd:function(t){var e=gid('aiQ');if(e)e.value=t;aiAsk(t)}});var mb2=gid('aimic');if(mb2&&mb2.scrollIntoView)setTimeout(function(){try{mb2.scrollIntoView({block:'center',behavior:'smooth'})}catch(e){}},60)};
 /* voice window: opens from the Voice button (desktop) or the round mic button (mobile) */
 window.vcOpen=function(auto){if(AI.vc)return;AI.vc={txt:'',q:'',ans:'',st:'idle',msg:'',conf:null,err:''};vcDraw();fabSync();if(auto&&ready())vcMic()};
-window.vcClose=function(){if(V.st==='listen')vStop(true);AI.vc=null;vcDraw();fabSync();try{speechSynthesis.cancel()}catch(e){}};
+window.vcClose=function(){if(V.st==='listen'||V.st==='work')vStop(true);AI.vc=null;vcDraw();fabSync();try{speechSynthesis.cancel()}catch(e){}};
 window.vcSetup=function(){vcClose();AI.setup=true;nav('ai')};
 function vcConfirm(conf,q){if(!AI.vc)AI.vc={txt:'',q:'',ans:'',st:'idle',msg:'',conf:null,err:''};AI.vc.conf=conf;AI.vc.q=q;AI.vc.err='';vcDraw();fabSync()}
-function vcStatus(){var v=AI.vc;if(!v)return;var b=gid('aivmic'),s=gid('aivs');if(b)b.classList.toggle('on',v.st==='listen');if(s){s.className='aivs'+(v.msg?' red':'');s.textContent=v.msg||(v.st==='listen'?'Listening... सुन रहा हूँ. Tap the mic when done · बोलकर माइक दबाइए':v.st==='work'?(V.st==='work'?'Listening to the recording... · रिकॉर्डिंग सुन रहा हूँ':'Understanding... · समझ रहा हूँ'):'Tap the mic and speak · माइक दबाकर बोलिए')}}
-window.vcMic=function(){var v=AI.vc;if(!v||v.conf||v.st==='work')return;if(V.st==='listen'&&V.tgt==='dlg')return vStop();if(V.st!=='idle')return;v.msg='';V.tgt='dlg';
+function vcStatus(){var v=AI.vc;if(!v)return;var b=gid('aivmic'),s=gid('aivs');if(b)b.classList.toggle('on',v.st==='listen');if(s){s.className='aivs'+(v.msg?' red':'');s.textContent=v.msg||(v.st==='listen'?'Listening... सुन रहा हूँ. Tap the mic when done · बोलकर माइक दबाइए':v.st==='work'?(V.st==='work'?'Mic off. Understanding... · माइक बंद है, समझ रहा हूँ':'Understanding... · समझ रहा हूँ'):'Tap the mic and speak · माइक दबाकर बोलिए')}}
+window.vcMic=function(){var v=AI.vc;if((V.st==='listen'||V.st==='work')&&V.tgt==='dlg')return vStop();if(!v||v.conf||v.st==='work')return;if(V.st!=='idle')return;v.msg='';V.tgt='dlg';
  vStart({onPartial:function(t){if(t){v.txt=t;var e=gid('vct');if(e)e.value=t}},onLevel:function(m){if(AI.vc===v&&!v.conf){v.st='listen';v.msg='';var s2=gid('aivs');if(s2){s2.className='aivs';s2.textContent=m}var b2=gid('aivmic');if(b2)b2.classList.add('on')}},onState:function(s){if(AI.vc===v&&!v.conf){v.st=s;vcStatus()}},onErr:function(m){if(AI.vc===v){v.st='idle';v.msg=m;vcStatus()}},onEnd:function(t){if(AI.vc===v){v.txt=t;vcSend()}}})};
 window.vcSend=function(){var v=AI.vc;if(!v||v.st==='work'||v.conf)return;var e=gid('vct'),q=((e&&e.value)||v.txt||'').trim();if(!q)return;
  if(!ready())return vcSetup();v.q=q;v.txt='';v.ans='';v.msg='';v.st='work';vcDraw();
@@ -5708,9 +5736,9 @@ function confHtml(v){var c=v.conf,t=TT[c.a],pay=c.a==='payment_in'||c.a==='payme
   h+='<div class="row vtot"><b>Total</b><b id="vcT">'+money(ctot(c))+'</b></div>'}
  h+='<div class="vmore"><button type="button" class="aimic" id="vcm" onclick="vcMore()" aria-label="Speak more details">'+MIC+'</button><span class="mu vsm" id="vcms">Tap the mic and say more details, for example: '+(pay?'\u201cSuresh, 5000 rupees\u201d':'\u201cRamesh, 10 bag cement\u201d')+'</span></div>'+'<div id="vce" class="red vsm">'+esc(v.err||'')+'</div><div class="aibt"><button class="s" onclick="vcBack()">Back</button><button class="b" onclick="vcGo()">'+t[2]+'</button></div>';return h}
 function vmerge(c,n){if(!n)return;if(n.p)c.p=n.p;var keep=c.rows.filter(function(r){return (r.n||'').trim()||r.q>0});c.rows=keep.concat(n.rows.filter(function(r){return (r.n||'').trim()}));if(!c.a.match(/^payment/)&&!c.rows.length)c.rows.push({n:'',q:0,u:'pcs',r:0,k:1});if(n.paid)c.paid=n.paid;if(n.amt)c.amt=n.amt;if(n.note)c.note=n.note}
-window.vcMore=function(){var v=AI.vc;if(!v||!v.conf)return;if(V.st==='listen'&&V.tgt==='more')return vStop();if(V.st!=='idle')return;V.tgt='more';
+window.vcMore=function(){var v=AI.vc;if((V.st==='listen'||V.st==='work')&&V.tgt==='more')return vStop();if(!v||!v.conf)return;if(V.st!=='idle')return;V.tgt='more';
  function st(t,r){var e=gid('vcms');if(e){e.textContent=t;e.className='mu vsm'+(r?' red':'')}}
- vStart({onPartial:function(t){st('Heard: '+t)},onState:function(x){var b=gid('vcm');if(b)b.classList.toggle('on',x==='listen');if(x==='listen')st('Listening... tap the mic when done');else if(x==='work')st('Listening to the recording...')},onErr:function(m){var b=gid('vcm');if(b)b.classList.remove('on');st(m,1)},
+ vStart({onPartial:function(t){st('Heard: '+t)},onState:function(x){var b=gid('vcm');if(b)b.classList.toggle('on',x==='listen');if(x==='listen')st('Listening... tap the mic when done');else if(x==='work')st('Mic off. Understanding...')},onErr:function(m){var b=gid('vcm');if(b)b.classList.remove('on');st(m,1)},
   onEnd:function(t){st('Understanding: '+t);parseCmd(t,v.conf.a).then(function(n){if(AI.vc!==v||!v.conf)return;vmerge(v.conf,n);vcDraw()},function(e){st(e.message,1)})}})};
 window.vcSetP=function(x){AI.vc.conf.p=x;var b=gid('vcpb');if(b)b.textContent=pinfo(x)};
 window.vcRow=function(k,f,x){var r=AI.vc.conf.rows[k];if(!r)return;if(f==='n'){r.n=x;r.k=!!findI(x);var e=document.querySelectorAll('#vcr .vn')[k];if(e)e.classList.toggle('nw',!r.k);var it0=findI(x);if(it0){var rw=document.querySelectorAll('#vcr .vr')[k];if(!(+r.r>0)){r.r=AI.vc.conf.a==='purchase'?(+it0.buy||+it0.rate||0):(+it0.rate||0);var ri=rw&&rw.querySelector('.vrt');if(ri)ri.value=r.r||''}if((!r.u||r.u==='pcs')&&it0.unit){r.u=it0.unit;var ui=rw&&rw.querySelector('.vu');if(ui)ui.value=r.u}}}else if(f==='u')r.u=x;else r[f]=+x||0;var a=gid('vca'+k);if(a)a.textContent=money((+r.q||0)*(+r.r||0));var t=gid('vcT');if(t)t.textContent=money(ctot(AI.vc.conf))};
@@ -23623,7 +23651,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v179 (2.78)';
+   d.textContent='Lazy Billing v180 (2.79)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
