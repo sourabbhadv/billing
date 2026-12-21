@@ -3753,7 +3753,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v177 (2.76)';window.LB_VERSION='v177 (2.76)';
+var APPV='Lazy Billing v178 (2.77)';window.LB_VERSION='v178 (2.77)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4987,7 +4987,7 @@ try{buildNav()}catch(e){}
 /* ================= ASK AI: Google Gemini (free) or Own AI (offline), your own free key, stored only on this device. Groq removed v177. ================= */
 (function(){
 var DYs=864e5,AI={msgs:[],busy:0,scan:null,setup:false};window.AI=AI;
-var PROV={gemini:{n:'Google Gemini (free, can read bill photos)',m:'gemini-flash-lite-latest',u:'aistudio.google.com/apikey',lim:{p:80,i:120,b:30},fb:['gemini-2.5-flash-lite','gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash']},own:{n:'Own AI (offline, no key, no internet needed)',m:'',u:'no key needed',lim:{p:40,i:60,b:15},fb:[]}};
+var PROV={gemini:{n:'Google Gemini (free, can read bill photos)',m:'gemini-flash-lite-latest',u:'aistudio.google.com/apikey',lim:{p:80,i:120,b:30},fb:['gemini-flash-latest','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.0-flash']},own:{n:'Own AI (offline, no key, no internet needed)',m:'',u:'no key needed',lim:{p:40,i:60,b:15},fb:[]}};
 var MEM={};
 /* Persistent AI settings: localStorage is primary. A same-site cookie backup restores the key if
    a browser/webview clears localStorage during refresh or an app update. Nothing is sent anywhere
@@ -5069,9 +5069,9 @@ function once(c,m,parts,sys,json,ms,onText){var ctl=new AbortController(),to=set
  ).then(function(t){clearTimeout(to);return t},function(e){clearTimeout(to);if(e&&e.kind)throw e;var ab=e&&e.name==='AbortError';throw E(ab?'The AI took too long. Try again.\nAI को बहुत समय लगा। फिर कोशिश कीजिए।':'No internet, or the AI service is not reachable. Typing bills and balance/stock answers still work offline.\nइंटरनेट नहीं है या AI service नहीं मिल रही। बिल और बैलेंस/स्टॉक के जवाब बिना इंटरनेट भी चलते हैं।',ab?'timeout':'net')})}
 /* tries your chosen model first, then other free models automatically when one is busy */
 function call(parts,sys,json,opt){opt=opt||{};var c=cfg();if(c.p==='own')return Promise.reject(E('Own helper cannot answer questions or read photos. It only makes bills and payments. To ask questions, choose Google Gemini in Setup.','own',1));if(!ready())return Promise.reject(E('Add your free AI key first (Setup).\nपहले अपनी free AI key डालिए (Setup)।','auth',1));
- var seen={},list=[],i=0,first=null,tmo=0,emitted=0,ot=opt.onText?function(t){emitted=!!t;opt.onText(t)}:null;[c.m||PROV[c.p].m].concat(PROV[c.p].fb,[MEM.gp===c.p?MEM.good:'']).forEach(function(m){if(m&&!seen[m]){seen[m]=1;list.push(m)}});
- function next(){if(i>=list.length){AI.hint='';return Promise.reject(first)}var m=list[i++];AI.hint=i>1?'That model is busy, trying another... · दूसरा model आज़मा रहा हूँ...':'';if(i>1)aiDraw();
-  return once(c,m,parts,sys,json,opt.t||12000,ot).then(function(t){AI.hint='';MEM.good=m;MEM.gp=c.p;AI.used=m;return t},function(e){if(e.fatal||e.kind==='net'||((e.kind==='limit'||e.kind==='busy')&&i>=2)){AI.hint='';throw e}if(e.kind==='timeout'&&++tmo>=2){AI.hint='';throw e}if(!first||first.kind==='nomodel'||first.kind==='other')first=e;if(emitted&&ot)ot('');return next()})}
+ var seen={},list=[],i=0,first=null,tmo=0,round=0,emitted=0,ot=opt.onText?function(t){emitted=!!t;opt.onText(t)}:null;[c.m||PROV[c.p].m].concat(PROV[c.p].fb,[MEM.gp===c.p?MEM.good:'']).forEach(function(m){if(m&&!seen[m]){seen[m]=1;list.push(m)}});
+ function next(){if(i>=list.length){if(first&&(first.kind==='busy'||first.kind==='limit')&&round<1){round++;i=0;tmo=0;AI.hint='AI busy hai, ek baar phir try kar raha hu...';aiDraw();return new Promise(function(res){setTimeout(res,1200)}).then(next)}AI.hint='';return Promise.reject(first)}var m=list[i++];AI.hint=i>1?'That model is busy, trying another... · दूसरा model आज़मा रहा हूँ...':'';if(i>1)aiDraw();
+  return once(c,m,parts,sys,json,opt.t||12000,ot).then(function(t){AI.hint='';MEM.good=m;MEM.gp=c.p;AI.used=m;return t},function(e){if(e.fatal||e.kind==='net'){AI.hint='';throw e}if(e.kind==='timeout'&&++tmo>=2){AI.hint='';throw e}if(!first||first.kind==='nomodel'||first.kind==='other')first=e;if(emitted&&ot)ot('');return next()})}
  return next()}
 function fmt(t){t=String(t==null?'':t);if(t.length>4000)t=t.slice(0,4000)+'\n… (Answer was very long, so it was cut here. Ask for a short answer. · जवाब बहुत लंबा था, यहाँ काट दिया गया है। छोटा जवाब माँगिए।)';return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
 var MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -5424,7 +5424,7 @@ function localAnswer(q){var s=normAlias(String(q||'').toLowerCase()),fq=faqAnswe
  if(pts.length&&pts.length<=3&&R_QW.test(s))return pts.map(partyLine).join('\n');
  return null}
 function viaOwn(q,force){var j=null;try{j=ownParse(q,force)}catch(e){}return j?clarify(j,force).then(function(j2){return mkConf(j2,force)}):null}
-function brainCall(parts,sys,json,opt){opt=opt||{};var b=brainGet();if(!b||!b.k)return Promise.reject(E('Gemini Brain is not configured yet. Open Setup once, select Google Gemini and save your Gemini key. Then you can switch back to Own AI.','brain',1));var c={p:'gemini',k:b.k,m:b.m||PROV.gemini.m},seen={},list=[],i=0,first=null;[c.m,PROV.gemini.m].concat(PROV.gemini.fb).forEach(function(m){if(m&&!seen[m]){seen[m]=1;list.push(m)}});var tmo=0,emitted=0,ot=opt.onText?function(t){emitted=!!t;opt.onText(t)}:null;function next(){if(i>=list.length)return Promise.reject(first||E('Gemini could not understand the request.','other'));var m=list[i++];return once(c,m,parts,sys,json,opt.t||12000,ot).then(function(t){MEM.good=m;MEM.gp='gemini';return t},function(e){if(e.fatal||e.kind==='net'||((e.kind==='limit'||e.kind==='busy')&&i>=2))throw e;if(e.kind==='timeout'&&++tmo>=2)throw e;if(!first)first=e;if(emitted&&ot)ot('');return next()})}return next()}
+function brainCall(parts,sys,json,opt){opt=opt||{};var b=brainGet();if(!b||!b.k)return Promise.reject(E('Gemini Brain is not configured yet. Open Setup once, select Google Gemini and save your Gemini key. Then you can switch back to Own AI.','brain',1));var c={p:'gemini',k:b.k,m:b.m||PROV.gemini.m},seen={},list=[],i=0,first=null,round=0;[c.m,PROV.gemini.m].concat(PROV.gemini.fb).forEach(function(m){if(m&&!seen[m]){seen[m]=1;list.push(m)}});var tmo=0,emitted=0,ot=opt.onText?function(t){emitted=!!t;opt.onText(t)}:null;function next(){if(i>=list.length){if(first&&(first.kind==='busy'||first.kind==='limit')&&round<1){round++;i=0;tmo=0;return new Promise(function(res){setTimeout(res,1200)}).then(next)}return Promise.reject(first||E('Gemini could not understand the request.','other'))}var m=list[i++];return once(c,m,parts,sys,json,opt.t||12000,ot).then(function(t){MEM.good=m;MEM.gp='gemini';return t},function(e){if(e.fatal||e.kind==='net')throw e;if(e.kind==='timeout'&&++tmo>=2)throw e;if(!first)first=e;if(emitted&&ot)ot('');return next()})}return next()}
 function parseCmd(q,force){AI.ownUsed=0;var pn=D.parties.slice(0,300).map(function(p){return p.name}).join('; '),itn=D.items.slice(0,400).map(function(i){return i.name}).join('; ');var sys=PSYS+(force?'The user is already filling a "'+force+'" form. Treat this as extra details for it (party, items, amounts) and use that action.\n':'')+'Do NOT use, infer, autocomplete, or choose from saved party/item names. Return ONLY the words actually spoken by the owner for party and item names. The local app will perform matching and ask for confirmation when ambiguous.\n';
  if(cfg().p==='own'){if(!brainReady())return Promise.resolve().then(function(){return viaOwn(q,force)});return brainCall([{role:'user',parts:[{text:q}]}],sys,true,{t:12000}).then(function(t){var j=jparse(t);if(j)return j;return brainCall([{role:'user',parts:[{text:'Convert the following shop command into ONLY the required JSON object, with no explanation: '+q}]}],sys+' STRICT: Your entire response must be one parseable JSON object.',true,{t:12000}).then(jparse)}).then(function(j){if(!j)return null;return clarify(j,force).then(function(j2){return mkConf(j2,force)})},function(e){var j=null;try{j=ownParse(q,force)}catch(x){}if(!j)throw e;AI.ownUsed=1;return clarify(j,force).then(function(j2){return mkConf(j2,force)})})}
  return call([{role:'user',parts:[{text:q}]}],sys,true,{t:12000}).then(function(t){var j=jparse(t);if(!j)return null;return clarify(j,force).then(function(j2){return mkConf(j2,force)})},function(e){var j=null;try{j=ownParse(q,force)}catch(x){}if(!j)throw e;AI.ownUsed=1;return clarify(j,force).then(function(j2){return mkConf(j2,force)})})}
@@ -23612,7 +23612,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v177 (2.76)';
+   d.textContent='Lazy Billing v178 (2.77)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
