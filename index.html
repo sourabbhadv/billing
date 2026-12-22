@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v205 (3.04) Beta';window.LB_VERSION='v205 (3.04) Beta';
+var APPV='Lazy Billing v209 (3.08) Beta';window.LB_VERSION='v209 (3.08) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28836,7 +28836,7 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 
 </script>
 <script id="beta-cloudflare-sync">
-/* Lazy Billing Beta Cloudflare compressed sync v205.
+/* Lazy Billing Beta Cloudflare compressed sync v209.
    Sirf test.lazybilling.in par chalta hai. Beta me Drive live sync band,
    sync sirf Cloudflare Worker + D1 se. Live app ko haath nahi lagta. */
 (function () {
@@ -28995,21 +28995,44 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
       if (!window.SB || !SB.auth) { err.textContent = 'Login taiyaar nahi, page refresh karo'; return; }
       err.style.color = '#555'; err.textContent = 'Google login khul raha hai…';
       SB.auth.signInWithOAuth({ provider: 'google', options: {
-        redirectTo: location.origin + location.pathname,
+        redirectTo: 'https://test.lazybilling.in',
         queryParams: { prompt: 'select_account', login_hint: BETA_EMAIL }
       } }).then(function (r) {
         if (r && r.error) { err.style.color = '#b3261e'; err.textContent = r.error.message; }
       }).catch(function (e) { err.style.color = '#b3261e'; err.textContent = e.message || e; });
     };
   }
-  function checkLogin() {
-    if (!window.SB || !SB.auth) { setTimeout(checkLogin, 1000); return; }
+  var syncStarted = false;
+  function startSyncOnce() { if (!syncStarted) { syncStarted = true; var b = document.getElementById('lb-beta-login'); if (b) b.remove(); startSync(); } }
+  function oauthError() {
+    try {
+      var h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
+      var q = new URLSearchParams(location.search || '');
+      var d = h.get('error_description') || q.get('error_description') || h.get('error') || q.get('error');
+      return d ? decodeURIComponent(String(d).replace(/\+/g, ' ')) : '';
+    } catch (e) { return ''; }
+  }
+  function checkLogin(tries) {
+    tries = tries || 0;
+    if (!window.SB || !SB.auth) { if (tries < 30) setTimeout(function () { checkLogin(tries + 1); }, 1000); return; }
+    if (!checkLogin._listening) {
+      checkLogin._listening = true;
+      try { SB.auth.onAuthStateChange(function (ev, ss) {
+        var em = ss && ss.user && ss.user.email;
+        if (em === BETA_EMAIL) startSyncOnce();
+      }); } catch (e) {}
+    }
     SB.auth.getSession().then(function (r) {
       var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
-      if (email === BETA_EMAIL) startSync();
+      if (email === BETA_EMAIL) startSyncOnce();
       else if (email) { SB.auth.signOut(); loginBox('Ye ID Beta ke liye nahi hai. Sirf ' + BETA_EMAIL + ' se Google login karo.'); }
-      else loginBox('');
-    }).catch(function () { loginBox(''); });
+      else if (tries < 5 && (location.hash.indexOf('access_token') >= 0 || location.search.indexOf('code=') >= 0)) {
+        setTimeout(function () { checkLogin(tries + 1); }, 1200);
+      } else {
+        var err = oauthError();
+        loginBox(err ? ('Login fail: ' + err + ' Dobara try karo.') : '');
+      }
+    }).catch(function (e) { loginBox('Login check fail: ' + ((e && e.message) || e)); });
   }
   if (document.body) checkLogin(); else document.addEventListener('DOMContentLoaded', checkLogin);
 })();
