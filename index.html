@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v191 (2.90)';window.LB_VERSION='v191 (2.90)';
+var APPV='Lazy Billing v192 (2.91)';window.LB_VERSION='v192 (2.91)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23643,7 +23643,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v191 (2.90)';
+   d.textContent='Lazy Billing v192 (2.91)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28006,6 +28006,86 @@ try{payWA=window.payWA}catch(e){}
 var _rpShare191=window.rpSharePay;
 window.rpSharePay=function(id){if(payMsg191(id))return;return _rpShare191?_rpShare191.apply(this,arguments):undefined};
 try{rpSharePay=window.rpSharePay}catch(e){}
+})();
+</script>
+
+<script id="payment-form-live-balance-v192">
+/* v192: Payment-In / Payment-Out form me party select karte hi current
+   balance, aur amount/discount type karte hi jama/payment ke baad bacha
+   balance turant dikhe. Balance wahi ledger hisaab hai jo print aur
+   WhatsApp message use karte hain (bal()). Sirf display hai: data,
+   save, sync, WhatsApp kuch nahi badalta. */
+(function(){
+'use strict';
+function hi(){try{return typeof LB_LANG==='function'&&LB_LANG()==='hi'}catch(e){return false}}
+function T(en,hn){return hi()?hn:en}
+function r2(v){return Math.round((+v||0)*100)/100}
+function curBal(p){
+ var b=r2(bal(p));
+ /* edit form: purani payment ko hata kar current balance dikhao,
+    taaki naya amount dalne par baad ka balance print/message jaisa aaye */
+ if(pdraft&&pdraft.edit){
+  var x=(D.pays||[]).find(function(q){return q.id===pdraft.edit});
+  if(x&&x.pid===p.id&&!x.x)b=r2(b+(x.out?-(+x.amt||0):(+x.amt||0)));
+ }
+ return b;
+}
+function balWords(b,out,after){
+ if(b>0.009){
+  if(after&&out&&window.__pb192cur<=0.009)return T('Advance','अग्रिम')+': '+money(b)+' '+T('advance with the party','पार्टी के पास अग्रिम');
+  return money(b)+' '+T('to receive','लेना है');
+ }
+ if(b<-0.009){
+  if(after&&!out)return T('Advance','अग्रिम')+': '+money(-b)+' '+T('advance with us','हमारे पास अग्रिम');
+  return money(-b)+' '+T('to pay','देना है');
+ }
+ return T('Nil — account clear','शून्य — खाता साफ़');
+}
+function calc(){
+ if(typeof pdraft==='undefined'||!pdraft)return null;
+ var p=(typeof findP==='function')?findP(pdraft.name):null;
+ var nm=(pdraft.name||'').trim();
+ var a=Math.max(+pdraft.amt||0,0),d=Math.max(+pdraft.disc||0,0),tot=r2(a+d),out=!!pdraft.out;
+ if(!p)return nm?{p:null,cur:0,after:out?tot:-tot,tot:tot,out:out}:null;
+ var cur=curBal(p);window.__pb192cur=cur;
+ return {p:p,cur:cur,after:r2(cur+(out?tot:-tot)),tot:tot,out:out};
+}
+function lines(c){
+ var curLab=T('Current balance','अभी का बकाया');
+ var aftLab=c.out?T('Balance after this payment','पेमेंट के बाद बकाया'):T('Balance after this payment','जमा के बाद बचा बकाया');
+ return {cur:curLab+': '+balWords(c.cur,c.out,false),
+         aft:aftLab+': '+balWords(c.after,c.out,true)};
+}
+function paint(){
+ var pi=document.getElementById('pi');
+ var sum=document.querySelector('.pdsum');
+ var box=document.getElementById('pbal192');
+ if(!pi&&!sum)return;
+ var c=calc();
+ if(!c){if(box)box.remove();return}
+ var L=lines(c);
+ if(pi){
+  pi.innerHTML='<span style="display:block;margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--k55,#eef6f5);border:1px solid var(--bd,#cfd5e3);color:var(--tx,#1a1d2e);font-size:15px;line-height:1.5">'
+   +'<b>'+L.cur+'</b>'
+   +(c.tot>0?'<br><b style="color:#006b6b">'+L.aft+'</b>':'')
+   +'</span>';
+ }
+ if(sum){
+  if(!box){
+   box=document.createElement('div');box.id='pbal192';
+   box.style.cssText='margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--k55,#eef6f5);border:1.5px solid #006b6b;font-size:16px;line-height:1.55';
+   sum.parentNode.insertBefore(box,sum.nextSibling);
+  }
+  box.innerHTML='<div>'+L.cur+'</div>'+(c.tot>0?'<div><b style="color:#006b6b">'+L.aft+'</b></div>':'');
+ }
+}
+var _pin=window.pinInfo;
+window.pinInfo=function(){var r=_pin?_pin.apply(this,arguments):undefined;paint();return r};
+try{pinInfo=window.pinInfo}catch(e){}
+var _tot=window.pdTot;
+window.pdTot=function(){var r=_tot?_tot.apply(this,arguments):undefined;paint();return r};
+try{pdTot=window.pdTot}catch(e){}
+window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,tot:c.tot,out:c.out}:null};
 })();
 </script>
 </body>
