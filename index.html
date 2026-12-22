@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v202 (3.01)';window.LB_VERSION='v202 (3.01)';
+var APPV='Lazy Billing v203 (3.02)';window.LB_VERSION='v203 (3.02)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28550,6 +28550,129 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   },1000);
 })(typeof window!=='undefined'?window:globalThis);
 
+</script>
+
+<script id="pay-form-phone-203">
+/* v203: Payment-In/Out phone layout (Sourabbh ke diye screenshot jaisa saaf layout,
+   apne Lazy Billing style me). Desktop bilkul pehle jaisa — sirf phone (isM) par. */
+(function(){
+ function esc2(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+ function nextNo(){var m=0;(D.pays||[]).forEach(function(x){if(!x.ret&&+x.no>m)m=+x.no});return m?m+1:(D.pays||[]).filter(function(x){return !x.ret}).length+1}
+ function init(){
+  if(typeof pdraft==='undefined'||!pdraft)pdraft={name:'',amt:'',note:'',out:0};
+  if(pdraft.dt===undefined){var d=new Date(),p=function(n){return(n<10?'0':'')+n};
+   pdraft.dt=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());pdraft.tm=p(d.getHours())+':'+p(d.getMinutes())}
+  if(!pdraft.pt)pdraft.pt='Cash';
+  if(pdraft.disc===undefined)pdraft.disc='';
+  if(pdraft.bname===undefined)pdraft.bname='';
+  if(pdraft.fm===undefined)pdraft.fm=(window.fmCur?fmCur():'all');
+  if(!pdraft.edit&&!pdraft.rno)pdraft.rno=nextNo();
+  if(pdraft.edit&&!pdraft.rno){var x=(D.pays||[]).find(function(q){return q.id===pdraft.edit});pdraft.rno=x&&x.no?x.no:''}
+ }
+ window.pdPhoto203=function(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var img=new Image(),url=URL.createObjectURL(f);
+  img.onload=function(){try{
+   var sc=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');
+   c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+   pdraft.photo=c.toDataURL('image/jpeg',0.72);
+  }catch(e){pdraft.photo=''}URL.revokeObjectURL(url);render()};
+  img.onerror=function(){URL.revokeObjectURL(url);alert('Photo nahi lagi, dobara try karo')};
+  img.src=url;
+ };
+ function afterSave(mode){
+  var out=pdraft.out?1:0,before={};(D.pays||[]).forEach(function(q){before[q.id]=1});
+  var extra={bname:(pdraft.bname||'').trim(),photo:pdraft.photo||'',rno:pdraft.rno,edit:pdraft.edit||null};
+  var oc=window.confirm;
+  if(mode)window.confirm=function(m){if(/Send message on WhatsApp/.test(String(m)))return false;return oc.apply(window,arguments)};
+  try{savePin()}finally{window.confirm=oc}
+  var rec=extra.edit?(D.pays||[]).find(function(q){return q.id===extra.edit})
+        :(D.pays||[]).filter(function(q){return !before[q.id]&&!q.ret})[0];
+  if(!rec)return;
+  var ch=false;
+  if(extra.bname&&rec.bname!==extra.bname){rec.bname=extra.bname;ch=true}
+  if(extra.photo&&rec.photo!==extra.photo){rec.photo=extra.photo;ch=true}
+  if(!extra.edit&&extra.rno&&!rec.no){rec.no=extra.rno;ch=true}
+  if(ch)save();
+  if(mode==='new'){newPay(out)}
+  else if(mode==='share'&&window.payWA){try{payWA(rec.id)}catch(e){}}
+ }
+ window.pdSaveNew203=function(){afterSave('new')};
+ window.pdSaveShare203=function(){afterSave('share')};
+ window.pdSave203=function(){afterSave('')};
+ var _v=window.vPayIn;
+ window.vPayIn=function(){
+  if(!(window.isM&&isM()))return _v.apply(this,arguments);
+  init();
+  var o=pdraft.out,tt=(pdraft.edit?'Edit ':'')+(o?'Payment-Out':'Payment-In');
+  var F=(window.firmList?firmList():[]);
+  setTimeout(function(){try{pinInfo()}catch(e){}try{pdTot()}catch(e){}},0);
+  var firm=F.length>=2
+   ?'<select onchange="pdraft.fm=this.value" style="flex:1;min-width:0;border:0;background:transparent;font:inherit;font-weight:600;text-align:right">'
+     +'<option value="all"'+(pdraft.fm==='all'?' selected':'')+'>All firms</option>'
+     +F.map(function(f){return '<option value="'+esc2(f.id)+'"'+(pdraft.fm===f.id?' selected':'')+'>'+esc2(f.name)+'</option>'}).join('')+'</select>'
+   :'<b style="flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc2(D.shop||'')+'</b>';
+  var modes=['Cash','UPI','Bank Transfer','Cheque'];
+  return '<style>'
+   +'.pf203{max-width:640px;margin:0 auto;padding-bottom:190px;color:var(--tx,#1a1d2e)}'
+   +'.pf203 .hd{display:flex;align-items:center;gap:12px;margin:4px 0 12px}.pf203 .hd h2{font-size:23px;margin:0}'
+   +'.pf203 .meta{display:grid;grid-template-columns:1fr 1.25fr 1fr;background:var(--card,#fff);border:1px solid var(--bd,#e3e7ee);border-radius:14px;padding:10px 12px;gap:8px}'
+   +'.pf203 .meta label,.pf203 .firm span{font-size:12px;color:var(--mu,#778)}'
+   +'.pf203 .meta b{display:block;font-size:16px;margin-top:3px}'
+   +'.pf203 .meta input{width:100%;box-sizing:border-box;border:0!important;background:transparent!important;box-shadow:none!important;font:inherit;font-weight:600;padding:2px 0;margin:0;min-height:26px}'
+   +'.pf203 .firm{display:flex;align-items:center;gap:10px;background:var(--card,#fff);border:1px solid var(--bd,#e3e7ee);border-radius:14px;padding:13px 12px;margin-top:10px}'
+   +'.pf203 .big{width:100%;box-sizing:border-box;margin-top:14px;padding:16px 14px;font-size:17px;border:1.5px solid var(--bd,#cfd5e3);border-radius:12px;background:var(--card,#fff)}'
+   +'.pf203 .amt{background:var(--k55,#eef6f5);border:1px solid var(--bd,#e3e7ee);border-radius:14px;padding:6px 14px;margin-top:16px}'
+   +'.pf203 .arow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed var(--bd,#cfd5e3)}'
+   +'.pf203 .arow:last-child{border-bottom:0}.pf203 .arow span{flex:1;font-size:16px}'
+   +'.pf203 .arow input{width:42%;box-sizing:border-box;border:0!important;background:transparent!important;box-shadow:none!important;border-bottom:1px dashed var(--bd,#cfd5e3)!important;border-radius:0!important;text-align:right;font:inherit;font-size:17px;font-weight:600;margin:0;padding:4px 0}'
+   +'.pf203 .arow .rs{flex:none;color:var(--mu,#778)}'
+   +'.pf203 .pdsum{display:flex;align-items:center;gap:12px;padding:12px 0}'
+   +'.pf203 .pdsum span{flex:1;color:#006b6b;font-weight:700;font-size:16px}'
+   +'.pf203 .pdsum b{font-size:19px;color:#006b6b}'
+   +'.pf203 .ptype{display:flex;align-items:center;gap:10px;background:var(--card,#fff);border:1px solid var(--bd,#e3e7ee);border-radius:14px;padding:8px 12px;margin-top:14px}'
+   +'.pf203 .ptype span{flex:1;color:var(--mu,#778);font-size:15px;white-space:nowrap}'
+   +'.pf203 .ptype select{border:0!important;background:transparent!important;box-shadow:none!important;width:auto!important;font:inherit;font-weight:700;font-size:16px;text-align:right;padding:8px 0}'
+   +'.pf203 .desc{display:flex;gap:10px;margin-top:14px}'
+   +'.pf203 .desc textarea{flex:1;box-sizing:border-box;min-height:92px;padding:14px;font:inherit;font-size:16px;border:1.5px solid var(--bd,#cfd5e3);border-radius:12px;background:var(--card,#fff);resize:vertical}'
+   +'.pf203 .ph{width:92px;min-height:92px;border:1.5px dashed #006b6b;border-radius:12px;background:var(--k55,#eef6f5);color:#006b6b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;cursor:pointer;overflow:hidden;text-align:center}'
+   +'.pf203 .ph img{width:100%;height:92px;object-fit:cover}'
+   +'.pf203 .bar{position:fixed;left:12px;right:12px;bottom:86px;z-index:60;display:flex;gap:10px;margin:0;padding:0}'
+   +'.pf203 .bar button{height:54px;min-height:54px;padding:0 10px;border-radius:999px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}'
+   +'.pf203 .sn{flex:1;border:1.5px solid var(--bd,#cfd5e3);background:var(--card,#fff);color:var(--tx,#1a1d2e)}'
+   +'.pf203 .sv{flex:1.2;border:0;background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff}'
+   +'.pf203 .sh{width:54px;flex:none;border:0;background:#d9edea;color:#006b6b;font-size:22px}'
+   +'</style>'
+   +'<div class="pf203">'
+   +'<div class="meta"><div><label>Receipt No.</label><b>'+esc2(pdraft.rno||'—')+'</b></div>'
+   +'<div><label>Date</label><input type="date" value="'+esc2(pdraft.dt)+'" onchange="pdraft.dt=this.value"></div>'
+   +'<div><label>Time</label><input type="time" value="'+esc2(pdraft.tm)+'" onchange="pdraft.tm=this.value"></div></div>'
+   +'<div class="firm"><span>Firm Name:</span>'+firm+'</div>'
+   +partyList('pl2')
+   +'<input id="pn2" class="big" list="pl2" placeholder="'+(o?'Supplier Name *':'Customer Name *')+'" autocomplete="off" value="'+esc2(pdraft.name)+'" oninput="pdraft.name=this.value;pinInfo()">'
+   +'<div id="pi" class="mu"></div>'
+   +'<input id="pbname" class="big" style="margin-top:10px" placeholder="Billing Name (Optional)" autocomplete="off" value="'+esc2(pdraft.bname)+'" oninput="pdraft.bname=this.value">'
+   +'<div class="amt">'
+   +'<div class="arow"><span>Discount Amount</span><span class="rs">₹</span><input id="pdisc" type="number" inputmode="decimal" min="0" placeholder="0.00" value="'+esc2(pdraft.disc)+'" oninput="pdraft.disc=this.value;pdTot()"></div>'
+   +'<div class="arow"><span>'+(o?'Paid':'Received')+'</span><span class="rs">₹</span><input id="pa" type="number" inputmode="decimal" min="0" placeholder="0.00" value="'+esc2(pdraft.amt)+'" oninput="pdraft.amt=this.value;pdTot()"></div>'
+   +'<div class="pdsum"><span>Total Amount</span><b id="pdtot"></b></div>'
+   +'</div>'
+   +'<div class="ptype"><span>Payment Type</span><select id="pdpt" onchange="pdraft.pt=this.value">'
+   +modes.map(function(m){return '<option'+((pdraft.pt||'Cash')===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>'
+   +'<div class="desc"><textarea id="pnote" placeholder="Description" oninput="pdraft.note=this.value">'+esc2(pdraft.note||'')+'</textarea>'
+   +'<label class="ph">'+(pdraft.photo?'<img src="'+pdraft.photo+'" alt="Photo">':'<span style="font-size:26px">📷</span>Photo')
+   +'<input type="file" accept="image/*" style="display:none" onchange="pdPhoto203(this)"></label></div>'
+   +(pdraft.photo?'<button class="s" style="margin-top:8px" onclick="pdraft.photo=\'\';render()">Remove photo</button>':'')
+   +'<div class="bar">'
+   +(pdraft.edit?'':'<button class="sn" onclick="pdSaveNew203()">Save &amp; New</button>')
+   +'<button class="sv" onclick="pdSave203()">'+(pdraft.edit?'Save changes':'Save')+'</button>'
+   +'<button class="sh" title="Save and share on WhatsApp" onclick="pdSaveShare203()">↗</button>'
+   +'</div></div>';
+ };
+ try{vPayIn=window.vPayIn}catch(e){}
+ if(window.HI_EXTRA)Object.assign(window.HI_EXTRA,{"Customer Name *":"ग्राहक का नाम *","Supplier Name *":"सप्लायर का नाम *","Billing Name (Optional)":"बिलिंग नाम (ज़रूरी नहीं)","Discount Amount":"छूट की राशि","Total Amount":"कुल राशि","Payment Type":"पेमेंट का प्रकार","Description":"विवरण","Firm Name:":"फ़र्म का नाम:","Save & New":"सेव करके नया","Photo":"फ़ोटो","Remove photo":"फ़ोटो हटाएँ","Received":"मिला","Paid":"दिया"});
+})();
 </script>
 </body>
 
