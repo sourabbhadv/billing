@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v207 (3.06)';window.LB_VERSION='v207 (3.06)';
+var APPV='Lazy Billing v208 (3.07)';window.LB_VERSION='v208 (3.07)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28480,7 +28480,9 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       });
       if(applied.changed)saveLocal();
 
-      var d=diff(root.D,state.base,Date.now());
+      var skipDiff=!state.dirty&&state.seeded&&(why==='poll'||why==='realtime')&&(Date.now()-(state.lastFullDiff||0)<300000);
+      var d=skipDiff?{rows:[],stamped:false}:diff(root.D,state.base,Date.now());
+      if(!skipDiff){state.lastFullDiff=Date.now();state.dirty=false;}
       if(d.stamped)saveLocal();
       var byKey={};
       state.queue.filter(function(r){
@@ -28524,16 +28526,36 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     if(timer)clearTimeout(timer);
     timer=setTimeout(function(){round('scheduled')},ms==null?900:ms);
   }
+  function subscribeRealtime(){
+    try{
+      if(!root.SB||typeof root.SB.channel!=='function')return;
+      if(state.rtChannel)return;
+      var ch=root.SB.channel('personal-records-rt');
+      state.rtChannel=ch;
+      ch.on('postgres_changes',{event:'*',schema:'public',table:'personal_records'},function(){
+        if(state.rtT)clearTimeout(state.rtT);
+        state.rtT=setTimeout(function(){round('realtime')},400);
+      });
+      ch.subscribe(function(st){
+        state.rtStatus=st;
+        if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED'){
+          state.rtChannel=null;
+          setTimeout(function(){if(state.started&&enabled())subscribeRealtime()},5000);
+        }
+      });
+    }catch(e){state.rtChannel=null;}
+  }
   function start(){
     if(state.started||!enabled())return;
     state.started=true;
     restore().then(function(){return round('start')});
-    setInterval(function(){if(!document.hidden)round('poll')},20000);
+    setInterval(function(){if(!document.hidden)round('poll')},120000);
+    subscribeRealtime();
     document.addEventListener('visibilitychange',function(){if(!document.hidden)schedule(300)});
     root.addEventListener('online',function(){schedule(300)});
     var origSave=root.save;
     if(typeof origSave==='function'&&!origSave.__lbPs){
-      var wrapped=function(){var r=origSave.apply(this,arguments);schedule(900);return r};
+      var wrapped=function(){var r=origSave.apply(this,arguments);state.dirty=true;schedule(900);return r};
       wrapped.__lbPs=1;root.save=wrapped;
       try{eval('save=wrapped')}catch(e){}
     }
