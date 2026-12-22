@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v197 (2.96)';window.LB_VERSION='v197 (2.96)';
+var APPV='Lazy Billing v198 (2.97)';window.LB_VERSION='v198 (2.97)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8612,9 +8612,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- merge ---------- */
  function stampLocal(t){   /* mark records changed on this device since the last sync; t = when they were EDITED (not when this sync runs), so a device offline for days cannot beat newer edits from other devices */
   var now=t||Date.now(),have={};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){if(base.h[k]===undefined&&(+r._u||0)&&(+r._u)<Date.now()-120000){stamped[k]=h;return}/* v194: dusre device se aaya purana record is device ke base me nahi hai toh use fresh edit ka time mat do — wahi purana data asli edit ko hara raha tha (bill #11300). Asli edit par save wrapper khud _u lagata hai. */var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(D._del&&D._del[k]&&(+r._u||0)<=D._del[k]){stamped[k]=h;return}/* v198: delete-marker wali purani copy ko fresh time mat do */if(base.h[k]!==h&&stamped[k]!==h){if(base.h[k]===undefined&&(+r._u||0)&&(+r._u)<Date.now()-120000){stamped[k]=h;return}/* v194: dusre device se aaya purana record is device ke base me nahi hai toh use fresh edit ka time mat do — wahi purana data asli edit ko hara raha tha (bill #11300). Asli edit par save wrapper khud _u lagata hai. */var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
-  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=now});
+  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Math.max(now,((base.u&&base.u[k])||0)+1)});/* v198 marker known copy se aage */
   /* v138: a dispatch trip that was in the last synced base and is gone now
      was deleted on purpose here: mark it, so the trips-union merge on other
      devices does not resurrect it. */
@@ -8695,7 +8695,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
     if(pick&&c==='bills'&&l&&r)pick=dispUnion(pick,l,r,T);   /* v138: stale bill may win, dispatch trips from both sides always survive */
-    if(pick&&T[k]&&(+pick._u||0)<=T[k])pick=null;   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
+    if(pick&&T[k]&&((+pick._u||0)<=T[k]||(!l&&rh===bh)||(!r&&lh===bh)))pick=null;/* v198: content base jaisa = purani copy, sirf fresh _u delete ko na haraye; asli edit (content badla) bachega */   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
     if(pick){res.push(pick)}
    });
    out[c]=res;
@@ -8745,7 +8745,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return {out:out,chL:chL,chR:chR}}
 
  /* two devices may have used the same bill / document number at the same moment: the later one gets a new number */
- function fixNums(o,R){
+ function fixNums(o,R){try{['bills','docs'].forEach(function(c){if(Array.isArray(o[c]))o[c]=o[c].filter(function(b){var kk=c+'/'+b.id;return !(o._del&&o._del[kk]&&o._del[kk]>=(+b._u||0))})})}catch(e){}/* v198 deleted copy renumber hokar wapas na aaye */
   var msg='',keep={};   /* numbers already in Drive may already be with customers: keep those, renumber only the incoming duplicate */
   if(R){(R.bills||[]).forEach(function(b){keep['b/'+b.id]=1});(R.docs||[]).forEach(function(b){keep['d/'+b.id]=1})}
   function dedupe(a,key,label,pfx){var seen={},max=0;(a||[]).forEach(function(b){max=Math.max(max,+b.no||0)});
@@ -27303,7 +27303,7 @@ if(typeof _vS98==='function'){
 (function(){
  var known=null;
  function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
- function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=1})});return k}
+ function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=(+r._u||0)+1})});return k}
  function track(){
   try{
    if(typeof D==='undefined'||!D)return;
@@ -27707,25 +27707,26 @@ if(typeof _vS98==='function'){
    delete ke baad dusre device par hua asli edit data-safety se bacha rahe).
    Mass-drop (restore/import/firm-swap) par kabhi marker nahi. */
 (function(){
- function mark(c,id,fresh){
+ function mark(c,id,fresh,recU){
   try{
    if(!id&&id!==0)return;
    if(typeof D==='undefined'||!D)return;
    D._del=D._del||{};
    var k=c+'/'+id;
-   if(fresh||!D._del[k])D._del[k]=Date.now();
+   /* v198: marker hamesha record ke _u se aage, clock skew par bhi delete jeete */
+   if(fresh||!D._del[k])D._del[k]=Math.max(Date.now(),(+recU||0)+1,(+D._del[k]||0)+ (fresh?1:0));
   }catch(e){}
  }
  /* 1) explicit delete: fresh marker, hamesha */
  if(typeof window.delRec==='function'&&!window.delRec.__del173){
   var _dr=window.delRec;
-  var w=function(c,o){if(o&&o.id!=null)mark(c,o.id,true);return _dr.apply(this,arguments)};
+  var w=function(c,o){if(o&&o.id!=null)mark(c,o.id,true,+o._u||0);return _dr.apply(this,arguments)};
   w.__del173=1;window.delRec=w;try{delRec=w}catch(e){}
  }
  /* 2) save se pehle drop-detection (splice wale raaste), marker persist ho */
  var known=null;
  function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
- function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=1})});return k}
+ function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=(+r._u||0)+1})});return k}
  function track(){
   try{
    if(typeof D==='undefined'||!D)return;
@@ -27736,7 +27737,7 @@ if(typeof _vS98==='function'){
     /* mass drop ya mass add = restore/import/account-switch: marker kabhi nahi */
     if(!(drop>Math.max(5,tot*0.2)||added>Math.max(5,tot*0.2))){
      Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){
-      if(!cur[c][id])mark(c,id,false)})});
+      if(!cur[c][id])mark(c,id,false,(known[c][id]||1)-1)})});
     }
    }
    if(known){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]})}else known=cur;
@@ -28217,9 +28218,28 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   }
   function diff(D,base,now){
     now=now||Date.now();
+    /* v198: marker se purani/barabar local copy yahi hata do, warna Drive se
+       wapas aayi copy screen par rehti aur agle round me phir ghumti thi. */
+    colsOf(D).forEach(function(c){
+      if(!Array.isArray(D[c]))return;
+      D[c]=D[c].filter(function(r){var kk=c+'/'+r.id;return !(D._del&&D._del[kk]&&D._del[kk]>=(+r._u||0))});
+    });
     var snap=snapshot(D),rows=[],stamped=false;
     Object.keys(snap).forEach(function(k){
       var r=snap[k],b=base[k];
+      if(b&&b.deleted&&!r.deleted&&(+r.rec_u||0)<=(+b.rec_u||0)){
+        /* v198: Drive/old device se wapas aayi purani copy ko fresh edit ka
+           time mat do. Server tombstone jeetega, local copy hat jayegi. */
+        if(D[r.coll])D[r.coll]=D[r.coll].filter(function(x){return String(x.id)!==String(r.rec_id)});
+        D._del=D._del||{};D._del[k]=+b.rec_u||0;
+        rows.push({coll:r.coll,rec_id:r.rec_id,data:null,rec_u:+b.rec_u||0,deleted:true,hash:'del:'+(+b.rec_u||0)});
+        return;
+      }
+      if(r.deleted&&b&&!b.deleted&&(+r.rec_u||0)<=(+b.rec_u||0)){
+        /* v198: explicit delete known alive copy se hamesha aage rahe,
+           clock skew / fresh-stamped purani copy delete ko na haraye. */
+        r.rec_u=(+b.rec_u||0)+1;D._del=D._del||{};D._del[k]=r.rec_u;r.hash='del:'+r.rec_u;
+      }
       if(b&&b.hash===r.hash&&b.deleted===r.deleted&&(+b.rec_u||0)>=(+r.rec_u||0))return;
       if(!r.deleted&&b&&b.hash!==r.hash&&(+r.rec_u||0)<=(+b.rec_u||0)){
         r.rec_u=Math.max(now,(+b.rec_u||0)+1);
@@ -28265,7 +28285,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         }
         return;
       }
-      if(tomb>u)return;
+      if(tomb>=u&&tomb){if(i>=0){D[r.coll].splice(i,1);changed++;}return;}
       if(!local){
         var rec=clone(r.data);rec.id=r.rec_id;rec._u=u;D[r.coll].push(rec);changed++;
       }else if(u>lu){
@@ -28274,6 +28294,26 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       }else if(u===lu&&hash(local)!==r.hash){
         conflicts++; /* keep local; next diff stamps it newer and pushes */
       }
+    });
+    /* v198: 4 device ek saath bill banayein toh number duplicate ho sakta hai.
+       Ek copy delete karne par dusri copy wahi number lekar 'wapas aaya' lagti
+       thi. Deterministic renumber: pehli copy number rakhe, baaki aage badhein.
+       Marker wali copy renumber nahi, delete hogi. */
+    ['bills','docs'].forEach(function(c){
+      if(!Array.isArray(D[c]))return;
+      var dupNos={},preMax=0,preGroups={};
+      D[c].forEach(function(r){if(r.no!=null){preMax=Math.max(preMax,+r.no||0);preGroups[r.no]=(preGroups[r.no]||0)+1}});
+      Object.keys(preGroups).forEach(function(no){if(preGroups[no]>1)dupNos[no]=1});
+      D[c]=D[c].filter(function(r){var kk=c+'/'+r.id;if(D._del[kk]&&D._del[kk]>=(+r._u||0)){changed++;return false}return true});
+      var groups={},max=preMax;
+      D[c].forEach(function(r){if(r.no!=null){max=Math.max(max,+r.no||0);(groups[r.no]=groups[r.no]||[]).push(r)}});
+      Object.keys(groups).forEach(function(no){
+        var g=groups[no];
+        if(g.length===1&&dupNos[no]){g[0].no=++max;changed++;return;}
+        if(g.length<2)return;
+        g.sort(function(a,b){return ((+a.date||0)-(+b.date||0))||(String(a.id)<String(b.id)?-1:1)});
+        for(var j=1;j<g.length;j++){g[j].no=++max;changed++;}
+      });
     });
     return {changed:changed,conflicts:conflicts};
   }
@@ -28409,7 +28449,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       var d=diff(root.D,state.base,Date.now());
       if(d.stamped)saveLocal();
       var byKey={};
-      state.queue.concat(d.rows).forEach(function(r){byKey[r.coll+'/'+r.rec_id]=r});
+      state.queue.filter(function(r){
+        var bb=state.base[r.coll+'/'+r.rec_id];
+        return !(bb&&bb.deleted&&!r.deleted&&(+r.rec_u||0)<=(+bb.rec_u||0));
+      }).concat(d.rows).forEach(function(r){byKey[r.coll+'/'+r.rec_id]=r});
       var rows=Object.keys(byKey).map(function(k){return byKey[k]});
       if(!rows.length){
         state.seeded=true;state.lastSync=Date.now();state.lastError='';
