@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v200 (2.99)';window.LB_VERSION='v200 (2.99)';
+var APPV='Lazy Billing v201 (3.00)';window.LB_VERSION='v201 (3.00)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -12302,9 +12302,16 @@ function build(){
   var n=String(p.name||'').toLowerCase(),ph=String(p.phone||'').replace(/\D/g,'');
   return n.indexOf(q)>=0||(qd&&ph.indexOf(qd)>=0)
  });
- var w=e.closest('.fl');if(!w){w=e.parentElement;if(!w)return;if(!w.classList.contains('pkw')){var wr=document.createElement('div');wr.className='pkw';w.insertBefore(wr,e);wr.appendChild(e);w=wr}}w.classList.add('pkw');
+ /* v201: input ko naye wrapper me MOVE mat karo — iPhone Safari par focused
+    input move hote hi keyboard band ho jata tha aur party list gayab ho
+    jati thi (ek letter type karte hi). Dropdown wahi parent me lagao,
+    input apni jagah rahe, focus/keyboard bana rahe. */
+ var w=e.parentElement;if(!w)return;
+ try{if(getComputedStyle(w).position==='static')w.style.position='relative'}catch(x){}
  var d=document.getElementById('pkd');
- if(!d){d=document.createElement('div');d.id='pkd';w.appendChild(d)}
+ if(!d||d.parentElement!==w){if(d)d.remove();d=document.createElement('div');d.id='pkd';w.appendChild(d)}
+ d.style.left=e.offsetLeft+'px';d.style.right='auto';d.style.width=e.offsetWidth+'px';
+ d.style.top=(e.offsetTop+e.offsetHeight+4)+'px';
  d.innerHTML='<div class="pkh"><span>Showing Saved Parties</span><button type="button" class="pkn" id="pknew">+ New Party</button></div><div class="pkl">'+
   (ps.length?ps.map(function(p){return '<div class="pkr" data-id="'+esc2(p.id)+'"><div class="a"><b>'+esc2(p.name)+'</b><small>'+esc2(p.phone||'No phone')+'</small></div>'+amt(p)+'</div>'}).join(''):'<div class="pke">No saved party matches. Tap + New Party to add "'+esc2(e.value.trim())+'".</div>')+'</div>';
 }
