@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v192 (2.91)';window.LB_VERSION='v192 (2.91)';
+var APPV='Lazy Billing v193 (2.92)';window.LB_VERSION='v193 (2.92)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8584,8 +8584,16 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
 
  /* ---------- Drive calls ---------- */
  function api(url,opt,t){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});if(!opt.method||opt.method==='GET'){opt.cache='no-store';opt.headers['Cache-Control']='no-cache';opt.headers['Pragma']='no-cache';url+=(url.indexOf('?')<0?'?':'&')+'_cb='+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-  return fetch(url,opt).then(function(r){if(r.ok)return r;return r.text().then(function(tx){var m='';try{m=JSON.parse(tx).error.message}catch(e){}
-   var er=new Error(r.status===403&&/not been used|disabled/i.test(m)?'Turn on "Google Drive API" in your Google project.':(m||('Google Drive error '+r.status)));er.status=r.status;if(r.status===401){tok=null;exp=0;ls('lvTok',null)}throw er})})}
+  /* v193: Drive call atke toh sync hamesha busy na rahe. Badi file (10MB+) upload ko zyada time, baaki kam. Timeout par error + go() khud retry karega. */
+  var _ac=(typeof AbortController!=='undefined')?new AbortController():null;
+  var _ms=/upload\/drive/.test(url)?180000:60000;
+  if(_ac&&!opt.signal)opt.signal=_ac.signal;
+  var _tm=_ac?setTimeout(function(){try{_ac.abort()}catch(e){}},_ms):null;
+  function _done(){if(_tm){clearTimeout(_tm);_tm=null}}
+  return fetch(url,opt).then(function(r){_done();if(r.ok)return r;return r.text().then(function(tx){var m='';try{m=JSON.parse(tx).error.message}catch(e){}
+   var er=new Error(r.status===403&&/not been used|disabled/i.test(m)?'Turn on "Google Drive API" in your Google project.':(m||('Google Drive error '+r.status)));er.status=r.status;if(r.status===401){tok=null;exp=0;ls('lvTok',null)}throw er})},
+  function(e){_done();if(e&&e.name==='AbortError')throw new Error('Google Drive took too long to answer. Retrying automatically.');
+   throw new Error('Cannot reach Google Drive. '+(e&&e.message||'Check the internet.'))})}
  function folderId(t){if(folder)return Promise.resolve(folder);return createFolder(t)}
  function findFile(t,f){var q=encodeURIComponent("name='"+FILE+"' and '"+f+"' in parents and trashed=false");
   return api('https://www.googleapis.com/drive/v3/files?q='+q+'&pageSize=10&fields=files(id,name,modifiedTime)',{},t).then(function(r){return r.json()}).then(function(j){return j.files&&j.files[0]||null})}
@@ -8890,30 +8898,36 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      if(r.chR){var pk2=pack();return writeFile(t,folder,id,pk2.body).then(function(j){return commit(t,j,note||(r.chL?'merged':'saved'),pk2)})}
      lastStamp=st;snapshotBase();return r.chL?'pulled':'same'})})
   }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);if(res!=='race'&&gen===roundG)ls('lvDirtyAt',null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
- var n404=0;
+ var n404=0,busySince=0,retryT=null,retryN=0;
  function go(why,quiet){
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner()))){setStatus('Live sync is a Pro feature. Your data and Drive connection stay as they are.');return Promise.resolve()}
-  if(!on||busy)return Promise.resolve();
+  if(!on)return Promise.resolve();
+  if(busy){/* v193: Retry par chup-chaap kuch na hona band. Lambe samay atka sync fresh round se chalega; purana round Drive race-check se surakshit hai, merge hoga overwrite nahi. */
+   if(why==='force'&&busySince&&Date.now()-busySince>120000){lg('v193: sync stuck, forcing fresh round');busy=false}
+   else{if(why==='force')setStatus('Sync is already running, please wait a few seconds.');return Promise.resolve()}}
   var dAge=Date.now()-devSt.at;
   if(!devSt.ok&&dAge<30000)return Promise.resolve();
   if(!devSt.ok||dAge>DEV_RECHECK){busy=true;return devCheck().then(function(ok){busy=false;devSt.at=Date.now();if(ok)devSt.ok=true;if(!ok){devBlocked(1);return}return go(why,quiet)},function(){busy=false;devSt.at=Date.now()})}
   if(!tokOk()){if(!needTap)getTok(false).then(function(){lastErr='';if(tokOk())go(why);else armTap()},function(e){armTapE(e)});else armTap();return Promise.resolve()}
-  busy=true;if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
-  return round(why).then(function(res){busy=false;n404=0;pollBack=1;
+  busy=true;busySince=Date.now();if(!quiet&&why!=='poll'&&why!=='wake')setStatus('Syncing...');
+  return round(why).then(function(res){busy=false;busySince=0;n404=0;pollBack=1;retryN=0;if(retryT){clearTimeout(retryT);retryT=null}
    if(res==='race'){if(++races>6){races=0;setStatus('Another device is saving at the same time. Will retry in a moment.');return}setStatus('Another device saved at the same moment, merging...');setTimeout(function(){go('force',1)},600+Math.random()*2400);return}
    races=0;
    if(res==='created')rescan=2;   /* two devices may have created a live file at the same moment: look again, and all settle on the oldest one */
    if(rescan>0){rescan--;ls('lvFolderScanV2',null);setTimeout(function(){go('force',1)},rescan?3000:9000)}
    setStatus((res==='pulled'||res==='merged'?'Updated from another device ':'Synced ')+stamp()+(res&&res.length>12?' \u2022 '+res:''));paint();
    if(gen!==roundG&&!timer)setTimeout(function(){go('save',1)},500)},   /* something was saved while this round ran: push it now, not at some later poll */
-   function(e){busy=false;pollBack=Math.min(20,pollBack*2);lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
+   function(e){busy=false;busySince=0;pollBack=Math.min(5,pollBack*2);lg('ERROR '+(e&&e.status||'')+' '+(e&&e.message||e));
     if(e&&e.status===401){armTap()}
     else if(e&&e.status===404){
      /* a saved file or folder id that this Google account cannot see (removed, or from another account): forget BOTH so they are found or made again. Stop after 3 tries instead of looping. */
      fileId=null;ls('lvFile',null);folder=null;ls('gdFolder',null);
      if(++n404>3){n404=0;setStatus('Could not find or create the live file in this Google Drive. Press Sync now. If it repeats, disconnect and connect Google Drive again.')}
      else{setStatus('Live file was not found in Drive, setting it up again...');setTimeout(function(){go('force')},800)}}
-    else setStatus('Saved on this device. Drive upload will retry. '+(e&&e.message||''));paint()})}
+    else{setStatus('Saved on this device. Drive upload will retry automatically. '+(e&&e.message||''));
+     if(on&&!retryT){var _d=Math.min(60000,10000*Math.pow(2,retryN++));
+      retryT=setTimeout(function(){retryT=null;if(on&&!document.hidden)go('retry',1)},_d)}}
+    paint()})}
 
  /* ---------- when to run ---------- */
  var lastOffStamp=0;
@@ -8930,6 +8944,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function poll(){
   clearTimeout(pollT);
   pollT=setTimeout(function(){
+   if(on&&!document.hidden&&!busy&&!timer&&!tokOk()&&navigator.onLine!==false&&Date.now()-lastBg>60000){lastBg=Date.now();
+    getTok(false,20*60000).then(function(){needTap=false;lastErr='';go('reconnect',1)},function(e){if(!tokOk())armTapE(e)})}
    if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false){
     if(pollBusyUi()&&pollDefer<3){pollDefer++;poll();return}
     pollDefer=0;go('poll').then(poll,poll)}else poll()},POLL*pollBack)}
@@ -23643,7 +23659,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v192 (2.91)';
+   d.textContent='Lazy Billing v193 (2.92)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -25800,7 +25816,8 @@ strip();
     var sy=document.getElementById('sy'),t=sy?String(sy.textContent||''):'';
     var bad=/Drive upload will retry|Cannot reach Google|Could not find or create the live file|Tap once anywhere|Reconnect Google Drive|Cloud not reachable|sync stopped/i.test(t);
     if(bad){if(!failSince)failSince=Date.now();
-     if(Date.now()-failSince>8000)banner(true,'Sync is not working right now. Your data on this device is safe and shown above. Check the internet, then retry.');
+     if(Date.now()-failSince>8000){var why=t.replace(/^Live \u2022 /,'').trim();
+      banner(true,'Sync is not working right now. Your data on this device is safe and shown above.'+(why?' Reason: '+why:'')+' It will retry automatically, or press Retry sync.')}
     }else{failSince=0;banner(false)}
    }catch(e){}
   },4000);
