@@ -1452,16 +1452,16 @@ function plHtml(A,net,cost,gp){
  function sec(x){return '<div style="'+bd+'">'+x+'</div>'}
  function band(l,v){var ok=v>=0;return '<div style="display:flex;justify-content:space-between;align-items:center;padding:15px 16px;font-size:16px;font-weight:700;background:'+(ok?'rgba(0,200,120,.16)':'rgba(240,80,110,.14)')+';'+(ok?G:R)+'"><span>'+l+'</span><span>'+money(v)+'</span></div>'}
  function card(l,v){return '<div class="card" style="flex:1;margin:0;min-width:140px"><div class="mu" style="font-size:13px">'+l+'</div><div style="font-size:20px;font-weight:700;margin-top:4px;'+(v>=0?G:R)+'">'+money(v)+'</div></div>'}
- var sv=0;D.items.forEach(function(i){if(!i.pass)sv+=Math.max(+i.qty||0,0)*(+i.buy||0)});
+ var sv=0;if(window.CE&&CE.stockValue)sv=CE.stockValue();else D.items.forEach(function(i){if(!i.pass)sv+=Math.max(+i.qty||0,0)*(+i.buy||0)});
  var h='<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px">'+card('Gross Profit',gp)+card('Net Profit',gp)+'</div>';
  h+='<div class="card" style="padding:0;overflow:hidden"><div style="display:flex;justify-content:space-between;padding:12px 16px;font-size:13px;font-weight:600" class="mu"><span>Particulars</span><span>Amount</span></div>';
  h+=sec(row('Sale (+)',A.sale,G)+row('Sale Return (-)',A.sret,R)+row('Net Sale',net,'',1));
- h+=sec(head('Cost')+row('Cost of goods sold (-)',cost,R)+row('Payment In Discount (-)',A.pid||0,R)+row('Payment Out Discount (+)',A.pod||0,G)+'<div class="mu" style="padding:0 16px 12px;font-size:12px">Items sold, counted at their purchase price</div>');
+ h+=sec(head('Cost')+row('Cost of goods sold (-)',cost,R)+row('Payment In Discount (-)',A.pid||0,R)+row('Payment Out Discount (+)',A.pod||0,G)+'<div class="mu" style="padding:0 16px 12px;font-size:12px">Items sold, counted at weighted average cost</div>');
  h+=band('Gross Profit',gp);
  h+=sec(head('Other Income (+)')+row('Other Income',0,G));
  h+=sec(head('Expenses (-)')+row('Other Expense',0,R));
  h+=band('Net Profit',gp);
- h+=head('For information')+row('Purchase made in this period',A.pur,'')+row('Purchase Return in this period',A.pret,'')+row('Stock in hand now (at purchase price)',sv,'');
+ h+=head('For information')+row('Purchase made in this period',A.pur,'')+row('Purchase Return in this period',A.pret,'')+row('Stock in hand now (average cost)',sv,'');
  var miss=missNote(A.miss);
  h+='<div style="padding:4px 16px 14px">'+miss+'</div></div>';
  return h}
@@ -3762,7 +3762,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v183 (2.82)';window.LB_VERSION='v183 (2.82)';
+var APPV='Lazy Billing v185 (2.84)';window.LB_VERSION='v185 (2.84)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4612,42 +4612,67 @@ render();
 })();
 </script>
 <script>
-/* ===== COST ENGINE: latest-purchase-price cost + assumed profit for items with no purchase price ===== */
+/* ===== COST ENGINE: moving weighted-average cost (date-wise) + assumed profit for items with no purchase price ===== */
 (function(){
 var CE={c:null,t:0,EST:{}};window.CE=CE;
 CE.pct=function(){var v=PS().estp;v=(v==null||v==='')?10:+v;return isNaN(v)?10:Math.max(0,Math.min(90,v))};
 CE.setPct=function(v){v=+v;if(isNaN(v)||v<0||v>90)return alert('Enter a profit % between 0 and 90');PS().estp=v;save();render()};
-CE.lots={};CE.on=function(){return PS().est!==0};CE.noBuy=function(i){if(i.pass)return false;CE.get();return !!i.est||(!(+i.buy>0)&&!CE.lots[i.id])};
+CE.lots={};CE.avg={};CE.on=function(){return PS().est!==0};CE.noBuy=function(i){if(i.pass)return false;CE.get();return !!i.est||(!(+i.buy>0)&&!CE.lots[i.id])};
 function ik(l){return (l.iid&&I(l.iid))||findI(l.name)||null}
-function ord(e){return e.t==='p'?0:e.t==='r'?1:2}
+function ord(e){return e.t==='a'?0:e.t==='p'?1:e.t==='r'?2:e.t==='o'?3:4}
 CE.build=function(){
- var M=new Map(),ev={},p=CE.pct()/100,on=CE.on();CE.lots={};
+ var M=new Map(),ev={},p=CE.pct()/100,on=CE.on();CE.lots={};CE.avg={};
  try{
  function push(i,e){(ev[i.id]=ev[i.id]||[]).push(e)}
  D.bills.forEach(function(b){if(b.x)return;var sub=0;(b.lines||[]).forEach(function(l){sub+=+l.amt||0});var k=sub>0?Math.min(1,b.total/sub):1;
   (b.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;var q=+l.qty||0;push(i,{t:'s',d:b.date,q:q,l:l,v:((+l.amt)||(q*(+l.rate||0)))*k})})});
  D.pays.forEach(function(x){if(x.x||!x.ret)return;(x.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;var q=+l.qty||0;push(i,{t:'r',d:x.date,q:q,l:l,v:q*(+l.rate||0)})})});
  D.docs.forEach(function(d){if(d.x||(d.t!=='pur'&&d.t!=='pret'))return;(d.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;push(i,{t:d.t==='pur'?'p':'o',d:d.date,q:+l.qty||0,c:+l.rate||0})})});
+ /* Stock log: opening stock / stock added / stock fix (signed qty). Sale return is already in pays, skip it here. */
+ D.items.forEach(function(i){(i.log||[]).forEach(function(g){if(!g||g.t==='Sale return')return;var q=+g.q||0;if(!q)return;push(i,{t:'a',d:+g.d||0,q:q})});
+  if(!ev[i.id])ev[i.id]=[]});
  Object.keys(ev).forEach(function(id){var i=I(id),E=ev[id];if(!i)return;
-  if(i.pass){E.forEach(function(e){if(e.t==='s'||e.t==='r')M.set(e.l,{q:e.q,c:e.v,e:0})});return}
-  if(i.est){E.forEach(function(e){if(e.t==='s'||e.t==='r'){var ec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:ec,e:ec,f:1})}});return}
+  if(i.pass){E.forEach(function(e){if(e.t==='s'||e.t==='r')M.set(e.l,{q:e.q,c:e.v,e:0})});CE.avg[id]={q:+i.qty||0,v:0,avg:0};return}
+  if(i.est){E.forEach(function(e){if(e.t==='s'||e.t==='r'){var ec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:ec,e:ec,f:1})}});CE.avg[id]={q:+i.qty||0,v:0,avg:0};return}
   E.sort(function(a,b){return a.d-b.d||ord(a)-ord(b)});
-  /* COST = the LATEST purchase price of the item (same as Vyapar). E is sorted by date, so the last purchase bill with a rate wins. If the item was never purchased, its saved purchase price is used. */
-  var base=0,j;for(j=0;j<E.length;j++)if(E[j].t==='p'&&E[j].c>0){base=E[j].c;CE.lots[id]=E[j].c}
-  if(!base)base=+i.buy>0?+i.buy:0;
+  /* Moving weighted average, chronological: purchase adds qty+value, sale uses the
+     average at that moment (1@6 + 10@8 = 86/11 = 7.82, not simple average 7). */
+  var firstPur=0,lastPur=0,j;
+  for(j=0;j<E.length;j++)if(E[j].t==='p'&&E[j].c>0){if(!firstPur)firstPur=E[j].c;lastPur=E[j].c}
+  if(lastPur)CE.lots[id]=lastPur;
+  /* Opening seed unit: import stock-value price (buy0) first, else first purchase
+     rate, else saved purchase price. No separate opening price exists in the data. */
+  var seedUnit=(+i.buy0>0)?+i.buy0:(firstPur||(+i.buy>0?+i.buy:0));
+  var net=0;E.forEach(function(e){net+=(e.t==='s'||e.t==='o')?-e.q:e.q});
+  var qty=0,val=0,lastAvg=seedUnit||0;
+  function avgNow(){return (qty>0&&val>0)?val/qty:(lastAvg>0?lastAvg:0)}
+  function norm(){if(qty>0&&val>0)lastAvg=val/qty;else if(qty===0)val=0;else if(qty<0)val=qty*lastAvg;else if(qty>0&&val<=0&&lastAvg>0)val=qty*lastAvg}
+  /* Unrecorded opening/adjustment so the ledger ends at the item's current qty. */
+  var inferred=(+i.qty||0)-net;
+  if(Math.abs(inferred)>1e-9){qty+=inferred;val+=inferred*seedUnit;norm()}
   E.forEach(function(e){
-   if(e.t==='r'){if(base>0)M.set(e.l,{q:e.q,c:base*e.q,e:0});else{var ec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:ec,e:ec,f:1})}return}
-   if(e.t!=='s')return;
-   if(base>0){M.set(e.l,{q:e.q,c:base*e.q,e:0,f:0});return}
-   var ec2=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:ec2,e:ec2,f:1})
-  })});
+   if(e.t==='p'){var pu=e.c>0?e.c:avgNow();qty+=e.q;val+=e.q*pu;norm();return}
+   if(e.t==='o'){var ou=e.c>0?e.c:avgNow();qty-=e.q;val-=e.q*ou;norm();return}
+   if(e.t==='a'){var au=avgNow();qty+=e.q;val+=e.q*au;norm();return}
+   if(e.t==='r'){var ru=avgNow();
+    if(ru>0){var rc=ru*e.q;M.set(e.l,{q:e.q,c:rc,e:0,f:0});qty+=e.q;val+=rc}
+    else{var rec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:rec,e:rec,f:1});qty+=e.q;val+=rec}
+    norm();return}
+   if(e.t==='s'){var su=avgNow();
+    if(su>0){var sc=su*e.q;M.set(e.l,{q:e.q,c:sc,e:0,f:0});qty-=e.q;val-=sc}
+    else{var sec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:sec,e:sec,f:1});qty-=e.q;val-=sec}
+    norm();return}
+  });
+  CE.avg[id]={q:qty,v:qty>0?Math.max(val,0):0,avg:(qty>0&&val>0)?val/qty:lastAvg};
+ });
  }catch(err){console.error('cost engine',err)}
  CE.c=M;CE.t=Date.now();return M};
+CE.stockValue=function(){CE.get();var s=0;D.items.forEach(function(i){if(i.pass)return;var a=CE.avg[i.id];if(a)s+=a.v||0});return s};
 CE.get=function(){return (CE.c&&Date.now()-CE.t<4000)?CE.c:CE.build()};
 CE.rec=function(l){return CE.get().get(l)||null};
 CE.unit=function(l){var r=CE.rec(l);
  if(r&&r.q>0){if(r.f)CE.EST[l.name]=1;return r.c/r.q}
- var i=ik(l);if(i&&i.pass)return +l.rate||0;if(i&&!i.est&&+i.buy>0)return +i.buy;
+ var i=ik(l);if(i&&i.pass)return +l.rate||0;if(i&&!i.est&&CE.avg[i.id]&&CE.avg[i.id].avg>0)return CE.avg[i.id].avg;if(i&&!i.est&&+i.buy>0)return +i.buy;
  CE.EST[l.name]=1;return CE.on()?(+l.rate||0)*(1-CE.pct()/100):0};
 itemBuy=CE.unit;
 missNote=function(){var n=Object.keys(CE.EST).length;if(!n)return '';return CE.on()?'<div class="mu" style="margin-top:6px">ⓘ '+n+' item(s) sold have no purchase price, so their profit is assumed to be '+CE.pct()+'% of the sale price (approximate). Add the real price in Items → No purchase price to make it exact.</div>':'<div class="mu" style="margin-top:6px">⚠ '+n+' item(s) sold have no purchase price. Their cost is counted as 0, so profit looks higher than real. You can turn on the assumed profit in Settings.</div>'};
@@ -7254,14 +7279,14 @@ function bwpShow(no){
  var b=D.bills.find(function(x){return x.no==no});if(!b)return;
  var p=P(b.pid),tc=0,ts=0,rows='',cards='';
  b.lines.forEach(function(l){
-  var it=l.iid?I(l.iid):findI(l.name),known=it&&(+it.buy||0)>0,bp=itemBuy(l),q=+l.qty||0,sp=+l.rate||0;
+  var it=l.iid?I(l.iid):findI(l.name),bp=itemBuy(l),known=bp>0&&!(window.CE&&CE.rec(l)&&CE.rec(l).f),q=+l.qty||0,sp=+l.rate||0;
   var cost=q*bp,sale=(+l.amt)||q*sp,g=sale-cost;tc+=cost;ts+=sale;
-  cards+='<div class="bwpc"><div class="bwpcn">'+esc(l.name)+'</div><div><span>Qty</span><b>'+q+(l.unit?' '+esc(l.unit):'')+'</b></div><div><span>Purchase price</span><b>'+(known?'':'~ ')+money(bp)+'</b></div><div><span>Sold price</span><b>'+money(sp)+'</b></div><div><span>Total cost</span><b>'+money(cost)+'</b></div><div><span>Total sold</span><b>'+money(sale)+'</b></div><div class="bwpcp"><span>Profit</span><b class="'+(g>=0?'grn':'red')+'">'+money(g)+'</b></div></div>';
+  cards+='<div class="bwpc"><div class="bwpcn">'+esc(l.name)+'</div><div><span>Qty</span><b>'+q+(l.unit?' '+esc(l.unit):'')+'</b></div><div><span>Average cost</span><b>'+(known?'':'~ ')+money(bp)+'</b></div><div><span>Sold price</span><b>'+money(sp)+'</b></div><div><span>Total cost</span><b>'+money(cost)+'</b></div><div><span>Total sold</span><b>'+money(sale)+'</b></div><div class="bwpcp"><span>Profit</span><b class="'+(g>=0?'grn':'red')+'">'+money(g)+'</b></div></div>';
   rows+='<tr><td>'+esc(l.name)+'</td><td class="r">'+q+(l.unit?' '+esc(l.unit):'')+'</td><td class="r">'+(known?'':'~ ')+money(bp)+'</td><td class="r">'+money(sp)+'</td><td class="r">'+money(cost)+'</td><td class="r">'+money(sale)+'</td><td class="r '+(g>=0?'grn':'red')+'">'+money(g)+'</td></tr>';
  });
  var tot=(+b.total)||ts,pr=tot-tc;
  var h='<div id="bwpov" onclick="if(event.target===this)bwpClose()"><div class="bwpb"><div class="bwph"><b>Invoice #'+b.no+' - '+esc(p?p.name:'')+'</b><button onclick="bwpClose()" aria-label="Close">&times;</button></div>'
- +'<div class="bwpt">Cost Calculation</div><div class="bwpcs">'+cards+'</div><div class="bwpdt" style="overflow-x:auto"><table class="bwpx"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Purchase price</th><th class="r">Sold price</th><th class="r">Total cost</th><th class="r">Total sold</th><th class="r">Profit</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+ +'<div class="bwpt">Cost Calculation</div><div class="bwpcs">'+cards+'</div><div class="bwpdt" style="overflow-x:auto"><table class="bwpx"><thead><tr><th>Item</th><th class="r">Qty</th><th class="r">Average cost</th><th class="r">Sold price</th><th class="r">Total cost</th><th class="r">Total sold</th><th class="r">Profit</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
  +'<div class="bwps"><div><span>Sale Amount</span><b>'+money(tot)+'</b></div><div><span>Total Cost</span><b>'+money(tc)+'</b></div><div class="bwpp"><span>Profit (Sale Amount - Total Cost)</span><b class="'+(pr>=0?'grn':'red')+'">'+money(pr)+'</b></div></div>'
  +'<div class="bwpn">~ means this item has no purchase price saved, so 10% profit is assumed.</div></div></div>';
  bwpClose();document.body.insertAdjacentHTML('beforeend',h);
@@ -23615,7 +23640,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v183 (2.82)';
+   d.textContent='Lazy Billing v185 (2.84)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
