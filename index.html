@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v203 (3.02)';window.LB_VERSION='v203 (3.02)';
+var APPV='Lazy Billing v206 (3.05)';window.LB_VERSION='v206 (3.05)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28672,6 +28672,51 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  };
  try{vPayIn=window.vPayIn}catch(e){}
  if(window.HI_EXTRA)Object.assign(window.HI_EXTRA,{"Customer Name *":"ग्राहक का नाम *","Supplier Name *":"सप्लायर का नाम *","Billing Name (Optional)":"बिलिंग नाम (ज़रूरी नहीं)","Discount Amount":"छूट की राशि","Total Amount":"कुल राशि","Payment Type":"पेमेंट का प्रकार","Description":"विवरण","Firm Name:":"फ़र्म का नाम:","Save & New":"सेव करके नया","Photo":"फ़ोटो","Remove photo":"फ़ोटो हटाएँ","Received":"मिला","Paid":"दिया"});
+})();
+</script>
+<script id="bill-entry-keep-v206">
+/* v206: bill banate time chuna hua item gayab ho jata tha.
+   Wajah: aadhi bhari item row (item/qty/rate) sirf screen par thi, draft me
+   nahi. Beech me koi bhi render() aa jaye (sync, plan check, sender refresh)
+   toh poori screen dobara banti thi aur row khaali ho jati thi.
+   Fix: render se pehle row ki values + cursor pakdo, render ke baad wapas
+   bhar do. Item add ho chuka ho (__lnBlock) ya draft badal gaya ho
+   (save/new/leave) toh kuch wapas nahi bharte. */
+(function(){
+ var IDS=['bi','bds2','bq','bu','br','bs','dit','dds','dqt','dut','drt','rit','rqt','rut','rrt'];
+ var _r=window.render;
+ if(typeof _r!=='function')return;
+ function cap(){
+  var bi=document.getElementById('bi'),dit=document.getElementById('dit'),rit=document.getElementById('rit');
+  var has=(bi&&bi.value.trim())||(dit&&dit.value.trim())||(rit&&rit.value.trim());
+  if(!has)return null;
+  if(Date.now()<(window.__lnBlock||0))return null;
+  var o={draft:(typeof draft!=='undefined'?draft:null),ddraft:(typeof ddraft!=='undefined'?ddraft:null),rdraft:(typeof rdraft!=='undefined'?rdraft:null),v:{},act:null,sel:null};
+  IDS.forEach(function(id){var e=document.getElementById(id);if(e)o.v[id]=e.value});
+  var bk=document.getElementById('bk');o.bk=bk?bk.checked:false;
+  var a=document.activeElement;
+  if(a&&IDS.indexOf(a.id)>=0){o.act=a.id;try{o.sel=[a.selectionStart,a.selectionEnd]}catch(e){}}
+  return o;
+ }
+ window.render=function(){
+  var keep=null;try{keep=cap()}catch(e){}
+  var r=_r.apply(this,arguments);
+  if(keep){
+   try{
+    var same=(typeof draft==='undefined'||draft===keep.draft)&&(typeof ddraft==='undefined'||ddraft===keep.ddraft)&&(typeof rdraft==='undefined'||rdraft===keep.rdraft);
+    if(same){
+     IDS.forEach(function(id){var e=document.getElementById(id);if(e&&keep.v[id]!==undefined&&e.value!==keep.v[id])e.value=keep.v[id]});
+     var bk=document.getElementById('bk');if(bk&&keep.bk)bk.checked=true;
+     try{if(typeof rowAmt==='function')rowAmt()}catch(e){}
+     try{if(typeof refTot==='function')refTot()}catch(e){}
+     if(keep.act){var t=document.getElementById(keep.act);
+      if(t&&document.activeElement!==t){t.focus();if(keep.sel&&t.setSelectionRange){try{t.setSelectionRange(keep.sel[0],keep.sel[1])}catch(e){}}}}
+    }
+   }catch(e){}
+  }
+  return r;
+ };
+ try{render=window.render}catch(e){}
 })();
 </script>
 </body>
