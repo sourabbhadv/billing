@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v193 (2.92)';window.LB_VERSION='v193 (2.92)';
+var APPV='Lazy Billing v194 (2.93)';window.LB_VERSION='v194 (2.93)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8481,11 +8481,15 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var base=loadBase(),dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
  (function(){try{var o=JSON.parse(ls('lvTok')||'null');if(o&&o.t&&o.e>Date.now()+60000){tok=o.t;exp=o.e;var tm=o.m||'';setTimeout(function(){lockMail().then(function(lk){if(lk&&tm!==lk){tok=null;exp=0;ls('lvTok',null)}})},0)}}catch(e){}})();   /* login survives a refresh */
  function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
- function saveBase(){ls('lvBase',JSON.stringify(base))}
+ function saveBase(){var _bs='';try{_bs=JSON.stringify(base)}catch(e){}ls('lvBase',_bs);if(_bs)baseIdb('put',_bs)}   /* v194: base localStorage me jagah na milne par purana reh jata tha (iPhone par sb hi 10MB hai) — IndexedDB me bhi rakho */
+ function baseIdb(mode,val){return new Promise(function(res,rej){if(!window.indexedDB)return rej(new Error('no idb'));var r=indexedDB.open('sbBackup',1);r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('snaps'))d.createObjectStore('snaps',{keyPath:'day'});if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv')};r.onerror=function(){rej(r.error)};r.onsuccess=function(){var d=r.result;try{var tx=d.transaction('kv',mode==='put'?'readwrite':'readonly'),q=mode==='put'?tx.objectStore('kv').put(val,'lvBase194'):tx.objectStore('kv').get('lvBase194');tx.oncomplete=function(){try{d.close()}catch(e){}res(q&&q.result)};tx.onerror=tx.onabort=function(){try{d.close()}catch(e){}rej(tx.error)}}catch(e){rej(e)}}})}
+ var baseReadyDone=false;
+ var baseReady=baseIdb('get').then(function(v){try{var b=typeof v==='string'?JSON.parse(v):v;if(b&&b.h&&Object.keys(b.h).length>Object.keys(base.h||{}).length){base=b;lg('v194: sync base IndexedDB se liya ('+Object.keys(b.h).length+' records)')}}catch(e){}baseReadyDone=true},function(){baseReadyDone=true});
  function tokOk(){return !!tok&&Date.now()<exp-60000}
  var _cscCache=(typeof WeakMap!=='undefined')?new WeakMap():null;
  function csc(o){if(!o||typeof o!=='object'||!_cscCache)return cs(o);var q;try{q=JSON.stringify(o)}catch(e){return cs(o)}var e=_cscCache.get(o);if(e&&e.q===q)return e.s;var v=cs(o);_cscCache.set(o,{q:q,s:v});return v}
  function hs(o){var s=csc(o),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}
+ function hsx(o){var s=JSON.stringify(o,function(k,v){if(k==='_u')return undefined;if(v&&typeof v==='object'&&!Array.isArray(v)){var r={};Object.keys(v).sort().forEach(function(x){r[x]=v[x]});return r}return v}),h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return h+':'+s.length}   /* v194: content hash bina _u ke — sirf time badalna edit nahi hai */
  function hasData(x){x=x||D;return !!x&&['parties','items','bills','pays'].some(function(k){return Array.isArray(x[k])&&x[k].length>0})}
  function valid(x){return !!x&&Array.isArray(x.parties)&&Array.isArray(x.items)&&Array.isArray(x.bills)&&Array.isArray(x.pays)}
  function clone(o){return JSON.parse(JSON.stringify(o))}
@@ -8606,7 +8610,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- merge ---------- */
  function stampLocal(t){   /* mark records changed on this device since the last sync; t = when they were EDITED (not when this sync runs), so a device offline for days cannot beat newer edits from other devices */
   var now=t||Date.now(),have={};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(base.h[k]!==h&&stamped[k]!==h){if(base.h[k]===undefined&&(+r._u||0)&&(+r._u)<Date.now()-120000){stamped[k]=h;return}/* v194: dusre device se aaya purana record is device ke base me nahi hai toh use fresh edit ka time mat do — wahi purana data asli edit ko hara raha tha (bill #11300). Asli edit par save wrapper khud _u lagata hai. */var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
   Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=now});
   /* v138: a dispatch trip that was in the last synced base and is gone now
@@ -8680,8 +8684,11 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     var l=lm[id],r=rm[id],k=c+'/'+id,bh=base.h[k],lh=l&&hs(l),rh=r&&hs(r),pick=null;
     if(l&&r){
      if(lh===rh)pick=l;
+     else if(hsx(l)===hsx(r))pick=((+l._u||0)>=(+r._u||0))?l:r;   /* v194: content ek, sirf _u alag — purana content naya time lekar asli edit ko na haraye, upload churn bhi nahi */
      else if(lh===bh)pick=r;
      else if(rh===bh)pick=(base.u&&(+l._u||0)<(base.u[k]||0))?r:l;/* v144: older-than-base local copy never beats Drive */
+     else if(base.x&&base.x[k]!==undefined&&hsx(r)===base.x[k]&&hsx(l)!==base.x[k])pick=l;   /* v194: Drive wala content base jaisa hi hai, sirf time naya hai — asli local edit jeetega */
+     else if(base.x&&base.x[k]!==undefined&&hsx(l)===base.x[k]&&hsx(r)!==base.x[k])pick=r;   /* v194: local content base jaisa, Drive me asli edit hai — wahi jeetega */
      else{pick=((+l._u||0)>(+r._u||0))?l:r;
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
@@ -8691,9 +8698,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    });
    out[c]=res;
    /* compare as sets (order does not matter) */
-   var om={};res.forEach(function(r){om[r.id]=hs(r)});
-   if(res.length!==la.length||la.some(function(r){return om[r.id]!==hs(r)}))chL=true;
-   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hs(r)}))chR=true;
+   var om={};res.forEach(function(r){om[r.id]=hsx(r)});
+   if(res.length!==la.length||la.some(function(r){return om[r.id]!==hsx(r)}))chL=true;
+   if(res.length!==ra.length||ra.some(function(r){return om[r.id]!==hsx(r)}))chR=true;   /* v194: sirf _u ka farak sync upload/apply nahi mangta */
   });
   /* v140 heal: D.dsp dispatch record hai par bill line ke trips kisi stale
      sync mein ud gaye hon toh pending galat dikhta hai. Record se trips
@@ -8754,8 +8761,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    try{localStorage.setItem('sb',JSON.stringify(D))}catch(e){}
    if(typeof softRender==='function')softRender();else if(typeof render==='function')render()}finally{suppress=false}}
  function makeBase(){
-  var b={h:{},q:{},m:{},bt:{},u:{},mt:{},id:dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)};
-  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);b.u[c+'/'+r.id]=+r._u||0;if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});Object.keys(D._mt||{}).forEach(function(k){b.mt[k]=D._mt[k]});
+  var b={h:{},x:{},q:{},m:{},bt:{},u:{},mt:{},id:dev+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)};
+  colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){b.h[c+'/'+r.id]=hs(r);b.x[c+'/'+r.id]=hsx(r);b.u[c+'/'+r.id]=+r._u||0;if(c==='items'&&typeof r.qty==='number')b.q[r.id]=r.qty})});Object.keys(D._mt||{}).forEach(function(k){b.mt[k]=D._mt[k]});
   (D.bills||[]).forEach(function(bl){var ids=[];(bl.lines||[]).forEach(function(l){(l.trips||[]).forEach(function(t){if(t&&t.id)ids.push(t.id)})});if(ids.length)b.bt[bl.id]=ids});
   Object.keys(D).forEach(function(k){if(colsOf(D).indexOf(k)<0&&k.charAt(0)!=='_')b.m[k]=csc(D[k]===undefined?null:D[k])});
   return b}
@@ -8840,7 +8847,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     lg('Fix4: file holds '+String(x._id).slice(-6)+', mine '+String(mine).slice(-6)+' -> '+(ok?'ours, OK':'not ours'));
     if(ok){lastStamp=nowSt;pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
     return realRace()},function(e){lg('Fix4: could not read file: '+(e&&e.message||e));return realRace()})})}
- function round(why){
+ function round(why){return baseReady.then(function(){return roundInner(why)})}   /* v194: base load hone se pehle merge nahi */
+ function roundInner(why){
   roundG=gen;
   if(!hasData()){base={h:{},q:{},m:{}}}   /* an empty device must never delete anything in Drive */
   var t=tok;
@@ -8934,8 +8942,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function schedule(){
   if(suppress)return;
   if(!ls('lvDirtyAt'))ls('lvDirtyAt',String(Date.now()));   /* first change not yet in Drive: its time, not sync time, decides conflicts */
-  if(!on)return;gen++;ls('lvDirty','1');
-  if(Object.keys(base.h).length&&Date.now()-lastOffStamp>3000){lastOffStamp=Date.now();try{checkBase();stampLocal()}catch(e){}}   /* v144: stamp at edit time (online too), so _u is when it was really edited, not first-dirty/sync time */
+  ls('lvDirty','1');   /* v194: sync band ho tab bhi unsaved-change ka nishan rahe, warna baad me poll 'same/Synced' bolkar edit chhod deta tha */
+  if(!on)return;gen++;
+  if(baseReadyDone&&Object.keys(base.h).length&&Date.now()-lastOffStamp>3000){lastOffStamp=Date.now();try{checkBase();stampLocal()}catch(e){}}   /* v144: stamp at edit time (online too), so _u is when it was really edited, not first-dirty/sync time */
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* paused for Free; dirty flag kept so Pro syncs later */
   if(!tokOk()){setStatus('Saved on this device. Reconnect Google Drive to upload.');if(!needTap)getTok(false).then(function(){lastErr='';go('save')},function(e){armTapE(e)});else armTap();return}
   if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;go('save')},PUSH_DELAY)}
@@ -23659,7 +23668,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v193 (2.92)';
+   d.textContent='Lazy Billing v194 (2.93)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28103,6 +28112,43 @@ var _tot=window.pdTot;
 window.pdTot=function(){var r=_tot?_tot.apply(this,arguments):undefined;paint();return r};
 try{pdTot=window.pdTot}catch(e){}
 window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,tot:c.tot,out:c.out}:null};
+})();
+</script>
+<script id="edit-stamp-194">
+/* v194: asli edit par record par turant naya _u time lagao. Pehle edit ka time sync ke
+   stampLocal par nirbhar tha; dusre device ka purana record fresh time lekar asli
+   edit ko hara deta tha aur PC par edit khud revert ho jata tha (bill #11300). */
+(function(){
+ function stampRec(r){if(!r)return false;var n=Date.now();if((+r._u||0)>=n)n=(+r._u||0)+1;r._u=n;return true}
+ function stampBill(b){if(!b)return;stampRec(b);(b.lines||[]).forEach(function(l){try{var i=(typeof I==='function')?I(l.iid):null;if(i)stampRec(i)}catch(e){}})}
+ function wrap(name,before,after){
+  try{
+   var orig=window[name];if(typeof orig!=='function'||orig.__v194)return;
+   var w=function(){var ctx=before?before.apply(this,arguments):null;var r=orig.apply(this,arguments);
+    try{if(after&&after.call(this,ctx,r))save()}catch(e){}
+    return r};
+   w.__v194=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+  }catch(e){}
+ }
+ wrap('saveEdit',function(){return (typeof draft!=='undefined'&&draft)?draft.edit:null},
+  function(no){if(no==null||(typeof draft!=='undefined'&&draft&&draft.edit!=null))return false;var b=bl(no);if(!b)return false;stampBill(b);return true});
+ wrap('saveBill2',function(){return D.bills.length},
+  function(n0){if(D.bills.length<=n0)return false;stampBill(D.bills[D.bills.length-1]);return true});
+ wrap('saveDoc',function(){return {e:(typeof ddraft!=='undefined'&&ddraft)?ddraft.edit:null,n:D.docs.length}},
+  function(c){var d=c.e?docById(c.e):(D.docs.length>c.n?D.docs[D.docs.length-1]:null);if(!d)return false;stampRec(d);(d.lines||[]).forEach(function(l){try{var i=I(l.iid);if(i)stampRec(i)}catch(e){}});return true});
+ wrap('savePin',function(){return {e:(typeof pdraft!=='undefined'&&pdraft)?pdraft.edit:null,n:D.pays.length}},
+  function(c){var x=c.e?D.pays.find(function(q){return q.id===c.e}):(D.pays.length>c.n?D.pays[D.pays.length-1]:null);return stampRec(x)});
+ wrap('saveRet',function(){return {e:(typeof rdraft!=='undefined'&&rdraft)?rdraft.edit:null,n:D.pays.length}},
+  function(c){var x=c.e?D.pays.find(function(q){return q.id===c.e}):(D.pays.length>c.n?D.pays[D.pays.length-1]:null);return stampRec(x)});
+ wrap('saveParty',function(){return {e:(typeof pform!=='undefined'&&pform)?pform.id:null,n:D.parties.length}},
+  function(c){if(typeof pform!=='undefined'&&pform)return false;var x=c.e?P(c.e):(D.parties.length>c.n?D.parties[D.parties.length-1]:null);return stampRec(x)});
+ wrap('saveItem',function(){return {e:(typeof iform!=='undefined'&&iform)?iform.id:null,f:(typeof iform!=='undefined')?iform:null,n:D.items.length}},
+  function(c){if(typeof iform!=='undefined'&&iform&&iform===c.f)return false;var x=c.e?I(c.e):(D.items.length>c.n?D.items[D.items.length-1]:null);return stampRec(x)});
+ wrap('cancelBill',function(no){return no},function(no){var b=bl(no);if(!b||!b.x)return false;stampBill(b);return true});
+ wrap('restoreBill',function(no){return no},function(no){var b=bl(no);if(!b||b.x)return false;stampBill(b);return true});
+ function tripCount(no){var b=bl(no),n=0;if(b)(b.lines||[]).forEach(function(l){n+=(l.trips||[]).length});return n}
+ wrap('saveDisp',function(no){return {no:no,n:tripCount(no)}},function(c){if(tripCount(c.no)===c.n)return false;var b=bl(c.no);if(!b)return false;stampRec(b);return true});
+ wrap('undoTrip',function(no){return {no:no,n:tripCount(no)}},function(c){if(tripCount(c.no)===c.n)return false;var b=bl(c.no);if(!b)return false;stampRec(b);return true});
 })();
 </script>
 </body>
