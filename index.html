@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v195 (2.94)';window.LB_VERSION='v195 (2.94)';
+var APPV='Lazy Billing v204 (3.03) Beta';window.LB_VERSION='v204 (3.03) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28833,6 +28833,188 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
     else if(tries>120)clearInterval(boot);
   },1000);
 })(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script id="beta-cloudflare-sync">
+/* Lazy Billing Beta Cloudflare compressed sync v204.
+   Sirf test.lazybilling.in par chalta hai. Beta me Drive live sync band,
+   sync sirf Cloudflare Worker + D1 se. Live app ko haath nahi lagta. */
+(function () {
+  'use strict';
+  if (location.hostname !== 'test.lazybilling.in') return;
+  var BASE = 'https://lazy-billing-beta-sync.chandwanisourabh.workers.dev';
+  var SECRET = 'ecb3fd35c08de8248ea6e10d73eb9c53e19ec0e865747242';
+  var BETA_EMAIL = 'sourabhadvocate23@gmail.com';
+  var SHOP = 'beta-sourabhadvocate23';
+  var KNOWN = ['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
+  /* Drive live sync Beta me band */
+  try { localStorage.removeItem('lvOn'); } catch (e) {}
+  window.lvSyncNow = function () { pill('Beta me Drive sync band hai, Cloudflare sync chal raha hai'); };
+  window.lvStart = window.lvSyncNow;
+
+  function stripEmpty(v) {
+    if (Array.isArray(v)) return v.map(stripEmpty);
+    if (v && typeof v === 'object') {
+      var out = {};
+      Object.keys(v).forEach(function (k) {
+        var val = stripEmpty(v[k]);
+        if (val === null || val === undefined || val === '') return;
+        if (Array.isArray(val) && !val.length) return;
+        if (val && typeof val === 'object' && !Array.isArray(val) && !Object.keys(val).length) return;
+        out[k] = val;
+      });
+      return out;
+    }
+    return v;
+  }
+  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+  function unb64(t) { var bin = atob(t), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function deflate(obj) {
+    var data = new TextEncoder().encode(JSON.stringify(stripEmpty(obj)));
+    var cs = new CompressionStream('deflate-raw');
+    return new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer().then(function (buf) { return b64(new Uint8Array(buf)); });
+  }
+  function inflate(t) {
+    var ds = new DecompressionStream('deflate-raw');
+    return new Response(new Blob([unb64(t)]).stream().pipeThrough(ds)).text().then(function (s) { return JSON.parse(s); });
+  }
+  function hash(o) {
+    var s = JSON.stringify(o, function (k, v) { return k === '_u' ? undefined : v; }) || 'null';
+    var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + ':' + s.length;
+  }
+  function snapshot() {
+    var out = {};
+    KNOWN.forEach(function (c) {
+      (window.D && D[c] || []).forEach(function (r) {
+        if (!r || r.id == null) return;
+        out[c + '/' + r.id] = { coll: c, id: String(r.id), data: r, u: +r._u || 1, deleted: false, hash: hash(r) };
+      });
+    });
+    Object.keys((window.D && D._del) || {}).forEach(function (k) {
+      var i = k.indexOf('/'); if (i < 1) return;
+      var u = +D._del[k] || 1;
+      if (!out[k] || u >= out[k].u) out[k] = { coll: k.slice(0, i), id: k.slice(i + 1), data: null, u: u, deleted: true, hash: 'del:' + u };
+    });
+    return out;
+  }
+  function pill(t, err) {
+    var el = document.getElementById('lb-beta-sync-pill');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'lb-beta-sync-pill';
+      el.style.cssText = 'position:fixed;left:10px;bottom:86px;z-index:2147483646;background:#0d2b45;color:#fff;font:600 12px system-ui;padding:7px 10px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+      document.body.appendChild(el);
+    }
+    el.style.background = err ? '#b3261e' : '#0d2b45';
+    el.textContent = t;
+    if (!err) setTimeout(function () { if (el.textContent === t) el.remove(); }, 4000);
+  }
+  var busy = false;
+  function syncNow() {
+    if (busy || !window.D) return Promise.resolve();
+    busy = true;
+    var base = {}, cursor = 0;
+    try { base = JSON.parse(localStorage.getItem('lbBetaBase') || '{}'); cursor = +localStorage.getItem('lbBetaCursor') || 0; } catch (e) {}
+    return fetch(BASE + '/pull?shop=' + SHOP + '&since=' + cursor, { headers: { 'x-beta-secret': SECRET } })
+      .then(function (r) { return r.json(); })
+      .then(function (p) {
+        var chain = Promise.resolve(), changed = 0;
+        (p.rows || []).forEach(function (row) {
+          chain = chain.then(function () {
+            var key = row.coll + '/' + row.id;
+            if (row.deleted) {
+              if (D[row.coll]) { var n = D[row.coll].length; D[row.coll] = D[row.coll].filter(function (x) { return String(x.id) !== row.id; }); if (D[row.coll].length !== n) changed++; }
+              D._del = D._del || {}; D._del[key] = row.u;
+              base[key] = 'del:' + row.u;
+              return;
+            }
+            return inflate(row.payload).then(function (data) {
+              D[row.coll] = D[row.coll] || [];
+              var i = D[row.coll].findIndex(function (x) { return String(x.id) === row.id; });
+              if (i >= 0 && (+D[row.coll][i]._u || 0) > row.u) return; // local naya hai, revert nahi
+              if (i >= 0) D[row.coll][i] = data; else D[row.coll].push(data);
+              if (D._del) delete D._del[key];
+              base[key] = hash(data); changed++;
+            });
+          });
+        });
+        return chain.then(function () {
+          cursor = p.seq || cursor;
+          if (changed && typeof window.save === 'function') save();
+          if (changed && typeof window.render === 'function') render();
+          var snap = snapshot(), jobs = [];
+          Object.keys(snap).forEach(function (k) {
+            var r = snap[k];
+            if (base[k] === r.hash) return;
+            if (r.deleted) jobs.push(Promise.resolve({ coll: r.coll, id: r.id, u: r.u, deleted: true, payload: null, key: k, hash: r.hash }));
+            else jobs.push(deflate(r.data).then(function (pl) { return { coll: r.coll, id: r.id, u: Math.max(r.u, 1), deleted: false, payload: pl, key: k, hash: r.hash }; }));
+          });
+          return Promise.all(jobs);
+        });
+      })
+      .then(function (records) {
+        if (!records.length) return { accepted: 0 };
+        pill('Cloudflare sync: ' + records.length + ' bhej raha hai…');
+        var chain = Promise.resolve(), accepted = 0;
+        for (var i = 0; i < records.length; i += 200) {
+          (function (part) {
+            chain = chain.then(function () {
+              return fetch(BASE + '/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-beta-secret': SECRET }, body: JSON.stringify({ shop: SHOP, records: part }) })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                  accepted += res.accepted || 0;
+                  part.forEach(function (r) { base[r.key] = r.hash; });
+                });
+            });
+          })(records.slice(i, i + 200));
+        }
+        return chain.then(function () { return { accepted: accepted }; });
+      })
+      .then(function (res) {
+        try { localStorage.setItem('lbBetaBase', JSON.stringify(base)); localStorage.setItem('lbBetaCursor', String(cursor)); } catch (e) {}
+        if (res.accepted) pill('Cloudflare sync: synced ✓');
+        busy = false;
+      })
+      .catch(function (e) { busy = false; pill('Cloudflare sync error: ' + (e.message || e), true); });
+  }
+  window.LBBetaSync = { syncNow: syncNow, shop: SHOP };
+  function startSync() { setTimeout(syncNow, 1500); setInterval(syncNow, 20000); }
+  function loginBox(msg) {
+    if (document.getElementById('lb-beta-login')) return;
+    var d = document.createElement('div'); d.id = 'lb-beta-login';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(10,22,51,.92);display:flex;align-items:center;justify-content:center;padding:20px';
+    d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:24px;max-width:360px;width:100%;font-family:system-ui">' +
+      '<h2 style="margin:0 0 6px;color:#0d2b45">Lazy Billing Beta</h2>' +
+      '<p style="margin:0 0 16px;color:#555;font-size:14px">Beta login isi ID se hoga. Cloudflare sync isi ID ke data par chalega.</p>' +
+      '<label style="font-size:13px;color:#555">Email</label>' +
+      '<input id="lb-beta-email" value="' + BETA_EMAIL + '" readonly style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;margin:4px 0 12px">' +
+      '<label style="font-size:13px;color:#555">Password</label>' +
+      '<input id="lb-beta-pass" type="password" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;margin:4px 0 12px">' +
+      '<div id="lb-beta-login-err" style="color:#b3261e;font-size:13px;min-height:18px">' + (msg || '') + '</div>' +
+      '<button id="lb-beta-login-btn" style="width:100%;padding:13px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700;font-size:15px">Beta Login</button></div>';
+    document.body.appendChild(d);
+    document.getElementById('lb-beta-login-btn').onclick = function () {
+      var pass = document.getElementById('lb-beta-pass').value;
+      var err = document.getElementById('lb-beta-login-err');
+      if (!window.SB || !SB.auth) { err.textContent = 'Login taiyaar nahi, page refresh karo'; return; }
+      err.textContent = 'Login ho raha hai…';
+      SB.auth.signInWithPassword({ email: BETA_EMAIL, password: pass }).then(function (r) {
+        if (r.error) { err.textContent = r.error.message; return; }
+        d.remove(); pill('Beta login ho gaya ✓'); startSync();
+      }).catch(function (e) { err.textContent = e.message || e; });
+    };
+  }
+  function checkLogin() {
+    if (!window.SB || !SB.auth) { setTimeout(checkLogin, 1000); return; }
+    SB.auth.getSession().then(function (r) {
+      var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
+      if (email === BETA_EMAIL) startSync();
+      else if (email) { SB.auth.signOut(); loginBox('Ye ID Beta ke liye nahi hai. Beta ID se login karo.'); }
+      else loginBox('');
+    }).catch(function () { loginBox(''); });
+  }
+  if (document.body) checkLogin(); else document.addEventListener('DOMContentLoaded', checkLogin);
+})();
 
 </script>
 </body>
