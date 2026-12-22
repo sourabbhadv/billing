@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v194 (2.93)';window.LB_VERSION='v194 (2.93)';
+var APPV='Lazy Billing v196 (2.95)';window.LB_VERSION='v196 (2.95)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28150,6 +28150,307 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  wrap('saveDisp',function(no){return {no:no,n:tripCount(no)}},function(c){if(tripCount(c.no)===c.n)return false;var b=bl(c.no);if(!b)return false;stampRec(b);return true});
  wrap('undoTrip',function(no){return {no:no,n:tripCount(no)}},function(c){if(tripCount(c.no)===c.n)return false;var b=bl(c.no);if(!b)return false;stampRec(b);return true});
 })();
+</script>
+<script id="personal-supabase-sync">
+/* Lazy Billing personal Supabase record sync v195/v196.
+   Master ID only. Drive sync/backup is untouched and remains the safety copy.
+   Server RPC rejects stale rec_u, so an old device cannot revert a newer edit. */
+(function (root) {
+  'use strict';
+  var MASTER = 'ashirwadtilesgondia@gmail.com';
+  var KNOWN = ['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
+  function clone(o){return o==null?o:JSON.parse(JSON.stringify(o))}
+  function stable(o){
+    return JSON.stringify(o,function(k,v){
+      if(k==='_u')return undefined;
+      if(v&&typeof v==='object'&&!Array.isArray(v)){
+        var r={};Object.keys(v).sort().forEach(function(x){r[x]=v[x]});return r;
+      }
+      return v;
+    });
+  }
+  function hash(o){
+    var s=stable(o)||'null',h=5381,i;
+    for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;
+    return (h>>>0).toString(36)+':'+s.length;
+  }
+  function colsOf(D){
+    var out=KNOWN.slice();
+    Object.keys(D||{}).forEach(function(c){
+      if(out.indexOf(c)>=0||c.charAt(0)==='_')return;
+      var a=D[c];
+      if(Array.isArray(a)&&a.length&&a.every(function(r){return r&&typeof r==='object'&&!Array.isArray(r)&&r.id!=null}))out.push(c);
+    });
+    return out;
+  }
+  function metaOf(D){
+    var cols=colsOf(D),m={};
+    Object.keys(D||{}).forEach(function(k){
+      if(k.charAt(0)==='_'||cols.indexOf(k)>=0)return;
+      m[k]=clone(D[k]);
+    });
+    return m;
+  }
+  function metaU(D){
+    var u=0;Object.keys((D&&D._mt)||{}).forEach(function(k){u=Math.max(u,+D._mt[k]||0)});return u;
+  }
+  function snapshot(D){
+    var out={};
+    colsOf(D).forEach(function(c){
+      (D[c]||[]).forEach(function(r){
+        if(!r||r.id==null)return;
+        var id=String(r.id),k=c+'/'+id;
+        out[k]={coll:c,rec_id:id,data:r,rec_u:+r._u||0,deleted:false,hash:hash(r)};
+      });
+    });
+    var m=metaOf(D);
+    out['_meta/main']={coll:'_meta',rec_id:'main',data:m,rec_u:metaU(D),deleted:false,hash:hash(m)};
+    Object.keys((D&&D._del)||{}).forEach(function(k){
+      var i=k.indexOf('/');if(i<1)return;
+      var c=k.slice(0,i),id=k.slice(i+1),u=+D._del[k]||0;
+      if(c==='trip')return;
+      if(!out[k]||u>=out[k].rec_u)out[k]={coll:c,rec_id:id,data:null,rec_u:u,deleted:true,hash:'del:'+u};
+    });
+    return out;
+  }
+  function diff(D,base,now){
+    now=now||Date.now();
+    var snap=snapshot(D),rows=[],stamped=false;
+    Object.keys(snap).forEach(function(k){
+      var r=snap[k],b=base[k];
+      if(b&&b.hash===r.hash&&b.deleted===r.deleted&&(+b.rec_u||0)>=(+r.rec_u||0))return;
+      if(!r.deleted&&b&&b.hash!==r.hash&&(+r.rec_u||0)<=(+b.rec_u||0)){
+        r.rec_u=Math.max(now,(+b.rec_u||0)+1);
+        if(r.coll==='_meta'){D._mt=D._mt||{};D._mt.__personal=r.rec_u;}
+        else if(r.data)r.data._u=r.rec_u;
+        r.hash=hash(r.data);stamped=true;
+      }
+      if(!r.deleted&&!r.rec_u){
+        /* Legacy records without _u: seed at 1, never as a fresh edit.
+           A real later edit gets Date.now() through the branch above. */
+        r.rec_u=1;
+        if(r.coll!=='_meta'&&r.data&&!r.data._u)r.data._u=1;
+      }
+      rows.push({coll:r.coll,rec_id:r.rec_id,data:r.deleted?null:clone(r.data),rec_u:r.rec_u,deleted:r.deleted,hash:r.hash});
+    });
+    /* Absence alone is never a delete. Only explicit D._del tombstones above
+       can delete, so a small/old device cannot erase the large dataset. */
+    return {rows:rows,snapshot:snap,stamped:stamped};
+  }
+  function applyRemote(D,rows){
+    var changed=0,conflicts=0;
+    D._del=D._del||{};
+    (rows||[]).forEach(function(r){
+      var k=r.coll+'/'+r.rec_id,u=+r.rec_u||0;
+      if(r.coll==='_meta'){
+        if(r.deleted)return;
+        if(u>=metaU(D)){
+          var cols=colsOf(D);
+          Object.keys(D).forEach(function(key){if(key.charAt(0)!=='_'&&cols.indexOf(key)<0)delete D[key]});
+          Object.keys(r.data||{}).forEach(function(key){D[key]=clone(r.data[key])});
+          D._mt=D._mt||{};D._mt.__personal=u;changed++;
+        }
+        return;
+      }
+      D[r.coll]=D[r.coll]||[];
+      var i=D[r.coll].findIndex(function(x){return String(x.id)===String(r.rec_id)});
+      var local=i>=0?D[r.coll][i]:null,lu=local?(+local._u||0):0;
+      var tomb=+D._del[k]||0;
+      if(r.deleted){
+        if(u>=lu&&u>=tomb){
+          if(i>=0){D[r.coll].splice(i,1);changed++;}
+          if(D._del[k]!==u){D._del[k]=u;changed++;}
+        }
+        return;
+      }
+      if(tomb>u)return;
+      if(!local){
+        var rec=clone(r.data);rec.id=r.rec_id;rec._u=u;D[r.coll].push(rec);changed++;
+      }else if(u>lu){
+        var rec2=clone(r.data);rec2.id=r.rec_id;rec2._u=u;D[r.coll][i]=rec2;changed++;
+        if(D._del[k]&&D._del[k]<=u)delete D._del[k];
+      }else if(u===lu&&hash(local)!==r.hash){
+        conflicts++; /* keep local; next diff stamps it newer and pushes */
+      }
+    });
+    return {changed:changed,conflicts:conflicts};
+  }
+  function baseFromRows(rows){
+    var base={};
+    (rows||[]).forEach(function(r){
+      base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:+r.rec_u||0,deleted:!!r.deleted,hash:r.hash};
+    });
+    return base;
+  }
+
+  var Core={MASTER:MASTER,KNOWN:KNOWN,hash:hash,colsOf:colsOf,snapshot:snapshot,diff:diff,applyRemote:applyRemote,baseFromRows:baseFromRows};
+  root.LBPSCore=Core;
+  if(typeof module!=='undefined'&&module.exports){module.exports=Core;return;}
+  if(!root.document)return;
+
+  var state={started:false,busy:false,base:{},cursor:{upd:'epoch',coll:'',rec_id:''},queue:[],lastError:'',lastSync:0,seeded:false};
+  root.lbPersonalSync=state;
+
+  function email(){
+    try{return String(root.__sbSess&&root.__sbSess.user&&root.__sbSess.user.email||localStorage.getItem('sbEml')||'').toLowerCase()}catch(e){return ''}
+  }
+  function enabled(){
+    if(email()!==MASTER)return false;
+    if(/test\.lazybilling\.in$/.test(location.hostname))return false; /* Beta guard blocks Supabase */
+    try{if(localStorage.getItem('lbPsOn')==='0')return false}catch(e){}
+    return !!(root.SB&&root.SB.rpc&&root.D);
+  }
+  function idb(mode,val){
+    return new Promise(function(res,rej){
+      if(!root.indexedDB)return rej(new Error('no indexeddb'));
+      var rq=indexedDB.open('lbPersonalSync',1);
+      rq.onupgradeneeded=function(){if(!rq.result.objectStoreNames.contains('kv'))rq.result.createObjectStore('kv')};
+      rq.onerror=function(){rej(rq.error)};
+      rq.onsuccess=function(){
+        var db=rq.result;
+        try{
+          var tx=db.transaction('kv',mode==='put'?'readwrite':'readonly');
+          var q=mode==='put'?tx.objectStore('kv').put(val,'state'):tx.objectStore('kv').get('state');
+          tx.oncomplete=function(){try{db.close()}catch(e){}res(q&&q.result)};
+          tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)};
+        }catch(e){rej(e)}
+      };
+    });
+  }
+  function persist(){
+    return idb('put',{base:state.base,cursor:state.cursor,queue:state.queue,seeded:state.seeded}).catch(function(){});
+  }
+  function restore(){
+    return idb('get').then(function(v){
+      if(v&&typeof v==='object'){
+        state.base=v.base||{};state.cursor=v.cursor||state.cursor;
+        state.queue=Array.isArray(v.queue)?v.queue:[];state.seeded=!!v.seeded;
+      }
+    }).catch(function(){});
+  }
+  function status(t){
+    state.lastStatus=t;
+    try{console.info('[personal-sync]',t)}catch(e){}
+  }
+  function saveLocal(){
+    try{localStorage.setItem('sb',JSON.stringify(root.D))}catch(e){}
+    if(typeof root.softRender==='function')root.softRender();
+    else if(typeof root.render==='function')root.render();
+  }
+  function pullAll(){
+    var all=[],cursor=state.cursor;
+    function next(){
+      return Promise.resolve(root.SB.rpc('personal_sync_pull',{
+        p_since:cursor.upd==='epoch'?'1970-01-01T00:00:00Z':cursor.upd,
+        p_coll:cursor.coll||'',p_rec_id:cursor.rec_id||'',p_limit:1000
+      })).then(function(r){
+        if(r&&r.error)throw new Error(r.error.message||'pull failed');
+        var rows=(r&&r.data)||[];
+        all=all.concat(rows);
+        if(rows.length){
+          var last=rows[rows.length-1];
+          cursor={upd:last.upd,coll:last.coll,rec_id:last.rec_id};
+        }
+        if(rows.length===1000)return next();
+        state.cursor=cursor;
+        return all;
+      });
+    }
+    return next();
+  }
+  function pushRows(rows){
+    var accepted=[],rejected=[];
+    function next(i){
+      if(i>=rows.length)return Promise.resolve({accepted:accepted,rejected:rejected});
+      var part=rows.slice(i,i+200);
+      return Promise.resolve(root.SB.rpc('personal_sync_push',{p_rows:part})).then(function(r){
+        if(r&&r.error)throw new Error(r.error.message||'push failed');
+        var byKey={};
+        ((r&&r.data)||[]).forEach(function(x){byKey[x.coll+'/'+x.rec_id]=x});
+        part.forEach(function(row){
+          var x=byKey[row.coll+'/'+row.rec_id];
+          if(x&&x.accepted)accepted.push(row);else rejected.push(row);
+        });
+        return next(i+200);
+      });
+    }
+    return next(0);
+  }
+  function round(why){
+    if(state.busy||!enabled())return Promise.resolve(false);
+    state.busy=true;
+    return pullAll().then(function(remote){
+      var applied=applyRemote(root.D,remote);
+      var remoteBase=baseFromRows(remote);
+      Object.keys(remoteBase).forEach(function(k){
+        if(!state.base[k]||remoteBase[k].rec_u>=state.base[k].rec_u)state.base[k]=remoteBase[k];
+      });
+      if(applied.changed)saveLocal();
+
+      var d=diff(root.D,state.base,Date.now());
+      if(d.stamped)saveLocal();
+      var byKey={};
+      state.queue.concat(d.rows).forEach(function(r){byKey[r.coll+'/'+r.rec_id]=r});
+      var rows=Object.keys(byKey).map(function(k){return byKey[k]});
+      if(!rows.length){
+        state.seeded=true;state.lastSync=Date.now();state.lastError='';
+        status('synced, no changes');
+        return persist().then(function(){return true});
+      }
+      status('pushing '+rows.length+' changed record(s)');
+      return pushRows(rows).then(function(res){
+        res.accepted.forEach(function(r){
+          state.base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:r.rec_u,deleted:r.deleted,hash:r.hash};
+        });
+        state.queue=res.rejected;
+        state.seeded=true;state.lastSync=Date.now();state.lastError='';
+        if(res.rejected.length){
+          /* Server has a newer copy. Reset cursor once and pull it next round;
+             the stale local row was not accepted and cannot revert the edit. */
+          state.cursor={upd:'epoch',coll:'',rec_id:''};
+          status(res.rejected.length+' stale record(s) rejected by server; pulling newer copy');
+          return persist().then(function(){state.busy=false;return round('rejected')});
+        }
+        status('synced '+res.accepted.length+' record(s)');
+        return persist().then(function(){return true});
+      });
+    }).catch(function(e){
+      state.lastError=String(e&&e.message||e);
+      status('waiting: '+state.lastError);
+      /* Offline / table not applied yet: queue current diff for later. */
+      try{state.queue=diff(root.D,state.base,Date.now()).rows}catch(_){}
+      return persist().then(function(){return false});
+    }).then(function(v){state.busy=false;return v},function(){state.busy=false;return false});
+  }
+  var timer=null;
+  function schedule(ms){
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(function(){round('scheduled')},ms==null?900:ms);
+  }
+  function start(){
+    if(state.started||!enabled())return;
+    state.started=true;
+    restore().then(function(){return round('start')});
+    setInterval(function(){if(!document.hidden)round('poll')},20000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)schedule(300)});
+    root.addEventListener('online',function(){schedule(300)});
+    var origSave=root.save;
+    if(typeof origSave==='function'&&!origSave.__lbPs){
+      var wrapped=function(){var r=origSave.apply(this,arguments);schedule(900);return r};
+      wrapped.__lbPs=1;root.save=wrapped;
+      try{eval('save=wrapped')}catch(e){}
+    }
+    status('started for master ID; Drive backup remains on');
+  }
+  state.round=round;state.start=start;state.enabled=enabled;
+  var tries=0;
+  var boot=setInterval(function(){
+    tries++;
+    if(enabled()){clearInterval(boot);start();}
+    else if(tries>120)clearInterval(boot);
+  },1000);
+})(typeof window!=='undefined'?window:globalThis);
+
 </script>
 </body>
 
