@@ -1696,12 +1696,11 @@ function impRun(x,rep){
  delete x._del;delete x._mt;
  var hasCur=(D.bills.length+D.pays.length+D.parties.length+D.items.length)>0;
  var snapP=hasCur&&window.lbSafetySnapshot?window.lbSafetySnapshot(rep?'pre-restore-replace':'pre-restore-merge'):Promise.resolve(true);
- try{localStorage.setItem('sbGuardBackup',JSON.stringify(D))}catch(e){}
+ impMsg('Restore shuru ho raha hai... safety copy ban rahi hai, page band mat karo.');
  Promise.resolve(snapP).then(function(ok){
-  if(hasCur&&!ok){alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed. Save a backup file first, then restore.');return}
+  if(hasCur&&!ok){impMsg('');alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed. Save a backup file first, then restore.');return}
   try{localStorage.removeItem('sbGuardBackup')}catch(e){}
-  if(rep){try{dlBk()}catch(e){}}
-  impRunGo(x,rep,cols,db)},function(){alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed.')})}
+  impRunGo(x,rep,cols,db)},function(){impMsg('');alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed.')})}
 function impRunGo(x,rep,cols,db){
  IMPORTING=1;impMsg('Please wait... putting the data in the app');
  setTimeout(function(){
@@ -1713,17 +1712,19 @@ function impRunGo(x,rep,cols,db){
   if(Array.isArray(x.sls)){D.sls=D.sls||[];x.sls.forEach(function(r){if(r&&r.id)upsertRaw('sls',r.id,r)})}
   if(x.shop&&(rep||!D.shop||/^my business$/i.test(D.shop)))D.shop=x.shop;
    if(x.ps)restoreSettings(x.ps,rep);
-  D.seq=Math.max(+D.seq||1,+x.seq||1);BC=null;
+  D.seq=Math.max(+D.seq||1,+x.seq||1);BC=null;if(window.CE)CE.c=null;
   try{openP=null;viewB=null;openB=null}catch(e){}
   if(rep)window.__lbReplacePending=1;
   local();
   if(!db){var doneMsg=window.__LB_BETA__?(rep?'Beta copy ready hai: purana Beta data hata kar backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.':'Beta copy ready hai: backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.'):(rep?'Old data erased and backup restored on this device.':'Backup merged into the app on this device.');
-   var lsOk=false;try{var _sb=localStorage.getItem('sb');lsOk=!!_sb&&JSON.parse(_sb).bills.length===D.bills.length}catch(e){}
-   if(lsOk){IMPORTING=0;impMsg('');render();return alert(doneMsg)}
    impMsg('Saving restored data on this device... please do not close this page.');
+   var exp={bills:D.bills.length,pays:D.pays.length,parties:D.parties.length,items:D.items.length};
    var saveP=window.__lbSaveNow?window.__lbSaveNow():Promise.reject(new Error('storage'));
-   return Promise.resolve(saveP).then(function(){IMPORTING=0;impMsg('');render();alert(doneMsg)},
-    function(){IMPORTING=0;impMsg('');render();alert('Restore screen par aa gaya hai, lekin is device par save nahi ho paya (storage full ya band hai). Page band mat karo. Kuch jagah khaali karke backup file se dobara restore karo, warna page band karte hi purana data wapas aa sakta hai.')})}
+   return Promise.resolve(saveP).then(function(){return window.__lbVerifySaved?window.__lbVerifySaved(exp):true}).then(function(ok){
+    IMPORTING=0;impMsg('');
+    if(ok){alert(doneMsg+'\n\nVerify ho gaya: '+exp.bills+' bills, '+exp.pays+' payments, '+exp.parties+' parties, '+exp.items+' items save hain. Page band karke dobara kholo, yahi data milega.');setTimeout(function(){try{render()}catch(e){}},50)}
+    else{alert('Restore save verify nahi hua, isliye success nahi bol sakte. Page band mat karo. Backup file se dobara restore karo.');setTimeout(function(){try{render()}catch(e){}},50)}},
+    function(){IMPORTING=0;impMsg('');alert('Restore screen par aa gaya hai, lekin is device par save nahi ho paya (storage full ya band hai). Page band mat karo. Kuch jagah khaali karke backup file se dobara restore karo, warna page band karte hi purana data wapas aa sakta hai.')})}
   wipe.then(function(){var ch=Promise.resolve();
    cols.forEach(function(c){ch=ch.then(function(){return db.bulk(c,x[c]||[],function(i,n){impMsg('Saving on this device: '+c+' '+i+' of '+n+' . Please do not close this page.')}).then(function(){(x[c]||[]).forEach(function(r){SM[c+'/'+r.id]=cs(r)})})})});
    return ch}).then(function(){IMPORTING=0;impMsg('');render();alert(rep?'Done! Old data erased. Only the backup data is now in the app on this device.':'Done! The backup is merged into your data on this device.')})
@@ -3762,7 +3763,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v184 (2.83)';window.LB_VERSION='v184 (2.83)';
+var APPV='Lazy Billing v186 (2.85)';window.LB_VERSION='v186 (2.85)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4618,10 +4619,10 @@ var CE={c:null,t:0,EST:{}};window.CE=CE;
 CE.pct=function(){var v=PS().estp;v=(v==null||v==='')?10:+v;return isNaN(v)?10:Math.max(0,Math.min(90,v))};
 CE.setPct=function(v){v=+v;if(isNaN(v)||v<0||v>90)return alert('Enter a profit % between 0 and 90');PS().estp=v;save();render()};
 CE.lots={};CE.avg={};CE.on=function(){return PS().est!==0};CE.noBuy=function(i){if(i.pass)return false;CE.get();return !!i.est||(!(+i.buy>0)&&!CE.lots[i.id])};
-function ik(l){return (l.iid&&I(l.iid))||findI(l.name)||null}
+function ik(l){var b=CE._byId;if(b)return (l.iid&&b[l.iid])||CE._byName[String(l.name||'').trim().toLowerCase()]||null;return (l.iid&&I(l.iid))||findI(l.name)||null}
 function ord(e){return e.t==='a'?0:e.t==='p'?1:e.t==='r'?2:e.t==='o'?3:4}
 CE.build=function(){
- var M=new Map(),ev={},p=CE.pct()/100,on=CE.on();CE.lots={};CE.avg={};
+ var M=new Map(),ev={},p=CE.pct()/100,on=CE.on();CE.lots={};CE.avg={};CE._byId={};CE._byName={};D.items.forEach(function(i){CE._byId[i.id]=i;CE._byName[String(i.name||'').trim().toLowerCase()]=i});
  try{
  function push(i,e){(ev[i.id]=ev[i.id]||[]).push(e)}
  D.bills.forEach(function(b){if(b.x)return;var sub=0;(b.lines||[]).forEach(function(l){sub+=+l.amt||0});var k=sub>0?Math.min(1,b.total/sub):1;
@@ -4678,7 +4679,7 @@ itemBuy=CE.unit;
 missNote=function(){var n=Object.keys(CE.EST).length;if(!n)return '';return CE.on()?'<div class="mu" style="margin-top:6px">ⓘ '+n+' item(s) sold have no purchase price, so their profit is assumed to be '+CE.pct()+'% of the sale price (approximate). Add the real price in Items → No purchase price to make it exact.</div>':'<div class="mu" style="margin-top:6px">⚠ '+n+' item(s) sold have no purchase price. Their cost is counted as 0, so profit looks higher than real. You can turn on the assumed profit in Settings.</div>'};
 var _rep=rep;rep=function(k){CE.EST={};return _rep.apply(this,arguments)};
 var _svC=save;save=function(){CE.c=null;return _svC.apply(this,arguments)};
-var _rnC=render;render=function(){CE.c=null;CE.EST={};return _rnC.apply(this,arguments)};
+var _rnC=render;render=function(){CE.EST={};return _rnC.apply(this,arguments)};
 
 /* ---- Items: separate list for items with no purchase price (same look as the existing Items screens) ---- */
 CE.cnt=function(){return D.items.filter(CE.noBuy).length};
@@ -8123,8 +8124,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
    /* a wiped/smaller data set must never overwrite today's bigger copy */
    if(ex&&(ex.bills||0)>cur+Math.max(5,Math.ceil((ex.bills||0)*0.02)))return false;
    return tx('snaps','readwrite',function(st){return st.put({day:key,ts:Date.now(),size:s.length,bills:cur,data:s})})
-    .then(function(){return snapsAll()})
-    .then(function(a){var daily=a.filter(function(o){return /^\d{4}-\d{2}-\d{2}$/.test(o.day)}),old=daily.slice(KEEP).concat(a.slice(90));if(!old.length)return true;return tx('snaps','readwrite',function(st){old.forEach(function(o){st.delete(o.day)})}).then(function(){return true})})})
+    .then(function(){return tx('snaps','readonly',function(st){return st.getAllKeys()})})
+   .then(function(keys){keys=(keys||[]).map(String).sort().reverse();var daily=keys.filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)}),old=daily.slice(KEEP).concat(keys.slice(90));if(!old.length)return true;return tx('snaps','readwrite',function(st){old.forEach(function(k){st.delete(k)})}).then(function(){return true})})})
    .then(function(r){if(r)LS('bkLocalAt',String(Date.now()));return r},function(){return false})}
  /* used before restore/merge/legacy-bring: unique snapshot, never overwritten */
  window.lbSafetySnapshot=function(tag){try{return localSnap(true,String(tag||'safety').replace(/[^a-z0-9-]/gi,''))}catch(e){return Promise.resolve(false)}};
@@ -12842,7 +12843,7 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
   var sg=K()+'|'+(D.bills||[]).length+'|'+(D.pays||[]).length+'|'+(D.items||[]).length+'|'+(D.parties||[]).length;
   if(!dirty&&!forceNext&&sg===lastSig)return;
   forceNext=0;
-  var s;try{s=JSON.stringify(D)}catch(e){return}
+  var capT=Date.now(),s;try{s=JSON.stringify(D)}catch(e){return}
   busy=1;dirty=0;
   open().then(function(db){return get(db,K()).then(function(old){
    /* v131: another tab may have saved newer records to IndexedDB while
@@ -12857,7 +12858,7 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(ox._mt)Object.keys(ox._mt).forEach(function(k){if((ox._mt[k]||0)>(((D._mt||{})[k])||0)){D[k]=ox[k];D._mt=D._mt||{};D._mt[k]=ox._mt[k];added++}});
     if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
    return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
-  .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;sched()}})}
+  .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__idbCapT=capT;window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;clearTimeout(tmr);tmr=setTimeout(put,50)}})}
  function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
  try{
   window.local=local=function(){
@@ -12887,7 +12888,8 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(!o){o=String(localStorage.getItem('sbOwner')||'').toLowerCase()}
     if(o&&!localStorage.getItem('sbLegacyOwner')){try{localStorage.setItem('sbLegacyOwner',o)}catch(x){}}
     if(o&&o===e&&use(old))sched()})})}).catch(function(){}).then(sd)}
- window.__lbSaveNow=function(){var t0=Date.now();dirty=1;forceNext=1;put();return new Promise(function(res,rej){var iv=setInterval(function(){if(window.__idbOk&&window.__idbOk>=t0){clearInterval(iv);res(true)}else if(Date.now()-t0>20000){clearInterval(iv);rej(new Error('save timeout'))}},200)})};
+ window.__lbSaveNow=function(){var t0=Date.now();dirty=1;forceNext=1;put();return new Promise(function(res,rej){var iv=setInterval(function(){if(window.__idbCapT&&window.__idbCapT>=t0){clearInterval(iv);res(true)}else if(Date.now()-t0>30000){clearInterval(iv);rej(new Error('save timeout'))}},200)})};
+ window.__lbVerifySaved=function(exp){return open().then(function(db){return get(db,K()).then(function(r){try{db.close()}catch(e){}if(!r||!r.s)return false;var x;try{x=JSON.parse(r.s)}catch(e){return false}return (x.bills||[]).length===exp.bills&&(x.pays||[]).length===exp.pays&&(x.parties||[]).length===exp.parties&&(x.items||[]).length===exp.items})}).catch(function(){return false})};
  if(window.__LB_BETA__){try{var _WS=window.WebSocket;window.WebSocket=function(u,p){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _WS(u,p)};window.WebSocket.prototype=_WS.prototype}catch(e){}try{var _ES=window.EventSource;if(_ES)window.EventSource=function(u,o){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _ES(u,o)}}catch(e){}}
  restore();
  setTimeout(function(){forceNext=1;put()},6000);
@@ -23688,7 +23690,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v184 (2.83)';
+   d.textContent='Lazy Billing v186 (2.85)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
