@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v210 (3.09)';window.LB_VERSION='v210 (3.09)';
+var APPV='Lazy Billing v211 (3.10)';window.LB_VERSION='v211 (3.10)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -3778,15 +3778,21 @@ var APPV='Lazy Billing v210 (3.09)';window.LB_VERSION='v210 (3.09)';
    purana data bilkul nahi badalta. Bill/purchase ke saath wala payment
    list me alag entry nahi hai, isliye usko alag number nahi milta;
    sale return aur discount record bhi number nahi lete. */
-var _payNoCache=null,_payNoKey='';
+var _payNoCache=null,_payNoKey='',_payNoAt=0;
 function payNoEligible(x){return x&&!x.ret&&!x.disc&&!/^With (bill|purchase) #/.test(x.note||'')}
 function payNoMap(){
  var pays=(typeof D!=='undefined'&&D&&D.pays)||[];
  var key=pays.length+'|'+(pays.length?pays[pays.length-1].id:'')+'|'+(pays.length?pays[0].id:'');
- /* date edit ho jaye toh bhi number sahi rahe: halka sa checksum */
+ /* v211 lag fix: checksum har row par poori pays list gin raha tha
+    (8865 rows x 8865 = 7.8 crore loop, list render 2+ second).
+    Ab checksum 2 second me ek baar; beech me cache seedha milta hai.
+    Date edit 2 second ke andar dikh jayega, number galat nahi rahega. */
+ var now=Date.now();
+ if(_payNoCache&&_payNoKey.split('|').slice(0,3).join('|')===key&&(now-_payNoAt)<2000)return _payNoCache;
  var h=0;for(var i=0;i<pays.length;i++){var x=pays[i];h=(h+((+x.date||0)%1000003)*(i+1))%9007199254740991}
  key+='|'+h;
- if(_payNoCache&&_payNoKey===key)return _payNoCache;
+ if(_payNoCache&&_payNoKey===key){_payNoAt=now;return _payNoCache}
+ _payNoAt=now;
  var list=pays.filter(payNoEligible).slice().sort(function(a,b){
   return (a.date-b.date)||String(a.id).localeCompare(String(b.id))});
  var map={},ci=0,co=0;
