@@ -1444,7 +1444,7 @@ function profitOf(){var A={sale:0,sret:0,cogs:0,rcost:0,pur:0,pret:0,pid:0,pod:0
  D.bills.forEach(function(b){if(b.x||!inPer('rep',b.date))return;A.sale+=b.total;b.lines.forEach(function(l){var c=l.qty*itemBuy(l);A.cogs+=c;if(!itemBuy(l))A.miss[l.name]=1})});
  D.pays.forEach(function(x){if(x.x||!x.ret||!inPer('rep',x.date))return;A.sret+=x.amt;(x.lines||[]).forEach(function(l){A.rcost+=l.qty*itemBuy(l)})});
  D.docs.forEach(function(d){if(d.x||!inPer('rep',d.date))return;if(d.t==='pur')A.pur+=d.total;if(d.t==='pret')A.pret+=d.total});
- D.pays.forEach(function(x){if(x.x||!x.disc||!inPer('rep',x.date))return;if(x.out)A.pod+=x.amt;else A.pid+=x.amt});return A}
+ D.pays.forEach(function(x){if(x.x||x.ret||!inPer('rep',x.date))return;var dd=x.disc?(+x.amt||0):Math.max(+x.pdisc||0,0);if(!(dd>0))return;if(x.out)A.pod+=dd;else A.pid+=dd});return A}
 function plHtml(A,net,cost,gp){
  var G='color:#00b96b',R='color:#f0506e',bd='border-bottom:1px solid var(--bd,#e3e7ee)';
  function row(l,v,c,b){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 16px;font-size:15px'+(b?';font-weight:700':'')+'"><span>'+l+'</span><span style="white-space:nowrap;'+c+(b?';font-weight:700':'')+'">'+money(v)+'</span></div>'}
@@ -1813,15 +1813,21 @@ function vybConvert(Tb){
  /* pass 3: payments in/out and sale returns */
  T.forEach(function(t){
   var ty=t.txn_type,p,cash=rd(t.txn_cash_amount),dte=ts(t.txn_date,t.txn_time),note=str(t.txn_description);
-  if(ty===3||ty===4)cash=rd(cash+num(t.txn_discount_amount));
+  var pdsc=(ty===3||ty===4)?rd(t.txn_discount_amount):0;
+  if(pdsc>0)cash=rd(cash+pdsc);
   if(ty===3){
    p=party(t.txn_name_id);var left=cash;
    (links[t.txn_id]||[]).forEach(function(k){var b=billTx[k.inv];if(!b||!(k.amt>0))return;
     var a=Math.min(rd(k.amt),left);if(a<=0)return;left=rd(left-a);
-    out.pays.push({id:'y'+t.txn_id+'-'+k.inv,pid:p.id,date:dte,amt:a,note:'Against bill #'+b.no,bn:b.no})});
-   if(left>0.004)out.pays.push({id:'y'+t.txn_id,pid:p.id,date:dte,amt:left,note:note})}
+    var rec={id:'y'+t.txn_id+'-'+k.inv,pid:p.id,date:dte,amt:a,note:'Against bill #'+b.no,bn:b.no};
+    if(pdsc>0&&cash>0){var sh=rd(pdsc*a/cash);if(sh>0)rec.pdisc=Math.min(sh,a)}
+    out.pays.push(rec)});
+   if(left>0.004){var rec2={id:'y'+t.txn_id,pid:p.id,date:dte,amt:left,note:note};
+    if(pdsc>0&&cash>0){var sh2=rd(pdsc*left/cash);if(sh2>0)rec2.pdisc=Math.min(sh2,left)}
+    out.pays.push(rec2)}}
   else if(ty===4){
-   p=party(t.txn_name_id);if(cash>0)out.pays.push({id:'y'+t.txn_id,pid:p.id,date:dte,amt:cash,out:1,note:note})}
+   p=party(t.txn_name_id);if(cash>0){var rec3={id:'y'+t.txn_id,pid:p.id,date:dte,amt:cash,out:1,note:note};
+    if(pdsc>0)rec3.pdisc=Math.min(pdsc,cash);out.pays.push(rec3)}}
   else if(ty===21){
    p=party(t.txn_name_id);var tot=rd(num(t.txn_cash_amount)+num(t.txn_balance_amount));
    out.pays.push({id:'y'+t.txn_id,pid:p.id,date:dte,amt:tot,note:'Sale return',ret:1,lines:lines(t,false)});
@@ -3763,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v186 (2.85)';window.LB_VERSION='v186 (2.85)';
+var APPV='Lazy Billing v188 (2.87)';window.LB_VERSION='v188 (2.87)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -20746,7 +20752,7 @@ try{tagSaleTotals();declutterBackup()}catch(e){}
           x.pdisc = discount part. Actual cash/bank = amt - pdisc.
    Party balance uses amt (full cleared). Daily collection / cash /
    received-this-month use actual only (patched at source).
-   Discount is NOT counted in Profit & Loss (profitOf zeroed below).
+   Discount counts in Profit & Loss: given reduces profit, received adds to it.
    Old split pairs (main + disc record with lk) migrate into one
    record with a localStorage backup + totals guard/rollback.
    ===================================================================== */
@@ -20827,12 +20833,7 @@ if(typeof _save==='function'){
 }
 try{if(window.migratePayDisc())save()}catch(e){}
 
-/* ---------- P&L: payment discount never counts ---------- */
-if(typeof window.profitOf==='function'){
- var _po=window.profitOf;
- var wp=function(){var A=_po.apply(this,arguments);if(A){A.pid=0;A.pod=0}return A};
- window.profitOf=wp;try{profitOf=wp}catch(e){}
-}
+/* ---------- P&L: payment discount counts (given = expense, received = income) ---------- */
 
 /* ---------- unified create / edit form ---------- */
 function firms(){try{return window.firmList?firmList():[]}catch(e){return[]}}
@@ -20885,7 +20886,7 @@ window.vPayIn=function(){
   +'<input id="pa" type="number" inputmode="decimal" min="0" placeholder="0" value="'+escx(pdraft.amt)+'" oninput="pdraft.amt=this.value;pdTot()"></div>'
   +'<div><label class="pdf-l">'+(o?'Discount received (₹)':'Discount given (₹)')+'</label>'
   +'<input id="pdisc" type="number" inputmode="decimal" min="0" placeholder="0 (optional)" value="'+escx(pdraft.disc)+'" oninput="pdraft.disc=this.value;pdTot()"></div></div>'
-  +'<div class="mu" style="margin-top:6px;font-size:13px">Discount clears party balance with the payment. It is not cash and does not change Profit &amp; Loss.</div>'
+  +'<div class="mu" style="margin-top:6px;font-size:13px">Discount clears party balance with the payment. It is not cash. Discount given reduces Profit &amp; Loss; discount received adds to it.</div>'
   +'<label class="pdf-l">Note (optional)</label><input id="pnote" value="'+escx(pdraft.note||'')+'" oninput="pdraft.note=this.value">'
   +'<div class="pdsum"><span id="pdtotlab"></span><b id="pdtot"></b></div>'
   +'<button class="b" style="width:100%;margin-top:16px;min-height:50px;font-size:16px" onclick="savePin()">'+(pdraft.edit?'Save changes':'Save payment')+'</button>'
@@ -23690,7 +23691,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v186 (2.85)';
+   d.textContent='Lazy Billing v188 (2.87)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
