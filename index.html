@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v204 (3.03) Beta';window.LB_VERSION='v204 (3.03) Beta';
+var APPV='Lazy Billing v205 (3.04) Beta';window.LB_VERSION='v205 (3.04) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28836,7 +28836,7 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 
 </script>
 <script id="beta-cloudflare-sync">
-/* Lazy Billing Beta Cloudflare compressed sync v204.
+/* Lazy Billing Beta Cloudflare compressed sync v205.
    Sirf test.lazybilling.in par chalta hai. Beta me Drive live sync band,
    sync sirf Cloudflare Worker + D1 se. Live app ko haath nahi lagta. */
 (function () {
@@ -28985,23 +28985,21 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(10,22,51,.92);display:flex;align-items:center;justify-content:center;padding:20px';
     d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:24px;max-width:360px;width:100%;font-family:system-ui">' +
       '<h2 style="margin:0 0 6px;color:#0d2b45">Lazy Billing Beta</h2>' +
-      '<p style="margin:0 0 16px;color:#555;font-size:14px">Beta login isi ID se hoga. Cloudflare sync isi ID ke data par chalega.</p>' +
-      '<label style="font-size:13px;color:#555">Email</label>' +
-      '<input id="lb-beta-email" value="' + BETA_EMAIL + '" readonly style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;margin:4px 0 12px">' +
-      '<label style="font-size:13px;color:#555">Password</label>' +
-      '<input id="lb-beta-pass" type="password" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;margin:4px 0 12px">' +
-      '<div id="lb-beta-login-err" style="color:#b3261e;font-size:13px;min-height:18px">' + (msg || '') + '</div>' +
-      '<button id="lb-beta-login-btn" style="width:100%;padding:13px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700;font-size:15px">Beta Login</button></div>';
+      '<p style="margin:0 0 16px;color:#555;font-size:14px">Beta login sirf <b>' + BETA_EMAIL + '</b> se hoga. Cloudflare sync isi ID ke data par chalega.</p>' +
+      '<div id="lb-beta-login-err" style="color:#b3261e;font-size:13px;min-height:18px;margin-bottom:8px">' + (msg || '') + '</div>' +
+      '<button id="lb-beta-google-btn" style="width:100%;padding:13px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700;font-size:15px">Google se Beta Login karo</button>' +
+      '<p style="margin:12px 0 0;color:#777;font-size:12px;text-align:center">Google par yahi ID chuno. Dusri ID, master ID bhi, Beta me nahi chalegi.</p></div>';
     document.body.appendChild(d);
-    document.getElementById('lb-beta-login-btn').onclick = function () {
-      var pass = document.getElementById('lb-beta-pass').value;
+    document.getElementById('lb-beta-google-btn').onclick = function () {
       var err = document.getElementById('lb-beta-login-err');
       if (!window.SB || !SB.auth) { err.textContent = 'Login taiyaar nahi, page refresh karo'; return; }
-      err.textContent = 'Login ho raha hai…';
-      SB.auth.signInWithPassword({ email: BETA_EMAIL, password: pass }).then(function (r) {
-        if (r.error) { err.textContent = r.error.message; return; }
-        d.remove(); pill('Beta login ho gaya ✓'); startSync();
-      }).catch(function (e) { err.textContent = e.message || e; });
+      err.style.color = '#555'; err.textContent = 'Google login khul raha hai…';
+      SB.auth.signInWithOAuth({ provider: 'google', options: {
+        redirectTo: location.origin + location.pathname,
+        queryParams: { prompt: 'select_account', login_hint: BETA_EMAIL }
+      } }).then(function (r) {
+        if (r && r.error) { err.style.color = '#b3261e'; err.textContent = r.error.message; }
+      }).catch(function (e) { err.style.color = '#b3261e'; err.textContent = e.message || e; });
     };
   }
   function checkLogin() {
@@ -29009,7 +29007,7 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
     SB.auth.getSession().then(function (r) {
       var email = r && r.data && r.data.session && r.data.session.user && r.data.session.user.email;
       if (email === BETA_EMAIL) startSync();
-      else if (email) { SB.auth.signOut(); loginBox('Ye ID Beta ke liye nahi hai. Beta ID se login karo.'); }
+      else if (email) { SB.auth.signOut(); loginBox('Ye ID Beta ke liye nahi hai. Sirf ' + BETA_EMAIL + ' se Google login karo.'); }
       else loginBox('');
     }).catch(function () { loginBox(''); });
   }
