@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v199 (2.98)';window.LB_VERSION='v199 (2.98)';
+var APPV='Lazy Billing v200 (2.99)';window.LB_VERSION='v200 (2.99)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -8480,6 +8480,20 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  var $id=function(i){return document.getElementById(i)};
  var client=function(){return (ls('gdCid')||DEFAULT_GOOGLE_CLIENT_ID).trim()},email=function(){return (ls('gdEmail')||'').trim()};
  var lastId='',curFrom='',curChain=[],pend=null,lastScan=0,rescan=0,stamped={},stampedM={},races=0,gen=0,roundG=0,tok=null,exp=0,fileId=ls('lvFile')||null,folder=ls('gdFolder')||null,on=ls('lvOn')==='1',busy=false,timer=null,pollT=null,suppress=false,needTap=false,armed=false,lastStamp=ls('lvStamp')||'',lastMsg='';
+ /* v200: master ID par sync sirf Supabase se. Drive live-sync (merge/poll)
+    band, warna dual sync delete/edit ko ghuma deta tha. Google Drive sirf
+    daily backup file ke liye hai (gdOn/daily backup module untouched).
+    Baaki customers ke liye Drive live sync pehle jaisa. */
+ var MASTER='ashirwadtilesgondia@gmail.com';
+ function sessEmail(){try{return String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||ls('sbEml')||'').toLowerCase()}catch(e){return ''}}
+ function isMaster(){return sessEmail()===MASTER}
+ function stopForMaster(){if(!isMaster())return false;
+  var was=on||ls('lvOn')==='1';on=false;ls('lvOn',null);needTap=false;
+  if(timer){clearTimeout(timer);timer=null}if(pollT){clearTimeout(pollT);pollT=null}
+  var msg='Sync: Supabase. Google Drive daily backup is on.';
+  if(was||lastMsg!==msg)setStatus(msg);
+  var h=$id('sy');if(h&&/^Live\b/.test(h.textContent||''))h.textContent='';
+  return true}
  var base=loadBase(),dev=ls('lvDev')||(function(){var d='d'+Math.random().toString(36).slice(2,8);ls('lvDev',d);return d})();
  (function(){try{var o=JSON.parse(ls('lvTok')||'null');if(o&&o.t&&o.e>Date.now()+60000){tok=o.t;exp=o.e;var tm=o.m||'';setTimeout(function(){lockMail().then(function(lk){if(lk&&tm!==lk){tok=null;exp=0;ls('lvTok',null)}})},0)}}catch(e){}})();   /* login survives a refresh */
  function loadBase(){try{var b=JSON.parse(ls('lvBase')||'null');if(b&&b.h)return b}catch(e){}return {h:{},q:{},m:{}}}
@@ -8508,6 +8522,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function lg(m){try{var l=new Date().toLocaleTimeString('en-IN')+' '+m;if(LOGS.length&&LOGS[LOGS.length-1].slice(11)===l.slice(11))return;LOGS.push(l);if(LOGS.length>70)LOGS.shift();var e=$id('lvLg');if(e)e.textContent=LOGS.join('\n')}catch(x){}}
  /* "Compare with Drive": shows exactly which records differ between this device and the shared live file */
  window.lvCompare=function(){
+  if(stopForMaster()){lg('Master ID: sync Supabase se hai, Drive live file compare band hai.');return}
   if(!on||!tokOk()){lg('Compare: live sync is not connected on this device. Press Sync now first.');return}
   lg('Comparing this device with the Drive file...');var t=tok;
   ensureFile(t).then(function(id){if(!id)throw new Error('no live file in Drive yet');return readFile(t,id).then(function(R){return {id:id,R:R}})}).then(function(x){
@@ -8574,19 +8589,19 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ONE permanent tap listener: a tap anywhere renews the Google token when it is missing, expired or about to expire */
  var tapAt=0;
  document.addEventListener('click',function(){
-  if(!on||document.hidden)return;
+  if(stopForMaster()||!on||document.hidden)return;
   if(tok&&exp-Date.now()>4*60000)return;
   if(Date.now()-tapAt<4000)return;tapAt=Date.now();
   getTok(false,20*60000).then(function(){needTap=false;lastErr='';go('reconnect')},function(e){if(!tokOk())armTapE(e)})},true);
  /* renew in the background BEFORE the hour ends, with no tap (works where the browser allows it; a tap anywhere is the backup) */
  var lastBg=0;
  setInterval(function(){
-  if(!on||busy||document.hidden||!exp)return;
+  if(isMaster()||!on||busy||document.hidden||!exp)return;
   var left=exp-Date.now();
   if(left>6*60000||Date.now()-lastBg<75000)return;
   lastBg=Date.now();
   getTok(false,20*60000).then(function(){needTap=false;lastErr=''},function(){/* browser needs a tap: the next tap anywhere renews */})},15000);
- document.addEventListener('visibilitychange',function(){if(document.hidden||!on||busy||!exp)return;if(exp-Date.now()<6*60000){lastBg=Date.now();getTok(false,20*60000).then(function(){needTap=false;lastErr=''},function(){})}});
+ document.addEventListener('visibilitychange',function(){if(document.hidden||isMaster()||!on||busy||!exp)return;if(exp-Date.now()<6*60000){lastBg=Date.now();getTok(false,20*60000).then(function(){needTap=false;lastErr=''},function(){})}});
 
  /* ---------- Drive calls ---------- */
  function api(url,opt,t){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});if(!opt.method||opt.method==='GET'){opt.cache='no-store';opt.headers['Cache-Control']='no-cache';opt.headers['Pragma']='no-cache';url+=(url.indexOf('?')<0?'?':'&')+'_cb='+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -8910,6 +8925,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);if(res!=='race'&&gen===roundG)ls('lvDirtyAt',null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
  var n404=0,busySince=0,retryT=null,retryN=0;
  function go(why,quiet){
+  if(stopForMaster())return Promise.resolve();
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner()))){setStatus('Live sync is a Pro feature. Your data and Drive connection stay as they are.');return Promise.resolve()}
   if(!on)return Promise.resolve();
   if(busy){/* v193: Retry par chup-chaap kuch na hona band. Lambe samay atka sync fresh round se chalega; purana round Drive race-check se surakshit hai, merge hoga overwrite nahi. */
@@ -8942,6 +8958,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- when to run ---------- */
  var lastOffStamp=0;
  function schedule(){
+  if(stopForMaster())return; /* master: edit Supabase diff stamp karega, Drive dirty/stamp nahi */
   if(suppress)return;
   if(!ls('lvDirtyAt'))ls('lvDirtyAt',String(Date.now()));   /* first change not yet in Drive: its time, not sync time, decides conflicts */
   ls('lvDirty','1');   /* v194: sync band ho tab bhi unsaved-change ka nishan rahe, warna baad me poll 'same/Synced' bolkar edit chhod deta tha */
@@ -8954,13 +8971,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function pollBusyUi(){try{var a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return true;if(document.documentElement.classList.contains('is-scrolling'))return true;if(document.getElementById('mdl'))return true}catch(e){}return false}
  function poll(){
   clearTimeout(pollT);
+  if(stopForMaster())return;
   pollT=setTimeout(function(){
    if(on&&!document.hidden&&!busy&&!timer&&!tokOk()&&navigator.onLine!==false&&Date.now()-lastBg>60000){lastBg=Date.now();
     getTok(false,20*60000).then(function(){needTap=false;lastErr='';go('reconnect',1)},function(e){if(!tokOk())armTapE(e)})}
    if(on&&!document.hidden&&!busy&&!timer&&tokOk()&&navigator.onLine!==false){
     if(pollBusyUi()&&pollDefer<3){pollDefer++;poll();return}
     pollDefer=0;go('poll').then(poll,poll)}else poll()},POLL*pollBack)}
- function wake(){if(on&&!document.hidden)go('wake')}
+ function wake(){if(!stopForMaster()&&on&&!document.hidden)go('wake')}
  document.addEventListener('visibilitychange',wake);window.addEventListener('focus',wake);window.addEventListener('pageshow',wake);window.addEventListener('online',wake);
  window.addEventListener('beforeunload',function(){/* nothing to flush: every change is already saved on this device and marked dirty */});
  var oldSave=window.save;window.save=function(){try{if(base&&base.id)D._lvBase=base.id}catch(e){}var r=oldSave.apply(this,arguments);try{schedule()}catch(e){}return r};
@@ -8969,6 +8987,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     (If the browser blocks Google's window, "Tap once anywhere" connects it. Pressing Stop turns it off on this device until Start is pressed again.) */
  var autoBusy=false;
  function autoOn(){
+  if(stopForMaster())return;
   if(!(window.PLAN&&(PLAN.pro()||PLAN.owner())))return; /* live sync auto-start is Pro only */
   if(on||autoBusy||ls('lvOff')==='1'||document.hidden)return;
   autoBusy=true;
@@ -8977,7 +8996,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    if(!lk||on||!client())return;
    return devCheck(true).then(function(ok){if(!ok){devBlocked(1);return}if(on)return;on=true;ls('lvOn','1');ls('lvDirty','1');setStatus('Starting live sync...');poll();go('force');paint()})
   }).then(function(){autoBusy=false},function(){autoBusy=false})}
- setInterval(autoOn,15000);setTimeout(autoOn,1500);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
+ setInterval(autoOn,15000);setTimeout(autoOn,1500);setInterval(stopForMaster,2000);setTimeout(stopForMaster,300);document.addEventListener('visibilitychange',function(){if(!document.hidden)autoOn()});
 
  /* ---------- DEVICE LIMIT: Free 1 device, Pro 2 (+ paid extras), Ultra unlimited. Counted on Supabase (run batch2_devices.sql, batch2b_devices_fix.sql, batch2c_device_limits.sql). ---------- */
  var DEV_RECHECK=10*60000,DEV_GRACE=7*864e5;
@@ -9032,22 +9051,22 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
 
  /* ---------- buttons ---------- */
  window.lvStart=function(){
-  
+  if(stopForMaster())return;
   if(!client()){alert('First paste your Google Client ID (Backup > Google Drive Backup > One-time setup).');return}
   setStatus('Connecting to Google Drive...');
   getTok(true).then(function(){return devCheck(true).then(function(ok){if(!ok){devBlocked();return}on=true;ls('lvOn','1');ls('lvOff',null);ls('lvLim',null);ls('lvDirty','1');poll();return go('force')})},function(e){on=false;setStatus(e&&e.blocked?'The browser blocked the Google window. Press Start again.':String(e.message||e));paint()})};
- window.lvSyncNow=function(){if(!on)return window.lvStart();getTok(false).then(function(){return go('force')},function(e){setStatus(String(e.message||e))})};
+ window.lvSyncNow=function(){if(stopForMaster())return;if(!on)return window.lvStart();getTok(false).then(function(){return go('force')},function(e){setStatus(String(e.message||e))})};
  window.lvDisconnect=function(){on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;fileId=null;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');try{paint()}catch(e){}};
  window.lvStop=function(){if(!confirm('Stop live sync on this device? Your data stays here and in Drive.'))return;on=false;ls('lvOn',null);ls('lvOff','1');ls('lvTok',null);tok=null;exp=0;var h=$id('sy');if(h)h.textContent='';setStatus('Live sync is off on this device.');paint()};
  function ago(t){if(!t)return 'never';var m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':new Date(t).toLocaleString('en-IN')}
  function isP(){return window.innerWidth<900}
- function cardM(){return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
+ function cardM(){if(isMaster())return '<div class="mg"><div class="mgt">Sync \u00b7 Supabase</div><div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Is account par sync Supabase se hota hai. Google Drive sirf daily backup file ke liye hai, neeche wala daily backup chalta rahega.</div><div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||'Sync: Supabase. Google Drive daily backup is on.')+'</span></div></div>';return '<div class="mg"><div class="mgt">Live sync (several phones / computers)'+' \u00B7 '+devLbl()+'</div>'+
    '<div class="gdst" style="font-size:13px;color:var(--k99,#4a5068);line-height:1.45;padding:2px 0 10px">Keeps one live file in your Google Drive. On every device connect the <b>same Google Drive account</b> (shown under Google Drive Backup). Different from the daily backups.</div>'+
    '<div class="mr"><span>Status</span><span id="lvSt" style="text-align:right;font-size:13px;color:var(--k99,#4a5068);max-width:60%">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</span></div><div id="lvDg" style="font-size:11.5px;color:var(--k297,#6b7390);padding:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
    '<button class="b gdfull" style="width:100%;padding:13px;font-size:15px;margin:6px 0" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+
    '<button class="s gdfull" style="width:100%;padding:11px;margin:0 0 6px" onclick="lvDevices()">My devices</button>'+
    (on?'<div class="mr" style="color:var(--k227,#d93025);font-weight:600" onclick="lvStop()"><span>Stop live sync on this device</span></div>':'')+'</div>'}
- function cardD(){return '<div class="card" style="max-width:760px"><b style="font-size:16px">Live sync (several devices)'+' \u00B7 '+devLbl()+'</b>'+
+ function cardD(){if(isMaster())return '<div class="card" style="max-width:760px"><b style="font-size:16px">Sync \u00b7 Supabase</b><p class="mu" style="margin:5px 0">Is account par sync Supabase se hota hai. Google Drive sirf daily backup file ke liye hai, neeche wala daily backup chalta rahega.</p><div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||'Sync: Supabase. Google Drive daily backup is on.')+'</div></div>';return '<div class="card" style="max-width:760px"><b style="font-size:16px">Live sync (several devices)'+' \u00B7 '+devLbl()+'</b>'+
    '<p class="mu" style="margin:5px 0">Keeps one live file in your Google Drive ("'+FILE+'"). On every phone or computer connect the <b>same Google Drive account</b> (shown under Google Drive backup). Each device checks about every 6 seconds while the app is open and merges bills and payments, so devices do not overwrite each other. This is separate from the daily backups below.</p>'+
    '<div id="lvSt" class="mu" style="margin:8px 0">'+esc(lastMsg||(on?'Starting...':'Off on this device'))+'</div><div id="lvDg" class="mu" style="font-size:12px;margin:0 0 8px">'+esc(diag())+'</div><pre id="lvLg" style="font-size:11px;max-height:150px;overflow:auto;background:var(--k301,#f4f5f9);border-radius:8px;padding:6px;margin:0 0 8px;white-space:pre-wrap">'+esc(LOGS.join('\n'))+'</pre><button class="s" onclick="lvCopy()" style="margin-bottom:8px">Copy log</button> <button class="s" onclick="lvCompare()" style="margin-bottom:8px">Compare with Drive</button>'+
    '<div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button class="b" onclick="lvSyncNow()">'+(on?'Sync now':'Start live sync')+'</button>'+(on?'<button class="s" onclick="lvStop()">Stop on this device</button>':'')+'<button class="s" onclick="lvDevices()">My devices</button></div></div>'}
@@ -17321,6 +17340,7 @@ try{
   var ss=window.__sbSess;if(!ss||!ss.user||!ss.user.email)return;
   if(window.PLAN&&PLAN.ready&&!PLAN.ready())return;
   var email=String(ss.user.email).toLowerCase();
+  if(email==='ashirwadtilesgondia@gmail.com')return; /* v200: master sync Supabase se, Drive toast/wizard nahi */
   if(doneFor===email)return;doneFor=email;
   if(!pro()){toast('Live sync is a Pro feature. Your billing data stays on this device.');return}
   if(connected()){
@@ -28156,7 +28176,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
 </script>
 <script id="personal-supabase-sync">
 /* Lazy Billing personal Supabase record sync v195/v196.
-   Master ID only. Drive sync/backup is untouched and remains the safety copy.
+   Master ID only. v200: Drive live sync band hai master par; Google Drive sirf daily backup file ke liye hai.
    Server RPC rejects stale rec_u, so an old device cannot revert a newer edit. */
 (function (root) {
   'use strict';
