@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v198 (2.97)';window.LB_VERSION='v198 (2.97)';
+var APPV='Lazy Billing v199 (2.98)';window.LB_VERSION='v199 (2.98)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -28371,23 +28371,32 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     }).catch(function(){});
   }
   function status(t){
-    state.lastStatus=t;
+    var prev=state.lastStatus;state.lastStatus=t;
     try{console.info('[personal-sync]',t)}catch(e){}
     try{
       if(email()!==MASTER||!root.document||!document.body)return;
       var el=document.getElementById('lbPsStatus');
+      var isErr=/waiting|fail|error|reject/i.test(t);
+      var isSynced=/^synced/.test(t);
+      /* v199: synced/no-changes patti har poll par dobara nahi aayegi.
+         Sirf pushing ke turant baad 4 second dikhegi, phir khud gayab.
+         Error par laal patti wajah ke saath rahegi, pushing par chhoti patti. */
+      if(isSynced&&!/^pushing/.test(prev||'')){
+        clearTimeout(state._hideT);
+        if(el)el.remove();
+        return;
+      }
       if(!el){
         el=document.createElement('div');el.id='lbPsStatus';
-        el.style.cssText='position:fixed;left:10px;right:10px;bottom:74px;z-index:55;background:#0d2b45;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.25);cursor:pointer';
+        el.style.cssText='position:fixed;left:10px;right:auto;max-width:85vw;bottom:74px;z-index:55;background:#0d2b45;color:#fff;border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.25);cursor:pointer';
         el.title='Tap to retry Supabase sync';
         el.onclick=function(){state.busy=false;round('tap')};
         document.body.appendChild(el);
       }
-      var total=Object.keys(state.base||{}).length;
-      el.textContent='Supabase sync: '+t+(total?' · '+total+' records on server':'');
-      el.style.background=/waiting|fail|error|reject/i.test(t)?'#8b1e1e':'#0d2b45';
+      el.textContent=isSynced?'Supabase sync: synced \u2713':'Supabase sync: '+t;
+      el.style.background=isErr?'#8b1e1e':'#0d2b45';
       clearTimeout(state._hideT);
-      if(/^synced/.test(t))state._hideT=setTimeout(function(){try{el.remove()}catch(e){}},12000);
+      if(isSynced)state._hideT=setTimeout(function(){try{el.remove()}catch(e){}},4000);
     }catch(e){}
   }
   function saveLocal(){
