@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v201 (3.00)';window.LB_VERSION='v201 (3.00)';
+var APPV='Lazy Billing v202 (3.01)';window.LB_VERSION='v202 (3.01)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -10077,7 +10077,7 @@ window.bcNext=function(){
 (function(){
  var MODES=['Cash','UPI','Bank Transfer','Cheque'];
  var st=document.createElement('style');
- st.textContent='.dkr select{height:38px;border:1px solid var(--k27,#cfd5e3);border-radius:4px;background:var(--k26,#fff);padding:0 8px;width:100%;font-size:14px;color:var(--k131,#2d3350)}.mptc{margin:6px 0 4px}.mptc .mptl{font-size:13px;color:var(--k79,#6b7280);margin-bottom:6px}.mptc .mptb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mptc button{min-height:46px;border:1.5px solid var(--k27,#cfd5e3);background:var(--k26,#fff);color:var(--k131,#2d3350);border-radius:10px;font-size:15px;font-weight:600}.mptc button.on{background:var(--k60,#1a73e8);border-color:var(--k28,#1a73e8);color:var(--k1,#fff)}';
+ st.textContent='.dkr select{height:38px;border:1px solid var(--k27,#cfd5e3);border-radius:4px;background:var(--k26,#fff);padding:0 8px;width:100%;font-size:14px;color:var(--k131,#2d3350)}.mptc{margin:6px 0 4px}.mptc .mptl{font-size:13px;color:var(--k79,#6b7280);margin-bottom:6px}.mptc select{width:100%;min-height:46px;border:1.5px solid var(--k27,#cfd5e3);background:var(--k26,#fff);color:var(--k131,#2d3350);border-radius:10px;font-size:15px;font-weight:600;padding:0 12px;box-sizing:border-box}';
  document.head.appendChild(st);
  window.mptSet=function(v){if(window.pdraft)pdraft.pt=v;[].forEach.call(document.querySelectorAll('.mptc button'),function(b){b.classList.toggle('on',b.getAttribute('data-m')===v)})};
  var _vpi=vPayIn;
@@ -10085,7 +10085,7 @@ window.bcNext=function(){
   if(!isM()||typeof h!=='string')return h;
   if(!pdraft.pt)pdraft.pt='Cash';
   var k='<button class="b" style="width:100%;margin-top:6px" onclick="savePin()">',i=h.indexOf(k);if(i<0)return h;
-  var c='<div class="mptc"><div class="mptl">'+(pdraft.out?'Paid by':'Received by')+'</div><div class="mptb">'+MODES.map(function(m){return '<button type="button" data-m="'+m+'" class="'+(pdraft.pt===m?'on':'')+'" onclick="mptSet(this.getAttribute(\'data-m\'))">'+m+'</button>'}).join('')+'</div></div>';
+  var c='<div class="mptc"><div class="mptl">'+(pdraft.out?'Paid by':'Received by')+'</div><select onchange="mptSet(this.value)">'+MODES.map(function(m){return '<option'+((pdraft.pt||'Cash')===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div>';
   return h.slice(0,i)+c+h.slice(i)};
  var _sp=savePin;
  savePin=function(){
@@ -10214,7 +10214,7 @@ window.bcNext=function(){
  window.dcMode=function(m){DC.m=(DC.m===m)?'all':m;render()};
  window.dcTally=function(key,v){var p=PS();p.tally=p.tally||{};D.ps=p;var r=p.tally[tKey(DC.a)]=p.tally[tKey(DC.a)]||{};if(v==='')delete r[key];else r[key]=+v||0;save();render()};
  window.dcSetMode=function(id,e,v){var x=(e?D.exps:D.pays).find(function(q){return q.id===id});if(!x)return;x.pt=v;save();render()};
- window.dcExp=function(){window.__expPt='Cash';modal('<b style="font-size:16px">Add expense</b><input id="exa" type="number" inputmode="decimal" placeholder="Amount *"><input id="exn" placeholder="What was it for? (tea, transport, rent)"><div class="mptc"><div class="mptl">Paid by</div><div class="mptb">'+MODES.map(function(m){return '<button type="button" data-m="'+m+'" class="'+(m==='Cash'?'on':'')+'" onclick="__expPt=this.dataset.m;[].forEach.call(this.parentNode.children,function(b){b.classList.remove(\'on\')});this.classList.add(\'on\')">'+m+'</button>'}).join('')+'</div></div><button class="b" style="width:100%" onclick="dcExpSave()">Save expense</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM()">Cancel</button>')};
+ window.dcExp=function(){window.__expPt='Cash';modal('<b style="font-size:16px">Add expense</b><input id="exa" type="number" inputmode="decimal" placeholder="Amount *"><input id="exn" placeholder="What was it for? (tea, transport, rent)"><div class="mptc"><div class="mptl">Paid by</div><select onchange="__expPt=this.value">'+MODES.map(function(m){return '<option'+(m==='Cash'?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div><button class="b" style="width:100%" onclick="dcExpSave()">Save expense</button><button class="s" style="width:100%;margin-top:8px" onclick="closeM()">Cancel</button>')};
  window.dcExpSave=function(){var a=+$('#exa').value;if(!(a>0))return alert('Enter the amount');var c=curFm(),t=DC.a===DC.b&&DC.a!==ymd(new Date())?new Date(DC.a+'T12:00:00').getTime():Date.now();
   if(DC.a!==DC.b){DC.a=DC.b=ymd(new Date())}
   D.exps=D.exps||[];D.exps.push({id:uid(),date:t,amt:a,note:$('#exn').value.trim(),pt:window.__expPt,fm:c==='all'?'':c});save();closeM();render()};
@@ -20875,9 +20875,7 @@ window.vPayIn=function(){
   +'.pdf-l{display:block;font-size:13px;font-weight:600;margin:10px 0 5px;color:var(--mu,#667)}'
   +'.pdfw input,.pdfw select{width:100%;box-sizing:border-box;margin:0}'
   +'.pdsum{margin-top:16px;background:linear-gradient(90deg,#0a1633,#006b6b);color:#fff;border-radius:14px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}'
-  +'.pdsum b{font-size:24px}.pdmodes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}@media(max-width:640px){.pdmodes{grid-template-columns:1fr 1fr}}'
-  +'.pdmodes button{min-height:44px;border:1.5px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--card,#fff);font-weight:600;cursor:pointer}'
-  +'.pdmodes button.on{background:#006b6b;border-color:#006b6b;color:#fff}</style>'
+  +'.pdsum b{font-size:24px}.pdfw select{min-height:46px;border:1.5px solid var(--bd,#cfd5e3);border-radius:10px;background:var(--card,#fff);font-weight:600;padding:0 12px;font-size:15px}</style>'
   +'<div class="pdfw"><button class="s" onclick="sub=null;render()">← Back</button>'
   +'<h2 style="font-size:22px;margin:10px 0">'+tt+'</h2><div class="pdfc">'
   +'<label class="pdf-l">Party *</label>'+partyList('pl2')
@@ -20886,8 +20884,8 @@ window.vPayIn=function(){
   +firmSel
   +'<div class="pdfg"><div><label class="pdf-l">Date</label><input type="date" value="'+escx(pdraft.dt)+'" onchange="pdraft.dt=this.value"></div>'
   +'<div><label class="pdf-l">Time</label><input type="time" value="'+escx(pdraft.tm)+'" onchange="pdraft.tm=this.value"></div></div>'
-  +'<label class="pdf-l">'+(o?'Paid by':'Received by')+'</label><div class="pdmodes">'
-  +modes.map(function(m){return '<button type="button" class="'+(pdraft.pt===m?'on':'')+'" onclick="pdraft.pt=\''+m+'\';render()">'+m+'</button>'}).join('')+'</div>'
+  +'<label class="pdf-l">'+(o?'Paid by':'Received by')+'</label><select id="pdpt" onchange="pdraft.pt=this.value">'
+  +modes.map(function(m){return '<option'+((pdraft.pt||'Cash')===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select>'
   +'<div class="pdfg"><div><label class="pdf-l">'+(o?'Amount paid (₹)':'Amount received (₹)')+'</label>'
   +'<input id="pa" type="number" inputmode="decimal" min="0" placeholder="0" value="'+escx(pdraft.amt)+'" oninput="pdraft.amt=this.value;pdTot()"></div>'
   +'<div><label class="pdf-l">'+(o?'Discount received (₹)':'Discount given (₹)')+'</label>'
