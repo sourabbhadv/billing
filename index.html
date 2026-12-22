@@ -811,7 +811,7 @@ function mkDB(uid){
 function initAuth(){
  DB=null;synced=false;SB=null;
  setMsg('Free plan · this device');
- if(!window.supabase||!SUPA_URL||SUPA_URL.indexOf('PASTE')===0)return;
+ if(!window.supabase||!SUPA_URL||SUPA_URL.indexOf('PASTE')===0){window.__sbErr='sign-in library did not load';return}
  try{if(localStorage.getItem('sbForceOut')){sbWipe();localStorage.removeItem('sbForceOut')}}catch(e){}
  try{/* Auth storage with sessionStorage fallback: if localStorage is
    full (shop data), the session/verifier still survives this tab. */
@@ -821,7 +821,7 @@ function initAuth(){
      try{window.__ezyAuthPrune&&window.__ezyAuthPrune();localStorage.setItem(k,v)}catch(e2){
       try{sessionStorage.setItem(k,v)}catch(e3){}}}},
    removeItem:function(k){try{localStorage.removeItem(k)}catch(e){}try{sessionStorage.removeItem(k)}catch(e){}}};
-  SB=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{storage:authStore,detectSessionInUrl:true,flowType:'implicit'}})}catch(e){SB=null;return}
+  SB=supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{storage:authStore,detectSessionInUrl:true,flowType:'implicit'}});window.__sbErr=''}catch(e){SB=null;window.__sbErr=String((e&&e.message)||e);return}
  /* Supabase here is ONLY for Pro sign-in, the license lookup and the WhatsApp Outbox. Shop data is never stored in it. */
  SB.auth.getSession().then(function(r){window.__sbAuthProcessed=1;var ss=r&&r.data&&r.data.session;if(ss)sbReady(ss);
   try{window.__cleanAuthHash&&window.__cleanAuthHash()}catch(e){}})
@@ -901,6 +901,7 @@ function loginBox(){
  if(lp)lp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doAuth(0)}});
  if(le&&!le.value)try{le.focus()}catch(e){}
 }
+function lbEnsureSB(){if(SB)return true;try{initAuth()}catch(e){window.__sbErr=String((e&&e.message)||e)}return !!SB}
 function googleAuth(){
  var m=document.getElementById('lm');
  function say(t){if(m)m.textContent=t}
@@ -914,7 +915,7 @@ function googleAuth(){
    lbAuthSay(lbAuthT('The website sign-in has opened in your browser. Sign in with Google there. To sign in this desktop copy, use the email code above.','वेबसाइट साइन-इन आपके ब्राउज़र में खुल गया है। वहाँ Google से साइन इन करें। इस कंप्यूटर वाली प्रति को साइन इन करने के लिए ऊपर ईमेल कोड का इस्तेमाल करें।'),1)}
   else lbAuthSay(lbAuthT('If the website did not open, please open app.lazybilling.in yourself and sign in with Google there. To sign in this desktop copy, use the email code above.','अगर वेबसाइट नहीं खुली, तो कृपया app.lazybilling.in खुद खोलकर वहाँ Google से साइन इन करें। इस कंप्यूटर वाली प्रति को साइन इन करने के लिए ऊपर ईमेल कोड का इस्तेमाल करें।'));
   return}
- if(!SB)return say('Not connected. Check your internet and press Ctrl+F5.');
+ if(!lbEnsureSB())return say('Not connected'+(window.__sbErr?' ('+window.__sbErr+')':'')+'. Check your internet and press Ctrl+F5.');
  if(!/^(https?|app):$/.test(location.protocol))return say('Google sign-in only works when the app is opened from its website address, not from a saved file.');
  try{var c=document.getElementById('ltr');sbMark(!!(c&&c.checked))}catch(e){}   /* the "own device" tick also counts for Google sign-in */
  try{var _st=+sessionStorage.getItem('ezyOauthStartAt')||0;
@@ -3769,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v196 (2.95)';window.LB_VERSION='v196 (2.95)';
+var APPV='Lazy Billing v197 (2.96)';window.LB_VERSION='v197 (2.96)';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4381,9 +4382,10 @@ var _smW=sfMode;sfMode=function(m){_smW.apply(this,arguments);try{cashLbl()}catc
 var _sbW=saveBill2;saveBill2=function(){var n0=D.bills.length;_sbW.apply(this,arguments);if(D.bills.length>n0){walkFix(D.bills[D.bills.length-1]);render()}};
 var _seW=saveEdit;saveEdit=function(){var no=draft&&draft.edit;_seW.apply(this,arguments);if(no!=null){var b=bl(no);if(b&&b.pid==='__cash'){walkFix(b);render()}}};
 var _ebW=editBill;editBill=function(no){_ebW.apply(this,arguments);var b=bl(no);if(b&&b.pid==='__cash'&&draft&&draft.edit===no){draft.name='';draft.phone='';draft.mode='cash';render()}};
-lockCk();
-render();
-initAuth();
+try{initAuth()}catch(e){window.__sbErr=String((e&&e.message)||e)}
+try{lockCk()}catch(e){}
+try{render()}catch(e){try{console.error(e)}catch(_){}}
+if(!SB)try{initAuth()}catch(e){}
 setTimeout(sbAsk,0);
 </script>
 <script>
@@ -28331,6 +28333,22 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   function status(t){
     state.lastStatus=t;
     try{console.info('[personal-sync]',t)}catch(e){}
+    try{
+      if(email()!==MASTER||!root.document||!document.body)return;
+      var el=document.getElementById('lbPsStatus');
+      if(!el){
+        el=document.createElement('div');el.id='lbPsStatus';
+        el.style.cssText='position:fixed;left:10px;right:10px;bottom:74px;z-index:55;background:#0d2b45;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.4;box-shadow:0 4px 18px rgba(0,0,0,.25);cursor:pointer';
+        el.title='Tap to retry Supabase sync';
+        el.onclick=function(){state.busy=false;round('tap')};
+        document.body.appendChild(el);
+      }
+      var total=Object.keys(state.base||{}).length;
+      el.textContent='Supabase sync: '+t+(total?' · '+total+' records on server':'');
+      el.style.background=/waiting|fail|error|reject/i.test(t)?'#8b1e1e':'#0d2b45';
+      clearTimeout(state._hideT);
+      if(/^synced/.test(t))state._hideT=setTimeout(function(){try{el.remove()}catch(e){}},12000);
+    }catch(e){}
   }
   function saveLocal(){
     try{localStorage.setItem('sb',JSON.stringify(root.D))}catch(e){}
@@ -28363,6 +28381,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     function next(i){
       if(i>=rows.length)return Promise.resolve({accepted:accepted,rejected:rejected});
       var part=rows.slice(i,i+200);
+      status('pushing '+Math.min(i+200,rows.length)+' / '+rows.length+' records');
       return Promise.resolve(root.SB.rpc('personal_sync_push',{p_rows:part})).then(function(r){
         if(r&&r.error)throw new Error(r.error.message||'push failed');
         var byKey={};
@@ -28411,6 +28430,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
           status(res.rejected.length+' stale record(s) rejected by server; pulling newer copy');
           return persist().then(function(){state.busy=false;return round('rejected')});
         }
+        state.pushed=(state.pushed||0)+res.accepted.length;
         status('synced '+res.accepted.length+' record(s)');
         return persist().then(function(){return true});
       });
@@ -28447,7 +28467,9 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   var boot=setInterval(function(){
     tries++;
     if(enabled()){clearInterval(boot);start();}
-    else if(tries>120)clearInterval(boot);
+    else if(email()===MASTER&&tries%10===0){
+      status(!root.SB?'waiting: sign-in not connected yet':(!root.D?'waiting: data not loaded yet':'waiting to start'));
+    }
   },1000);
 })(typeof window!=='undefined'?window:globalThis);
 
