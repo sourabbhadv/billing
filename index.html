@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v211 (3.10)';window.LB_VERSION='v211 (3.10)';
+var APPV='Lazy Billing v212 (3.11)';window.LB_VERSION='v212 (3.11)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28773,6 +28773,44 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   return r;
  };
  try{render=window.render}catch(e){}
+})();
+</script>
+<script id="android-back-v212">
+/* v212: Android me Payment-In ke andar phone Back kaam nahi karta tha.
+   Wajah: payment detail wali full-screen sheet (#mxp) Back wali list
+   (closeTop) me thi hi nahi. Back dabane par peeche screen Home ho jati
+   thi, lekin sheet upar chipki rehti thi -- isliye Back bekaar lagta tha.
+   Fix: Back pehle khuli sheet/overlay band kare, payment form se Back
+   list par le jaye (seedha Home nahi), aur koi bhi screen badle toh
+   sheet saath na ghume. History trap kho jaye toh phone par wapas lag
+   jata hai. Data/save/sync bilkul untouched. */
+(function(){
+ if(window.__back212)return;window.__back212=1;
+ function closeSheets(){
+  var closed=0;
+  try{var e=document.getElementById('mxp');if(e){if(window.mxClose)mxClose();else e.remove();closed=1}}catch(x){}
+  ['bwpov','szov','gstov','actov'].forEach(function(id){
+   try{var o=document.getElementById(id);if(o){o.remove();closed=1}}catch(x){}});
+  return closed;
+ }
+ if(typeof window.goBack==='function'){
+  var _gb=window.goBack;
+  window.goBack=goBack=function(){
+   if(closeSheets())return;
+   try{if(typeof sub!=='undefined'&&sub==='pin'){sub=null;render();window.scrollTo(0,0);return}}catch(x){}
+   return _gb.apply(this,arguments);
+  };
+ }
+ if(typeof window.nav==='function'){
+  var _nv=window.nav;
+  window.nav=nav=function(){closeSheets();return _nv.apply(this,arguments)};
+ }
+ setInterval(function(){
+  try{
+   if(window.innerWidth>=900&&!window.Capacitor)return;
+   if(!history.state||history.state.sn!==1)history.pushState({sn:1},'',location.href);
+  }catch(x){}
+ },2000);
 })();
 </script>
 </body>
