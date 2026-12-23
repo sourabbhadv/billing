@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v214 (3.13) Beta';window.LB_VERSION='v214 (3.13) Beta';
+var APPV='Lazy Billing v216 (3.15) Beta';window.LB_VERSION='v216 (3.15) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -24009,7 +24009,6 @@ window.__vn36={screen:screen,counts:counts,state:ST,paint:paint};
      document.body.appendChild(d);
      document.getElementById('lbSafeOff').onclick=function(){
        try{sessionStorage.removeItem('lbSafeMode')}catch(e){}d.remove()};
-     try{if(window.render)render()}catch(e){}
    },900);
  }
  /* status card on AI page: exact key state, never silent */
@@ -28901,76 +28900,142 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
     el.textContent = t;
     if (!err) setTimeout(function () { if (el.textContent === t) el.remove(); }, 4000);
   }
-  var busy = false;
+  /* v216 crash fix: pehle syncNow har 20s me saare record (asal data ~30,000)
+     JSON.stringify karke hash karta tha aur badle hue SAARE record ek saath
+     Promise.all se compress karta tha — iPhone Safari memory se crash ho jaata tha.
+     Ab: hash cache (_u badla tabhi naya hash), ek cycle me sirf 300 record,
+     compress chhote batch me saans lekar (yield), bacha hua agle cycle me.
+     Data ko kuch nahi hota — sirf bhejne ki raftaar halki hui hai. */
+  var busy = false, hashCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+  function yieldNow() { return new Promise(function (r) { setTimeout(r, 0); }); }
+  function hashCached(r) {
+    var u = +r._u || 1;
+    if (hashCache) { var c = hashCache.get(r); if (c && c.u === u) return c.h; }
+    var hh = hash(r);
+    if (hashCache) hashCache.set(r, { u: u, h: hh });
+    return hh;
+  }
+  function baseHash(base, k) { var b = base[k]; return (b && typeof b === 'object') ? b.h : b; }
+  function baseU(base, k) { var b = base[k]; return (b && typeof b === 'object') ? (+b.u || 0) : 0; }
+  var MAX_PUSH = 300, BATCH = 25;
   function syncNow() {
-    if (busy || !window.D) return Promise.resolve();
+    if (busy || !window.D || document.hidden) return Promise.resolve();
     busy = true;
-    var base = {}, cursor = 0;
+    var base = {}, cursor = 0, baseDirty = false;
     try { base = JSON.parse(localStorage.getItem('lbBetaBase') || '{}'); cursor = +localStorage.getItem('lbBetaCursor') || 0; } catch (e) {}
     return fetch(BASE + '/pull?shop=' + SHOP + '&since=' + cursor, { headers: { 'x-beta-secret': SECRET } })
       .then(function (r) { return r.json(); })
       .then(function (p) {
-        var chain = Promise.resolve(), changed = 0;
-        (p.rows || []).forEach(function (row) {
-          chain = chain.then(function () {
-            var key = row.coll + '/' + row.id;
-            if (row.deleted) {
-              if (D[row.coll]) { var n = D[row.coll].length; D[row.coll] = D[row.coll].filter(function (x) { return String(x.id) !== row.id; }); if (D[row.coll].length !== n) changed++; }
-              D._del = D._del || {}; D._del[key] = row.u;
-              base[key] = 'del:' + row.u;
-              return;
+        var rows = p.rows || [], changed = 0, idx = {};
+        KNOWN.forEach(function (c) { idx[c] = {}; (D[c] || []).forEach(function (x, i) { idx[c][String(x.id)] = i; }); });
+        function applyRow(row) {
+          var key = row.coll + '/' + row.id;
+          if (row.deleted) {
+            if (D[row.coll] && idx[row.coll][row.id] != null) {
+              D[row.coll] = D[row.coll].filter(function (x) { return String(x.id) !== row.id; });
+              idx[row.coll] = {}; D[row.coll].forEach(function (x, i) { idx[row.coll][String(x.id)] = i; });
+              changed++;
             }
-            return inflate(row.payload).then(function (data) {
-              D[row.coll] = D[row.coll] || [];
-              var i = D[row.coll].findIndex(function (x) { return String(x.id) === row.id; });
-              if (i >= 0 && (+D[row.coll][i]._u || 0) > row.u) return; // local naya hai, revert nahi
-              if (i >= 0) D[row.coll][i] = data; else D[row.coll].push(data);
-              if (D._del) delete D._del[key];
-              base[key] = hash(data); changed++;
-            });
+            D._del = D._del || {}; D._del[key] = row.u;
+            if (baseHash(base, key) !== 'del:' + row.u) { base[key] = { h: 'del:' + row.u, u: row.u }; baseDirty = true; }
+            return Promise.resolve();
+          }
+          return inflate(row.payload).then(function (data) {
+            D[row.coll] = D[row.coll] || [];
+            var i = idx[row.coll][row.id];
+            if (i != null && (+D[row.coll][i]._u || 0) > row.u) return;
+            if (i != null) D[row.coll][i] = data; else { idx[row.coll][row.id] = D[row.coll].length; D[row.coll].push(data); }
+            if (D._del) delete D._del[key];
+            base[key] = { h: hashCached(data), u: row.u }; baseDirty = true; changed++;
           });
-        });
+        }
+        var chain = Promise.resolve();
+        for (var s = 0; s < rows.length; s += BATCH) {
+          (function (part) {
+            chain = chain.then(function () {
+              var c2 = Promise.resolve();
+              part.forEach(function (row) { c2 = c2.then(function () { return applyRow(row); }); });
+              return c2;
+            }).then(yieldNow);
+          })(rows.slice(s, s + BATCH));
+        }
         return chain.then(function () {
           cursor = p.seq || cursor;
           if (changed && typeof window.save === 'function') save();
           if (changed && typeof window.render === 'function') render();
-          var snap = snapshot(), jobs = [];
-          Object.keys(snap).forEach(function (k) {
-            var r = snap[k];
-            if (base[k] === r.hash) return;
-            if (r.deleted) jobs.push(Promise.resolve({ coll: r.coll, id: r.id, u: r.u, deleted: true, payload: null, key: k, hash: r.hash }));
-            else jobs.push(deflate(r.data).then(function (pl) { return { coll: r.coll, id: r.id, u: Math.max(r.u, 1), deleted: false, payload: pl, key: k, hash: r.hash }; }));
-          });
-          return Promise.all(jobs);
+          /* badle hue record ginno — hash sirf tab jab _u badla ho ya base purana ho */
+          var pending = [], scanned = 0;
+          function scan() {
+            for (var ci = 0; ci < KNOWN.length; ci++) {
+              var c = KNOWN[ci], arr = D[c] || [];
+              for (var i = 0; i < arr.length; i++) {
+                var r = arr[i]; if (!r || r.id == null) continue;
+                var k = c + '/' + r.id, u = +r._u || 1;
+                if (baseU(base, k) === u && baseHash(base, k)) continue;
+                var hh = hashCached(r);
+                if (baseHash(base, k) === hh) { base[k] = { h: hh, u: u }; baseDirty = true; continue; }
+                pending.push({ coll: c, id: String(r.id), u: u, deleted: false, data: r, key: k, hash: hh });
+              }
+            }
+            Object.keys(D._del || {}).forEach(function (k) {
+              var i2 = k.indexOf('/'); if (i2 < 1) return;
+              var u2 = +D._del[k] || 1;
+              if (baseHash(base, k) === 'del:' + u2) return;
+              if (pending.some(function (x) { return x.key === k; })) return;
+              pending.push({ coll: k.slice(0, i2), id: k.slice(i2 + 1), u: u2, deleted: true, data: null, key: k, hash: 'del:' + u2 });
+            });
+          }
+          scan();
+          var total = pending.length;
+          var jobs = pending.slice(0, MAX_PUSH);
+          var records = [];
+          var c3 = Promise.resolve();
+          for (var s2 = 0; s2 < jobs.length; s2 += BATCH) {
+            (function (part) {
+              c3 = c3.then(function () {
+                return Promise.all(part.map(function (r) {
+                  if (r.deleted) return Promise.resolve({ coll: r.coll, id: r.id, u: r.u, deleted: true, payload: null, key: r.key, hash: r.hash });
+                  return deflate(r.data).then(function (pl) { return { coll: r.coll, id: r.id, u: Math.max(r.u, 1), deleted: false, payload: pl, key: r.key, hash: r.hash }; });
+                })).then(function (out) { records = records.concat(out); });
+              }).then(yieldNow);
+            })(jobs.slice(s2, s2 + BATCH));
+          }
+          return c3.then(function () { return { records: records, total: total }; });
         });
       })
-      .then(function (records) {
-        if (!records.length) return { accepted: 0 };
-        pill('Cloudflare sync: ' + records.length + ' bhej raha hai…');
+      .then(function (pack) {
+        var records = pack.records;
+        if (!records.length) return { accepted: 0, total: pack.total };
+        pill('Cloudflare sync: ' + records.length + ' bhej raha hai' + (pack.total > records.length ? ' (' + pack.total + ' me se)' : '') + '…');
         var chain = Promise.resolve(), accepted = 0;
-        for (var i = 0; i < records.length; i += 200) {
+        for (var i = 0; i < records.length; i += 100) {
           (function (part) {
             chain = chain.then(function () {
               return fetch(BASE + '/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-beta-secret': SECRET }, body: JSON.stringify({ shop: SHOP, records: part }) })
                 .then(function (r) { return r.json(); })
                 .then(function (res) {
                   accepted += res.accepted || 0;
-                  part.forEach(function (r) { base[r.key] = r.hash; });
+                  part.forEach(function (r) { base[r.key] = { h: r.hash, u: r.u }; });
+                  baseDirty = true;
                 });
             });
-          })(records.slice(i, i + 200));
+          })(records.slice(i, i + 100));
         }
-        return chain.then(function () { return { accepted: accepted }; });
+        return chain.then(function () { return { accepted: accepted, total: pack.total }; });
       })
       .then(function (res) {
-        try { localStorage.setItem('lbBetaBase', JSON.stringify(base)); localStorage.setItem('lbBetaCursor', String(cursor)); } catch (e) {}
-        if (res.accepted) pill('Cloudflare sync: synced ✓');
+        if (baseDirty) { try { localStorage.setItem('lbBetaBase', JSON.stringify(base)); } catch (e) {} }
+        try { localStorage.setItem('lbBetaCursor', String(cursor)); } catch (e) {}
         busy = false;
+        if (res.total > res.accepted && res.accepted > 0) {
+          pill('Cloudflare sync: ' + (res.total - res.accepted) + ' bacha, bhej raha hai…');
+          setTimeout(syncNow, 4000);
+        } else if (res.accepted) pill('Cloudflare sync: synced ✓');
       })
       .catch(function (e) { busy = false; pill('Cloudflare sync error: ' + (e.message || e), true); });
   }
   window.LBBetaSync = { syncNow: syncNow, shop: SHOP };
-  function startSync() { setTimeout(syncNow, 1500); setInterval(syncNow, 20000); }
+  function startSync() { setTimeout(syncNow, 8000); setInterval(syncNow, 30000); }
   function loginBox(msg) {
     if (document.getElementById('lb-beta-login')) return;
     var d = document.createElement('div'); d.id = 'lb-beta-login';
