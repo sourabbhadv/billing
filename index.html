@@ -3771,7 +3771,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v224 (3.23)';window.LB_VERSION='v224 (3.23)';
+var APPV='Lazy Billing v225 (3.24)';window.LB_VERSION='v225 (3.24)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28898,6 +28898,29 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   try{if(typeof PSORT!=='undefined')PSORT='tx'}catch(e){}
   setTimeout(function(){try{if(!touched&&typeof pg!=='undefined'&&pg!=='party'){pg='party';selP=null}render()}catch(e){}},0);
  }catch(e){}
+})();
+</script>
+<script id="company-logo-v225">
+/* v225: Manage Companies me daala logo header aur print dono me.
+   Main firm ka logo All-firms view me bhi dikhe; print PS().logo na ho toh firm logo use ho.
+   Print on/off button (pr_logo / th_lg) waise hi kaam karega. */
+(function(){
+ function firms(){try{return (PS().firms||[])}catch(e){return[]}}
+ function mainFirm(){var p;try{p=PS()}catch(e){p={}}
+  var L=(p.firms||[]).filter(function(f){return String(f.name||'').trim()});
+  var em='';try{em=String((window.__sbSess&&__sbSess.user&&__sbSess.user.email)||'').toLowerCase()}catch(e){}
+  var id=(em&&p.emails&&p.emails[em])||(p.owner&&p.emails&&p.emails[p.owner])||'';
+  return L.find(function(f){return f.id===id})||L.find(function(f){return String(f.name).trim().toLowerCase()===String(D.shop||'').trim().toLowerCase()})||L[0]||null}
+ function curFirm(){try{var c=window.fmCur?fmCur():'all';if(c&&c!=='all'){var f=firms().find(function(x){return x.id===c});if(f)return f}}catch(e){}return mainFirm()}
+ function logoOf(f){if(f&&f.logo)return f.logo;try{var p=PS();if(p.logo&&(!f||f===mainFirm()))return p.logo}catch(e){}return ''}
+ var _PS=window.PS,_busy=0;
+ if(typeof _PS==='function'){window.PS=function(){var p=_PS.apply(this,arguments);if(_busy)return p;_busy=1;try{
+   try{if(p&&!p.logo){var f=null;
+     if(window.__fmPrintActive)f=firms().find(function(x){return x.id===window.__fmPrintActive});
+     if(!f)f=mainFirm();
+     if(f&&f.logo)return Object.assign({},p,{logo:f.logo});
+   }}catch(e){}}catch(e){}finally{_busy=0}
+   return p};try{PS=window.PS}catch(e){}}
 })();
 </script>
 </body>
