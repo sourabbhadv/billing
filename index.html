@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v233 (3.32)';window.LB_VERSION='v233 (3.32)';
+var APPV='Lazy Billing v234 (3.33)';window.LB_VERSION='v234 (3.33)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23746,8 +23746,9 @@ function esc2(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retur
 var ST={tab:'pending',q:'',show:30};
 function hist(){try{var p=PS();return Array.isArray(p.vnHist)?p.vnHist:[]}catch(e){return[]}}
 function balMap(){var m={};(D.parties||[]).forEach(function(p){m[p.id]=+p.open||0});
-  (D.bills||[]).forEach(function(b){if(m[b.pid]!=null)m[b.pid]+=+b.total||0});
-  (D.pays||[]).forEach(function(x){if(m[x.pid]!=null)m[x.pid]-=+x.amt||0});return m}
+  (D.bills||[]).forEach(function(b){if(!b.x&&m[b.pid]!=null)m[b.pid]+=+b.total||0});
+  (D.pays||[]).forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=x.out?(+x.amt||0):-(+x.amt||0)});
+  (D.docs||[]).forEach(function(x){if(!x.x&&m[x.pid]!=null){if(x.t==='pur')m[x.pid]-=+x.total||0;else if(x.t==='pret')m[x.pid]+=+x.total||0}});return m}
 var _ppCache=null,_ppAt=0;
 function pendingParties(){var now=Date.now();
   if(_ppCache&&now-_ppAt<1500)return _ppCache;
@@ -28827,15 +28828,17 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  var _m=null,_k='',_at=0;
  window.lbBalMap2=function(){
   if(_m&&Date.now()-_at<2000)return _m;
-  var b=D.bills||[],p=D.pays||[],pt=D.parties||[],sum=0,i;
+  var b=D.bills||[],p=D.pays||[],pt=D.parties||[],dc=D.docs||[],sum=0,i;
   for(i=0;i<b.length;i++)sum+=(+b[i].total||0)+(b[i].x?1:0);
-  for(i=0;i<p.length;i++)sum+=(+p[i].amt||0)+(p[i].x?1:0);
+  for(i=0;i<p.length;i++)sum+=(+p[i].amt||0)+(p[i].x?1:0)+(p[i].out?0.001:0);
+  for(i=0;i<dc.length;i++)sum+=(+dc[i].total||0)+(dc[i].x?1:0);
   for(i=0;i<pt.length;i++)sum+=(+pt[i].open||0);
-  var key=[pt.length,b.length,p.length,sum.toFixed(2)].join('|');
+  var key=[pt.length,b.length,p.length,dc.length,sum.toFixed(2)].join('|');
   if(_m&&key===_k)return _m;
   var m={};pt.forEach(function(x){m[x.id]=+x.open||0});
   b.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=+x.total||0});
-  p.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]-=+x.amt||0});
+  p.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=x.out?(+x.amt||0):-(+x.amt||0)});
+  dc.forEach(function(x){if(!x.x&&m[x.pid]!=null){if(x.t==='pur')m[x.pid]-=+x.total||0;else if(x.t==='pret')m[x.pid]+=+x.total||0}});
   _m=m;_k=key;_at=Date.now();return m};
  window.lbPartyDate=function(ts){var d=new Date(ts);if(isNaN(d.getTime()))return '';
   return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ (\d\d)$/,', $1')};
