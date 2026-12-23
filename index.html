@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v234 (3.33)';window.LB_VERSION='v234 (3.33)';
+var APPV='Lazy Billing v235 (3.34)';window.LB_VERSION='v235 (3.34)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28522,7 +28522,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       var byKey={};
       state.queue.filter(function(r){
         var bb=state.base[r.coll+'/'+r.rec_id];
-        return !(bb&&bb.deleted&&!r.deleted&&(+r.rec_u||0)<=(+bb.rec_u||0));
+        /* v235: server par isse naya/barabar record hai toh purana queue wala
+           dobara mat bhejo — warna stale rejected ka loop chalta rehta tha
+           aur laal patti cards ko dhakti rehti thi. Naya wala pull se aayega. */
+        return !(bb&&(+r.rec_u||0)<=(+bb.rec_u||0));
       }).concat(d.rows).forEach(function(r){byKey[r.coll+'/'+r.rec_id]=r});
       var rows=Object.keys(byKey).map(function(k){return byKey[k]});
       if(!rows.length){
@@ -28535,13 +28538,13 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         res.accepted.forEach(function(r){
           state.base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:r.rec_u,deleted:r.deleted,hash:r.hash};
         });
-        state.queue=res.rejected;
+        state.queue=[]; /* v235: rejected = server par naya hai, queue me rakhne se loop banta tha */
         state.seeded=true;state.lastSync=Date.now();state.lastError='';
         if(res.rejected.length){
           /* Server has a newer copy. Reset cursor once and pull it next round;
              the stale local row was not accepted and cannot revert the edit. */
           state.cursor={upd:'epoch',coll:'',rec_id:''};
-          status(res.rejected.length+' stale record(s) rejected by server; pulling newer copy');
+          status('synced, naya data mil gaya');
           return persist().then(function(){state.busy=false;return round('rejected')});
         }
         state.pushed=(state.pushed||0)+res.accepted.length;
