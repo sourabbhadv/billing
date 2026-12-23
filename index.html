@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v209 (3.08) Beta';window.LB_VERSION='v209 (3.08) Beta';
+var APPV='Lazy Billing v213 (3.12) Beta';window.LB_VERSION='v213 (3.12) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -29037,6 +29037,122 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
   if (document.body) checkLogin(); else document.addEventListener('DOMContentLoaded', checkLogin);
 })();
 
+</script>
+
+<script id="one-number-one-party">
+/* ===== Ek number = ek party (Beta v213) =====
+   Ek mobile number par sirf ek party banegi. Saare raste — party form,
+   bill/estimate/purchase quick-add, payment, return, Ask AI, import —
+   ek hi shared check se guzarte hain.
+   - Number normalize: spaces/+91/91/dash hata kar aakhri 10 digit.
+   - Khaali number wali party ban sakti hai, khaali par rok nahi.
+   - Purani duplicate party apna wahi number rakh kar edit ho sakti hai;
+     number badal kar dusri party ke number par jaane par rok lagegi.
+   - Import me duplicate number wali parties pehli party me mil jaati hain,
+     unke bill/payment usi party par chale jaate hain — kuch khota nahi. */
+(function(){
+ function norm(ph){var d=String(ph==null?'':ph).replace(/\D/g,'');return d.length>=10?d.slice(-10):d}
+ function T(en,hi){try{return window.LB_T?LB_T(en,hi):en}catch(e){return en}}
+ function dupOf(phone,self){
+  var n=norm(phone);if(!n)return null;
+  if(self&&norm(self.phone)===n)return null; /* apna purana number — edit fasao mat */
+  var ps=(window.D&&D.parties)||[];
+  for(var i=0;i<ps.length;i++){var p=ps[i];
+   if(self&&p.id===self.id)continue;
+   if(norm(p.phone)===n)return p}
+  return null}
+ window.__lbDupParty=dupOf;window.__lbNormPhone=norm;
+ window.__lbOpenDup=function(id){try{closeM()}catch(e){}
+  try{leave()}catch(e){}
+  try{pg='party';selP=id;pform=null;render()}catch(e){}};
+ function showDup(p,phone){
+  var msg=T('This mobile number already belongs to "'+p.name+'". One number can have only one party, so a new party was not created. Open that party and make the bill there.',
+            'यह मोबाइल नंबर पहले से "'+p.name+'" का है। एक नंबर पर सिर्फ़ एक पार्टी बन सकती है, इसलिए नई पार्टी नहीं बनी। वही पार्टी खोलकर वहीं बिल बनाएँ।');
+  try{
+   modal('<b style="font-size:16px">'+T('This number already has a party','इस नंबर पर पहले से पार्टी है')+'</b>'
+    +'<p class="mu" style="margin:8px 0 12px">'+esc(msg)+'</p>'
+    +'<button class="b" style="width:100%" onclick="__lbOpenDup(\''+p.id+'\')">'+T('Open "'+esc(p.name)+'"','"'+esc(p.name)+'" खोलें')+'</button>'
+    +'<button class="s" style="width:100%;margin-top:8px" onclick="closeM()">'+T('Close','बंद करें')+'</button>');
+  }catch(e){alert(msg)}
+  return false}
+ /* name+phone se check: party naam se milti hai toh wahi "self" hai
+    (quick-add me uska number badalna bhi isi check se guzrega) */
+ function guard(name,phone,selfId){
+  var self=null;
+  try{self=selfId?P(selfId):((name&&typeof findP==='function')?findP(name):null)}catch(e){}
+  var dup=dupOf(phone,self);
+  if(dup)return showDup(dup,phone);
+  return true}
+ window.__lbPhoneGuard=guard;
+ function domVal(id){var e=document.getElementById(id);return e?e.value:null}
+ function wrap(name,get){
+  var orig=window[name];
+  if(typeof orig!=='function'||orig.__lbDupWrap)return;
+  var fn=function(){
+   try{var a=get();if(a&&!guard(a.name,a.phone,a.selfId))return}catch(e){}
+   return orig.apply(this,arguments)};
+  fn.__lbDupWrap=1;window[name]=fn;
+  try{eval(name+'=window[name]')}catch(e){}}
+ /* Party add/edit form */
+ wrap('saveParty',function(){return{name:domVal('pn')||'',phone:domVal('pp')||'',
+  selfId:(typeof pform!=='undefined'&&pform)?pform.id:null}});
+ try{if(typeof addParty!=='undefined')addParty=window.saveParty}catch(e){}
+ /* Bill quick-add + bill edit */
+ var billGet=function(){var ph=domVal('bph');
+  return{name:(typeof draft!=='undefined'&&draft)?draft.name:'',
+         phone:ph!=null?ph:((typeof draft!=='undefined'&&draft)?draft.phone:'')}};
+ wrap('saveBill2',billGet);wrap('saveEdit',billGet);wrap('saveBill',billGet);
+ /* Estimate / purchase / order / challan quick-add */
+ wrap('saveDoc',function(){var ph=domVal('dph');
+  return{name:(typeof ddraft!=='undefined'&&ddraft)?ddraft.name:'',
+         phone:ph!=null?ph:((typeof ddraft!=='undefined'&&ddraft)?ddraft.phone:'')}});
+ /* Payment-In/Out aur Sale Return: nayi party bina number banti hai,
+    phir bhi shared check se guzre */
+ wrap('savePin',function(){return{name:(typeof pdraft!=='undefined'&&pdraft)?pdraft.name:'',phone:''}});
+ wrap('saveRet',function(){return{name:(typeof rdraft!=='undefined'&&rdraft)?rdraft.name:'',phone:''}});
+ /* Ask AI se party banana: confirm card ke ctl_name/ctl_phone */
+ (function(){var orig=window.__ctlGo;
+  if(typeof orig!=='function'||orig.__lbDupWrap)return;
+  var fn=function(){try{
+    var ph=domVal('ctl_phone');
+    if(ph!=null&&!guard(domVal('ctl_name')||'',ph,null))return;
+   }catch(e){}
+   return orig.apply(this,arguments)};
+  fn.__lbDupWrap=1;window.__ctlGo=fn})();
+ /* Import: duplicate number wali party pehli party me milegi,
+    bill/payment/doc usi par jayenge, opening balance jud jayega */
+ function dedupeImport(x,existing){
+  if(!x||!Array.isArray(x.parties))return 0;
+  var byPhone={},remap={},kept=[],merged=0;
+  (existing||[]).forEach(function(p){var n=norm(p.phone);if(n&&!byPhone[n])byPhone[n]=p.id});
+  x.parties.forEach(function(p){
+   var n=norm(p.phone);
+   if(n&&byPhone[n]&&byPhone[n]!==p.id){remap[p.id]=byPhone[n];merged++;
+    var first=x.parties.find(function(q){return q.id===byPhone[n]});
+    if(first){first.open=(+first.open||0)+(+p.open||0);
+     if(!first.addr&&p.addr)first.addr=p.addr;
+     if(!first.ship&&p.ship)first.ship=p.ship;
+     if(!first.code&&p.code)first.code=p.code}
+    return}
+   if(n)byPhone[n]=p.id;
+   kept.push(p)});
+  if(!merged)return 0;
+  x.parties=kept;
+  ['bills','pays','docs','trs','dsp'].forEach(function(c){
+   (x[c]||[]).forEach(function(r){if(r&&remap[r.pid])r.pid=remap[r.pid]})});
+  return merged}
+ window.__lbDedupeImport=dedupeImport;
+ (function(){var orig=window.impGo;
+  if(typeof orig==='function'&&!orig.__lbDupWrap){
+   var fn=function(x){try{dedupeImport(x,null)}catch(e){}
+    return orig.apply(this,arguments)};
+   fn.__lbDupWrap=1;window.impGo=fn;try{impGo=window.impGo}catch(e){}}})();
+ (function(){var orig=window.impRun;
+  if(typeof orig==='function'&&!orig.__lbDupWrap){
+   var fn=function(x,rep){try{if(!rep)dedupeImport(x,(window.D&&D.parties)||[])}catch(e){}
+    return orig.apply(this,arguments)};
+   fn.__lbDupWrap=1;window.impRun=fn;try{impRun=window.impRun}catch(e){}}})();
+})();
 </script>
 </body>
 
