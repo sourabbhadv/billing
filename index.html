@@ -1189,7 +1189,36 @@ function mItems(t,a){modal('<b>'+t+'</b>'+a.map(function(x){return '<button clas
 function tbl2(h,rows,act){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+(act?'<th></th>':'')+'</tr>'+rows.map(function(r){var a=Array.isArray(r)?{c:r}:r;return '<tr'+(a.n!=null?' data-n="'+esc(String(a.n).toLowerCase())+'"':'')+(a.k?' style="cursor:pointer" onclick="'+a.k+'"':'')+'>'+a.c.map(function(x){return '<td>'+x+'</td>'}).join('')+(act?'<td style="white-space:nowrap" onclick="event.stopPropagation()">'+(a.a||'')+'</td>':'')+'</tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu" style="padding:8px">Nothing to show</p>')+'</div>'}
 function csvOut(name,h,rows){var s=[h].concat(rows).map(function(r){return r.map(function(c){return '"'+plain(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');saveFile(name+'.csv',new Blob(['﻿'+s],{type:'text/csv'}))}
 function csvCur(){if(RCUR)csvOut(RCUR.name,RCUR.h,RCUR.r)}
-function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n
+<style id="party-list-v219">
+@media(max-width:899px){
+ body:has(.paddfab) #mfab{display:none!important}
+ #pgbar,.pgtag{display:none!important}
+ .pr{align-items:flex-start!important}
+ .pr .l{flex:1 1 auto;min-width:0}
+ .pr .l b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;line-height:1.25}
+ .pr .r{display:flex!important;flex-direction:column;align-items:flex-end;text-align:right;flex:none;margin-left:10px}
+ .pr .r b{display:block!important;white-space:nowrap;line-height:1.25}
+ .pr .r span{display:block!important;white-space:nowrap;line-height:1.3;margin-top:2px}
+}
+</style>
+<script id="party-list-v219">
+/* v219: phone party list — ek hi Add button, Groups chip phone par nahi, balance upar / You'll Get neeche */
+(function(){
+ function fix(){
+  try{
+   if(window.innerWidth>=900)return;
+   if(document.querySelector('.paddfab')){var f=document.getElementById('mfab');if(f){f.classList.remove('show');f.style.display='none'}}
+   var bar=document.getElementById('pgbar');if(bar)bar.remove();
+   if(window.__pgf){window.__pgf='';[].forEach.call(document.querySelectorAll('#v [onclick*="selP="]'),function(r){r.style.display=''})}
+   [].forEach.call(document.querySelectorAll('.pgtag'),function(t){t.remove()});
+  }catch(e){}
+ }
+ if(typeof render==='function'){var _r=render;window.render=render=function(){var r=_r.apply(this,arguments);fix();return r}}
+ setTimeout(fix,0);setTimeout(fix,300);
+})();
+</script>
+</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
 function saleStatus(b){var pd=paidOn(b);return b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid')}
 function stH(s){var c=(s==='Paid'||s==='Received'||s==='Returned'||s==='Converted')?'grn':(s==='Cancelled'||s==='Open')?'mu':s==='Partly paid'?'':'red';return '<span class="'+c+'"'+(s==='Partly paid'?' style="color:#c77700;font-weight:600"':'')+'>'+s+'</span>'}
 function paidDoc(d){var s=0;D.pays.forEach(function(x){if(x.dn===d.id&&!x.x)s+=x.amt});return s}
@@ -3771,7 +3800,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v218 (3.17)';window.LB_VERSION='v218 (3.17)';
+var APPV='Lazy Billing v219 (3.18)';window.LB_VERSION='v219 (3.18)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
