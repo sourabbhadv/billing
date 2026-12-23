@@ -3771,7 +3771,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v220 (3.19)';window.LB_VERSION='v220 (3.19)';
+var APPV='Lazy Billing v221 (3.20)';window.LB_VERSION='v221 (3.20)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28866,6 +28866,38 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  }
  if(typeof render==='function'){var _r=render;window.render=render=function(){var r=_r.apply(this,arguments);fix();return r}}
  setTimeout(fix,0);setTimeout(fix,300);
+})();
+</script>
+<script id="party-boot-v221">
+/* v221: phone par app khulte hi Parties par ruke.
+   Purana #/home address smooth-routes ke boot (700ms) par Transaction/Home
+   par le jaata tha. Khaas link (#/items, #/party/<id> aadi) ya ?search
+   ho toh wohi khulega, use nahi chhedte. Desktop bilkul nahi chhua. */
+(function(){
+ try{
+  if(window.innerWidth>=900)return;
+  if(location.search)return;
+  var h=location.hash||'';
+  if(h&&h!=='#/home'&&h!=='#/party')return;
+  var touched=false;
+  ['pointerdown','touchstart','keydown'].forEach(function(ev){
+   window.addEventListener(ev,function(){touched=true},{once:true,passive:true})});
+  var until=Date.now()+4000;
+  if(typeof nav==='function'){
+   var _nav=nav;
+   window.nav=nav=function(k){
+    if(k==='home'&&!touched&&Date.now()<until&&typeof pg!=='undefined'&&pg==='party'){
+     try{history.replaceState(history.state,'',location.pathname+location.search+'#/party')}catch(e){}
+     return;
+    }
+    return _nav.apply(this,arguments);
+   };
+  }
+  try{pg='party';selP=null}catch(e){}
+  try{history.replaceState(history.state,'',location.pathname+location.search+'#/party')}catch(e){}
+  try{if(typeof PSORT!=='undefined')PSORT='tx'}catch(e){}
+  setTimeout(function(){try{if(!touched&&typeof pg!=='undefined'&&pg!=='party'){pg='party';selP=null}render()}catch(e){}},0);
+ }catch(e){}
 })();
 </script>
 </body>
