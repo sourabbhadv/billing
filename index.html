@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v231 (3.30)';window.LB_VERSION='v230 (3.29)';
+var APPV='Lazy Billing v232 (3.31)';window.LB_VERSION='v232 (3.31)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29091,6 +29091,171 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   };
   ob.__khata229=1; window.obAdd=ob; try{obAdd=ob}catch(e){}
  }
+})();
+</script>
+<script id="bill-photo-print-v232">
+/* v232: WhatsApp bill photo = sirf bill, printout layout me, poori detail.
+   Text alag jata hai: template jaisa set hai + khata link + PIN + 3D links.
+   Photo/caption me khata link, PIN, 3D link kuch nahi.
+   Wajah: khata raasta async hai, purana BPNO saaf ho jata tha, isliye
+   photo me bill ki jagah text card ban raha tha. Ab bill number message
+   se pakadkar photo hamesha bill se banti hai — template me items band
+   hon toh bhi photo me saare item rahenge. */
+(function(){
+ function wrapText(g,text,maxW){
+  var words=String(text||'').split(/\s+/),lines=[],cur='';
+  words.forEach(function(w){var s=cur?cur+' '+w:w;
+   if(g.measureText(s).width>maxW&&cur){lines.push(cur);cur=w}else cur=s});
+  if(cur)lines.push(cur);return lines.length?lines:[''];
+ }
+ function billPrintImg(b,p){
+  return new Promise(function(resolve){
+   var ps={};try{ps=PS()||{}}catch(e){}
+   var shop=ps.name||D.shop||'',L=b.lines||[];
+   var W=1000,M=50;
+   var meas=document.createElement('canvas').getContext('2d');
+   meas.font='24px Arial,sans-serif';
+   var rows=L.map(function(l){
+    var nm=String(l.name||'');
+    if(l.sz)nm+=' ('+l.sz+(l.szu?' '+l.szu:'')+')';
+    var lines=wrapText(meas,nm,400);
+    return {l:l,lines:lines,h:Math.max(42,lines.length*29+14)};
+   });
+   var addrLines=[];
+   meas.font='21px Arial,sans-serif';
+   if(ps.addr)String(ps.addr).split('\n').forEach(function(s){addrLines=addrLines.concat(wrapText(meas,s,620))});
+   var headH=Math.max(118,58+addrLines.length*26+(ps.phone?26:0));
+   var tableH=46+rows.reduce(function(s,r){return s+r.h},0);
+   var H=M+headH+34+118+tableH+236+70;
+   var c=document.createElement('canvas');c.width=W;c.height=H;
+   var g=c.getContext('2d');
+   g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
+   g.strokeStyle='#c9d2e0';g.lineWidth=2;g.strokeRect(18,18,W-36,H-36);
+   var accent='#1d3a8a';
+   try{if(/^#[0-9a-f]{6}$/i.test(ps.pr_col||''))accent=ps.pr_col}catch(e){}
+   function draw(logo){
+    var x=M,y=M;
+    if(logo){try{g.drawImage(logo,x,y,104,104)}catch(e){}x+=122}
+    g.fillStyle=accent;g.font='bold 40px Arial,sans-serif';g.textBaseline='top';
+    g.fillText(shop,x,y);y+=50;
+    g.fillStyle='#444';g.font='21px Arial,sans-serif';
+    addrLines.forEach(function(s){g.fillText(s,x,y);y+=26});
+    if(ps.phone){g.fillText('Phone: '+ps.phone,x,y);y+=26}
+    y=M+headH+6;
+    g.strokeStyle=accent;g.lineWidth=3;g.beginPath();g.moveTo(M,y);g.lineTo(W-M,y);g.stroke();y+=14;
+    g.fillStyle=accent;g.font='bold 27px Arial,sans-serif';
+    g.fillText(String(ps.pr_ti||'Sale Invoice').toUpperCase(),M,y);y+=42;
+    /* Bill To + invoice meta, print jaisa */
+    var top=y;
+    g.fillStyle='#777';g.font='bold 17px Arial,sans-serif';g.fillText('BILL TO',M,top);
+    g.fillStyle='#111';g.font='bold 25px Arial,sans-serif';g.fillText(String(p.name||''),M,top+24);
+    g.font='21px Arial,sans-serif';g.fillStyle='#444';
+    var yy=top+56;
+    if(p.phone){g.fillText(String(p.phone),M,yy);yy+=26}
+    if(p.addr){wrapText(g,String(p.addr),430).slice(0,2).forEach(function(s){g.fillText(s,M,yy);yy+=26})}
+    var mx=W-M-330,my=top;
+    function meta(k,v){g.fillStyle='#666';g.font='21px Arial,sans-serif';g.fillText(k,mx,my);
+     g.fillStyle='#111';g.font='bold 21px Arial,sans-serif';g.textAlign='right';g.fillText(String(v),W-M,my);g.textAlign='left';my+=29}
+    meta('Invoice No.',b.no);
+    try{meta('Date',dt(b.date))}catch(e){}
+    if(b.tn)meta('Transport',b.tn);
+    if(b.vn)meta('Vehicle No.',b.vn);
+    if(b.pt)meta('Payment mode',b.pt);
+    y=Math.max(yy,my)+16;
+    /* items table */
+    var cols=[M,M+46,M+500,M+640,M+780];
+    g.fillStyle=accent;g.fillRect(M,y,W-2*M,46);
+    g.fillStyle='#fff';g.font='bold 21px Arial,sans-serif';
+    g.fillText('#',cols[0]+10,y+11);g.fillText('Item name',cols[1]+6,y+11);
+    g.textAlign='right';g.fillText('Quantity',cols[3]-16,y+11);
+    g.fillText('Price/unit',cols[4]-16,y+11);g.fillText('Amount',W-M-10,y+11);g.textAlign='left';
+    y+=46;
+    g.font='24px Arial,sans-serif';
+    rows.forEach(function(r,i){
+     if(i%2){g.fillStyle='#f4f7fc';g.fillRect(M,y,W-2*M,r.h)}
+     g.fillStyle='#111';
+     g.fillText(String(i+1),cols[0]+10,y+9);
+     r.lines.forEach(function(s,k){g.fillText(s,cols[1]+6,y+9+k*29)});
+     g.textAlign='right';
+     g.fillText((Math.round((+r.l.qty||0)*100)/100)+' '+(r.l.unit||''),cols[3]-16,y+9);
+     g.fillText(money(r.l.rate),cols[4]-16,y+9);
+     g.fillText(money(r.l.amt),W-M-10,y+9);
+     g.textAlign='left';
+     g.strokeStyle='#e1e5ef';g.lineWidth=1;g.beginPath();g.moveTo(M,y+r.h);g.lineTo(W-M,y+r.h);g.stroke();
+     y+=r.h;
+    });
+    y+=18;
+    var sub=L.reduce(function(s,l){return s+(+l.amt||0)},0);
+    var paid=0;try{paid=paidOn(b)}catch(e){paid=+b.paid||0}
+    var tx=W-M-360;
+    function tot(k,v,bold,col){
+     g.fillStyle=col||'#111';g.font=(bold?'bold 27px':'23px')+' Arial,sans-serif';
+     g.fillText(k,tx,y);g.textAlign='right';g.fillText(money(v),W-M,y);g.textAlign='left';y+=bold?40:33;
+    }
+    tot('Sub Total',sub);
+    if(+b.disc>0)tot('Discount',-(+b.disc));
+    g.strokeStyle=accent;g.lineWidth=2;g.beginPath();g.moveTo(tx,y-6);g.lineTo(W-M,y-6);g.stroke();
+    tot('TOTAL',b.total,true,accent);
+    tot('Received',paid);
+    tot('Balance Due',Math.max((+b.total||0)-paid,0));
+    try{var pb=bal(p);g.fillStyle='#111';g.font='bold 23px Arial,sans-serif';
+     g.font='bold 21px Arial,sans-serif';g.fillText('Party Balance',tx,y);g.textAlign='right';
+     g.fillText(pb>0.009?money(pb)+' to receive':pb<-0.009?money(-pb)+' to pay':'Nil',W-M,y);g.textAlign='left';y+=36}catch(e){}
+    if(ps.terms){g.fillStyle='#555';g.font='20px Arial,sans-serif';
+     wrapText(g,String(ps.terms),520).slice(0,3).forEach(function(s,k){g.fillText(s,M,y-70+k*25)})}
+    c.toBlob(function(blob){resolve(blob)},'image/jpeg',0.92);
+   }
+   var logoSrc=(ps.pr_logo!==0&&ps.logo)?ps.logo:'';
+   if(logoSrc){
+    var im=new Image(),done=false;
+    var fin=function(ok){if(done)return;done=true;draw(ok?im:null)};
+    im.onload=function(){fin(true)};im.onerror=function(){fin(false)};
+    setTimeout(function(){fin(false)},2500);
+    im.src=logoSrc;
+   }else draw(null);
+  });
+ }
+ window.__billPrintImg=billPrintImg;
+ try{billImg=billPrintImg}catch(e){}
+ window.billImg=billPrintImg;
+
+ var prev=(typeof window.obAdd==='function')?window.obAdd:null;
+ if(!prev||prev.__billPhoto232)return;
+ var wrapped=function(list){
+  var self=this,args=arguments;
+  try{
+   if(list&&list.length===1&&list[0]&&list[0].kind==='msg'&&!list[0].media_url&&list[0].message
+      &&PS().billPic!==0&&PS().autoWA
+      &&!/estimate|अनुमान/i.test(String(list[0].message).slice(0,80))){
+    var m=/(?:Bill|बिल)\s*#\s*(\d+)/i.exec(list[0].message);
+    var b=m?bl(+m[1]):null,p=b&&P(b.pid);
+    if(b&&p&&b.lines&&b.lines.length){
+     var row=list[0];
+     return billPrintImg(b,p).then(function(blob){
+      if(!blob||!blob.size)throw new Error('bill picture could not be made');
+      var name='bill-'+b.no+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)+'.jpg';
+      return SB.storage.from('promo').upload(name,blob,{contentType:'image/jpeg'}).then(function(up){
+       if(up.error)throw new Error(up.error.message);
+       return SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
+      });
+     }).then(function(u){
+      var photoRow={},textRow={},k;
+      for(k in row){photoRow[k]=row[k];textRow[k]=row[k]}
+      photoRow.media_url=u;
+      photoRow.message='🙏 Namaste '+(p.name||'')+', here is your bill #'+b.no+' from '+(D.shop||'')+'. Thank you! 🙏';
+      delete textRow.media_url;
+      return prev.call(self,[photoRow,textRow]);
+     }).catch(function(e){
+      try{alert('The bill picture could not be attached, so only the text is being sent.\n\nReason: '+((e&&e.message)||e))}catch(x){}
+      return prev.apply(self,args);
+     });
+    }
+   }
+  }catch(e){}
+  return prev.apply(this,arguments);
+ };
+ wrapped.__billPhoto232=1;
+ window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
 })();
 </script>
 </body>
