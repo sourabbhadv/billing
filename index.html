@@ -1700,8 +1700,16 @@ function impRun(x,rep){
  impMsg('Restore shuru ho raha hai... safety copy ban rahi hai, page band mat karo.');
  Promise.resolve(snapP).then(function(ok){
   if(hasCur&&!ok){impMsg('');alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed. Save a backup file first, then restore.');return}
-  try{localStorage.removeItem('sbGuardBackup')}catch(e){}
-  impRunGo(x,rep,cols,db)},function(){impMsg('');alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed.')})}
+  var go=function(){try{localStorage.removeItem('sbGuardBackup')}catch(e){}impRunGo(x,rep,cols,db)};
+  if(!hasCur||window.__LB_BETA__||!window.lbDriveSafetyBackup)return go();
+  impMsg('Drive par safety backup ban raha hai, phir restore hoga. Page band mat karo.');
+  window.lbDriveSafetyBackup(rep?'pre-restore-replace':'pre-restore-merge',true).then(function(){go()},
+   function(e){impMsg('');
+    if(e&&e.code==='not-connected'){
+     if(confirm('Google Drive backup connected nahi hai, isliye restore se pehle Drive safety backup nahi ban sakta.\n\nBina Drive safety backup ke aage badhein? (Is device par safety copy ban gayi hai.)'))return go();
+     alert('Restore rok diya gaya. Kuch badla nahi gaya. Pehle Backup / Restore me Drive account choose karo.');return}
+    alert(String(e&&e.message||e))});
+ },function(){impMsg('');alert('Safety snapshot could not be saved, so restore was stopped. Nothing was changed.')})}
 function impRunGo(x,rep,cols,db){
  IMPORTING=1;impMsg('Please wait... putting the data in the app');
  setTimeout(function(){
@@ -3778,7 +3786,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v237 (3.36)';window.LB_VERSION='v237 (3.36)';
+var APPV='Lazy Billing v238 (3.37)';window.LB_VERSION='v238 (3.37)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8222,7 +8230,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  var isP=function(){return window.innerWidth<900};
  var pad=function(n){return (n<10?'0':'')+n};
  var today=function(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
- var KEEP=30,FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file',NAME=/^(?:billing_backup|vyapar_data)-\d{4}-\d\d-\d\d\.json$/;
+ var KEEP=30,FOLDER='Ashirwad Billing Backup',SCOPE='https://www.googleapis.com/auth/drive.file',NAME=/^(?:billing_backup|vyapar_data)-\d{4}-\d\d-\d\d(?:-\d{6}-[a-z0-9-]+)?\.json$/;
  var tok=null,tokExp=0,busy=false,files=null,lastTry=0;
  /* Safari reloads/wakes the page often: remember the Google token (valid 1 hour) so no new Google window is needed. Live sync already saves its own copy (lvTok); use whichever lasts longer. */
  (function(){try{var best=null;['gdTok','lvTok'].forEach(function(k){var o=null;try{o=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}if(o&&o.t&&+o.e>Date.now()+60000&&(!best||+o.e>+best.e))best=o});
@@ -8355,11 +8363,32 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     var guard=Promise.resolve();
     if(ex){guard=api('https://www.googleapis.com/drive/v3/files/'+ex.id+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){try{var old=JSON.parse(tx),ob=(old.bills||[]).length,cb=(D.bills||[]).length;if(ob>=20&&cb<ob-Math.max(5,Math.ceil(ob*0.02)))throw new Error('Safety: today\u2019s Drive backup has '+ob+' bills but this device has only '+cb+'. The bigger backup was kept and NOT overwritten. Restore it from Backup / Restore if this device lost data.')}catch(e){if(e&&/Safety:/.test(e.message))throw e}})}
     return guard.then(function(){return new Promise(function(r){setTimeout(r,50)})}).then(function(){return upload(t,fid,name,build(),ex)}).then(function(){
-     var old=fl.filter(function(f){return f.name!==name}).sort(function(a,b){return a.name<b.name?1:-1}).slice(KEEP-1);
+     var old=fl.filter(function(f){return f.name!==name&&/-\d{4}-\d\d-\d\d\.json$/.test(f.name)}).sort(function(a,b){return a.name<b.name?1:-1}).slice(KEEP-1);
      return Promise.all(old.map(function(o){return api('https://www.googleapis.com/drive/v3/files/'+o.id,{method:'DELETE'},t).catch(function(){})}))})
     .then(function(){return listFiles(t,fid).then(function(l){files=l},function(){files=null})})})})})
   .then(function(){LS('gdDay',today());LS('gdAt',String(Date.now()));LS('gdErr',null);busy=false;hidePend();return true},
    function(e){busy=false;if(e&&e.status===404)LS('gdFolder',null);LS('gdErr',String(e&&e.message||e));throw e})}
+
+ /* v238 DATA SAFETY: bada badlav (restore/merge, bahut saare delete,
+    sync se bada drop) lagne se PEHLE Drive par tareekh-time naam wala
+    alag safety backup. Purana backup kabhi overwrite/mitaya nahi jata.
+    Backup fail ho toh caller bada badlav rok deta hai. */
+ var safetyBusy=null;
+ function safetyName(reason){var d=new Date();return 'billing_backup-'+today()+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+(String(reason||'safety').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)||'safety')+'.json'}
+ window.lbDriveSafetyBackup=function(reason,ask){
+  if(window.__LB_BETA__)return Promise.resolve({ok:true,skipped:'beta'});
+  if(!hasData())return Promise.resolve({ok:true,skipped:'empty'});
+  if(LS('gdLinked')!=='1'){var e0=new Error('Google Drive backup connected nahi hai. Pehle Backup / Restore me Drive account choose karo.');e0.code='not-connected';return Promise.reject(e0)}
+  if(!ask&&Date.now()-(+LS('gdSafetyFailAt')||0)<5*60*1000)
+   return Promise.reject(new Error('Drive safety backup abhi nahi ban paya tha, isliye bada badlav roka hua hai. Internet/Google check karke Backup / Restore se ek baar backup banao.'));
+  if(safetyBusy)return safetyBusy;
+  var name=safetyName(reason);
+  safetyBusy=getTok(!!ask).then(function(t){return folderId(t).then(function(fid){return upload(t,fid,name,build(),null)})})
+   .then(function(){LS('gdSafetyAt',String(Date.now()));LS('gdSafetyName',name);LS('gdSafetyFailAt',null);files=null;try{paint()}catch(e){}return {ok:true,name:name}},
+    function(e){LS('gdSafetyFailAt',String(Date.now()));throw new Error('Drive safety backup nahi ban paya ('+String(e&&e.message||e)+'). Bada badlav rok diya gaya, kuch badla nahi gaya.')});
+  var clear=function(){safetyBusy=null};safetyBusy.then(clear,clear);
+  return safetyBusy;
+ };
 
  /* ---------- daily job: when the app is open, once per day ---------- */
  function ready(){try{return !(typeof DB!=='undefined'&&DB)||!!synced}catch(e){return true}}
@@ -8461,7 +8490,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function listHtml(){
   if(files===null)return isP()?'Press <b>Back up now</b> or open Account and setup, then refresh to see the copies.<br><button class="s" style="margin-top:8px" onclick="gdList()">Show my Drive copies</button>':'Press <b>Show my Drive copies</b> to see them.';
   if(!files.length)return 'No copies in Drive yet.';
-  return files.map(function(f){var d=f.name.slice(12,22),kb=Math.max(1,Math.round((+f.size||0)/1024));
+  return files.map(function(f){var _m=f.name.match(/(\d{4}-\d\d-\d\d)(?:-(\d{2})(\d{2})(\d{2}))?/),d=_m?_m[1]+(_m[2]?' '+_m[2]+':'+_m[3]+':'+_m[4]+' safety backup':''):f.name,kb=Math.max(1,Math.round((+f.size||0)/1024));
    var btn='<button class="s" data-i="'+esc(f.id)+'" data-n="'+esc(f.name)+'" onclick="gdDown(this.dataset.i,this.dataset.n)">Download</button> <button class="s" data-i="'+esc(f.id)+'" data-n="'+esc(f.name)+'" onclick="gdRestore(this.dataset.i,this.dataset.n)">Restore</button>';
    return isP()?'<div class="mr" style="flex-wrap:wrap;gap:6px"><span>'+d+' <span class="mu">&middot; '+kb+' KB</span></span><span>'+btn+'</span></div>'
     :'<div class="row" style="margin-top:6px"><span>'+d+' <span class="mu">&middot; '+kb+' KB</span></span><span>'+btn+'</span></div>'}).join('')}
@@ -8943,8 +8972,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
         pays would go to zero, if Drive total is under 25% of this device, or
         if mass delete-markers arrive with a much smaller Drive file.
         Snapshot before ANY drop, even an allowed small one. */
-     var _cols=['parties','items','bills','pays','docs','trs','dsp','sls','exps'],_drops=[],_lt=0,_rt=0;
-     _cols.forEach(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;_lt+=a;_rt+=(remote[c]||[]).length;if(a-b>0)_drops.push(c+' '+a+'->'+b)});
+     var _cols=['parties','items','bills','pays','docs','trs','dsp','sls','exps'],_drops=[],_lt=0,_rt=0,_dropN=0;
+     _cols.forEach(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;_lt+=a;_rt+=(remote[c]||[]).length;if(a-b>0){_dropN+=a-b;_drops.push(c+' '+a+'->'+b)}});
      var _lb=D.bills.length,_lp=D.pays.length,_mb=(r.out.bills||[]).length,_mp=(r.out.pays||[]).length;
      var _tomb=Object.keys(remote._del||{}).length;
      var _bad=_cols.some(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;return a>=10&&(a-b)>Math.max(5,Math.ceil(a*0.02))})
@@ -8958,11 +8987,17 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
        try{if(!window.__guardWarned){window.__guardWarned=1;setTimeout(function(){alert('Sync safety stopped a bad update.\n\nThis device: '+_lb+' bills, '+_lp+' payments.\nDrive merge would leave: '+_mb+' bills, '+_mp+' payments.\n\nNothing was deleted here. This device data is being saved back to Drive.\n\nIf another phone/PC shows very little data, do not make bills there until it syncs fully.')} ,800)}}catch(e){}
        r.out=D;r.chL=false;r.chR=true;note='';
      }
+     var _tail=function(){
      (remote.items||[]).forEach(function(it){if(it&&typeof it.qty==='number')base.q[it.id]=it.qty});saveBase();   /* stock is merged by ADDING each device's change: from now on only the change not yet in Drive may be added again */
      if(note){r.chL=true;r.chR=true}
      if(r.chL)applyMerged(r.out);
      if(r.chR){var pk2=pack();return writeFile(t,folder,id,pk2.body).then(function(j){return commit(t,j,note||(r.chL?'merged':'saved'),pk2)})}
-     lastStamp=st;snapshotBase();return r.chL?'pulled':'same'})})
+     lastStamp=st;snapshotBase();return r.chL?'pulled':'same'};
+     if(r.chL&&_dropN>20&&window.lbDriveSafetyBackup){
+       setStatus('Bada sync badlav: pehle Drive safety backup ban raha hai...');
+       return window.lbDriveSafetyBackup('pre-drive-merge',false).then(_tail,function(e){
+         setStatus('Sync safety: '+String(e&&e.message||e));throw e})}
+     return _tail()})})
   }).then(function(res){ls('lvStamp',lastStamp);ls('lvDirty',(res==='race'||gen!==roundG)?'1':null);if(res!=='race'&&gen===roundG)ls('lvDirtyAt',null);ls('lvAt',String(Date.now()));return res})}   /* a save made DURING this round keeps the dirty flag */
  var n404=0,busySince=0,retryT=null,retryN=0;
  function go(why,quiet){
@@ -28517,7 +28552,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   function round(why){
     if(state.busy||!enabled())return Promise.resolve(false);
     state.busy=true;
-    return pullAll().then(function(remote){
+    var prevCursor=state.cursor;
+    function applyPulled(remote){
       var applied=applyRemote(root.D,remote);
       var remoteBase=baseFromRows(remote);
       Object.keys(remoteBase).forEach(function(k){
@@ -28543,6 +28579,11 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         status('synced, no changes');
         return persist().then(function(){return true});
       }
+      var pushDel=rows.filter(function(r){return r.deleted}).length;
+      var pushGate=(pushDel>20&&root.lbDriveSafetyBackup)
+        ?(status('bahut saare delete: pehle Drive safety backup ban raha hai'),root.lbDriveSafetyBackup('pre-mass-delete',false))
+        :Promise.resolve();
+      return pushGate.then(function(){
       status('pushing '+rows.length+' changed record(s)');
       return pushRows(rows).then(function(res){
         res.accepted.forEach(function(r){
@@ -28561,6 +28602,19 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         status('synced '+res.accepted.length+' record(s)');
         return persist().then(function(){return true});
       });
+      });
+    }
+    return pullAll().then(function(remote){
+      var delN=(remote||[]).filter(function(r){return r.deleted}).length;
+      var localN=((root.D.bills||[]).length+(root.D.pays||[]).length);
+      var bigPull=localN>=20&&(delN>20||delN>Math.max(10,localN*0.05));
+      if(bigPull&&root.lbDriveSafetyBackup){
+        status('bada sync badlav: pehle Drive safety backup ban raha hai');
+        return root.lbDriveSafetyBackup('pre-sync-delete',false).then(
+          function(){return applyPulled(remote)},
+          function(e){state.cursor=prevCursor;throw e});
+      }
+      return applyPulled(remote);
     }).catch(function(e){
       state.lastError=String(e&&e.message||e);
       status('waiting: '+state.lastError);
