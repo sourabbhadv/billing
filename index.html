@@ -1719,9 +1719,11 @@ function impRunGo(x,rep,cols,db){
   local();
   if(!db){var doneMsg=window.__LB_BETA__?(rep?'Beta copy ready hai: purana Beta data hata kar backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.':'Beta copy ready hai: backup ki copy Beta me aa gayi hai. Original app ka data safe hai aur isse nahi badla. Test ke baad Beta data clear karna behtar rahega.'):(rep?'Old data erased and backup restored on this device.':'Backup merged into the app on this device.');
    impMsg('Saving restored data on this device... please do not close this page.');
-   var exp={bills:D.bills.length,pays:D.pays.length,parties:D.parties.length,items:D.items.length};
-   var saveP=window.__lbSaveNow?window.__lbSaveNow():Promise.reject(new Error('storage'));
-   return Promise.resolve(saveP).then(function(){return window.__lbVerifySaved?window.__lbVerifySaved(exp):true}).then(function(ok){
+   var exp={bills:D.bills.length,pays:D.pays.length,parties:D.parties.length,items:D.items.length,exact:!!rep,ids:{}};['bills','pays','parties','items'].forEach(function(c){var a=x[c]||[];exp.ids[c]=a.length?[String(a[0].id),String(a[a.length-1].id)]:[]});
+   var saveP=(function trySave(n){if(rep)window.__lbReplacePending=1;var sp=window.__lbSaveNow?window.__lbSaveNow():Promise.reject(new Error('storage'));
+    return Promise.resolve(sp).then(function(){return window.__lbVerifySaved?window.__lbVerifySaved(exp):true}).then(function(ok){
+     if(ok||n>=3)return ok;return new Promise(function(r){setTimeout(r,800)}).then(function(){return trySave(n+1)})})})(1);
+   return Promise.resolve(saveP).then(function(ok){
     IMPORTING=0;impMsg('');
     if(ok){alert(doneMsg+'\n\nVerify ho gaya: '+exp.bills+' bills, '+exp.pays+' payments, '+exp.parties+' parties, '+exp.items+' items save hain. Page band karke dobara kholo, yahi data milega.');setTimeout(function(){try{render()}catch(e){}},50)}
     else{alert('Restore save verify nahi hua, isliye success nahi bol sakte. Page band mat karo. Backup file se dobara restore karo.');setTimeout(function(){try{render()}catch(e){}},50)}},
@@ -3776,7 +3778,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v236 (3.35)';window.LB_VERSION='v236 (3.35)';
+var APPV='Lazy Billing v237 (3.36)';window.LB_VERSION='v237 (3.36)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -12886,12 +12888,12 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
  function put(){
   if(busy){again=1;return}
   if(!has()&&!window.__sbExplicitEmpty&&!localStorage.getItem('sbEmptyAt'))return;
-  var sg=K()+'|'+(D.bills||[]).length+'|'+(D.pays||[]).length+'|'+(D.items||[]).length+'|'+(D.parties||[]).length;
+  var PK=K();var sg=PK+'|'+(D.bills||[]).length+'|'+(D.pays||[]).length+'|'+(D.items||[]).length+'|'+(D.parties||[]).length;
   if(!dirty&&!forceNext&&sg===lastSig)return;
   forceNext=0;
   var capT=Date.now(),s;try{s=JSON.stringify(D)}catch(e){return}
   busy=1;dirty=0;
-  open().then(function(db){return get(db,K()).then(function(old){
+  open().then(function(db){return get(db,PK).then(function(old){
    /* v131: another tab may have saved newer records to IndexedDB while
       this tab holds older data. Union missing records (not delete-marked)
       into D first, so this write can never eat a new bill. */
@@ -12903,8 +12905,8 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
       else if((+r._u||0)>(+ex.r._u||0)&&JSON.stringify(r)!==JSON.stringify(ex.r)&&!((D._del||{})[c+'/'+r.id]>=(+r._u||0))){D[c][ex.i]=r;have[r.id]={r:r,i:ex.i};added++}})});
     if(ox._mt)Object.keys(ox._mt).forEach(function(k){if((ox._mt[k]||0)>(((D._mt||{})[k])||0)){D[k]=ox[k];D._mt=D._mt||{};D._mt[k]=ox._mt[k];added++}});
     if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
-   return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},K());tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
-  .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__idbCapT=capT;window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;clearTimeout(tmr);tmr=setTimeout(put,50)}})}
+   return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},PK);tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
+  .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__idbCapT=capT;window.__idbCapKey=PK;window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;clearTimeout(tmr);tmr=setTimeout(put,50)}})}
  function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
  try{
   window.local=local=function(){
@@ -12934,8 +12936,8 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(!o){o=String(localStorage.getItem('sbOwner')||'').toLowerCase()}
     if(o&&!localStorage.getItem('sbLegacyOwner')){try{localStorage.setItem('sbLegacyOwner',o)}catch(x){}}
     if(o&&o===e&&use(old))sched()})})}).catch(function(){}).then(sd)}
- window.__lbSaveNow=function(){var t0=Date.now();dirty=1;forceNext=1;put();return new Promise(function(res,rej){var iv=setInterval(function(){if(window.__idbCapT&&window.__idbCapT>=t0){clearInterval(iv);res(true)}else if(Date.now()-t0>30000){clearInterval(iv);rej(new Error('save timeout'))}},200)})};
- window.__lbVerifySaved=function(exp){return open().then(function(db){return get(db,K()).then(function(r){try{db.close()}catch(e){}if(!r||!r.s)return false;var x;try{x=JSON.parse(r.s)}catch(e){return false}return (x.bills||[]).length===exp.bills&&(x.pays||[]).length===exp.pays&&(x.parties||[]).length===exp.parties&&(x.items||[]).length===exp.items})}).catch(function(){return false})};
+ window.__lbSaveNow=function(){var t0=Date.now();window.__lbSaveKey=K();dirty=1;forceNext=1;put();return new Promise(function(res,rej){var iv=setInterval(function(){if(window.__idbCapT&&window.__idbCapT>=t0&&window.__idbCapKey===window.__lbSaveKey){clearInterval(iv);res(true)}else if(Date.now()-t0>30000){clearInterval(iv);rej(new Error('save timeout'))}},200)})};
+ window.__lbVerifySaved=function(exp){return open().then(function(db){return get(db,window.__lbSaveKey||K()).then(function(r){try{db.close()}catch(e){}if(!r||!r.s)return false;var x;try{x=JSON.parse(r.s)}catch(e){return false}var cols=['bills','pays','parties','items'];for(var i=0;i<cols.length;i++){var c=cols[i],n=(x[c]||[]).length;if(exp.exact?n!==exp[c]:n<exp[c])return false;var ids=(exp.ids&&exp.ids[c])||[];for(var j=0;j<ids.length;j++){if(!(x[c]||[]).some(function(y){return String(y.id)===ids[j]}))return false}}return true})}).catch(function(){return false})};
  if(window.__LB_BETA__){try{var _WS=window.WebSocket;window.WebSocket=function(u,p){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _WS(u,p)};window.WebSocket.prototype=_WS.prototype}catch(e){}try{var _ES=window.EventSource;if(_ES)window.EventSource=function(u,o){if(/supabase\.co|googleapis\.com|razorpay\.com|whatsapp\.com|workers\.dev|lazybilling\.in/i.test(String(u)))throw new Error('BETA: backend band hai');return new _ES(u,o)}}catch(e){}}
  restore();
  setTimeout(function(){forceNext=1;put()},6000);
