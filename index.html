@@ -1709,7 +1709,7 @@ function impRunGo(x,rep,cols,db){
   cols.forEach(function(c){D[c]=D[c]||[]});
   if(rep){cols.forEach(function(c){D[c]=[];IM[c]=null});D.sls=[];D._del={};D._mt={};Object.keys(SM).forEach(function(k){if(/^(parties|items|bills|pays|docs|trs|dsp|exps)\//.test(k))delete SM[k]});
    if(db)wipe=Promise.all(cols.map(function(c){return db.wipe(c)}))}
-  cols.forEach(function(c){(x[c]||[]).forEach(function(r){if(c==='bills'&&r&&!r.id)r.id='b'+r.no;if(r&&r.id)upsertRaw(c,r.id,r)})});
+  cols.forEach(function(c){(x[c]||[]).forEach(function(r){if(c==='bills'&&r&&!r.id)r.id='b'+r.no;if(r&&r.id){var ex=(D[c]||[]).find(function(y){return String(y.id)===String(r.id)});if(!rep&&!ex){r._u=Date.now();if(D._del)delete D._del[c+'/'+r.id]}if(rep||!ex)upsertRaw(c,r.id,r)}})});
   if(Array.isArray(x.sls)){D.sls=D.sls||[];x.sls.forEach(function(r){if(r&&r.id)upsertRaw('sls',r.id,r)})}
   if(x.shop&&(rep||!D.shop||/^my business$/i.test(D.shop)))D.shop=x.shop;
    if(x.ps)restoreSettings(x.ps,rep);
@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v235 (3.34)';window.LB_VERSION='v235 (3.34)';
+var APPV='Lazy Billing v236 (3.35)';window.LB_VERSION='v236 (3.35)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28315,12 +28315,20 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       }
       rows.push({coll:r.coll,rec_id:r.rec_id,data:r.deleted?null:clone(r.data),rec_u:r.rec_u,deleted:r.deleted,hash:r.hash});
     });
-    /* Absence alone is never a delete. Only explicit D._del tombstones above
-       can delete, so a small/old device cannot erase the large dataset. */
+    /* v236 DATA SAFETY: ek saath bahut saare delete kabhi sync par mat bhejo.
+       Adhura/purana device poora data delete nishan se uda sakta tha. */
+    var delRows=rows.filter(function(r){return r.deleted});
+    var aliveBase=Object.keys(base).filter(function(k){return !base[k].deleted}).length;
+    if(delRows.length>50&&delRows.length>aliveBase*0.2){
+      rows=rows.filter(function(r){return !r.deleted});
+      try{console.warn('[personal-sync] mass delete roka:',delRows.length)}catch(e){}
+    }
     return {rows:rows,snapshot:snap,stamped:stamped};
   }
   function applyRemote(D,rows){
     var changed=0,conflicts=0;
+    var delCount=(rows||[]).filter(function(r){return r.deleted}).length;
+    if(delCount>50)rows=(rows||[]).filter(function(r){return !r.deleted});
     D._del=D._del||{};
     (rows||[]).forEach(function(r){
       var k=r.coll+'/'+r.rec_id,u=+r.rec_u||0;
@@ -28522,7 +28530,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       var byKey={};
       state.queue.filter(function(r){
         var bb=state.base[r.coll+'/'+r.rec_id];
-        /* v235: server par isse naya/barabar record hai toh purana queue wala
+        /* v236: server par isse naya/barabar record hai toh purana queue wala
            dobara mat bhejo — warna stale rejected ka loop chalta rehta tha
            aur laal patti cards ko dhakti rehti thi. Naya wala pull se aayega. */
         return !(bb&&(+r.rec_u||0)<=(+bb.rec_u||0));
@@ -28538,7 +28546,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         res.accepted.forEach(function(r){
           state.base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:r.rec_u,deleted:r.deleted,hash:r.hash};
         });
-        state.queue=[]; /* v235: rejected = server par naya hai, queue me rakhne se loop banta tha */
+        state.queue=[]; /* v236: rejected = server par naya hai, queue me rakhne se loop banta tha */
         state.seeded=true;state.lastSync=Date.now();state.lastError='';
         if(res.rejected.length){
           /* Server has a newer copy. Reset cursor once and pull it next round;
