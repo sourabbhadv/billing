@@ -2055,7 +2055,7 @@ billImg=function(b,p){
 
 /* ---------- STEP 3: full Settings (every option below really works) ---------- */
 var sTab='gen';
-function op(k){return PS()[k]!==0}
+function op(k){if(k==='lastTxn'&&PS().lastTxn===undefined)return PS().lastRate!==0;return PS()[k]!==0}
 function setP(k,v){PS()[k]=v;save();render()}
 function tg(k,lb,hp,off){var on=off?!!PS()[k]:op(k);return '<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" style="width:20px;height:20px;margin:0" '+(on?'checked':'')+' onchange="setP(\''+k+'\','+(off?'this.checked?1:0':'this.checked?1:0')+')"><span>'+lb+(hp?'<br><span class="mu">'+hp+'</span>':'')+'</span></label>'}
 function money(n){var d=PS().dec;d=d==null?2:+d;var f=Math.pow(10,d);return '₹'+(Math.round(n*f)/f).toLocaleString('en-IN',{maximumFractionDigits:d})}
@@ -2071,7 +2071,7 @@ var _vS0=vSettings;
 vSettings=function(){
  var T=[['gen','General'],['trn','Transaction'],['prt','Print'],['bill','Bill picture'],['gd','Godowns']],p=PS(),h='<h2 style="font-size:20px;margin:6px 0">Settings</h2><div class="pills" style="display:flex">'+T.map(function(t){return '<button class="s" style="'+(sTab===t[0]?'background:var(--k60,#1a73e8);color:var(--k1,#fff)':'')+'" onclick="sTab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')+'</div><div class="card" style="max-width:600px">';
  if(sTab==='gen')h+='<b>General</b>'+tg('nostk','Stop sale on negative stock','Bill will not save if quantity is more than stock.',1)+'<label class="mu">Amount decimal places</label><select onchange="setP(\'dec\',+this.value)">'+[0,1,2,3].map(function(n){return '<option value="'+n+'"'+((p.dec==null?2:p.dec)===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select><div style="margin-top:14px"><b>Passcode (this device)</b><div class="mu">'+(localStorage.getItem('sbpw')?'Passcode is ON.':'No passcode set.')+'</div><button class="b" onclick="setPass()">Set / change passcode</button> '+(localStorage.getItem('sbpw')?'<button class="s" onclick="rmPass()">Remove</button>':'')+'</div>';
- else if(sTab==='trn')h+='<b>Transaction</b>'+tg('lastRate',(window.lbHi&&lbHi())?'पिछले 5 दाम और पार्टी का पिछला रेट दिखाएँ':'Show last 5 prices and party last rate',(window.lbHi&&lbHi())?'बिल में किसी आइटम के रेट पर क्लिक करने पर उस पार्टी का पिछला रेट और आइटम के पिछले 5 दाम दिखेंगे। बंद करने पर यह नहीं दिखेगा।':'When you click an item rate on a bill, the last rate for that party and the item\'s last 5 prices will show. Turn off to hide this.')+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
+ else if(sTab==='trn')h+='<b>Transaction</b>'+tg('lastRate',(window.lbHi&&lbHi())?'पार्टी का पिछला रेट दिखाएँ':'Show party last rate',(window.lbHi&&lbHi())?'बिल में आइटम के रेट पर क्लिक करने पर उस पार्टी को पिछली बार दिया गया रेट दिखेगा।':'When you click an item rate on a bill, the rate last given to that party will show.')+tg('lastTxn',(window.lbHi&&lbHi())?'पिछले 5 दाम दिखाएँ':'Show last 5 prices',(window.lbHi&&lbHi())?'बिल में आइटम के रेट पर क्लिक करने पर उस आइटम के पिछले 5 दाम दिखेंगे।':'When you click an item rate on a bill, the item\'s last 5 prices will show.')+tg('round','Round off total','Bill total is rounded to a whole rupee when you save.',1)+'<div class="mu">Transporter, Vehicle number and Discount are always on the Sale bill.</div>';
  else if(sTab==='prt')return _vS0();
  else if(sTab==='gd')return h+'<b>Godowns and blocks</b><div class="mu" style="margin-top:4px">Save your godown / block names here, or just type them on a purchase bill (they are saved automatically). Click a name to see what is stored in it and its history.</div></div>'+vGodowns();
  else h+='<b>Bill picture (WhatsApp)</b>'+tg('hadr','Show address and phone')+tg('htr','Show transport and vehicle')+tg('hcur','Show party total balance (last line in totals)')+tg('hsv','Show "You Saved" (discount)')+tg('htm','Show time with date',0,1)+tg('hter','Show terms and conditions')+'<label class="mu" style="display:block;margin-top:10px">Picture design</label><select onchange="setP(\'img_theme\',this.value)">'+[['print','Same as Print theme'],['band','Professional (colour header)'],['stripe','Stripe'],['min','Minimal'],['elegant','Elegant (serif)']].map(function(o){return '<option value="'+o[0]+'"'+((p.img_theme||'print')===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select><div class="mu">Colour follows the theme colour chosen in the Print tab.</div>'+'<div class="mu">Address, phone and terms text are taken from the Print tab.</div>';
@@ -3771,7 +3771,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v226 (3.25)';window.LB_VERSION='v226 (3.25)';
+var APPV='Lazy Billing v228 (3.27)';window.LB_VERSION='v228 (3.27)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -7240,7 +7240,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
      }).then(function(u){return u},function(e){
       try{alert('The picture could not be attached, so only the text is being sent.\n\nReason: '+((e&&e.message)||e))}catch(x){}
       return ''}).then(function(u){
-      if(u){row.media_url=u;row.message=String(row.message||'').split('\n').filter(function(l){return l.indexOf('ashirwad-tiles.pages.dev/product?id=')<0&&!/View your tiles in 3D/.test(l)&&l.indexOf('\u0905\u092A\u0928\u0940 \u091F\u093E\u0907\u0932 3D')<0}).join('\n').replace(/\n{3,}/g,'\n\n')}
+      if(u){row.media_url=u;row.message=String(row.message||'').split('\n').filter(function(l){return l.indexOf('ashirwad-tiles.pages.dev/product?id=')<0&&l.indexOf('ashirwad-khata.pages.dev')<0&&l.indexOf('\u0905\u092A\u0928\u093E \u092A\u0942\u0930\u093E \u0916\u093E\u0924\u093E')<0&&l.indexOf('\u092E\u094B\u092C\u093E\u0907\u0932 \u0928\u0902\u092C\u0930 \u0914\u0930 PIN')<0&&!/View your tiles in 3D/.test(l)&&l.indexOf('\u0905\u092A\u0928\u0940 \u091F\u093E\u0907\u0932 3D')<0}).join('\n').replace(/\n{3,}/g,'\n\n')}
       return oldAdd(list)});
     }
    }
@@ -26208,19 +26208,22 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
  function partyName(){var e=document.getElementById('bn');return e?e.value.trim():((typeof draft!=='undefined'&&draft.name)||'')}
  function show(rateEl,item){
   hide();
-  try{if(typeof PS==='function'&&PS().lastRate===0)return}catch(e){}
+  var showParty=true,showTxn=true;
+  try{if(typeof PS==='function'){showParty=PS().lastRate!==0;showTxn=PS().lastTxn===undefined?showParty:PS().lastTxn!==0}}catch(e){}
+  if(!showParty&&!showTxn)return;
   var h=hist(item); if(!h.length)return;
   var pn=partyName().toLowerCase();
   var mine=h.filter(function(x){return x.party.trim().toLowerCase()===pn})[0];
   box=document.createElement('div'); box.id='lbLastRate';
   box.style.cssText='position:absolute;z-index:95;background:#fff;border:1.5px solid #c9cde0;border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);width:270px;max-width:92vw;font-size:13px;color:#1f2437';
   var html='';
-  if(mine)html+='<button type="button" data-rate="'+mine.rate+'" style="display:block;width:100%;text-align:left;background:#f4f6ff;border:1.5px solid #c9cde0;border-radius:10px;padding:9px 11px;margin:0 0 6px;font-size:14px;cursor:pointer"><b>Last rate for '+esc2(mine.party)+': Rs '+mine.rate+' · पिछला रेट Rs '+mine.rate+'</b>'+(mine.unit?'<small style="display:block;color:#7b8194;font-size:12px;margin-top:2px">per '+esc2(mine.unit)+' · प्रति '+esc2(mine.unit)+'</small>':'')+'</button>';
-  html+='<div style="font-weight:700;margin:2px 2px 4px">Last 5 prices</div>';
+  if(mine&&showParty)html+='<button type="button" data-rate="'+mine.rate+'" style="display:block;width:100%;text-align:left;background:#f4f6ff;border:1.5px solid #c9cde0;border-radius:10px;padding:9px 11px;margin:0 0 6px;font-size:14px;cursor:pointer"><b>Last rate for '+esc2(mine.party)+': Rs '+mine.rate+' · पिछला रेट Rs '+mine.rate+'</b>'+(mine.unit?'<small style="display:block;color:#7b8194;font-size:12px;margin-top:2px">per '+esc2(mine.unit)+' · प्रति '+esc2(mine.unit)+'</small>':'')+'</button>';
+  if(showTxn){html+='<div style="font-weight:700;margin:2px 2px 4px">Last 5 prices</div>';
   h.slice(0,5).forEach(function(x){
    var d=new Date(x.date),ds=isNaN(d)?'':d.toLocaleDateString('en-IN');
    html+='<button type="button" data-rate="'+x.rate+'" style="display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #e6e9f0;padding:7px 2px;font-size:13px;cursor:pointer"><span>'+esc2(x.party||'—')+'<small style="display:block;color:#7b8194">'+ds+'</small></span><b>Rs '+x.rate+'</b></button>';
-  });
+  });}
+  if(!html)return;
   box.innerHTML=html;
   document.body.appendChild(box);
   var r=rateEl.getBoundingClientRect();
@@ -28959,6 +28962,118 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    return p};try{PS=window.PS}catch(e){}}
  /* app khulte hi logo taiyaar kar lo taaki pehle print me bhi bada aaye */
  setTimeout(function(){try{PS()}catch(e){}},600);
+})();
+</script>
+<script id="khata-live-v228">
+/* v228: Ashirwad Customer Khata live — sirf master ID ke bill par.
+   Bill ke WhatsApp text me khata link + 4 ank PIN jata hai, aur usi
+   samay us customer ka taaza khata khata-page par chadh jata hai.
+   PIN worker deta hai master-login jaanch ke baad; dusre user par
+   ye code kuch nahi karta. Photo caption me link nahi jati. */
+(function(){
+ var KHATA='https://ashirwad-khata.pages.dev';
+ function allowed(){try{return !!(window.PLAN&&PLAN.owner())}catch(e){return false}}
+ function norm(s){var x=String(s||'').replace(/\D/g,'');if(x.length===12&&x.slice(0,2)==='91')x=x.slice(2);if(x.length===11&&x.charAt(0)==='0')x=x.slice(1);return x.length===10?x:''}
+ function billFromText(text){
+  var t=String(text||'');
+  if(/(?:estimate|अनुमान)\s*#\s*\d+/i.test(t))return null;
+  var m=/(?:Bill|बिल)\s*#\s*(\d+)/i.exec(t); if(!m)return null;
+  try{return (typeof bl==='function')?bl(+m[1]):null}catch(e){return null}
+ }
+ function partyOf(b){try{return (typeof P==='function')?P(b.pid):null}catch(e){return null}}
+ function buildData(phone){
+  var plist=(D.parties||[]).filter(function(p){return norm(p.phone)===phone});
+  var pids={}; plist.forEach(function(p){pids[p.id]=1});
+  var bills=(D.bills||[]).filter(function(b){return !b.x&&(pids[b.pid]||norm(b.pph)===phone)});
+  var pays=(D.pays||[]).filter(function(x){return !x.x&&!x.out&&pids[x.pid]});
+  var paidAgainst={};
+  pays.forEach(function(x){
+   var bn=x.bn; if(!bn){var m=/With bill #(\d+)/.exec(x.note||''); bn=m?+m[1]:null}
+   if(bn)paidAgainst[bn]=(paidAgainst[bn]||0)+(+x.amt||0)+(+x.pdisc||0);
+  });
+  return {
+   names:plist.map(function(p){return p.name}),
+   opening:plist.reduce(function(s,p){return s+(+p.open||0)},0),
+   bills:bills.slice().sort(function(a,b){return (a.date||0)-(b.date||0)}).map(function(b){
+    return {no:b.no,date:b.date,total:+b.total||0,disc:+b.disc||0,
+     paidAgainst:Math.round((paidAgainst[b.no]||0)*100)/100,
+     lines:(b.lines||[]).map(function(l){return {name:l.name,qty:l.qty,unit:l.unit,rate:l.rate,amt:l.amt}})};
+   }),
+   pays:pays.slice().sort(function(a,b){return (a.date||0)-(b.date||0)}).map(function(x){
+    return {date:x.date,amt:+x.amt||0,pdisc:+x.pdisc||0,ret:x.ret?1:0,note:String(x.note||'').slice(0,80),mode:x.pt||''};
+   })
+  };
+ }
+ function cachedPin(phone){try{return localStorage.getItem('lbKhataPin_'+phone)||''}catch(e){return ''}}
+ function syncKhata(b){
+  var p=partyOf(b); if(!p)return Promise.resolve('');
+  var phone=norm(p.phone); if(!phone)return Promise.resolve('');
+  var tok=''; try{tok=(window.__sbSess&&window.__sbSess.access_token)||''}catch(e){}
+  if(!tok)return Promise.resolve(cachedPin(phone));
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var timer=ctl?setTimeout(function(){try{ctl.abort()}catch(e){}},8000):null;
+  return fetch(KHATA+'/api/master/sync',{
+   method:'POST',
+   headers:{'content-type':'application/json',authorization:'Bearer '+tok},
+   body:JSON.stringify({phone:phone,name:p.name||'',data:buildData(phone)}),
+   signal:ctl?ctl.signal:undefined
+  }).then(function(r){return r.json()}).then(function(j){
+   if(timer)clearTimeout(timer);
+   if(j&&j.ok&&/^\d{4}$/.test(j.pin||'')){
+    try{localStorage.setItem('lbKhataPin_'+phone,j.pin)}catch(e){}
+    return j.pin;
+   }
+   return cachedPin(phone);
+  }).catch(function(){if(timer)clearTimeout(timer);return cachedPin(phone)});
+ }
+ function appendKhata(text,pin){
+  text=String(text==null?'':text);
+  if(!pin||text.indexOf('ashirwad-khata.pages.dev')>=0)return text;
+  var block='\n\n📒 अपना पूरा खाता देखें — सारे बिल, जमा और बाकी:\n👉 '+KHATA+'\nमोबाइल नंबर और PIN डालें: '+pin;
+  var foot='\n\nMade with Lazy Billing';
+  var i=text.indexOf(foot);
+  if(i>=0)return text.slice(0,i)+block+text.slice(i);
+  return text.replace(/\s+$/,'')+block;
+ }
+ window.__lbKhata={syncKhata:syncKhata,appendKhata:appendKhata,allowed:allowed};
+ /* manual WhatsApp */
+ if(typeof window.openWA==='function'&&!window.openWA.__khata228){
+  var _ow=window.openWA;
+  var ow=function(p,text){
+   var b=allowed()?billFromText(text):null;
+   if(!b)return _ow.call(this,p,text);
+   var self=this,args=arguments;
+   var win=null; try{win=window.open('about:blank','_blank')}catch(e){}
+   return syncKhata(b).then(function(pin){
+    var t=appendKhata(text,pin);
+    try{if(window.__lbTileLinks)t=window.__lbTileLinks.appendLinks(t,b)}catch(e){}
+    var ph=''; try{ph=(typeof phone==='function')?phone(p):''}catch(e){}
+    if(win&&ph){win.location.href='https://wa.me/'+ph+'?text='+encodeURIComponent(t);return win}
+    if(win){try{win.close()}catch(e){}}
+    return _ow.call(self,p,t);
+   });
+  };
+  ow.__khata228=1; window.openWA=ow; try{openWA=ow}catch(e){}
+ }
+ /* automatic sender queue */
+ if(typeof window.obAdd==='function'&&!window.obAdd.__khata228){
+  var _ob=window.obAdd;
+  var ob=function(list){
+   if(!allowed()||!Array.isArray(list))return _ob.call(this,list);
+   var jobs=list.map(function(r){
+    if(!r||typeof r.message!=='string'||r.media_url)return Promise.resolve(r);
+    var b=billFromText(r.message); if(!b)return Promise.resolve(r);
+    return syncKhata(b).then(function(pin){
+     if(!pin)return r;
+     var c={}; for(var k in r)c[k]=r[k];
+     c.message=appendKhata(r.message,pin); return c;
+    });
+   });
+   var self=this;
+   return Promise.all(jobs).then(function(rows){return _ob.call(self,rows)});
+  };
+  ob.__khata228=1; window.obAdd=ob; try{obAdd=ob}catch(e){}
+ }
 })();
 </script>
 </body>
