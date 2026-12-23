@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v230 (3.29)';window.LB_VERSION='v230 (3.29)';
+var APPV='Lazy Billing v231 (3.30)';window.LB_VERSION='v230 (3.29)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29049,6 +29049,17 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    var b=allowed()?billFromText(text):null;
    if(!b)return _ow.call(this,p,text);
    var self=this,args=arguments;
+   /* automatic sender on hai toh manual WhatsApp kabhi mat kholo:
+      khata jodkar andar wale openWA ko do, woh outbox me daalega */
+   var auto=false;
+   try{auto=!!(typeof PS==='function'&&PS().autoWA&&(typeof awOn!=='function'||awOn('bill'))&&typeof obOk==='function'&&obOk()&&p&&phone(p).length>=10&&!/attached/i.test(text||''))}catch(e){auto=false}
+   if(auto){
+    return syncKhata(b).catch(function(){return ''}).then(function(pin){
+     var t=appendKhata(text,pin);
+     try{if(window.__lbTileLinks)t=window.__lbTileLinks.appendLinks(t,b)}catch(e){}
+     return _ow.call(self,p,t);
+    });
+   }
    var win=null; try{win=window.open('about:blank','_blank')}catch(e){}
    return syncKhata(b).catch(function(){return ''}).then(function(pin){
     var t=appendKhata(text,pin);
