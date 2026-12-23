@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v212 (3.11)';window.LB_VERSION='v212 (3.11)';
+var APPV='Lazy Billing v215 (3.14)';window.LB_VERSION='v215 (3.14)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -11688,7 +11688,7 @@ window.bcNext=function(){
   e.innerHTML=h+'</div>'}
  function say(t){var m=document.getElementById('gdwm');if(m)m.textContent=t}
  window.gdwClose=function(){var e=document.getElementById('gdw');if(e)e.remove();view='start'};
- window.gdwLater=function(){later=true;window.gdwClose()};
+ window.gdwLater=function(){later=true;LS('gdSkip','1');window.gdwClose()}; /* Drive optional: 'later' ka faisla yaad rahe, baar-baar mat puchho */
  window.gdwOpen=function(force){if(force)later=false;view=(force&&connected())?'change':'start';paintW()};
  window.gdwChange=function(){
   var prev=LS('gdWho')||LS('gdAcct')||doneMail||'';
@@ -11721,13 +11721,9 @@ window.bcNext=function(){
     try{if(window.SB&&SB.auth&&SB.auth.updateUser&&doneMail)SB.auth.updateUser({data:{drive_email:doneMail}})}catch(e){}
     if(pro()&&typeof window.lvStart==='function'){try{window.lvStart()}catch(e){}}},2000)},
   function(e){busy=false;window.__gdAccountSwitching=false;var b2=document.getElementById('gdwGo');if(b2)b2.disabled=false;say(String(e&&e.message||e))})};
- /* show it once after sign-in, until the customer has chosen a Drive account ("Set up later" returns on the next app open) */
- function check(){
-  if(later||busy||document.getElementById('gdw')||document.getElementById('lgn')||document.getElementById('fnw')||document.getElementById('acctov'))return;
-  if(window.__fnSkip&&Date.now()<window.__fnSkip)return;
-  if(!sess()||connected()||LS('gdSkip')==='1')return;
-  if(!pro()&&!(window.PLAN&&PLAN.owner&&PLAN.owner()))return; /* Drive backup & live sync are Pro: do not push setup on Free */
-  view='start';paintW()}
+ /* Drive OPTIONAL hai (2026-12-23): setup wizard app khulne/login par kabhi khud nahi khulega.
+    Sirf Settings/Backup me user khud button dabaye tab gdwOpen chalta hai. */
+ function check(){return}
  setInterval(check,4000);setTimeout(check,800);
 })();
 </script>
@@ -17392,13 +17388,8 @@ try{
    setTimeout(function(){toast('Synced · '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}))},6000);
    return;
   }
-  var driveEmail='';try{driveEmail=String(ss.user.user_metadata.drive_email||'').toLowerCase()}catch(e){}
-  var seen='';try{seen=localStorage.getItem('autoSyncWizardFor')||''}catch(e){}
-  if(driveEmail&&seen!==email){
-   try{localStorage.setItem('autoSyncWizardFor',email)}catch(e){}
-   toast('Connect Google Drive to sync this account automatically.');
-   setTimeout(function(){try{if(typeof window.gdwOpen==='function'&&!document.getElementById('gdw'))window.gdwOpen(1)}catch(e){}},1200);
-  }
+  /* Drive optional: connected nahi hai toh chup raho, wizard/popup khud kabhi mat kholo.
+     User chahe toh Settings/Backup se khud connect karega. */
  }
  window.__autoSyncCheck=check;
  setInterval(check,4000);setTimeout(check,2500);
