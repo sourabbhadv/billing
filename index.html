@@ -3771,7 +3771,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v228 (3.27)';window.LB_VERSION='v228 (3.27)';
+var APPV='Lazy Billing v229 (3.28)';window.LB_VERSION='v229 (3.28)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -28964,8 +28964,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  setTimeout(function(){try{PS()}catch(e){}},600);
 })();
 </script>
-<script id="khata-live-v228">
-/* v228: Ashirwad Customer Khata live — sirf master ID ke bill par.
+<script id="khata-live-v229">
+/* v229: Ashirwad Customer Khata live — sirf master ID ke bill par.
    Bill ke WhatsApp text me khata link + 4 ank PIN jata hai, aur usi
    samay us customer ka taaza khata khata-page par chadh jata hai.
    PIN worker deta hai master-login jaanch ke baad; dusre user par
@@ -29005,7 +29005,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   };
  }
  function cachedPin(phone){try{return localStorage.getItem('lbKhataPin_'+phone)||''}catch(e){return ''}}
- function syncKhata(b){
+ function syncKhata(b){try{
   var p=partyOf(b); if(!p)return Promise.resolve('');
   var phone=norm(p.phone); if(!phone)return Promise.resolve('');
   var tok=''; try{tok=(window.__sbSess&&window.__sbSess.access_token)||''}catch(e){}
@@ -29025,6 +29025,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    }
    return cachedPin(phone);
   }).catch(function(){if(timer)clearTimeout(timer);return cachedPin(phone)});
+ }catch(e){return Promise.resolve('')}
  }
  function appendKhata(text,pin){
   text=String(text==null?'':text);
@@ -29037,14 +29038,14 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  }
  window.__lbKhata={syncKhata:syncKhata,appendKhata:appendKhata,allowed:allowed};
  /* manual WhatsApp */
- if(typeof window.openWA==='function'&&!window.openWA.__khata228){
+ if(typeof window.openWA==='function'&&!window.openWA.__khata229){
   var _ow=window.openWA;
   var ow=function(p,text){
    var b=allowed()?billFromText(text):null;
    if(!b)return _ow.call(this,p,text);
    var self=this,args=arguments;
    var win=null; try{win=window.open('about:blank','_blank')}catch(e){}
-   return syncKhata(b).then(function(pin){
+   return syncKhata(b).catch(function(){return ''}).then(function(pin){
     var t=appendKhata(text,pin);
     try{if(window.__lbTileLinks)t=window.__lbTileLinks.appendLinks(t,b)}catch(e){}
     var ph=''; try{ph=(typeof phone==='function')?phone(p):''}catch(e){}
@@ -29053,26 +29054,26 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     return _ow.call(self,p,t);
    });
   };
-  ow.__khata228=1; window.openWA=ow; try{openWA=ow}catch(e){}
+  ow.__khata229=1; window.openWA=ow; try{openWA=ow}catch(e){}
  }
  /* automatic sender queue */
- if(typeof window.obAdd==='function'&&!window.obAdd.__khata228){
+ if(typeof window.obAdd==='function'&&!window.obAdd.__khata229){
   var _ob=window.obAdd;
   var ob=function(list){
    if(!allowed()||!Array.isArray(list))return _ob.call(this,list);
    var jobs=list.map(function(r){
     if(!r||typeof r.message!=='string'||r.media_url)return Promise.resolve(r);
     var b=billFromText(r.message); if(!b)return Promise.resolve(r);
-    return syncKhata(b).then(function(pin){
+    return syncKhata(b).catch(function(){return ''}).then(function(pin){
      if(!pin)return r;
      var c={}; for(var k in r)c[k]=r[k];
      c.message=appendKhata(r.message,pin); return c;
     });
    });
    var self=this;
-   return Promise.all(jobs).then(function(rows){return _ob.call(self,rows)});
+   return Promise.all(jobs).then(function(rows){return _ob.call(self,rows)},function(){return _ob.call(self,list)});
   };
-  ob.__khata228=1; window.obAdd=ob; try{obAdd=ob}catch(e){}
+  ob.__khata229=1; window.obAdd=ob; try{obAdd=ob}catch(e){}
  }
 })();
 </script>
