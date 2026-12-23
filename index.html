@@ -3776,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v232 (3.31)';window.LB_VERSION='v232 (3.31)';
+var APPV='Lazy Billing v233 (3.32)';window.LB_VERSION='v233 (3.32)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29093,10 +29093,11 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  }
 })();
 </script>
-<script id="bill-photo-print-v232">
-/* v232: WhatsApp bill photo = sirf bill, printout layout me, poori detail.
-   Text alag jata hai: template jaisa set hai + khata link + PIN + 3D links.
-   Photo/caption me khata link, PIN, 3D link kuch nahi.
+<script id="bill-photo-caption-v233">
+/* v233: WhatsApp bill = EK hi message. Photo me sirf bill, printout
+   layout me poori detail; caption me poora text attach — template jaisa
+   set hai + khata link + PIN + 3D links sab caption me. Alag dusra
+   text message nahi jata.
    Wajah: khata raasta async hai, purana BPNO saaf ho jata tha, isliye
    photo me bill ki jagah text card ban raha tha. Ab bill number message
    se pakadkar photo hamesha bill se banti hai — template me items band
@@ -29220,9 +29221,30 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  window.billImg=billPrintImg;
 
  var prev=(typeof window.obAdd==='function')?window.obAdd:null;
- if(!prev||prev.__billPhoto232)return;
+ if(!prev||prev.__billPhoto233)return;
  var wrapped=function(list){
   var self=this,args=arguments;
+  /* shareBill raasta: photo row seedha aata hai, caption chhota hota hai.
+     Usi caption me khata link + PIN + 3D links jod do, ek hi message rahe. */
+  try{
+   if(list&&list.length===1&&list[0]&&list[0].kind==='msg'&&list[0].media_url&&list[0].message
+      &&/here is your bill|से आपका बिल/i.test(String(list[0].message))
+      &&!/estimate|अनुमान/i.test(String(list[0].message).slice(0,80))){
+    var mm=/(?:Bill|बिल)\s*#\s*(\d+)/i.exec(list[0].message);
+    var bb=mm?bl(+mm[1]):null;
+    if(bb){
+     var r0=list[0],msg0=String(r0.message||'');
+     var kh0=(window.__lbKhata&&window.__lbKhata.allowed&&window.__lbKhata.allowed())?window.__lbKhata:null;
+     var pinP0=kh0?kh0.syncKhata(bb).catch(function(){return ''}):Promise.resolve('');
+     return pinP0.then(function(pin){
+      if(kh0&&pin)msg0=kh0.appendKhata(msg0,pin);
+      try{if(window.__lbTileLinks)msg0=window.__lbTileLinks.appendLinks(msg0,bb)}catch(e){}
+      var nr={},kk;for(kk in r0)nr[kk]=r0[kk];nr.message=msg0;
+      return prev.call(self,[nr]);
+     });
+    }
+   }
+  }catch(e){}
   try{
    if(list&&list.length===1&&list[0]&&list[0].kind==='msg'&&!list[0].media_url&&list[0].message
       &&PS().billPic!==0&&PS().autoWA
@@ -29239,12 +29261,21 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
        return SB.storage.from('promo').getPublicUrl(up.data.path).data.publicUrl;
       });
      }).then(function(u){
-      var photoRow={},textRow={},k;
-      for(k in row){photoRow[k]=row[k];textRow[k]=row[k]}
-      photoRow.media_url=u;
-      photoRow.message='🙏 Namaste '+(p.name||'')+', here is your bill #'+b.no+' from '+(D.shop||'')+'. Thank you! 🙏';
-      delete textRow.media_url;
-      return prev.call(self,[photoRow,textRow]);
+      /* caption = poora text: template + khata link + PIN + 3D links.
+         Neeche wale khata/tile wrapper media row ko chhod dete hain,
+         isliye yahin jodkar EK hi row bhejte hain. */
+      var msg=String(row.message||'');
+      var kh=(window.__lbKhata&&window.__lbKhata.allowed&&window.__lbKhata.allowed())?window.__lbKhata:null;
+      var pinP=kh?kh.syncKhata(b).catch(function(){return ''}):Promise.resolve('');
+      return pinP.then(function(pin){
+       if(kh&&pin)msg=kh.appendKhata(msg,pin);
+       try{if(window.__lbTileLinks)msg=window.__lbTileLinks.appendLinks(msg,b)}catch(e){}
+       var photoRow={},k;
+       for(k in row)photoRow[k]=row[k];
+       photoRow.media_url=u;
+       photoRow.message=msg;
+       return prev.call(self,[photoRow]);
+      });
      }).catch(function(e){
       try{alert('The bill picture could not be attached, so only the text is being sent.\n\nReason: '+((e&&e.message)||e))}catch(x){}
       return prev.apply(self,args);
@@ -29254,7 +29285,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   }catch(e){}
   return prev.apply(this,arguments);
  };
- wrapped.__billPhoto232=1;
+ wrapped.__billPhoto233=1;
  window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
 })();
 </script>
