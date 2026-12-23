@@ -2360,9 +2360,11 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   var ww=Math.max(r.width,240);if(box.className==='dk')ww=Math.max(ww,box.dataset.k==='i'?640:460);ww=Math.min(ww,vw-8);box.style.width=ww+'px';
   box.style.left=Math.min(Math.max(4+vl,r.left),vl+vw-ww-4)+'px';
   var cap=Math.round(vh*.46);box.style.maxHeight=cap+'px';
-  var h=box.offsetHeight,below=vt+vh-r.bottom-8,above=r.top-vt-8,up=h>below&&above>below,room=Math.max(80,up?above:below);
-  if(h>room){box.style.maxHeight=room+'px';h=box.offsetHeight}
-  var top=up?r.top-h-4:r.bottom+3;box.style.top=Math.max(vt+4,Math.min(top,vt+vh-h-4))+'px'}
+  /* v230: sujhav list hamesha column ke NEECHE khulegi, upar hawa me kabhi nahi.
+     Keyboard ke upar jitni jagah hai utni hi unchai, list andar scroll hogi. */
+  var below=vt+vh-r.bottom-8,room=Math.max(72,Math.min(cap,below));
+  box.style.maxHeight=room+'px';
+  box.style.top=(r.bottom+3)+'px'}
  function show(inp){
   if(window.innerWidth<900&&/^(bn|dn|pn2|rn)$/.test(inp.id)){hide();return}
   if(/flt\(/.test(inp.getAttribute('oninput')||'')){hide();return}
@@ -2378,7 +2380,10 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   cur=inp;
   box.innerHTML='<div class="sugh">'+(q?M.length+' found · '+M.length+' मिले':'All '+M.length+' · type to search · टाइप करके खोजें')+'</div>'+M.map(function(m){var tx=(m.l&&m.l!==m.v&&m.l.indexOf(m.v)===0)?m.l:m.v;return '<div data-v="'+esc(m.v)+'" style="padding:12px 14px;border-bottom:1px solid var(--k39,#eef0f5);font-size:16px;cursor:pointer">'+esc(tx)+stkSub(m.s)+'</div>'}).join('')+'<div class="sugft"><span>'+M.length+' item'+(M.length>1?'s':'')+' · scroll</span><b data-d="-1">▲</b><b data-d="1">▼</b></div>';
   dkBox(M);var ft=box.lastChild;
-  box.style.display='block';sIdx=-1;if(box.scrollHeight<=box.clientHeight+2)ft.style.display='none';pos();[60,250,600].forEach(function(ms){setTimeout(pos,ms)})}
+  box.style.display='block';sIdx=-1;if(box.scrollHeight<=box.clientHeight+2)ft.style.display='none';
+  try{var rr=inp.getBoundingClientRect(),vv2=window.visualViewport,vb=vv2?vv2.offsetTop+vv2.height:innerHeight;
+   if(vb-rr.bottom<190)window.scrollBy(0,rr.bottom-(vb-230))}catch(e){}
+  pos();[60,250,600].forEach(function(ms){setTimeout(pos,ms)})}
  var spx=0,spy=0;
  box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
  box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');if(!d||!cur)return;if(Math.abs(e.clientX-spx)>8||Math.abs(e.clientY-spy)>8)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
@@ -3771,7 +3776,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v229 (3.28)';window.LB_VERSION='v229 (3.28)';
+var APPV='Lazy Billing v230 (3.29)';window.LB_VERSION='v230 (3.29)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
