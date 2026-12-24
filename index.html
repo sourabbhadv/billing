@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v241 (3.40)';window.LB_VERSION='v241 (3.40)';
+var APPV='Lazy Billing v242 (3.41)';window.LB_VERSION='v242 (3.41)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29600,6 +29600,69 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     else if(typeof render==='function')render();
    }catch(e){}
   },13000);
+ }catch(e){}
+})();
+
+/* ===== v242: PAKKA GALAT STOCK THEEK (sirf master, ek baar) =====
+   Activity record se saboot wale 10 item: ANALYA YELLOW me delete hue
+   bill ka 70 box baar-baar judkar 6 ki jagah 356; bill 11282/11283/11284
+   ke 9 item me 21-12 restore ne bill ki katoti wapas kar di thi.
+   Correction tabhi lagega jab item ka sbase backup wale expected sbase
+   se exact mile (manual set kiya ho toh haath nahi lagega), aur pehle
+   local snapshot + Drive safety backup banega. Backup fail = koi badlav
+   nahi, agle load par phir try. Baaki 697-10 item me opening/manual ka
+   shak hai, unhe chhua nahi gaya. */
+(function(){
+ try{
+  if(window.__lbStockFix242)return; window.__lbStockFix242=1;
+  var FIX={
+   'i913':{n:'2*4 ANALYA YELLOW',d:-350,s:347},
+   'i358':{n:'PEARL BLACK GRANITE',d:-244.02,s:10209.72},
+   'i1174':{n:'2*2 PARIS WHITE AQUA',d:-5,s:5},
+   'i1571':{n:'2*4 SRV 122 GLOSSY PRM',d:-5,s:5},
+   'i1575':{n:'2*4 ANIMATED SATUARIO/10001 PRM',d:-13,s:13},
+   'i1593':{n:'2*4 REVA AQUA/10009 PRM',d:-25,s:25},
+   'i952':{n:'12*18 EL (2202)',d:-17,s:17},
+   'i148':{n:'SQUARECOMOD FLOOR MOUNT KELON',d:-1,s:19},
+   'i922':{n:'HANDMADE SINK 24*18 GOLD',d:-1,s:1},
+   'i1579':{n:'PEARL BLACK GRANITE DARK',d:-186.88,s:186.88}
+  };
+  var tries=0,done=false;
+  function r2(n){return Math.round((+n||0)*100)/100}
+  function eligible(){
+   var list=[];
+   if(typeof D==='undefined'||!D||!Array.isArray(D.items)||D.items.length<1000)return list;
+   if(!(window.PLAN&&PLAN.owner&&PLAN.owner()))return list;
+   if(!window.__lbBootDone)return list;
+   if(window.lbStockRecalc)window.lbStockRecalc();
+   D.items.forEach(function(i){
+    var f=i&&FIX[i.id];
+    if(f&&i.name===f.n&&!i.sfix242&&typeof i.sbase==='number'&&Math.abs(r2(i.sbase)-f.s)<0.005)list.push(i);
+   });
+   return list;
+  }
+  function attempt(){
+   if(done)return;
+   tries++;
+   var list=[];
+   try{list=eligible()}catch(e){}
+   if(!list.length){if(tries<40)setTimeout(attempt,3000);return}
+   done=true;
+   var snap=window.lbSafetySnapshot?window.lbSafetySnapshot('pre-stock-fix242'):Promise.resolve(false);
+   Promise.resolve(snap).then(function(){
+    if(!window.lbDriveSafetyBackup)throw new Error('no-drive-backup');
+    return window.lbDriveSafetyBackup('pre-stock-fix242',false);
+   }).then(function(){
+    var changed=0;
+    list.forEach(function(i){
+     var f=FIX[i.id];
+     if(i.sfix242||Math.abs(r2(i.sbase)-f.s)>=0.005)return;
+     i.sbase=r2(i.sbase+f.d);i.qty=r2((+i.qty||0)+f.d);i.sfix242=1;i._u=Date.now();changed++;
+    });
+    if(changed){if(window.lbStockRecalc)window.lbStockRecalc();save();render()}
+   }).catch(function(){done=false;if(tries<40)setTimeout(attempt,30000)});
+  }
+  setTimeout(attempt,4000);
  }catch(e){}
 })();
 
