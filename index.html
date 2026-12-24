@@ -3628,6 +3628,15 @@ function pLast(){var m={};function up(id,d){if(id&&(!m[id]||d>m[id]))m[id]=d}
 var MPF='all';
 function mPSort(){vSheet('Sort Parties',[['Latest transaction first',"setPSort('tx')"],['Name: A to Z',"setPSort('az')"],['Name: Z to A',"setPSort('za')"],['Amount: High to Low',"setPSort('hi')"],['Amount: Low to High',"setPSort('lo')"]])}
 function mPFilt(){vSheet('Show Parties',[['All parties',"MPF='all';render()"],["You'll Get",'MPF=\'get\';render()'],["You'll Give",'MPF=\'give\';render()']])}
+/* v239: boot par party list pehle render hoti hai, lbBalMap2 wala script baad me aata hai;
+   wahi hisaab yahan pehle define kar diya taaki boot error na aaye. Baad wala script ise
+   cache wale version se overwrite kar deta hai. Sirf padhta hai, data nahi badalta. */
+window.lbBalMap2=function(){var b=D.bills||[],p=D.pays||[],pt=D.parties||[],dc=D.docs||[],m={};
+ pt.forEach(function(x){m[x.id]=+x.open||0});
+ b.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=+x.total||0});
+ p.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=x.out?(+x.amt||0):-(+x.amt||0)});
+ dc.forEach(function(x){if(!x.x&&m[x.pid]!=null){if(x.t==='pur')m[x.pid]-=+x.total||0;else if(x.t==='pret')m[x.pid]+=+x.total||0}});
+ return m};
 function vMParties(){var last=pLast(),bm=lbBalMap2(),ps=D.parties.slice().sort(partyCmp);
  ps=ps.filter(function(p){var b=bm[p.id]||0;return MPF==='get'?b>0.009:MPF==='give'?b<-0.009:true});
  var h='<div class="pbar"><div class="psb">'+VIC.search+'<input placeholder="Search any party" oninput="flt(this.value)"><span class="vd"></span><button onclick="mPFilt()">'+VIC.filter+'</button></div><button class="pso" onclick="mPSort()">'+VIC.sort+'</button></div>';
@@ -3786,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v238 (3.37)';window.LB_VERSION='v238 (3.37)';
+var APPV='Lazy Billing v239 (3.38)';window.LB_VERSION='v239 (3.38)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -4331,7 +4340,7 @@ function dkSale(){
  +'<div class="dkc" style="grid-template-columns:270px 270px 1fr;padding-top:6px"><div>'+dkF('Billing Address','<textarea id="bad" oninput="draft.addr=this.value">'+esc(draft.addr||'')+'</textarea>')+'</div><div>'+dkF('Shipping Address','<textarea id="bsh" oninput="draft.ship=this.value">'+esc(draft.ship||'')+'</textarea>')+'<a style="cursor:pointer;color:var(--k53,#1a73e8);font-size:12px;margin:3px 4px;display:inline-block" onclick="shipSame2()">Same as billing</a></div></div>'
  +'<div class="dkg"><datalist id="il">'+D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')+'</datalist><datalist id="dul">'+D.items.map(function(i){return i.unit}).filter(function(u,i,a){return u&&a.indexOf(u)===i}).map(function(u){return '<option value="'+esc(u)+'">'}).join('')+'</datalist><table><thead><tr><th style="width:44px"></th><th>ITEM</th><th style="width:200px">DESCRIPTION</th><th style="width:100px">QTY</th><th style="width:110px">UNIT</th><th class="n" style="width:130px">PRICE/UNIT</th><th class="n" style="width:130px;padding-right:12px">AMOUNT</th><th style="width:150px">SENT NOW</th><th style="width:44px;text-align:center"><button class="pc" title="Add row" onclick="addLine2()">+</button></th></tr></thead><tbody>'+rows
  +'<tr><td style="text-align:center;color:var(--k67,#7b8194)">'+(draft.lines.length+1)+'</td><td><input id="bi" list="il" placeholder="Type item name" autocomplete="off" oninput="fillI(this.value)"></td><td><input id="bds2" placeholder=""></td><td><input id="bq" type="number" inputmode="decimal" oninput="rowAmt()"></td><td><input id="bu" list="dul" placeholder="NONE"></td><td><input id="br" type="number" inputmode="decimal" style="text-align:right" oninput="rowAmt()" onkeydown="if(event.key===\'Enter\')addLine2()"></td><td id="ba" class="n" style="padding-right:12px"></td><td style="white-space:nowrap"><input type="checkbox" id="bk" style="width:20px!important;height:20px!important;vertical-align:middle" onchange="bkTick(this.checked)"><input id="bs" type="number" inputmode="decimal" placeholder="Sent now" style="width:90px" oninput="bsType()"></td><td></td></tr>'
- +'</tbody><tfoot><tr class="ft"><td></td><td><button class="ab" onclick="addLine2()">ADD ROW</button></td><td class="n">TOTAL</td><td>'+(Math.round(qt*100)/100)+'</td><td></td><td></td><td class="n" style="padding-right:12px" id="tts">'+money(sub)+'</td><td></td><td></td></tr></tfoot></table></div>'
+ +'</tbody><tfoot><tr class="ft"><td></td><td><button class="ab" onclick="addLine2()">ADD ROW</button></td><td class="n">TOTAL</td><td id="ttq">'+(Math.round(qt*100)/100)+'</td><td></td><td></td><td class="n" style="padding-right:12px" id="tts">'+money(sub)+'</td><td></td><td></td></tr></tfoot></table></div>'
  +'<div class="dkb"><div>'+dkF('Transporter\'s Name','<input value="'+esc(draft.tn||'')+'" oninput="draft.tn=this.value">')+'<div style="height:16px"></div>'+dkF('Phone Number','<input type="tel" inputmode="tel" autocomplete="off" value="'+esc(draft.tph||'')+'" oninput="draft.tph=this.value">')+'<div style="height:16px"></div>'+dkF('Vehicle Number','<input value="'+esc(draft.vn||'')+'" oninput="draft.vn=this.value">')
  +'<div class="tc"><h4>Terms &amp; Conditions</h4>'+dkF('Title','<select><option>Sale Invoice</option></select>')+'<div style="height:10px"></div><textarea style="width:100%;height:80px;border:1px solid var(--k177,#e3e7ee);border-radius:4px;padding:8px;background:var(--k26,#fff);margin:0" oninput="draft.terms=this.value">'+esc(draft.terms||'')+'</textarea></div></div>'
  +'<div><button class="ghost" onclick="var e=document.getElementById(\'dkdw\');e.style.display=e.style.display===\'none\'?\'block\':\'none\';if(e.style.display!==\'none\')e.querySelector(\'textarea\').focus()">&#128196; ADD DESCRIPTION</button><div id="dkdw" style="display:'+(draft.desc?'block':'none')+';max-width:320px">'+dkF('Description','<textarea oninput="draft.desc=this.value">'+esc(draft.desc||'')+'</textarea>')+'</div></div>'
@@ -4359,7 +4368,7 @@ function dkClose(i){dkSync();var d=DKT[i];if(!d)return;if(!dkEmpty(d)&&!confirm(
 var _lfDK=leaveForm;leaveForm=function(){if(!isM()&&DKA>=0&&DKT.length){DKT.splice(DKA,1);DKA=-1}_lfDK.apply(this,arguments)};
 var _sbDK2=saveBill2;saveBill2=function(){if(isM())return _sbDK2.apply(this,arguments);var n0=D.bills.length;DKSAVING=1;try{_sbDK2.apply(this,arguments)}finally{if(DKSAVING&&D.bills.length>n0&&DKA>=0){DKT.splice(DKA,1);DKA=-1}DKSAVING=0}};
 var _seDK2=saveEdit;saveEdit=function(){if(isM())return _seDK2.apply(this,arguments);DKSAVING=1;try{_seDK2.apply(this,arguments)}finally{if(DKSAVING&&draft&&draft.edit==null&&DKA>=0){DKT.splice(DKA,1);DKA=-1}DKSAVING=0}};
-var _rtDK=refTot;refTot=function(){_rtDK.apply(this,arguments);if(!isM()&&draft&&draft.mode==='cash'&&!draft.paidManual&&$('#dktg')){var b=$('#bp');if(b){b.value=Math.max(subTot()-(+draft.disc||0),0)||'';draft.paid=b.value;dueNow(subTot())}}};
+var _rtDK=refTot;refTot=function(){_rtDK.apply(this,arguments);if(!isM()&&draft&&draft.lines){var _tq=$('#ttq');if(_tq){var _q=0;draft.lines.forEach(function(l){_q+=+l.qty||0});var _pn=(($('#bi')||{}).value||'').trim(),_pq=+((($('#bq')||{}).value)||0),_pr=(($('#br')||{}).value);if(_pn&&_pq>0&&_pr!==''&&_pr!==undefined)_q+=_pq;_tq.textContent=Math.round(_q*100)/100}}if(!isM()&&draft&&draft.mode==='cash'&&!draft.paidManual&&$('#dktg')){var b=$('#bp');if(b){b.value=Math.max(subTot()-(+draft.disc||0),0)||'';draft.paid=b.value;dueNow(subTot())}}};
 
 /* ---------- DESKTOP ONLY: every other transaction in the same old software layout ---------- */
 (function(){var st=document.createElement('style');st.textContent='@media(min-width:900px){.dkp{max-width:760px;padding:10px 24px}.dkp .fl2{margin-bottom:22px}.dkp .tot2{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--k27,#cfd5e3);background:var(--k26,#fff);border-radius:4px;padding:10px 14px;font-weight:700;font-size:16px;color:var(--k131,#2d3350)}.dkn{font-size:12px;color:var(--k67,#7b8194);margin:8px 0}}';document.head.appendChild(st)})();
