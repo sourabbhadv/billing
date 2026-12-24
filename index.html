@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v239 (3.38)';window.LB_VERSION='v239 (3.38)';
+var APPV='Lazy Billing v240 (3.39)';window.LB_VERSION='v240 (3.39)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -4432,7 +4432,7 @@ var _spDK=savePin;savePin=function(){if(isM())return _spDK.apply(this,arguments)
 /* ---------- CASH SALE WITHOUT A PARTY (walk-in customer) - desktop and phone ---------- */
 var WALK={id:'__cash',name:'Cash Sale',phone:'',open:0,sys:1};
 var _P0=P;P=function(id){return id==='__cash'?WALK:_P0(id)};
-function walkFix(b){if(!b||b.pid!=='__cash')return;b.paid=b.total;for(var i=D.pays.length-1;i>=0;i--){var x=D.pays[i];if(x.pid==='__cash'&&x.note==='With bill #'+b.no)D.pays.splice(i,1)}save()}
+function walkFix(b){if(!b||b.pid!=='__cash')return;b.paid=b.total;for(var i=D.pays.length-1;i>=0;i--){var x=D.pays[i];if(x.pid==='__cash'&&x.note==='With bill #'+b.no){if(typeof delRec==='function')delRec('pays',x);else D.pays.splice(i,1)}}save()}
 function cashLbl(){var m=draft&&draft.mode==='cash',e=document.getElementById('bn');if(!e)return;var l=e.previousElementSibling;if(l&&l.tagName==='LABEL')l.textContent=m?'Customer (optional)':'Customer *';var b=document.getElementById('bb');if(b&&m&&!(draft.name||'').trim())b.textContent='Walk-in cash sale: no party will be saved'}
 var _fpW=fillP;fillP=function(){_fpW.apply(this,arguments);try{cashLbl()}catch(e){}};
 var _dmW=dkMode;dkMode=function(m){_dmW.apply(this,arguments);try{cashLbl()}catch(e){}};
@@ -8565,7 +8565,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     Baaki customers ke liye Drive live sync pehle jaisa. */
  var MASTER='ashirwadtilesgondia@gmail.com';
  function sessEmail(){try{return String((window.__sbSess&&window.__sbSess.user&&window.__sbSess.user.email)||ls('sbEml')||'').toLowerCase()}catch(e){return ''}}
- function isMaster(){return sessEmail()===MASTER}
+ function isMaster(){if(sessEmail()===MASTER)return true;
+  try{return String((D&&D.ps&&D.ps.owner)||'').toLowerCase()===MASTER}catch(e){return false}} /* v240: session expire/Google block par bhi master data par Drive live sync on na ho */
  function stopForMaster(){if(!isMaster())return false;
   var was=on||ls('lvOn')==='1';on=false;ls('lvOn',null);needTap=false;
   if(timer){clearTimeout(timer);timer=null}if(pollT){clearTimeout(pollT);pollT=null}
@@ -8708,12 +8709,11 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   var now=t||Date.now(),have={};
   colsOf(D).forEach(function(c){(D[c]||[]).forEach(function(r){var k=c+'/'+r.id;have[k]=1;var h=hs(r);if(D._del&&D._del[k]&&(+r._u||0)<=D._del[k]){stamped[k]=h;return}/* v198: delete-marker wali purani copy ko fresh time mat do */if(base.h[k]!==h&&stamped[k]!==h){if(base.h[k]===undefined&&(+r._u||0)&&(+r._u)<Date.now()-120000){stamped[k]=h;return}/* v194: dusre device se aaya purana record is device ke base me nahi hai toh use fresh edit ka time mat do — wahi purana data asli edit ko hara raha tha (bill #11300). Asli edit par save wrapper khud _u lagata hai. */var bu=base.u?base.u[k]:undefined;if(bu!==undefined&&(+r._u||0)<bu)return;/* v144: copy older than base (stale tab) is not a local edit, never re-stamp it */if(bu!==undefined&&(+r._u||0)>bu&&!stamped[k]){stamped[k]=h;return}/* v144: already stamped before a reload, keep its real edit time */r._u=now;stamped[k]=hs(r)}})});
   var tb=D._del=D._del||{};
-  Object.keys(base.h).forEach(function(k){if(!have[k]&&!tb[k])tb[k]=Math.max(now,((base.u&&base.u[k])||0)+1)});/* v198 marker known copy se aage */
-  /* v138: a dispatch trip that was in the last synced base and is gone now
-     was deleted on purpose here: mark it, so the trips-union merge on other
-     devices does not resurrect it. */
-  if(base.bt){var curT={};(D.bills||[]).forEach(function(bl){(bl.lines||[]).forEach(function(l){(l.trips||[]).forEach(function(t){if(t&&t.id)curT[t.id]=1})})});
-   Object.keys(base.bt).forEach(function(bid){(base.bt[bid]||[]).forEach(function(tid){if(!curT[tid]&&!tb['trip/'+tid])tb['trip/'+tid]=now})})}
+  /* v240 GUARD-2: gayab record ko delete KABHI mat maano. Adhura load, purana
+     tab, account mismatch — sab me record gayab dikhta hai, aur yahi inference
+     23-24 Dec raat data uda gaya. Delete-marker sirf explicit delete (delRec
+     v173) se banta hai, jahan user khud Delete dabata hai. Trip bhi waisa hi:
+     gayab trip par marker nahi (undo par trip wapas aa sakta hai, data nahi udega). */
   /* settings (shop name, firms, print settings...): remember WHEN each was last edited on this device, so the newest edit wins on every device */
   var mt=D._mt=D._mt||{},cl=colsOf(D);
   Object.keys(D).forEach(function(k){if(k.charAt(0)==='_'||cl.indexOf(k)>=0)return;
@@ -8789,7 +8789,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
     }else pick=l||r;
     if(pick&&c==='bills'&&l&&r)pick=dispUnion(pick,l,r,T);   /* v138: stale bill may win, dispatch trips from both sides always survive */
-    if(pick&&T[k]&&((+pick._u||0)<=T[k]||(!l&&rh===bh)||(!r&&lh===bh)))pick=null;/* v198: content base jaisa = purani copy, sirf fresh _u delete ko na haraye; asli edit (content badla) bachega */   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
+    if(pick&&T[k]&&!(base.u&&base.u[k]!==undefined&&T[k]<=base.u[k])&&((+pick._u||0)<=T[k]||(!l&&rh===bh)||(!r&&lh===bh)))pick=null;/* v240: marker known synced copy se purana hai toh woh delete is copy ke baad ka ho hi nahi sakta — record bachega *//* v198: content base jaisa = purani copy, sirf fresh _u delete ko na haraye; asli edit (content badla) bachega */   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
     if(pick){res.push(pick)}
    });
    out[c]=res;
@@ -8943,7 +8943,10 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     lg('Fix4: file holds '+String(x._id).slice(-6)+', mine '+String(mine).slice(-6)+' -> '+(ok?'ours, OK':'not ours'));
     if(ok){lastStamp=nowSt;pend=null;if(pk){base=pk.snap;saveBase()}else snapshotBase();return res}
     return realRace()},function(e){lg('Fix4: could not read file: '+(e&&e.message||e));return realRace()})})}
- function round(why){return baseReady.then(function(){return roundInner(why)})}   /* v194: base load hone se pehle merge nahi */
+ function round(why){return baseReady.then(function(){return bootWait()}).then(function(){return roundInner(why)})}   /* v194 base + v240 GUARD-1 boot data pura load/verify hone tak sync bole hi nahi */
+ function bootWait(){if(window.__lbBootDone)return Promise.resolve();
+  return new Promise(function(res){var t0=Date.now();var iv=setInterval(function(){
+   if(window.__lbBootDone||Date.now()-t0>10000){clearInterval(iv);res()}},100)})}
  function roundInner(why){
   roundG=gen;
   if(!hasData()){base={h:{},q:{},m:{}}}   /* an empty device must never delete anything in Drive */
@@ -8985,7 +8988,8 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      _cols.forEach(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;_lt+=a;_rt+=(remote[c]||[]).length;if(a-b>0){_dropN+=a-b;_drops.push(c+' '+a+'->'+b)}});
      var _lb=D.bills.length,_lp=D.pays.length,_mb=(r.out.bills||[]).length,_mp=(r.out.pays||[]).length;
      var _tomb=Object.keys(remote._del||{}).length;
-     var _bad=_cols.some(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;return a>=10&&(a-b)>Math.max(5,Math.ceil(a*0.02))})
+     var _bad=_dropN>50 /* v240 GUARD-3: ek round me 50 se zyada record drop kabhi nahi, % wala hisaab bade data par hazaaron delete pass kar deta tha */
+       ||_cols.some(function(c){var a=(D[c]||[]).length,b=(r.out[c]||[]).length;return a>=10&&(a-b)>50})
        ||(_lb>0&&_mb===0)||(_lp>0&&_mp===0)
        ||(_lt>=50&&_rt<_lt*0.25)
        ||(_tomb>Math.max(50,_lt*0.5)&&(remote.bills||[]).length<_lb*0.5);
@@ -10584,7 +10588,7 @@ window.bcNext=function(){
   if(px){
    var base0=px;
    out.forEach(function(nb,k){
-    if(k===0){if(nb.paid>0)base0.amt=nb.paid;else D.pays.splice(D.pays.indexOf(base0),1)}
+    if(k===0){if(nb.paid>0)base0.amt=nb.paid;else if(typeof delRec==='function')delRec('pays',base0);else D.pays.splice(D.pays.indexOf(base0),1)}
     else if(nb.paid>0)D.pays.push({id:uid(),pid:nb.pid,date:nb.date,amt:nb.paid,note:'With bill #'+nb.no})})}
   return out}
  var _s=saveBill2;
@@ -12964,13 +12968,26 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
   function K(){var e=acc();return e?'D:'+e:'D'}
  function get(db,k){return new Promise(function(res){var q=db.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})}
  function use(r){if(!r||!r.s)return false;var x;try{x=JSON.parse(r.s)}catch(e){return false}if(!x||!Array.isArray(x.items)||!Array.isArray(x.parties))return false;Object.keys(x).forEach(function(k){D[k]=x[k]});try{render()}catch(e){}return true}
- function sd(){try{window.__sbDataReady&&window.__sbDataReady()}catch(e){}}
+ function sd(){window.__lbBootDone=Date.now();try{window.__sbDataReady&&window.__sbDataReady()}catch(e){}}
+ function cnt(x){var n=0;['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){n+=(x&&x[c]||[]).length});return n}
+ /* v240 GUARD-1: adhura load (chhota sb, naya timestamp) bade IndexedDB data ko
+    kabhi na haraye. Ginti me bada farak ho toh bada wala hi sach hai; barabar/
+    chhota farak ho toh gayab record union se wapas jod do (delete-marker wala nahi). */
+ function healFrom(r){var x;try{x=JSON.parse(r.s)}catch(e){return false}
+  if(!x||!Array.isArray(x.items)||!Array.isArray(x.parties))return false;
+  var cn=cnt(D),xn=cnt(x);
+  if(xn>cn+Math.max(20,cn*0.05))return use(r);
+  var added=0;['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
+   if(!Array.isArray(x[c]))return;var have={};(D[c]||[]).forEach(function(q){have[q.id]=1});
+   x[c].forEach(function(q){if(q&&q.id!=null&&!have[q.id]&&!(D._del&&D._del[c+'/'+q.id])){D[c]=D[c]||[];D[c].push(q);added++}})});
+  if(added){try{render()}catch(e){}}
+  return added>0}
  function restore(){
   var emptyAt=+localStorage.getItem('sbEmptyAt')||0;
   if(emptyAt&&!has()){window.__sbExplicitEmpty=1;forceNext=1;put();sd();return}
   var e=acc();
   open().then(function(db){return get(db,K()).then(function(r){
-   var lsAt=+localStorage.getItem('sbSavedAt')||0;if(r&&r.s&&(r.t||0)>lsAt&&(r.t||0)>emptyAt&&use(r)){db.close();return}if(has()||use(r)||!e){db.close();return}
+   var lsAt=+localStorage.getItem('sbSavedAt')||0;if(r&&r.s&&(r.t||0)>emptyAt&&((r.t||0)>lsAt?use(r):healFrom(r))){db.close();return}if(has()||use(r)||!e){db.close();return}
    /* signed in, nothing saved for this account yet: older data from before accounts were kept apart.
       It goes ONLY to the one account that owned it. Nobody is asked, nobody else can take it. */
    return get(db,'D').then(function(old){db.close();
@@ -27410,20 +27427,10 @@ if(typeof _vS98==='function'){
  function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
  function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=(+r._u||0)+1})});return k}
  function track(){
-  try{
-   if(typeof D==='undefined'||!D)return;
-   var cur=snap();
-   if(known){
-    /* firm-filter swap can shrink lists temporarily: never mass-tombstone */
-    var drop=0,tot=0;
-    Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){tot++;if(!cur[c][id])drop++})});
-    if(tot>20&&drop>Math.max(5,tot*0.2)){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]});return}
-    if(drop){D._del=D._del||{};var now=Date.now();
-     Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){
-      if(!cur[c][id]&&!D._del[c+'/'+id])D._del[c+'/'+id]=now})})}
-   }
-   if(known){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]})}else known=cur;
-  }catch(e){}
+  /* v240 GUARD-2: gayab record = delete inference BAND. Explicit delete ka
+     marker delRec (v173) khud likhta hai. Adhura load/firm-swap/account
+     mismatch me gayab dikhna delete nahi hai. */
+  try{if(typeof D==='undefined'||!D)return;known=snap()}catch(e){}
  }
  setTimeout(track,4000);
  var _sv=window.save;
@@ -27833,20 +27840,9 @@ if(typeof _vS98==='function'){
  function lists(){var sw=!!window.__realBills;return {bills:window.__realBills||D.bills||[],pays:sw?null:(D.pays||[]),docs:sw?null:(D.docs||[])}}
  function snap(){var L=lists(),k={};Object.keys(L).forEach(function(c){k[c]=L[c]?{}:null;if(L[c])L[c].forEach(function(r){if(r&&r.id!=null)k[c][r.id]=(+r._u||0)+1})});return k}
  function track(){
-  try{
-   if(typeof D==='undefined'||!D)return;
-   var cur=snap();
-   if(known){
-    var drop=0,tot=0,added=0;
-    Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){tot++;if(!cur[c][id])drop++});Object.keys(cur[c]).forEach(function(id){if(!known[c][id])added++})});
-    /* mass drop ya mass add = restore/import/account-switch: marker kabhi nahi */
-    if(!(drop>Math.max(5,tot*0.2)||added>Math.max(5,tot*0.2))){
-     Object.keys(known).forEach(function(c){if(!known[c]||!cur[c])return;Object.keys(known[c]).forEach(function(id){
-      if(!cur[c][id])mark(c,id,false,(known[c][id]||1)-1)})});
-    }
-   }
-   if(known){Object.keys(cur).forEach(function(c){if(cur[c])known[c]=cur[c]})}else known=cur;
-  }catch(e){}
+  /* v240 GUARD-2: save par gayab record dekhkar marker banana BAND.
+     Marker sirf explicit delRec delete se (upar wala wrapper). */
+  try{if(typeof D==='undefined'||!D)return;known=snap()}catch(e){}
  }
  setTimeout(track,4000);
  if(typeof window.save==='function'&&!window.save.__del173){
@@ -28322,15 +28318,31 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     });
     return out;
   }
-  function diff(D,base,now){
-    now=now||Date.now();
+  /* v240 teen rok (personal sync):
+     1) Adhura device: base ke bahut record local me gayab/stale hon toh
+        healNeeded — push band, pehle server se pura download+verify.
+     2) Gayab/purana marker ya purani copy kabhi naya time lekar na jeete.
+        Delete sirf explicit marker (known copy se naya) se.
+     3) Delete cap: ek round max 50, din bhar kul max 100 (round me ginna,
+        queue samet). 20 se zyada par pehle Drive safety backup (round gate). */
+  var DEL_ROUND_CAP=50,DEL_DAY_CAP=100,DEL_BACKUP_AT=20;
+  function diff(D,base,now,opts){
+    now=now||Date.now();opts=opts||{};
     /* v198: marker se purani/barabar local copy yahi hata do, warna Drive se
        wapas aayi copy screen par rehti aur agle round me phir ghumti thi. */
     colsOf(D).forEach(function(c){
       if(!Array.isArray(D[c]))return;
       D[c]=D[c].filter(function(r){var kk=c+'/'+r.id;return !(D._del&&D._del[kk]&&D._del[kk]>=(+r._u||0))});
     });
-    var snap=snapshot(D),rows=[],stamped=false;
+    var snap=snapshot(D),rows=[],stamped=false,healNeeded=false,staleN=0,missingN=0,aliveBaseN=0;
+    Object.keys(base).forEach(function(k){
+      var b=base[k];if(b.deleted||b.coll==='_meta')return;aliveBaseN++;
+      var r=snap[k];
+      if(!r)missingN++;
+      else if(r.deleted&&(+r.rec_u||0)<=(+b.rec_u||0))staleN++;
+      else if(!r.deleted&&b.hash!==r.hash&&(+r.rec_u||0)<(+b.rec_u||0))staleN++;
+    });
+    if(aliveBaseN>=50&&(missingN+staleN)>Math.max(20,aliveBaseN*0.05))healNeeded=true;
     Object.keys(snap).forEach(function(k){
       var r=snap[k],b=base[k];
       if(b&&b.deleted&&!r.deleted&&(+r.rec_u||0)<=(+b.rec_u||0)){
@@ -28342,12 +28354,27 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         return;
       }
       if(r.deleted&&b&&!b.deleted&&(+r.rec_u||0)<=(+b.rec_u||0)){
-        /* v198: explicit delete known alive copy se hamesha aage rahe,
-           clock skew / fresh-stamped purani copy delete ko na haraye. */
-        r.rec_u=(+b.rec_u||0)+1;D._del=D._del||{};D._del[k]=r.rec_u;r.hash='del:'+r.rec_u;
+        /* v240 GUARD-2: marker known alive copy se purana/barabar hai toh ye
+           delete us copy ke BAAD ka ho hi nahi sakta (adhura load se bana
+           inferred marker, ya edit-after-delete). Pehle code use base+1 karke
+           hamesha jeeta deta tha — wahi data uda gaya. Ab marker haar jayega,
+           record server se heal hokar wapas aayega. Explicit delete ka marker
+           delRec me max(now,record._u+1) banta hai, isliye asli delete
+           hamesha known copy se naya hota hai aur jeet-ta rahega. */
+        if(D._del)delete D._del[k];
+        return;
       }
       if(b&&b.hash===r.hash&&b.deleted===r.deleted&&(+b.rec_u||0)>=(+r.rec_u||0))return;
-      if(!r.deleted&&b&&b.hash!==r.hash&&(+r.rec_u||0)<=(+b.rec_u||0)){
+      if(!r.deleted&&b&&b.hash!==r.hash&&(+r.rec_u||0)<(+b.rec_u||0)){
+        /* v240 GUARD-2: purani copy (known copy se peeche) ko naya time dekar
+           asli edit mat harao. Ye row push nahi hogi; heal pull se server
+           wali nayi copy aayegi. */
+        healNeeded=healNeeded||aliveBaseN>=50;
+        return;
+      }
+      if(!r.deleted&&b&&b.hash!==r.hash&&(+r.rec_u||0)===(+b.rec_u||0)){
+        /* _u wahi, content badla = sync ke baad ka asli local edit jisme _u
+           bump nahi hua. Sirf isey naya time do. */
         r.rec_u=Math.max(now,(+b.rec_u||0)+1);
         if(r.coll==='_meta'){D._mt=D._mt||{};D._mt.__personal=r.rec_u;}
         else if(r.data)r.data._u=r.rec_u;
@@ -28361,20 +28388,43 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       }
       rows.push({coll:r.coll,rec_id:r.rec_id,data:r.deleted?null:clone(r.data),rec_u:r.rec_u,deleted:r.deleted,hash:r.hash});
     });
-    /* v236 DATA SAFETY: ek saath bahut saare delete kabhi sync par mat bhejo.
-       Adhura/purana device poora data delete nishan se uda sakta tha. */
+    /* v240 GUARD-3: delete ki kul cap. % wala hisaab bade data par hazaaron
+       delete pass kar deta tha aur tukdo me poora wipe mumkin tha. Ab ek
+       round me max DEL_ROUND_CAP, aur round din-bhar ki allowance deta hai
+       (opts.delAllowance, queue samet ginna round me hota hai). Zyada delete
+       held rahenge — local tombstone bacha rahega, agle din jayenge. */
     var delRows=rows.filter(function(r){return r.deleted});
-    var aliveBase=Object.keys(base).filter(function(k){return !base[k].deleted}).length;
-    if(delRows.length>50&&delRows.length>aliveBase*0.2){
-      rows=rows.filter(function(r){return !r.deleted});
-      try{console.warn('[personal-sync] mass delete roka:',delRows.length)}catch(e){}
+    var allowance=opts.delAllowance==null?DEL_ROUND_CAP:Math.max(0,Math.min(DEL_ROUND_CAP,opts.delAllowance));
+    var heldDeletes=0;
+    if(delRows.length>allowance){
+      heldDeletes=delRows.length-allowance;
+      var kept=0;
+      rows=rows.filter(function(r){if(!r.deleted)return true;kept++;return kept<=allowance});
+      try{console.warn('[personal-sync] delete cap: held',heldDeletes)}catch(e){}
     }
-    return {rows:rows,snapshot:snap,stamped:stamped};
+    if(healNeeded){
+      /* GUARD-1: adhura device bole hi nahi — sirf bilkul naye alive record
+         (base me nahi) ja sakte hain, baaki sab heal pull ke baad. */
+      rows=rows.filter(function(r){return !r.deleted&&!base[r.coll+'/'+r.rec_id]});
+    }
+    return {rows:rows,snapshot:snap,stamped:stamped,healNeeded:healNeeded,
+      missing:missingN,stale:staleN,heldDeletes:heldDeletes,
+      deleteRows:delRows.length};
   }
-  function applyRemote(D,rows){
-    var changed=0,conflicts=0;
-    var delCount=(rows||[]).filter(function(r){return r.deleted}).length;
-    if(delCount>50)rows=(rows||[]).filter(function(r){return !r.deleted});
+  function applyRemote(D,rows,opts){
+    var changed=0,conflicts=0;opts=opts||{};
+    /* v240 GUARD-3: pull me bhi delete cap. Held delete apply nahi honge aur
+       caller unhe base me deleted mark bhi nahi karega (pehle guard aadha
+       tha: apply rukta tha par base mark ho jata tha, phir diff local copy
+       hata deta tha). Held rows caller persist karke allowance par lagayega. */
+    var allowance=opts.delAllowance==null?DEL_ROUND_CAP:Math.max(0,Math.min(DEL_ROUND_CAP,opts.delAllowance));
+    var held=[],keptDel=0,appliedDel=0;
+    rows=(rows||[]).filter(function(r){
+      if(!r.deleted)return true;
+      keptDel++;
+      if(keptDel<=allowance){appliedDel++;return true}
+      held.push(r);return false;
+    });
     D._del=D._del||{};
     (rows||[]).forEach(function(r){
       var k=r.coll+'/'+r.rec_id,u=+r.rec_u||0;
@@ -28429,7 +28479,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         for(var j=1;j<g.length;j++){g[j].no=++max;changed++;}
       });
     });
-    return {changed:changed,conflicts:conflicts};
+    return {changed:changed,conflicts:conflicts,held:held,appliedDeletes:appliedDel};
   }
   function baseFromRows(rows){
     var base={};
@@ -28439,12 +28489,13 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     return base;
   }
 
-  var Core={MASTER:MASTER,KNOWN:KNOWN,hash:hash,colsOf:colsOf,snapshot:snapshot,diff:diff,applyRemote:applyRemote,baseFromRows:baseFromRows};
+  var Core={MASTER:MASTER,KNOWN:KNOWN,hash:hash,colsOf:colsOf,snapshot:snapshot,diff:diff,applyRemote:applyRemote,baseFromRows:baseFromRows,
+    DEL_ROUND_CAP:DEL_ROUND_CAP,DEL_DAY_CAP:DEL_DAY_CAP,DEL_BACKUP_AT:DEL_BACKUP_AT};
   root.LBPSCore=Core;
   if(typeof module!=='undefined'&&module.exports){module.exports=Core;return;}
   if(!root.document)return;
 
-  var state={started:false,busy:false,base:{},cursor:{upd:'epoch',coll:'',rec_id:''},queue:[],lastError:'',lastSync:0,seeded:false};
+  var state={started:false,busy:false,base:{},cursor:{upd:'epoch',coll:'',rec_id:''},queue:[],lastError:'',lastSync:0,seeded:false,delLog:[],heldDel:[]};
   root.lbPersonalSync=state;
 
   function email(){
@@ -28474,13 +28525,16 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     });
   }
   function persist(){
-    return idb('put',{base:state.base,cursor:state.cursor,queue:state.queue,seeded:state.seeded}).catch(function(){});
+    return idb('put',{base:state.base,cursor:state.cursor,queue:state.queue,seeded:state.seeded,delLog:state.delLog,heldDel:state.heldDel}).catch(function(){});
   }
   function restore(){
     return idb('get').then(function(v){
       if(v&&typeof v==='object'){
         state.base=v.base||{};state.cursor=v.cursor||state.cursor;
-        state.queue=Array.isArray(v.queue)?v.queue:[];state.seeded=!!v.seeded;
+        state.queue=Array.isArray(v.queue)?v.queue:[];
+        state.delLog=Array.isArray(v.delLog)?v.delLog:[];
+        state.heldDel=Array.isArray(v.heldDel)?v.heldDel:[];
+        state.seeded=!!v.seeded;
       }
     }).catch(function(){});
   }
@@ -28558,20 +28612,60 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     }
     return next(0);
   }
+  function delAllowance(){
+    var cut=Date.now()-864e5;
+    state.delLog=(state.delLog||[]).filter(function(t){return t>cut});
+    return Math.max(0,Math.min(DEL_ROUND_CAP,DEL_DAY_CAP-state.delLog.length));
+  }
+  function noteDeletes(n){var now=Date.now();for(var i=0;i<n;i++)state.delLog.push(now)}
+  function bootWait(){
+    if(root.__lbBootDone)return Promise.resolve();
+    return new Promise(function(res){var t0=Date.now();var iv=setInterval(function(){
+      if(root.__lbBootDone||Date.now()-t0>10000){clearInterval(iv);res()}},100)});
+  }
   function round(why){
     if(state.busy||!enabled())return Promise.resolve(false);
+    if(!root.__lbBootDone){
+      /* v240 GUARD-1: boot data pura load/verify hone tak sync bole hi nahi */
+      return bootWait().then(function(){return round(why)});
+    }
     state.busy=true;
     var prevCursor=state.cursor;
-    function applyPulled(remote){
-      var applied=applyRemote(root.D,remote);
-      var remoteBase=baseFromRows(remote);
-      Object.keys(remoteBase).forEach(function(k){
-        if(!state.base[k]||remoteBase[k].rec_u>=state.base[k].rec_u)state.base[k]=remoteBase[k];
-      });
+    var fullPull=(prevCursor.upd==='epoch');
+    function applyPulled(remote,opt){
+      opt=opt||{};
+      var allowance=opt.noDeletes?0:delAllowance();
+      /* held delete (pichhle round cap se ruke) + naye pull delete, dedupe */
+      var delByKey={};
+      (state.heldDel||[]).concat((remote||[]).filter(function(r){return r.deleted}))
+        .forEach(function(r){var k=r.coll+'/'+r.rec_id;
+          if(!delByKey[k]||(+r.rec_u||0)>(+delByKey[k].rec_u||0))delByKey[k]=r});
+      var rowsForApply=(remote||[]).filter(function(r){return !r.deleted})
+        .concat(Object.keys(delByKey).map(function(k){return delByKey[k]}));
+      var applied=applyRemote(root.D,rowsForApply,{delAllowance:allowance});
+      noteDeletes(applied.appliedDeletes||0);
+      state.heldDel=applied.held||[];
+      var heldKeys={};state.heldDel.forEach(function(r){heldKeys[r.coll+'/'+r.rec_id]=1});
+      var remoteBase=baseFromRows(rowsForApply.filter(function(r){
+        return !heldKeys[r.coll+'/'+r.rec_id]}));
+      if(fullPull){
+        /* GUARD-1 verify: pura download ho gaya, server hi sach hai. Held
+           delete wale key par purana base rakho taaki local copy alive
+           push hokar delete ko resurrect na kare. */
+        var keepBase={};
+        Object.keys(heldKeys).forEach(function(k){if(state.base[k])keepBase[k]=state.base[k]});
+        state.base=remoteBase;
+        Object.keys(keepBase).forEach(function(k){state.base[k]=keepBase[k]});
+      }else{
+        Object.keys(remoteBase).forEach(function(k){
+          if(!state.base[k]||remoteBase[k].rec_u>=state.base[k].rec_u)state.base[k]=remoteBase[k];
+        });
+      }
       if(applied.changed)saveLocal();
+      var remainAllow=Math.max(0,allowance-(applied.appliedDeletes||0));
 
       var skipDiff=!state.dirty&&state.seeded&&(why==='poll'||why==='realtime')&&(Date.now()-(state.lastFullDiff||0)<300000);
-      var d=skipDiff?{rows:[],stamped:false}:diff(root.D,state.base,Date.now());
+      var d=skipDiff?{rows:[],stamped:false}:diff(root.D,state.base,Date.now(),{delAllowance:remainAllow});
       if(!skipDiff){state.lastFullDiff=Date.now();state.dirty=false;}
       if(d.stamped)saveLocal();
       var byKey={};
@@ -28583,18 +28677,45 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         return !(bb&&(+r.rec_u||0)<=(+bb.rec_u||0));
       }).concat(d.rows).forEach(function(r){byKey[r.coll+'/'+r.rec_id]=r});
       var rows=Object.keys(byKey).map(function(k){return byKey[k]});
-      if(!rows.length){
-        state.seeded=true;state.lastSync=Date.now();state.lastError='';
-        status('synced, no changes');
+      /* GUARD-3 queue samet cap: queue ke delete bhi allowance me ginnege */
+      var heldPush=0,keptPushDel=0;
+      rows=rows.filter(function(r){
+        if(!r.deleted)return true;
+        keptPushDel++;
+        if(keptPushDel<=remainAllow)return true;
+        heldPush++;return false;
+      });
+      var needHeal=!!d.healNeeded&&!fullPull;
+      function afterRound(){
+        if(needHeal){
+          /* GUARD-1: adhura device — pura download karke verify karo */
+          state.cursor={upd:'epoch',coll:'',rec_id:''};
+          status('data adhura laga, pura data download karke check kar raha hai');
+          return persist().then(function(){state.busy=false;return round('heal')});
+        }
         return persist().then(function(){return true});
       }
+      if(!rows.length){
+        state.seeded=true;state.lastSync=Date.now();state.lastError='';
+        if(state.heldDel.length||heldPush||d.heldDeletes)
+          status('synced, '+(state.heldDel.length+heldPush+(d.heldDeletes||0))+' delete safety cap se ruke hain');
+        else status('synced, no changes');
+        return afterRound();
+      }
       var pushDel=rows.filter(function(r){return r.deleted}).length;
-      var pushGate=(pushDel>20&&root.lbDriveSafetyBackup)
+      var totalDel=pushDel+heldPush+(d.heldDeletes||0)+state.heldDel.length;
+      var pushGate=(pushDel>0&&totalDel>DEL_BACKUP_AT&&root.lbDriveSafetyBackup)
         ?(status('bahut saare delete: pehle Drive safety backup ban raha hai'),root.lbDriveSafetyBackup('pre-mass-delete',false))
         :Promise.resolve();
-      return pushGate.then(function(){
-      status('pushing '+rows.length+' changed record(s)');
-      return pushRows(rows).then(function(res){
+      return pushGate.then(function(){return rows},function(e){
+        /* backup fail: delete rukenge, alive bill/record phir bhi jayenge */
+        status('safety backup nahi bana, delete roke gaye: '+String(e&&e.message||e));
+        return rows.filter(function(r){return !r.deleted});
+      }).then(function(pushList){
+      if(!pushList.length)return afterRound();
+      status('pushing '+pushList.length+' changed record(s)');
+      return pushRows(pushList).then(function(res){
+        noteDeletes(res.accepted.filter(function(r){return r.deleted}).length);
         res.accepted.forEach(function(r){
           state.base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:r.rec_u,deleted:r.deleted,hash:r.hash};
         });
@@ -28609,26 +28730,29 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         }
         state.pushed=(state.pushed||0)+res.accepted.length;
         status('synced '+res.accepted.length+' record(s)');
-        return persist().then(function(){return true});
+        return afterRound();
       });
       });
     }
     return pullAll().then(function(remote){
-      var delN=(remote||[]).filter(function(r){return r.deleted}).length;
-      var localN=((root.D.bills||[]).length+(root.D.pays||[]).length);
-      var bigPull=localN>=20&&(delN>20||delN>Math.max(10,localN*0.05));
+      var delN=(remote||[]).filter(function(r){return r.deleted}).length+(state.heldDel||[]).length;
+      var bigPull=delN>DEL_BACKUP_AT;
       if(bigPull&&root.lbDriveSafetyBackup){
         status('bada sync badlav: pehle Drive safety backup ban raha hai');
         return root.lbDriveSafetyBackup('pre-sync-delete',false).then(
           function(){return applyPulled(remote)},
-          function(e){state.cursor=prevCursor;throw e});
+          function(e){
+            /* backup fail: delete held rahenge, alive heal data phir bhi aayega */
+            status('safety backup nahi bana, delete roke gaye: '+String(e&&e.message||e));
+            return applyPulled(remote,{noDeletes:true});
+          });
       }
       return applyPulled(remote);
     }).catch(function(e){
       state.lastError=String(e&&e.message||e);
       status('waiting: '+state.lastError);
       /* Offline / table not applied yet: queue current diff for later. */
-      try{state.queue=diff(root.D,state.base,Date.now()).rows}catch(_){}
+      try{state.queue=diff(root.D,state.base,Date.now(),{delAllowance:DEL_ROUND_CAP}).rows}catch(_){}
       return persist().then(function(){return false});
     }).then(function(v){state.busy=false;return v},function(){state.busy=false;return false});
   }
