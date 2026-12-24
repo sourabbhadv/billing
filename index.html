@@ -29880,39 +29880,65 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
 })();
 </script>
 <script id="items-stock-filter-v247">
-/* v247: Items screen par minimum stock filter.
-   Chips: Sab / Minus / 0 se zyada / 10+ / 20+ / 50+ / 100+ aur
-   apna minimum number (peti/qty) dalne ka option.
-   Default "Sab" hai, isliye pehle jaisa hi sab dikhta hai, minus wale bhi.
+/* v247: Items screen par filter — minimum stock + size + finish.
+   Stock chips: All / Minus / 0 se zyada / 10+ / 20+ / 50+ / 100+
+   aur khud minimum number (peti/qty) dalne ka option (10, 20, jitna chaaho).
+   Size: All / 2x4 / 2x2 / 32x64 / Slab.
+   Finish: All / High Gloss / Glossy / Carving / Matt / Endless
+   (item ke naam se pehchana jata hai: HG, GLOSSY, CARVING, MATT, END).
+   Koi bhi filter lage toh line stock ke hisab se: zyada maal upar,
+   kam maal neeche. All par pehle wala order wapas.
+   Default sab All hai, pehle jaisa hi sab dikhta hai, minus wale bhi.
    Search ke saath milkar chalta hai. Phone + desktop dono.
-   Sirf dikhna chhupna hai, data/stock ko haath nahi lagta. */
+   Sirf dikhna/chhupna/order hai, data/stock ko haath nahi lagta. */
 (function(){
  if(window.__lbStockFilter247)return; window.__lbStockFilter247=1;
- var mode='all', custom=null;
- var OPTS=[['all','Sab'],['minus','Minus'],['gt0','0 se zyada'],['10','10+'],['20','20+'],['50','50+'],['100','100+']];
+ var mode='all', custom=null, size='all', finish='all';
+ var OPTS=[['all','All'],['minus','Minus'],['gt0','0 se zyada'],['10','10+'],['20','20+'],['50','50+'],['100','100+']];
+ var SIZES=[['all','All'],['2x4','2x4'],['2x2','2x2'],['32x64','32x64'],['slab','Slab']];
+ var FINS=[['all','All'],['hg','High Gloss'],['glossy','Glossy'],['carving','Carving'],['matt','Matt'],['endless','Endless']];
  var st=document.createElement('style');
  st.textContent=
-  '.lbminf{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:7px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}'+
+  '.lbminf{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:6px 2px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}'+
   '.lbminf::-webkit-scrollbar{display:none}'+
-  '.lbminf .lbml{flex:none;font-size:12.5px;font-weight:700;color:var(--k173,#7b8194)}'+
+  '.lbminf .lbml{flex:none;font-size:12.5px;font-weight:700;color:var(--k173,#7b8194);min-width:44px}'+
   '.lbminf button{flex:none;border:1.5px solid var(--k174,#c9d2dc);background:var(--k26,#fff);color:var(--k164,#33404d);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:700;cursor:pointer}'+
   '.lbminf button.on{background:#0d5c66;border-color:#0d5c66;color:#fff}'+
   '.lbminf button.minus.on{background:#c62828;border-color:#c62828}'+
-  '.lbminf input{flex:none;width:86px;margin:0;padding:6px 9px;border:1.5px solid var(--k174,#c9d2dc);border-radius:999px;font-size:13px;font-weight:600}'+
+  '.lbminf input{flex:none;width:92px;margin:0;padding:6px 9px;border:1.5px solid var(--k174,#c9d2dc);border-radius:999px;font-size:13px;font-weight:600}'+
   '.lbminf input.on{border-color:#0d5c66;background:#e6f2f3}'+
-  '.lbminc{font-size:12.5px;color:var(--k173,#7b8194);padding:0 2px 7px;font-weight:600}'+
+  '.lbminc{font-size:12.5px;color:var(--k173,#7b8194);padding:5px 2px 7px;font-weight:600}'+
   '@media(min-width:900px){.lbminf{flex-wrap:wrap;overflow-x:visible}}';
  document.head.appendChild(st);
  function qtyOf(el){
-  var b=null;
-  var mc3=el.querySelector('.mc3');
+  var b=null, mc3=el.querySelector('.mc3');
   if(mc3){var bs=mc3.querySelectorAll('b');b=bs[bs.length-1];}
   else b=el.querySelector('b');
   if(!b)return null;
   var n=parseFloat(String(b.textContent).replace(/[^0-9.\-]/g,''));
   return isNaN(n)?null:n;
  }
- function ok(q){
+ function nameOf(el){return ' '+(el.dataset.n||'').toUpperCase()+' ';}
+ function sizeOk(el){
+  if(size==='all')return true;
+  var n=nameOf(el);
+  if(size==='2x4')return /2\s*[*xX]\s*4/.test(n);
+  if(size==='2x2')return /2\s*[*xX]\s*2/.test(n);
+  if(size==='32x64')return /32\s*[*xX]\s*64/.test(n);
+  if(size==='slab')return /\bSLAB\b/.test(n);
+  return true;
+ }
+ function finOk(el){
+  if(finish==='all')return true;
+  var n=nameOf(el);
+  if(finish==='hg')return /\bHG\b/.test(n)||/HIGH\s*GLOSS/.test(n);
+  if(finish==='glossy')return /\bGLOSSY\b/.test(n);
+  if(finish==='carving')return /\bCARVING\b/.test(n);
+  if(finish==='matt')return /\bMATT\b/.test(n);
+  if(finish==='endless')return /\bENDLESS\b/.test(n)||/\bEND\b/.test(n);
+  return true;
+ }
+ function stockOk(q){
   if(q==null)return true;
   if(mode==='all')return true;
   if(mode==='minus')return q<0;
@@ -29920,6 +29946,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   if(mode==='custom')return custom==null||q>=custom;
   return q>=parseFloat(mode);
  }
+ function anyFilter(){return mode!=='all'||size!=='all'||finish!=='all';}
  function rows(){
   return [].slice.call(document.querySelectorAll('#v [data-n][onclick]')).filter(function(e){
    return /selI\s*=/.test(e.getAttribute('onclick')||'');
@@ -29927,19 +29954,34 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  }
  function apply(){
   var R=rows(),shown=0;
-  R.forEach(function(e){
-   var show=ok(qtyOf(e));
-   /* search (flt) ne chhupaya ho toh use mat kholo */
+  R.forEach(function(e,i){
+   if(e.dataset.lbOrig==null)e.dataset.lbOrig=i;
+   var show=stockOk(qtyOf(e))&&sizeOk(e)&&finOk(e);
    if(show&&e.dataset.lbSearchHide==='1')show=false;
    e.style.display=show?'':'none';
    if(show)shown++;
   });
+  /* line se: zyada maal upar, kam maal neeche (filter lage tab).
+     All par pehle wala order wapas. Har parent ke andar hi ghumao. */
+  var byParent={};
+  R.forEach(function(e){
+   var p=e.parentNode;if(!p)return;
+   var k=p===document.getElementById('v')?'v':(p.dataset.lbPid||(p.dataset.lbPid='p'+Math.random().toString(36).slice(2,8)));
+   (byParent[k]=byParent[k]||{p:p,list:[]}).list.push(e);
+  });
+  Object.keys(byParent).forEach(function(k){
+   var g=byParent[k],list=g.list.slice();
+   if(anyFilter())list.sort(function(a,b){return (qtyOf(b)||0)-(qtyOf(a)||0);});
+   else list.sort(function(a,b){return (+a.dataset.lbOrig)-(+b.dataset.lbOrig);});
+   list.forEach(function(e){g.p.appendChild(e);});
+  });
   var c=document.getElementById('lbminc');
-  if(c)c.textContent=(mode==='all'?'':shown+' item dikh rahe hain');
-  var bar=document.getElementById('lbminf');
+  if(c)c.textContent=anyFilter()?(shown+' item dikh rahe hain · zyada stock upar'):'';
+  var bar=document.getElementById('lbminwrap');
   if(bar){
-   [].forEach.call(bar.querySelectorAll('button[data-m]'),function(b){
-    b.classList.toggle('on',b.dataset.m===mode);
+   [].forEach.call(bar.querySelectorAll('button[data-g]'),function(b){
+    var cur=b.dataset.g==='stock'?mode:b.dataset.g==='size'?size:finish;
+    b.classList.toggle('on',b.dataset.m===cur);
    });
    var inp=document.getElementById('lbmincustom');
    if(inp)inp.classList.toggle('on',mode==='custom');
@@ -29957,12 +29999,20 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   else{mode='custom';custom=n;}
   apply();
  };
+ window.lbSetSize=function(s){size=s;apply();};
+ window.lbSetFinish=function(f){finish=f;apply();};
+ function rowHTML(label,group,opts,fn,cur){
+  return '<div class="lbminf"><span class="lbml">'+label+'</span>'+
+   opts.map(function(o){
+    return '<button type="button" data-g="'+group+'" data-m="'+o[0]+'" class="'+(o[0]==='minus'?'minus ':'')+(cur===o[0]?'on':'')+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>';
+   }).join('')+'</div>';
+ }
  function barHTML(){
-  return '<div class="lbminf" id="lbminf"><span class="lbml">Stock:</span>'+
-   OPTS.map(function(o){
-    return '<button type="button" data-m="'+o[0]+'" class="'+(o[0]==='minus'?'minus ':'')+(mode===o[0]?'on':'')+'" onclick="lbSetMin(\''+o[0]+'\')">'+o[1]+'</button>';
-   }).join('')+
-   '<input id="lbmincustom" type="number" inputmode="decimal" placeholder="Min peti" value="'+(mode==='custom'&&custom!=null?custom:'')+'" oninput="lbSetMinCustom(this.value)" aria-label="Minimum stock quantity">'+
+  return '<div id="lbminwrap">'+
+   rowHTML('Stock:','stock',OPTS,'lbSetMin',mode).replace('</div>',
+    '<input id="lbmincustom" type="number" inputmode="decimal" placeholder="Min peti" value="'+(mode==='custom'&&custom!=null?custom:'')+'" oninput="lbSetMinCustom(this.value)" aria-label="Minimum stock quantity"></div>')+
+   rowHTML('Size:','size',SIZES,'lbSetSize',size)+
+   rowHTML('Finish:','finish',FINS,'lbSetFinish',finish)+
    '</div><div class="lbminc" id="lbminc"></div>';
  }
  function mount(){
@@ -29970,7 +30020,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    if(typeof pg==='undefined'||pg!=='items')return;
    if(typeof iform!=='undefined'&&iform)return;
    if(typeof IFL!=='undefined'&&IFL==='nobuy')return;
-   if(document.getElementById('lbminf')){apply();return;}
+   if(document.getElementById('lbminwrap')){apply();return;}
    var inp=document.querySelector('#v input[placeholder="Search for an item or code"],#v input[placeholder="Search item"]');
    if(!inp)return;
    var anchor=inp.closest('.msrw')||inp;
@@ -29978,7 +30028,6 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    apply();
   }catch(e){}
  }
- /* search ke baad bhi stock filter laga rahe, aur search-chhupaye row wapas na khule */
  if(typeof window.flt==='function'&&!window.flt.__lb247){
   var _flt=window.flt;
   var f=function(q){
@@ -29999,9 +30048,9 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   rr.__lb247=1;window.render=rr;try{render=rr}catch(e){}
  }
  setTimeout(mount,60);
- window.__lbStockFilter247Test={apply:apply,mount:mount,ok:ok,
+ window.__lbStockFilter247Test={apply:apply,mount:mount,
   set:function(m,c){mode=m;custom=(c==null?null:c);return apply();},
-  mode:function(){return mode;}};
+  mode:function(){return mode;},size:function(){return size;},finish:function(){return finish;}};
 })();
 </script>
 </body>
