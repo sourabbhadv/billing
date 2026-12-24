@@ -1394,7 +1394,16 @@ function vItemForm(){var i=iform.id?I(iform.id):null,m=iform.msg?'<div class="ok
 function saveItem(){var n=(($('#sn')||{}).value||'').trim();if(!n)return alert('Enter item name');
  var o=iform&&iform.id?I(iform.id):null,ex=findI(n);if(ex&&(!o||ex.id!==o.id))return alert('An item with this name already exists');
  var u=$('#su').value.trim()||'pcs',r=+$('#sr').value||0,b=+$('#sb').value||0,l=+$('#sl').value||0,g=(($('#sg')||{}).value||'').trim();gdReg(g);
- if(o){o.name=n;o.unit=u;o.rate=r;o.buy=b;o.low=l;o.loc=g;save();selI=o.id;iform=null;render();return}
+ if(o){var oldN=o.name;o.name=n;o.unit=u;o.rate=r;o.buy=b;o.low=l;o.loc=g;
+  /* v248: item ka naam badla toh purane purchase/sale/return bill ki
+     line me bhi naya naam — iid se match, iid na ho toh purane naam se
+     match karke iid bhi jod do (stock ginti naam se hoti hai, isliye
+     ye zaroori hai, warna stock bigad jayega). Amount/qty/rate haath
+     nahi lagta. */
+  if(oldN!==n){var rn=function(recs){(recs||[]).forEach(function(rec){(rec&&rec.lines||[]).forEach(function(l){if(l&&(l.iid===o.id||(!l.iid&&String(l.name||'').trim().toLowerCase()===String(oldN).trim().toLowerCase()))){l.name=n;l.iid=o.id}})})};
+   rn(D.bills);rn(D.docs);rn(D.pays);
+   try{rn([draft]);rn([ddraft]);rn([rdraft])}catch(e){}}
+  save();selI=o.id;iform=null;render();return}
  var q=+(($('#sq')||{}).value)||0,i={id:uid(),name:n,unit:u,rate:r,buy:b,qty:q,low:l,loc:g};if(q)logI(i,'Opening stock',q);D.items.push(i);save();selI=i.id;iform={msg:'Saved: '+n+'. You can add the next item.'};render();setTimeout(function(){var e=$('#sn');if(e)e.focus()},30)}
 addItem=saveItem;
 /* ---- PARTY STATEMENT (full timeline) ---- */
@@ -3795,7 +3804,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v246 (3.45)';window.LB_VERSION='v246 (3.45)';
+var APPV='Lazy Billing v248 (3.47)';window.LB_VERSION='v248 (3.47)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
