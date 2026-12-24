@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v240 (3.39)';window.LB_VERSION='v240 (3.39)';
+var APPV='Lazy Billing v241 (3.40)';window.LB_VERSION='v241 (3.40)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29491,6 +29491,118 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  wrapped.__billPhoto233=1;
  window.obAdd=wrapped;try{obAdd=wrapped}catch(e){}
 })();
+
+/* ===== v241: STOCK DOBARA GINTI (derived stock) =====
+   Pehle stock item par ek number tha jo har bill/purchase/delete par
+   badhta-ghatta tha; sync/restore me wahi asar dobara lag jata tha
+   (ANALYA YELLOW 6 ki jagah 356, 350 item negative).
+   Ab stock hamesha records se dobara gina jata hai:
+     qty = sbase (baseline anchor) + purchase - purchase-return
+           - sale bills + sale returns   (cancelled x wale nahi)
+   Ek bill ka asar ek hi baar: bill hai toh gina, delete/cancel hai
+   toh nahi gina. Sync me item copy kitni bhi baar aaye, qty records
+   se hi banta hai, dobara asar lag hi nahi sakta.
+   Migration: jis item ka sbase nahi hai, pehli ginti par
+   sbase = maujooda qty - records-net, taaki us din stock badle nahi
+   (purani galti godown ginti se fixQty par set hogi, phir kabhi
+   nahi bigdegi). Manual adjustment (Add stock / Set correct / AI)
+   logI se sbase me judta hai. qty field cache ki tarah update rehta
+   hai taaki purane version wale device par bhi sahi dikhe. */
+(function(){
+ try{
+  if(window.__lbStock241)return; window.__lbStock241=1;
+  function r2(n){return Math.round((+n||0)*100)/100}
+  var t0=Date.now();
+  /* Adhura boot load par anchor galat ban sakta hai: pehli ginti data
+     settle hone ke baad (12 sec ya boot-complete), tab tak qty chhuo mat. */
+  function canAnchor(){return !!window.__lbBootDone||Date.now()-t0>12000}
+  function netMap(){
+   var net={},byName={};
+   (D.items||[]).forEach(function(i){if(i&&i.name&&byName[i.name]==null)byName[i.name]=i.id});
+   function add(l,sg){
+    if(!l)return;
+    var id=l.iid||byName[l.name];
+    if(id==null)return;
+    net[id]=(net[id]||0)+sg*(+l.qty||0);
+   }
+   (D.bills||[]).forEach(function(b){if(b&&!b.x)(b.lines||[]).forEach(function(l){add(l,-1)})});
+   (D.docs||[]).forEach(function(d){
+    if(!d||d.x)return;
+    var f=d.t==='pur'?1:d.t==='pret'?-1:0;
+    if(f)(d.lines||[]).forEach(function(l){add(l,f)});
+   });
+   (D.pays||[]).forEach(function(x){
+    if(x&&x.ret&&!x.x)(x.lines||[]).forEach(function(l){add(l,1)});
+   });
+   return net;
+  }
+  function recalc(){
+   try{
+    if(typeof D==='undefined'||!D||!Array.isArray(D.items))return 0;
+    var net=netMap(),changed=0,anchored=0;
+    D.items.forEach(function(i){
+     if(!i||i.id==null)return;
+     var n=r2(net[i.id]||0);
+     if(typeof i.sbase!=='number'||!isFinite(i.sbase)){
+      if(!canAnchor())return;
+      i.sbase=r2((+i.qty||0)-n);anchored++;
+     }
+     var q=r2(i.sbase+n);
+     if(q!==(+i.qty||0)){i.qty=q;changed++}
+    });
+    if(anchored)window.__lbStockAnchored=anchored;
+    return changed;
+   }catch(e){return 0}
+  }
+  window.lbStockRecalc=recalc;
+  /* Manual adjustment: logI delta ko sbase me jodo. Saare caller
+     pehle i.qty badal chuke hote hain, phir logI(i,type,delta). */
+  var ADJ={'Opening stock':1,'Purchase':1,'Stock added':1,'Stock fix':1,
+           'Stock set by AI':1,'Stock added by AI':1};
+  if(typeof logI==='function'&&!logI.__lb241){
+   var _logI=logI;
+   var wrappedLogI=function(i,t,q){
+    try{
+     if(i&&ADJ[t]&&+q){
+      if(typeof i.sbase!=='number'||!isFinite(i.sbase)){
+       var net=netMap();
+       i.sbase=r2((+i.qty||0)-(+q||0)-r2(net[i.id]||0));
+      }
+      i.sbase=r2(i.sbase+(+q||0));
+     }
+    }catch(e){}
+    return _logI.apply(this,arguments);
+   };
+   wrappedLogI.__lb241=1;
+   window.logI=wrappedLogI; try{logI=wrappedLogI}catch(e){}
+  }
+  /* Har save se pehle dobara ginti: bill/purchase/delete/edit/sync
+     merge — jo bhi raasta ho, qty records se hi banega. */
+  if(typeof save==='function'&&!save.__lb241){
+   var _save=save;
+   var wrappedSave=function(){recalc();return _save.apply(this,arguments)};
+   wrappedSave.__lb241=1;
+   window.save=wrappedSave; try{save=wrappedSave}catch(e){}
+  }
+  /* Boot/sync ke baad display sahi: render se pehle ginti. */
+  if(typeof render==='function'&&!render.__lb241){
+   var _render=render;
+   var wrappedRender=function(){recalc();return _render.apply(this,arguments)};
+   wrappedRender.__lb241=1;
+   window.render=wrappedRender; try{render=wrappedRender}catch(e){}
+  }
+  recalc();
+  setTimeout(function(){
+   try{
+    var before=window.__lbStockAnchored||0;
+    recalc();
+    if((window.__lbStockAnchored||0)>before&&typeof save==='function')save();
+    else if(typeof render==='function')render();
+   }catch(e){}
+  },13000);
+ }catch(e){}
+})();
+
 </script>
 </body>
 
