@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v245 (3.44)';window.LB_VERSION='v245 (3.44)';
+var APPV='Lazy Billing v246 (3.45)';window.LB_VERSION='v246 (3.45)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29786,6 +29786,97 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   ow.__pay245=1;window.openWA=ow;try{openWA=ow}catch(e){}
  }
  window.__payAuto245Test={isPayText:isPayText,norm:norm};
+})();
+</script>
+
+<script id="bill-phone-save-v246">
+/* v246: bill banate waqt dala mobile number party me save ho, gayab na ho.
+   Wajah: party naam exact milte hi fillP() purana saved phone dobara
+   bhar deta tha (render/add-item par bhi), isliye haath se dala naya
+   number purane/khaali par wapas chala jata tha aur save nahi hota tha.
+   Ab: haath se dala number usi party naam ke liye yaad rahega, fillP
+   use nahi mitayega, save par screen wala number seedha party par
+   lagega aur party par naya time (_u) lagega taaki sync purani copy
+   se number wapas na uda de. Naam badalkar dusri party karo toh
+   number us dusri party par nahi jayega. Desktop + phone dono. */
+(function(){
+ if(window.__billPhone246)return; window.__billPhone246=1;
+ function nk(n){return String(n||'').toLowerCase().replace(/\s+/g,' ').trim()}
+ function stamp(o){try{if(o)o._u=Math.max(Date.now(),(+o._u||0)+1)}catch(e){}}
+ function manual(dr){
+  return !!(dr&&dr._phManual&&dr._phFor===nk(dr.name)&&String(dr._phManual).trim());
+ }
+ function restore(dr,id){
+  if(!manual(dr))return;
+  dr.phone=dr._phManual; dr._autoPhone='';
+  var e=document.getElementById(id); if(e&&e.value!==dr.phone)e.value=dr.phone;
+ }
+ /* haath se type/paste kiya number pakdo (oninput miss ho toh bhi) */
+ document.addEventListener('input',function(ev){
+  var t=ev.target; if(!t)return;
+  if(t.id==='bph'&&typeof draft!=='undefined'&&draft){
+   draft.phone=t.value; draft._phManual=t.value; draft._phFor=nk(draft.name);
+   if(draft._autoPhone&&t.value!==draft._autoPhone)draft._autoPhone='';
+  }
+  if(t.id==='dph'&&typeof ddraft!=='undefined'&&ddraft){
+   ddraft.phone=t.value; ddraft._phManual=t.value; ddraft._phFor=nk(ddraft.name);
+   if(ddraft._autoPhone&&t.value!==ddraft._autoPhone)ddraft._autoPhone='';
+  }
+ },true);
+ /* fillP/docInfo purana number dobara bhare toh manual wala wapas rakho */
+ if(typeof window.fillP==='function'&&!window.fillP.__ph246){
+  var _fp=window.fillP;
+  var fp=function(){var r=_fp.apply(this,arguments);
+   try{if(typeof draft!=='undefined')restore(draft,'bph')}catch(e){}
+   return r};
+  fp.__ph246=1;window.fillP=fp;try{fillP=fp}catch(e){}
+ }
+ if(typeof window.docInfo==='function'&&!window.docInfo.__ph246){
+  var _di=window.docInfo;
+  var di=function(){var r=_di.apply(this,arguments);
+   try{if(typeof ddraft!=='undefined')restore(ddraft,'dph')}catch(e){}
+   return r};
+  di.__ph246=1;window.docInfo=di;try{docInfo=di}catch(e){}
+ }
+ function before(dr,id){
+  if(!dr)return '';
+  var e=document.getElementById(id);
+  /* screen par jo number dikh raha hai wahi asal hai */
+  if(e&&String(e.value||'').trim()&&nk(dr.name)){
+   dr.phone=e.value; dr._phManual=e.value; dr._phFor=nk(dr.name);
+  }
+  restore(dr,id);
+  return manual(dr)?String(dr._phManual).trim():'';
+ }
+ function after(pid,ph){
+  if(!ph||!pid||pid==='__cash')return;
+  try{
+   var p=(typeof P==='function')?P(pid):(D.parties||[]).find(function(x){return x.id===pid});
+   if(p&&p.phone!==ph){p.phone=ph;stamp(p);save()}
+   else if(p)stamp(p);
+  }catch(e){}
+ }
+ [['saveBill2','draft','bph','bills'],['saveEdit','draft','bph','bills'],
+  ['saveDoc','ddraft','dph','docs']].forEach(function(cfg){
+  var name=cfg[0],o=window[name];
+  if(typeof o!=='function'||o.__ph246)return;
+  var w=function(){
+   var dr=null;try{dr=eval(cfg[1])}catch(e){}
+   var ph=before(dr,cfg[2]);
+   var editId=dr&&(dr.edit!=null?dr.edit:null),n0=0;
+   try{n0=(D[cfg[3]]||[]).length}catch(e){}
+   var r=o.apply(this,arguments);
+   try{
+    var rec=null;
+    if(cfg[3]==='bills')rec=(editId!=null&&typeof bl==='function')?bl(editId):((D.bills||[]).length>n0?D.bills[D.bills.length-1]:null);
+    else rec=(editId&&typeof docById==='function')?docById(editId):((D.docs||[]).length>n0?D.docs[D.docs.length-1]:null);
+    if(rec&&ph)after(rec.pid,ph);
+   }catch(e){}
+   return r;
+  };
+  w.__ph246=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+ });
+ window.__billPhone246Test={nk:nk,manual:manual};
 })();
 </script>
 </body>
