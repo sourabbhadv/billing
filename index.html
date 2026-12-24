@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v242 (3.41)';window.LB_VERSION='v242 (3.41)';
+var APPV='Lazy Billing v244 (3.43)';window.LB_VERSION='v244 (3.43)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29611,21 +29611,14 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    se exact mile (manual set kiya ho toh haath nahi lagega), aur pehle
    local snapshot + Drive safety backup banega. Backup fail = koi badlav
    nahi, agle load par phir try. Baaki 697-10 item me opening/manual ka
-   shak hai, unhe chhua nahi gaya. */
+   shak hai, unhe chhua nahi gaya. (v243/v244: Sourabbh ne kaha sirf
+   ANALYA YELLOW gadbad thi, baaki sab theek tha — isliye is list me
+   ab sirf ANALYA hai, baaki 9 purane stock par wapas, neeche v244.) */
 (function(){
  try{
   if(window.__lbStockFix242)return; window.__lbStockFix242=1;
   var FIX={
-   'i913':{n:'2*4 ANALYA YELLOW',d:-350,s:347},
-   'i358':{n:'PEARL BLACK GRANITE',d:-244.02,s:10209.72},
-   'i1174':{n:'2*2 PARIS WHITE AQUA',d:-5,s:5},
-   'i1571':{n:'2*4 SRV 122 GLOSSY PRM',d:-5,s:5},
-   'i1575':{n:'2*4 ANIMATED SATUARIO/10001 PRM',d:-13,s:13},
-   'i1593':{n:'2*4 REVA AQUA/10009 PRM',d:-25,s:25},
-   'i952':{n:'12*18 EL (2202)',d:-17,s:17},
-   'i148':{n:'SQUARECOMOD FLOOR MOUNT KELON',d:-1,s:19},
-   'i922':{n:'HANDMADE SINK 24*18 GOLD',d:-1,s:1},
-   'i1579':{n:'PEARL BLACK GRANITE DARK',d:-186.88,s:186.88}
+   'i913':{n:'2*4 ANALYA YELLOW',d:-350,s:347}
   };
   var tries=0,done=false;
   function r2(n){return Math.round((+n||0)*100)/100}
@@ -29661,6 +29654,73 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     });
     if(changed){if(window.lbStockRecalc)window.lbStockRecalc();save();render()}
    }).catch(function(){done=false;if(tries<40)setTimeout(attempt,30000)});
+  }
+  setTimeout(attempt,4000);
+ }catch(e){}
+})();
+
+
+
+/* ===== v244: 9 ITEM PURANE STOCK PAR WAPAS (sirf master, ek baar) =====
+   Sourabbh ne 24-12 ko kaha sirf ANALYA YELLOW gadbad thi, baaki sab
+   theek tha. Isliye v242 ke 10 me se sirf ANALYA 6 rahega, baaki 9
+   purane stock par wapas: PEARL BLACK 4267.63, PARIS WHITE AQUA 72.5,
+   SRV 122 25, ANIMATED SATUARIO 144, REVA AQUA -25, 2202 24,
+   SQUARECOMOD KELON 15, HANDMADE SINK GOLD 2, PEARL BLACK DARK 470.75.
+   Revert tabhi lagega jab v242 correction lag chuka ho (sfix242=1 aur
+   sbase correction ke baad wali value par ho). Correction laga hi nahi
+   tha toh stock pehle se purana hai aur v244 me ye 9 FIX list me bhi
+   nahi hain, kuch nahi hoga. Manual set kiya item haath nahi lagega.
+   Pehle local snapshot + Drive safety backup; backup fail = koi badlav
+   nahi, agle try/load par phir. */
+(function(){
+ try{
+  if(window.__lbStockRevert244)return; window.__lbStockRevert244=1;
+  var REV={
+   'i358':{n:'PEARL BLACK GRANITE',d:244.02,s:9965.7},
+   'i1174':{n:'2*2 PARIS WHITE AQUA',d:5,s:0},
+   'i1571':{n:'2*4 SRV 122 GLOSSY PRM',d:5,s:0},
+   'i1575':{n:'2*4 ANIMATED SATUARIO/10001 PRM',d:13,s:0},
+   'i1593':{n:'2*4 REVA AQUA/10009 PRM',d:25,s:0},
+   'i952':{n:'12*18 EL (2202)',d:17,s:0},
+   'i148':{n:'SQUARECOMOD FLOOR MOUNT KELON',d:1,s:18},
+   'i922':{n:'HANDMADE SINK 24*18 GOLD',d:1,s:0},
+   'i1579':{n:'PEARL BLACK GRANITE DARK',d:186.88,s:0}
+  };
+  var tries=0,done=false;
+  function r2(n){return Math.round((+n||0)*100)/100}
+  function candidates(){
+   var list=[];
+   if(typeof D==='undefined'||!D||!Array.isArray(D.items)||D.items.length<1000)return list;
+   if(!(window.PLAN&&PLAN.owner&&PLAN.owner()))return list;
+   if(!window.__lbBootDone)return list;
+   D.items.forEach(function(i){
+    var f=i&&REV[i.id];
+    if(f&&i.name===f.n&&i.sfix242&&!i.sfix244&&typeof i.sbase==='number'&&Math.abs(r2(i.sbase)-f.s)<0.005)list.push(i);
+   });
+   return list;
+  }
+  function attempt(){
+   if(done)return;
+   tries++;
+   var list=[];
+   try{list=candidates()}catch(e){}
+   if(!list.length){if(tries<120)setTimeout(attempt,3000);return}
+   done=true;
+   var snap=window.lbSafetySnapshot?window.lbSafetySnapshot('pre-stock-revert244'):Promise.resolve(false);
+   Promise.resolve(snap).then(function(){
+    if(!window.lbDriveSafetyBackup)throw new Error('no-drive-backup');
+    return window.lbDriveSafetyBackup('pre-stock-revert244',false);
+   }).then(function(){
+    var changed=0;
+    candidates().forEach(function(i){
+     var f=REV[i.id];
+     i.sbase=r2(i.sbase+f.d);i.qty=r2((+i.qty||0)+f.d);i.sfix244=1;
+     if(i.id==='i952')i.sfix243=1;
+     i._u=Date.now();changed++;
+    });
+    if(changed){if(window.lbStockRecalc)window.lbStockRecalc();save();render()}
+   }).catch(function(){done=false;if(tries<120)setTimeout(attempt,30000)});
   }
   setTimeout(attempt,4000);
  }catch(e){}
