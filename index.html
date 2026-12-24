@@ -3795,7 +3795,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v244 (3.43)';window.LB_VERSION='v244 (3.43)';
+var APPV='Lazy Billing v245 (3.44)';window.LB_VERSION='v245 (3.44)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -29726,6 +29726,67 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  }catch(e){}
 })();
 
+</script>
+
+<script id="pay-auto-wa-v245">
+/* v245: Payment-In/Out automatic WhatsApp fix.
+   Wajah: v191 payment message ("Payment received:" / "पेमेंट मिला:")
+   purane awKind() me 'receipt' pehchana hi nahi jata tha, 'other'
+   (estimate/order/challan) ban jata tha. Other switch band ho toh
+   automatic sender chhodkar manual WhatsApp khul jata tha, bill
+   sahi chalta tha. Ab payment message seedha receipt maana jayega:
+   automatic on + receipt on = outbox queue, manual kabhi nahi.
+   Queue fail ho toh saaf error, manual surprise nahi. */
+(function(){
+ if(window.__payAuto245)return; window.__payAuto245=1;
+ var inPay=0,recent={};
+ function norm(v){var d=String(v||'').replace(/\D/g,'');
+  if(/^0?91[6-9]\d{9}$/.test(d))d=d.replace(/^0/,'');
+  else if(/^0[6-9]\d{9}$/.test(d))d='91'+d.slice(1);
+  else if(/^[6-9]\d{9}$/.test(d))d='91'+d;
+  return d}
+ function isPayText(t){t=String(t||'');
+  return /(^|\n)(Payment received:|पेमेंट मिला:|We have paid you |हमने आपको |We have received your payment|आपका .* का भुगतान हमें मिल गया|Receipt No\.:|रसीद नंबर:)/.test(t)}
+ function autoReceipt(){try{return !!(typeof PS==='function'&&PS().autoWA&&(typeof awOn!=='function'||awOn('receipt')))}catch(e){return false}}
+ /* payment save confirm: automatic receipt switch jeetega */
+ var _cf=window.confirm;
+ window.confirm=function(m){
+  var s=String(m||'');
+  if(/^(Saved\.|Payment saved\.) Send .*WhatsApp\?$/.test(s)||/^पेमेंट सेव हो गया। WhatsApp पर संदेश भेजें\?$/.test(s)){
+   if(autoReceipt())return true;
+   try{if(typeof PS==='function'&&PS().autoWA)return false}catch(e){}
+  }
+  return _cf.apply(window,arguments);
+ };
+ /* payWA/rpSharePay ko receipt tag karo (v191 ne purana tag hata diya tha) */
+ ['payWA','rpSharePay'].forEach(function(name){
+  var o=window[name]; if(typeof o!=='function'||o.__pay245)return;
+  var w=function(){var prev=inPay;inPay=1;
+   try{return o.apply(this,arguments)}finally{inPay=prev}};
+  w.__pay245=1;window[name]=w;try{eval(name+'=w')}catch(e){}
+ });
+ var _ow=window.openWA;
+ if(typeof _ow==='function'&&!_ow.__pay245){
+  var ow=function(p,text){
+   if((inPay||isPayText(text))&&autoReceipt()){
+    var ph='';try{ph=norm(typeof phone==='function'?phone(p):(p&&p.phone))}catch(e){}
+    if(ph.length<10){try{obToast('Auto message not sent: this party has no valid phone number.')}catch(e){}return}
+    if(!(typeof obOk==='function'&&obOk())){try{obToast('Auto message not sent: sign in first, then send again.')}catch(e){}return}
+    var key=ph+'|receipt|'+String(text||''),now=Date.now();
+    if(recent[key]&&now-recent[key]<15000)return;
+    recent[key]=now;
+    Promise.resolve(obAdd([{phone:ph,party_name:(p&&p.name)||'',message:text,kind:'msg'}]))
+     .then(function(){try{obToast('Added to Outbox. It will be sent automatically.')}catch(e){}})
+     .catch(function(e){delete recent[key];
+      alert('Automatic message queue me nahi gaya ('+((e&&e.message)||e)+'). WhatsApp manually nahi khola gaya. Dobara try karo.');});
+    return;
+   }
+   return _ow.apply(this,arguments);
+  };
+  ow.__pay245=1;window.openWA=ow;try{openWA=ow}catch(e){}
+ }
+ window.__payAuto245Test={isPayText:isPayText,norm:norm};
+})();
 </script>
 </body>
 
