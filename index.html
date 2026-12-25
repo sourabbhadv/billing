@@ -1125,8 +1125,8 @@ function savePin(){
  if(p.phone&&confirm('Payment saved. Send receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nआपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+'. Thank you!\nRemaining balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));
  render();
 }
-function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'Party not found. Pick from the list.':'')}
-function retFill(v){var i=findI(v);if(i){$('#rrt').value=i.rate;$('#rut').value=i.unit}}
+function retInfo(){var e=$('#rinfo'),p=findP(rdraft.name);if(e)e.textContent=p?'Existing party · balance '+money(bal(p)):((rdraft.name||'').trim()?'Party not found. Pick from the list.':'');var it=$('#rit');if(p&&it&&it.value.trim())retFill(it.value)}
+function retFill(v){var i=findI(v);if(!i)return;var rate=i.rate,unit=i.unit;try{var p=findP(rdraft.name);if(p){var best=null;(D.bills||[]).forEach(function(b){if(b.pid!==p.id||b.x)return;(b.lines||[]).forEach(function(l){if(l.iid===i.id||(!l.iid&&(l.name||'').trim().toLowerCase()===i.name.trim().toLowerCase())){if(!best||(+b.date||0)>=(+best.date||0))best={date:b.date,rate:l.rate,unit:l.unit}}})});if(best&&best.rate!==undefined&&best.rate!==null&&best.rate!==''){rate=best.rate;if(best.unit)unit=best.unit}}}catch(e){}var r=$('#rrt'),u=$('#rut');if(r)r.value=rate;if(u)u.value=unit}
 function vRet(){
  var tot=0,rows='';
  rdraft.lines.forEach(function(l,k){tot+=l.amt;rows+='<tr><td>'+(k+1)+'</td><td>'+esc(l.name)+'</td><td>'+l.qty+'</td><td>'+esc(l.unit)+'</td><td>'+l.rate+'</td><td>'+money(l.amt)+'</td><td><button class="s" onclick="rdraft.lines.splice('+k+',1);render()">✕</button></td></tr>'});
@@ -1189,7 +1189,14 @@ function mItems(t,a){modal('<b>'+t+'</b>'+a.map(function(x){return '<button clas
 function tbl2(h,rows,act){return '<div style="overflow-x:auto"><table class="tbl"><tr>'+h.map(function(x){return '<th>'+x+'</th>'}).join('')+(act?'<th></th>':'')+'</tr>'+rows.map(function(r){var a=Array.isArray(r)?{c:r}:r;return '<tr'+(a.n!=null?' data-n="'+esc(String(a.n).toLowerCase())+'"':'')+(a.k?' style="cursor:pointer" onclick="'+a.k+'"':'')+'>'+a.c.map(function(x){return '<td>'+x+'</td>'}).join('')+(act?'<td style="white-space:nowrap" onclick="event.stopPropagation()">'+(a.a||'')+'</td>':'')+'</tr>'}).join('')+'</table>'+(rows.length?'':'<p class="mu" style="padding:8px">Nothing to show</p>')+'</div>'}
 function csvOut(name,h,rows){var s=[h].concat(rows).map(function(r){return r.map(function(c){return '"'+plain(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');saveFile(name+'.csv',new Blob(['﻿'+s],{type:'text/csv'}))}
 function csvCur(){if(RCUR)csvOut(RCUR.name,RCUR.h,RCUR.r)}
-function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
+function printHtml(title,body){var w=window.open('','_blank');if(!w)return alert('Please allow pop-ups for this site, then press Print again.');w.document.write('<html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font-family:Arial,sans-serif;padding:24px;font-size:13px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee}.r{text-align:right}.m{color:#666;font-size:12px}</style></head><body>'+body+'\n<style id="v259-ret-scroll">/* v259 phone: Sale Return detail sheet scroll */
+@media(max-width:899px){
+ #mxp{height:100dvh;max-height:100dvh;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+ #mxp .sv{padding-bottom:190px!important}
+ #mxp .sf{z-index:5}
+}
+</style>
+</body></html>');w.document.close();w.focus();setTimeout(function(){w.print()},400)}
 function saleStatus(b){var pd=paidOn(b);return b.x?'Cancelled':(b.total-pd<=0.009?'Paid':pd>0?'Partly paid':'Unpaid')}
 function stH(s){var c=(s==='Paid'||s==='Received'||s==='Returned'||s==='Converted')?'grn':(s==='Cancelled'||s==='Open')?'mu':s==='Partly paid'?'':'red';return '<span class="'+c+'"'+(s==='Partly paid'?' style="color:#c77700;font-weight:600"':'')+'>'+s+'</span>'}
 function paidDoc(d){var s=0;D.pays.forEach(function(x){if(x.dn===d.id&&!x.x)s+=x.amt});return s}
@@ -3804,7 +3811,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v258 (3.57)';window.LB_VERSION='v258 (3.57)';
+var APPV='Lazy Billing v259 (3.58)';window.LB_VERSION='v259 (3.58)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23800,7 +23807,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v258 (3.57)';
+   d.textContent='Lazy Billing v259 (3.58)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
