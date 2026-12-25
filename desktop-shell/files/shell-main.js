@@ -52,6 +52,7 @@ const effectiveHtml = () => (!otaDisabledThisRun && fs.existsSync(otaHtml())) ? 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
 let mainWindow = null;
+let zoomLock = 0; // v77: saved zoom level, pinch/Ctrl-scroll se nahi badlega
 
 /* ---------- window state ---------- */
 const stateFile = () => path.join(userData(), 'window-state.json');
@@ -346,9 +347,9 @@ function buildMenu() {
         { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => wc() && wc().reload() },
         { label: 'Force Reload', accelerator: 'CmdOrCtrl+Shift+R', click: () => wc() && wc().reloadIgnoringCache() },
         { type: 'separator' },
-        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: () => wc() && wc().setZoomLevel(Math.min(3, wc().getZoomLevel() + 0.5)) },
-        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => wc() && wc().setZoomLevel(Math.max(-3, wc().getZoomLevel() - 0.5)) },
-        { label: 'Reset Zoom', accelerator: 'CmdOrCtrl+0', click: () => wc() && wc().setZoomLevel(0) },
+        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: () => { const w = wc(); if (w) { w.setZoomLevel(Math.min(3, w.getZoomLevel() + 0.5)); zoomLock = w.getZoomLevel(); } } },
+        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => { const w = wc(); if (w) { w.setZoomLevel(Math.max(-3, w.getZoomLevel() - 0.5)); zoomLock = w.getZoomLevel(); } } },
+        { label: 'Reset Zoom', accelerator: 'CmdOrCtrl+0', click: () => { const w = wc(); if (w) { w.setZoomLevel(0); zoomLock = 0; } } },
         { type: 'separator' },
         { role: 'togglefullscreen' },
         ...(DEV ? [{ type: 'separator' }, { role: 'toggleDevTools' }] : []),
@@ -419,8 +420,20 @@ function createWindow() {
   if (s.maximized) mainWindow.maximize();
   guardNavigation(mainWindow.webContents, false);
 
+  // v77 zoom lock: pinch / Ctrl+scroll visual zoom band, aur zoom level
+  // apne aap badle toh saved level par wapas — poori screen ka
+  // zoom/shrink pulse nahi hoga. View menu Zoom In/Out phir bhi chalega
+  // (wo setZoomLevel hai, visual pinch nahi) aur saveState use yaad rakhega.
+  try { mainWindow.webContents.setVisualZoomLevelLimits(1, 1); } catch { /* ignore */ }
+  zoomLock = Number.isFinite(s.zoom) ? Math.max(-3, Math.min(3, s.zoom)) : 0;
+  mainWindow.webContents.on('zoom-changed', () => {
+    try {
+      const z = mainWindow.webContents.getZoomLevel();
+      if (Math.abs(z - zoomLock) > 0.01) mainWindow.webContents.setZoomLevel(zoomLock);
+    } catch { /* ignore */ }
+  });
   mainWindow.once('ready-to-show', () => {
-    if (Number.isFinite(s.zoom)) mainWindow.webContents.setZoomLevel(s.zoom);
+    try { mainWindow.webContents.setZoomLevel(zoomLock); } catch { /* ignore */ }
     if (!SMOKE) mainWindow.show();
   });
   ['resize', 'move', 'maximize', 'unmaximize'].forEach((ev) => mainWindow.on(ev, saveState));
