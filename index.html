@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v221 (3.20) Beta';window.LB_VERSION='v221 (3.20) Beta';
+var APPV='Lazy Billing v222 (3.21) Beta';window.LB_VERSION='v222 (3.21) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4655,10 +4655,10 @@ CE.build=function(){
   /* FIFO lots: oldest purchase/opening lot is sold first (Busy-style).
      Example: 100@500 then 100@600, sell 150@650 -> cost 100*500+50*600=80000,
      profit 17500, closing 50@600=30000. */
-  var lots=[],lastUnit=seedUnit||0,lastSaleUnit=0;
+  var lots=[],pending=[],lastUnit=seedUnit||0,lastSaleUnit=0;
   function lotQty(){var q=0;lots.forEach(function(x){q+=x.q});return q}
   function lotVal(){var v=0;lots.forEach(function(x){v+=x.q*x.c});return v}
-  function addLot(q,c,front){if(!(q>0))return;if(c>0)lastUnit=c;while(q>1e-9&&lots.length&&lots[0].q<0){var fill=Math.min(q,-lots[0].q);lots[0].q+=fill;q-=fill;if(lots[0].q>=-1e-9)lots.shift()}if(!(q>1e-9))return;var lot={q:q,c:c>0?c:lastUnit};if(front)lots.unshift(lot);else lots.push(lot)}
+  function addLot(q,c,front){if(!(q>0))return;var rate=c>0?c:lastUnit;if(c>0)lastUnit=c;while(q>1e-9&&lots.length&&lots[0].q<0){var fill=Math.min(q,-lots[0].q);lots[0].q+=fill;q-=fill;var left=fill;while(left>1e-9&&pending.length){var pd=pending[0],take=Math.min(left,pd.q);if(pd.part.q>take+1e-9){var rest={q:pd.part.q-take,c:pd.part.c};pd.parts.splice(pd.parts.indexOf(pd.part)+1,0,rest);pd.part.q=take;pending[0]={part:rest,parts:pd.parts,rec:pd.rec,q:rest.q}}pd.rec.c+=take*(rate-pd.part.c);pd.part.c=rate;pd.q-=take;left-=take;if(pd.q<=1e-9)pending.shift()}if(lots[0].q>=-1e-9)lots.shift()}if(!(q>1e-9))return;var lot={q:q,c:rate};if(front)lots.unshift(lot);else lots.push(lot)}
   function takeOldest(q){var need=q,cost=0,parts=[];while(need>1e-9&&lots.length){var x=lots[0],take=Math.min(x.q,need);cost+=take*x.c;parts.push({q:take,c:x.c});x.q-=take;need-=take;if(x.q<=1e-9)lots.shift()}return {cost:cost,short:need,parts:parts}}
   function takeNewest(q){var need=q,cost=0;while(need>1e-9&&lots.length){var x=lots[lots.length-1],take=Math.min(x.q,need);cost+=take*x.c;x.q-=take;need-=take;if(x.q<=1e-9)lots.pop()}return {cost:cost,short:need}}
   var inferred=(+i.qty||0)-net;
@@ -4674,8 +4674,9 @@ CE.build=function(){
     return}
    if(e.t==='s'){var tk=takeOldest(e.q),sc=tk.cost;
     if(tk.short>1e-9&&!(lastUnit>0)){var sec=on?e.v*(1-p)*(tk.short/Math.max(e.q,1e-9)):0;sc+=sec;M.set(e.l,{q:e.q,c:sc,e:sec,f:1});lastSaleUnit=e.q>0?sc/e.q:0;return}
-    if(tk.short>1e-9){sc+=tk.short*lastUnit;tk.parts.push({q:tk.short,c:lastUnit});lots.unshift({q:-tk.short,c:lastUnit})}
-    M.set(e.l,{q:e.q,c:sc,e:0,f:0,parts:tk.parts});lastSaleUnit=e.q>0?sc/e.q:0;return}
+    var srec={q:e.q,c:sc,e:0,f:0,parts:tk.parts};
+    if(tk.short>1e-9){srec.c+=tk.short*lastUnit;var sp={q:tk.short,c:lastUnit};tk.parts.push(sp);pending.push({part:sp,parts:tk.parts,rec:srec,q:tk.short});lots.unshift({q:-tk.short,c:lastUnit})}
+    M.set(e.l,srec);lastSaleUnit=e.q>0?srec.c/e.q:0;return}
   });
   var qty=lotQty(),val=lotVal();
   CE.avg[id]={q:qty,v:qty>0?Math.max(val,0):0,avg:(qty>0&&val>0)?val/qty:lastUnit};
@@ -23693,7 +23694,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v221 (3.20) Beta');
+   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v222 (3.21) Beta');
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -29244,7 +29245,7 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 })();
 </script>
 
-<script id="beta-nav-v221">
+<script id="beta-nav-v222">
 (function(){var _gb=window.goBack;window.goBack=function(){try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='set'&&typeof nav==='function'){nav('more');return}}catch(e){}return _gb&&_gb.apply(this,arguments)};try{goBack=window.goBack}catch(e){}})();
 </script>
 </body>
