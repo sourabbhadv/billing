@@ -1166,7 +1166,7 @@ document.addEventListener('keydown',function(e){
 D.docs=D.docs||[];D.docs.forEach(function(d){if(!d.id)d.id='d'+uid()});if(COLS.indexOf('docs')<0)COLS.push('docs');
 var pg=(window.innerWidth<900&&!location.search&&!(location.hash&&location.hash.indexOf('#/')===0))?'party':'home',form=false,viewD=null,ddraft=null,selP=null,selI=null,iform=null,pform=null,rsel=null,txq='',txk='all',sif='all',pst='',RCUR=null;
 var GR={sale:[['si','Sale Invoices'],['est','Estimate / Quotation'],['pin','Payment-In'],['so','Sale Order'],['chal','Delivery Challan'],['sret','Sale Return']],pur:[['pur','Purchase Bills'],['pout','Payment-Out'],['pret','Purchase Return']]};
-var DT={est:{n:'Estimate / Quotation',s:'Estimate',pl:'Customer',stock:0},so:{n:'Sale Order',s:'Sale Order',pl:'Customer',stock:0},chal:{n:'Delivery Challan',s:'Challan',pl:'Customer',stock:0},pur:{n:'Purchase Bills',s:'Purchase',pl:'Supplier',stock:1,paid:1},pret:{n:'Purchase Return',s:'Purchase Return',pl:'Supplier',stock:-1}};
+var DT={est:{n:'Estimate / Quotation',s:'Estimate',pl:'Customer',stock:0},so:{n:'Sale Order',s:'Sale Order',pl:'Customer',stock:0},chal:{n:'Delivery Challan',s:'Challan',pl:'Customer',stock:0},pur:{n:'Purchase Bills',s:'Purchase',pl:'Supplier',stock:1,paid:1},pret:{n:'Purchase Return',s:'Purchase Return',pl:'Supplier',stock:-1},adj:{n:'Stock Adjustment',s:'Stock Adjustment',pl:'',stock:1}};
 function grpOf(p){for(var k in GR)if(GR[k].some(function(x){return x[0]===p}))return k;return p}
 function rnd(n){return Math.round(n*100)/100}
 function ld(s){var a=String(s).split('-');return new Date(+a[0],+a[1]-1,+a[2]).getTime()}
@@ -1342,7 +1342,7 @@ function editDoc(id){var d=docById(id),p=P(d.pid);if(d.x)return alert('This is c
 function cancelDoc(id){var d=docById(id);if(!confirm('Cancel '+DT[d.t].s+' #'+d.no+'? Stock and balance are corrected. You can restore it later.'))return;d.x=1;stockFx(d,-1);D.pays.forEach(function(x){if(x.dn===id&&/^With purchase/.test(x.note||''))x.x=1});save();render()}
 function restoreDoc(id){var d=docById(id);d.x=0;stockFx(d,1);D.pays.forEach(function(x){if(x.dn===id&&/^With purchase/.test(x.note||''))x.x=0});save();render()}
 function payDoc(id){var d=docById(id),p=P(d.pid),due=Math.max(d.total-paidDoc(d),0),a=+prompt('Amount paid for purchase #'+d.no+' (balance '+money(due)+')',due);if(!(a>0))return;D.pays.push({id:uid(),pid:p.id,date:Date.now(),amt:a,out:1,note:'Against purchase #'+d.no,dn:id});save();render()}
-function convertDoc(id){var d=docById(id),p=P(d.pid);leave();draft={pid:p.id,name:p.name,phone:p.phone||'',lines:d.lines.map(function(l){return {name:l.name,unit:l.unit,qty:l.qty,rate:l.rate,amt:l.amt,sz:l.sz,szu:l.szu,szo:l.szo}}),fromDoc:id};form=true;pg='si';tab='bill';render()}
+function convertDoc(id){var d=docById(id),p=P(d.pid);leave();draft={pid:p.id,name:p.name,phone:p.phone||'',lines:d.lines.map(function(l){return {iid:l.iid,name:l.name,unit:l.unit,qty:l.qty,rate:l.rate,amt:l.amt,sz:l.sz,szu:l.szu,szo:l.szo}}),fromDoc:id};form=true;pg='si';tab='bill';render()}
 /* ---- PARTIES ---- */
 function ledgerRows(p){var r=[];
  D.bills.forEach(function(b){if(b.pid===p.id)r.push({d:b.date,ty:'Sale',no:'#'+b.no,tot:b.total,e:b.x?0:b.total,st:saleStatus(b),k:"viewB="+b.no+";render()",a:'<button class="s" onclick="billMenu('+b.no+')">⋮</button>'})});
@@ -3804,7 +3804,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v252 (3.51)';window.LB_VERSION='v252 (3.51)';
+var APPV='Lazy Billing v252 (3.51)';window.LB_VERSION='v253 (3.52)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8198,7 +8198,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   if(!x||!x.items||!x.parties)throw new Error('This is not a backup file of this app.');
   ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
    if(!Array.isArray(x[c]))return;D[c]=D[c]||[];
-   x[c].forEach(function(r){if(c==='bills'&&!r.id)r.id='b'+r.no;if(!r.id)return;var a=D[c],i=a.findIndex(function(z){return z.id===r.id});if(i<0)a.push(r);else a[i]=r})});
+   x[c].forEach(function(r){if(c==='bills'&&!r.id)r.id='b'+r.no;if(!r.id)return;var a=D[c],i=a.findIndex(function(z){return z.id===r.id});if(i<0)a.push(r);else if(c==='items'&&(+a[i]._u||0)>(+r._u||0)){/* v253 purani backup copy naye item/sbase ko nahi kuchlegi */}else a[i]=r})});
   if(x.shop)D.shop=x.shop;save();render()}
  window.bkRestoreLocal=function(day){
   tx('snaps','readonly',function(s){return s.get(day)}).then(function(r){try{var xx=JSON.parse(r.data);if(!xx||!xx.items||!xx.parties)throw new Error('This is not a backup file of this app.');impGo(xx)}catch(e){alert(e.message||'Could not restore')}},function(){alert('Could not read the copy')})};
@@ -29526,10 +29526,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   var t0=Date.now();
   /* Adhura boot load par anchor galat ban sakta hai: pehli ginti data
      settle hone ke baad (12 sec ya boot-complete), tab tak qty chhuo mat. */
-  function canAnchor(){return !!window.__lbBootDone||Date.now()-t0>12000}
+  function canAnchor(){return !!window.__lbBootDone} /* v253: 12s timeout anchor band - adhure load par sbase poison ho jata tha */
   function netMap(){
    var net={},byName={};
-   (D.items||[]).forEach(function(i){if(i&&i.name&&byName[i.name]==null)byName[i.name]=i.id});
+   var _nc={};(D.items||[]).forEach(function(i){if(i&&i.name)_nc[i.name]=(_nc[i.name]||0)+1});(D.items||[]).forEach(function(i){if(i&&i.name&&_nc[i.name]===1)byName[i.name]=i.id}); /* v253 duplicate naam par guess nahi, sirf iid */
    function add(l,sg){
     if(!l)return;
     var id=l.iid||byName[l.name];
@@ -29539,7 +29539,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    (D.bills||[]).forEach(function(b){if(b&&!b.x)(b.lines||[]).forEach(function(l){add(l,-1)})});
    (D.docs||[]).forEach(function(d){
     if(!d||d.x)return;
-    var f=d.t==='pur'?1:d.t==='pret'?-1:0;
+    var f=(d.t==='pur'||d.t==='adj')?1:d.t==='pret'?-1:0; /* v253 manual adjustment alag record */
     if(f)(d.lines||[]).forEach(function(l){add(l,f)});
    });
    (D.pays||[]).forEach(function(x){
@@ -29579,7 +29579,13 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
        var net=netMap();
        i.sbase=r2((+i.qty||0)-(+q||0)-r2(net[i.id]||0));
       }
-      i.sbase=r2(i.sbase+(+q||0));
+      if(t==='Opening stock'){i.sbase=r2(i.sbase+(+q||0))}
+      else{ /* v253: adjustment item ke andar nahi, alag sync record me.
+        Do device ek saath adjust karein toh dono bachte hain, LWW se ek
+        gayab nahi hota; record dobara aaye toh id se ek hi baar gina. */
+       D.docs=D.docs||[];
+       D.docs.push({id:'adj'+Date.now().toString(36)+Math.random().toString(36).slice(2,10),t:'adj',no:0,pid:'',total:0,date:Date.now(),_u:Date.now(),note:t,lines:[{iid:i.id,name:i.name,unit:i.unit||'pcs',qty:+q||0,rate:0,amt:0}]});
+      }
      }
     }catch(e){}
     return _logI.apply(this,arguments);
