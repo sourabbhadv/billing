@@ -3804,7 +3804,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v251 (3.50)';window.LB_VERSION='v251 (3.50)';
+var APPV='Lazy Billing v252 (3.51)';window.LB_VERSION='v252 (3.51)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8795,7 +8795,9 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      else if(base.x&&base.x[k]!==undefined&&hsx(r)===base.x[k]&&hsx(l)!==base.x[k])pick=l;   /* v194: Drive wala content base jaisa hi hai, sirf time naya hai — asli local edit jeetega */
      else if(base.x&&base.x[k]!==undefined&&hsx(l)===base.x[k]&&hsx(r)!==base.x[k])pick=r;   /* v194: local content base jaisa, Drive me asli edit hai — wahi jeetega */
      else{pick=((+l._u||0)>(+r._u||0))?l:r;
-      if(c==='items'&&base.q[id]!=null&&typeof l.qty==='number'&&typeof r.qty==='number'){pick=clone(pick);pick.qty=rnd3(r.qty+(l.qty-base.q[id]))}}   /* two devices sold the same item: add both changes */
+      /* v252: item qty delta-merge BAND. Qty ab records se banta hai (sbase+net, v241);
+         purana delta formula stale base par wahi sale har sync me dobara kaat deta tha
+         (7012: 58 -> bill 30 -> -62, chaar baar kata). Naya record jeetega, qty recalc karega. */}
     }else pick=l||r;
     if(pick&&c==='bills'&&l&&r)pick=dispUnion(pick,l,r,T);   /* v138: stale bill may win, dispatch trips from both sides always survive */
     if(pick&&T[k]&&!(base.u&&base.u[k]!==undefined&&T[k]<=base.u[k])&&((+pick._u||0)<=T[k]||(!l&&rh===bh)||(!r&&lh===bh)))pick=null;/* v240: marker known synced copy se purana hai toh woh delete is copy ke baad ka ho hi nahi sakta — record bachega *//* v198: content base jaisa = purani copy, sirf fresh _u delete ko na haraye; asli edit (content badla) bachega */   /* v173: delete-marker hamesha jeetega (sirf edit-after-delete, _u marker se naya, bachega). Pehle base me hona zaroori tha, isliye jo bill is device ke base me nahi tha wo delete ke baad bhi wapas aa jata tha. */   /* v131: a delete-marker may only kill a record both devices already knew (in base). A brand-new record not in base can never be eaten by a stale marker. */
@@ -29899,6 +29901,59 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  document.addEventListener('gesturestart',function(e){if(window.innerWidth>=900)e.preventDefault()},{passive:false});
  document.addEventListener('wheel',function(e){if(window.innerWidth>=900&&e.ctrlKey)e.preventDefault()},{passive:false});
 }catch(e){}})();</script>
+<script id="v252-stock-7012-fix">
+/* v252: bill 11290 (21-12) ke 3 item sync delta-merge se chaar baar kate the.
+   Saboot activity log: 7012 qty 58 -> -62 (bill sirf 30), Mushroom 80 -> 40
+   (bill 10), Varmora 5 -> 1 (bill 1). Teeno me teen extra katoti wapas:
+   7012 +90 = 28, Mushroom +30 = 70, Varmora +3 = 4.
+   Sirf master, ek baar, sbase exact match par hi, pehle snapshot + Drive
+   safety backup; backup fail = koi badlav nahi. Baaki item haath nahi. */
+(function(){
+ try{
+  if(window.__lbStockFix252)return; window.__lbStockFix252=1;
+  var FIX={
+   'i1228':{n:'2*4 END 7012 PRM',d:90,s:-97},
+   'i1430':{n:'2*2 FULL BODY ROCK MUSHROOM OT PRM',d:30,s:-30},
+   'i1617':{n:'VARMORA JASPER TABLE TOP',d:3,s:-3}
+  };
+  var tries=0,done=false;
+  function r2(n){return Math.round((+n||0)*100)/100}
+  function eligible(){
+   var list=[];
+   if(typeof D==='undefined'||!D||!Array.isArray(D.items)||D.items.length<1000)return list;
+   if(!(window.PLAN&&PLAN.owner&&PLAN.owner()))return list;
+   if(!window.__lbBootDone)return list;
+   if(window.lbStockRecalc)window.lbStockRecalc();
+   D.items.forEach(function(i){
+    var f=i&&FIX[i.id];
+    if(f&&i.name===f.n&&!i.sfix252&&typeof i.sbase==='number'&&Math.abs(r2(i.sbase)-f.s)<0.005)list.push(i);
+   });
+   return list;
+  }
+  function attempt(){
+   if(done)return;
+   tries++;
+   var list=[];
+   try{list=eligible()}catch(e){}
+   if(!list.length){if(tries<40)setTimeout(attempt,3000);return}
+   done=true;
+   var snap=window.lbSafetySnapshot?window.lbSafetySnapshot('pre-stock-fix252'):Promise.resolve(false);
+   Promise.resolve(snap).then(function(){
+    if(!window.lbDriveSafetyBackup)throw new Error('no-drive-backup');
+    return window.lbDriveSafetyBackup('pre-stock-fix252',false);
+   }).then(function(){
+    var changed=0;
+    eligible().forEach(function(i){
+     var f=FIX[i.id];
+     i.sbase=r2(i.sbase+f.d);i.qty=r2((+i.qty||0)+f.d);i.sfix252=1;i._u=Date.now();changed++;
+    });
+    if(changed){if(window.lbStockRecalc)window.lbStockRecalc();save();render()}
+   }).catch(function(){done=false;if(tries<40)setTimeout(attempt,30000)});
+  }
+  setTimeout(attempt,4000);
+ }catch(e){}
+})();
+</script>
 </body>
 
 </html>
