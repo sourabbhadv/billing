@@ -1327,7 +1327,7 @@ function saveDoc(){var d=ddraft,c=DT[d.t],nm=(d.name||'').trim();if(!nm)return a
  var ph=(d.phone||'').trim(),p=findP(nm);if(!p){p={id:uid(),name:nm,phone:ph,open:0};D.parties.push(p)}else if(ph&&p.phone!==ph)p.phone=ph;
  var tot=0,paid=c.paid?(+(($('#dpd')||{}).value)||0):0,doc=d.edit?docById(d.edit):null;
  if(doc)stockFx(doc,-1);
- d.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,buy:(d.t==='pur'||d.t==='pret')?l.rate:0,qty:0,low:0};D.items.push(i)}l.iid=i.id;if(d.t==='pur'){i.buy=l.rate;var gl=(l.loc||d.gd||'').trim();l.loc=gl;if(gl){i.loc=gl;gdReg(gl)}}tot+=l.amt});
+ d.lines.forEach(function(l){var i=findI(l.name);if(!i){i={id:uid(),name:l.name,unit:l.unit,rate:l.rate,buy:(d.t==='pur'||d.t==='pret')?l.rate:0,qty:0,low:0};D.items.push(i)}l.iid=i.id;if(d.t==='pur'){if(!(i.openBuy>0)&&i.buy>0&&i.buy!==l.rate&&(i.log||[]).some(function(g){return g&&g.t==='Opening stock'&&g.q>0}))i.openBuy=i.buy;i.buy=l.rate;var gl=(l.loc||d.gd||'').trim();l.loc=gl;if(gl){i.loc=gl;gdReg(gl)}}tot+=l.amt});
  var dsc=(d.t==='pur')?Math.min(Math.max(+d.disc||0,0),tot):0,tot2=Math.round((tot-dsc)*100)/100;if(paid>tot2)paid=tot2;
  if(doc){doc.pid=p.id;doc.lines=d.lines;doc.total=tot2;if(dsc>0)doc.disc=dsc;else delete doc.disc;doc.gd=gdMain(d)}else{doc={id:'d'+uid(),t:d.t,no:docNo(d.t),pid:p.id,date:Date.now(),lines:d.lines,total:tot2,st:'open',gd:gdMain(d)};if(dsc>0)doc.disc=dsc;D.docs.push(doc)}
  stockFx(doc,1);
@@ -1393,8 +1393,8 @@ function vItemForm(){var i=iform.id?I(iform.id):null,m=iform.msg?'<div class="ok
 function saveItem(){var n=(($('#sn')||{}).value||'').trim();if(!n)return alert('Enter item name');
  var o=iform&&iform.id?I(iform.id):null,ex=findI(n);if(ex&&(!o||ex.id!==o.id))return alert('An item with this name already exists');
  var u=$('#su').value.trim()||'pcs',r=+$('#sr').value||0,b=+$('#sb').value||0,l=+$('#sl').value||0,g=(($('#sg')||{}).value||'').trim();gdReg(g);
- if(o){o.name=n;o.unit=u;o.rate=r;o.buy=b;o.low=l;o.loc=g;save();selI=o.id;iform=null;render();return}
- var q=+(($('#sq')||{}).value)||0,i={id:uid(),name:n,unit:u,rate:r,buy:b,qty:q,low:l,loc:g};if(q)logI(i,'Opening stock',q);D.items.push(i);save();selI=i.id;iform={msg:'Saved: '+n+'. You can add the next item.'};render();setTimeout(function(){var e=$('#sn');if(e)e.focus()},30)}
+ if(o){o.name=n;o.unit=u;o.rate=r;o.buy=b;if(b>0&&(o.log||[]).some(function(g){return g&&g.t==='Opening stock'&&g.q>0}))o.openBuy=b;o.low=l;o.loc=g;save();selI=o.id;iform=null;render();return}
+ var q=+(($('#sq')||{}).value)||0,i={id:uid(),name:n,unit:u,rate:r,buy:b,openBuy:(q>0&&b>0)?b:0,qty:q,low:l,loc:g};if(q)logI(i,'Opening stock',q);D.items.push(i);save();selI=i.id;iform={msg:'Saved: '+n+'. You can add the next item.'};render();setTimeout(function(){var e=$('#sn');if(e)e.focus()},30)}
 addItem=saveItem;
 /* ---- PARTY STATEMENT (full timeline) ---- */
 function stmtEntries(p){var r=[];
@@ -2522,7 +2522,7 @@ mBar=function(){
  var bar=$('#mbar'),top=$('#mtop'),fab=$('#mfab');if(!bar||!top)return;
  var cur=!!(form||sub||viewB||openB||viewD);
  var root=!cur&&(pg==='home'||pg==='dash'||pg==='more'||(pg==='items'&&!selI&&!iform)||(pg==='party'&&!selP&&!pform));
- var act=(pg==='home'||pg==='party')?'home':pg==='dash'?'dash':pg==='items'?'items':'more';
+ var act=(pg==='home')?'home':pg==='dash'?'dash':pg==='items'?'items':'more';
  bar.innerHTML=[['home','Home'],['dash','Dashboard'],['items','Items'],['more','More']].map(function(t){
   var go=t[0]==='home'?"nav('home')":t[0]==='dash'?"nav('dash')":t[0]==='items'?"nav('items')":"nav('more')";
   return '<button class="'+(act===t[0]?'on':'')+'" onclick="'+go+'">'+IC[t[0]]+t[1]+'</button>'}).join('');
@@ -3769,7 +3769,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v218 (3.17) Beta';window.LB_VERSION='v218 (3.17) Beta';
+var APPV='Lazy Billing v220 (3.19) Beta';window.LB_VERSION='v220 (3.19) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -4634,9 +4634,9 @@ CE.build=function(){
  D.bills.forEach(function(b){if(b.x)return;var sub=0;(b.lines||[]).forEach(function(l){sub+=+l.amt||0});var k=sub>0?Math.min(1,b.total/sub):1;
   (b.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;var q=+l.qty||0;push(i,{t:'s',d:b.date,q:q,l:l,v:((+l.amt)||(q*(+l.rate||0)))*k})})});
  D.pays.forEach(function(x){if(x.x||!x.ret)return;(x.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;var q=+l.qty||0;push(i,{t:'r',d:x.date,q:q,l:l,v:q*(+l.rate||0)})})});
- D.docs.forEach(function(d){if(d.x||(d.t!=='pur'&&d.t!=='pret'))return;(d.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;push(i,{t:d.t==='pur'?'p':'o',d:d.date,q:+l.qty||0,c:+l.rate||0})})});
+ D.docs.forEach(function(d){if(d.x||(d.t!=='pur'&&d.t!=='pret'))return;var gross=0;(d.lines||[]).forEach(function(l){gross+=(+l.qty||0)*(+l.rate||0)});var kf=(d.t==='pur'&&gross>0&&+d.disc>0)?Math.max(0,1-(+d.disc)/gross):1;(d.lines||[]).forEach(function(l){var i=ik(l);if(!i)return;push(i,{t:d.t==='pur'?'p':'o',d:d.date,q:+l.qty||0,c:(+l.rate||0)*kf})})});
  /* Stock log: opening stock / stock added / stock fix (signed qty). Sale return is already in pays, skip it here. */
- D.items.forEach(function(i){(i.log||[]).forEach(function(g){if(!g||g.t==='Sale return')return;var q=+g.q||0;if(!q)return;push(i,{t:'a',d:+g.d||0,q:q})});
+ D.items.forEach(function(i){(i.log||[]).forEach(function(g){if(!g||g.t==='Sale return')return;var q=+g.q||0;if(!q)return;push(i,{t:'a',d:+g.d||0,q:q,lt:g.t})});
   if(!ev[i.id])ev[i.id]=[]});
  Object.keys(ev).forEach(function(id){var i=I(id),E=ev[id];if(!i)return;
   if(i.pass){E.forEach(function(e){if(e.t==='s'||e.t==='r')M.set(e.l,{q:e.q,c:e.v,e:0})});CE.avg[id]={q:+i.qty||0,v:0,avg:0};return}
@@ -4649,7 +4649,7 @@ CE.build=function(){
   if(lastPur)CE.lots[id]=lastPur;
   /* Opening seed unit: import stock-value price (buy0) first, else first purchase
      rate, else saved purchase price. No separate opening price exists in the data. */
-  var seedUnit=(+i.buy0>0)?+i.buy0:(firstPur||(+i.buy>0?+i.buy:0));
+  var seedUnit=(+i.openBuy>0)?+i.openBuy:((+i.buy0>0&&+i.buy>0)?+i.buy:((+i.buy>0&&(+i.qty||0)>0&&(i.log||[]).some(function(g){return g&&g.t==='Opening stock'}))?+i.buy:(firstPur||(+i.buy>0?+i.buy:0))));
   var net=0;E.forEach(function(e){net+=(e.t==='s'||e.t==='o')?-e.q:e.q});
   /* FIFO lots: oldest purchase/opening lot is sold first (Busy-style).
      Example: 100@500 then 100@600, sell 150@650 -> cost 100*500+50*600=80000,
@@ -4666,7 +4666,7 @@ CE.build=function(){
   E.forEach(function(e){
    if(e.t==='p'){addLot(e.q,e.c>0?e.c:lastUnit);return}
    if(e.t==='o'){takeNewest(e.q);return}
-   if(e.t==='a'){if(e.q>0)addLot(e.q,lastUnit);else takeOldest(-e.q);return}
+   if(e.t==='a'){if(e.q>0)addLot(e.q,e.lt==='Opening stock'?seedUnit:lastUnit);else takeOldest(-e.q);return}
    if(e.t==='r'){var ru=lastSaleUnit||(lots.length?lots[0].c:lastUnit);
     if(ru>0){var rc=ru*e.q;M.set(e.l,{q:e.q,c:rc,e:0,f:0});addLot(e.q,ru,true)}
     else{var rec=on?e.v*(1-p):0;M.set(e.l,{q:e.q,c:rec,e:rec,f:1});addLot(e.q,e.q>0?rec/e.q:0,true)}
@@ -14464,7 +14464,7 @@ html body #v.lxin:not(#_x){animation:none}
  function push(){try{history.pushState({sn:1},'',location.href)}catch(e){}}
  try{history.replaceState({sn:0},'',location.href);history.pushState({sn:1},'',location.href)}catch(e){return}
  window.addEventListener('popstate',function(ev){
-  if(ev.state&&ev.state.sn===1)return;
+  if(ev.state&&(ev.state.sn===1||ev.state.lb!==undefined))return;
   if(closeTop()){push();return}
   if(deepFn()&&typeof goBack==='function'){push();try{goBack()}catch(e){}return}
   if(window.innerWidth>=900||armed){armed=0;history.go(-1);return}
@@ -14680,14 +14680,14 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
  if(window.__smoothRoutes||typeof render!=='function'||typeof nav!=='function')return;window.__smoothRoutes=1;
  var KNOWN=['home','party','items','gd','si','est','pin','so','chal','sret','pur','pout','pret','rep','bk','set','out','sls','plan','ai','act','more','ins','dcol','dash','ana'];
  var ST=new Function("try{return {pg:pg,sub:sub,form:form,viewB:viewB,viewD:viewD,openB:openB,iform:iform,pform:pform,selP:selP,selI:selI}}catch(e){return null}");
- var ready=false,applying=false;
+ var ready=false,applying=false,booted=false;
  function want(){var s=ST();if(!s||KNOWN.indexOf(s.pg)<0)return '';
   var id='';if(!(s.sub||s.form||s.viewB||s.viewD||s.openB||s.iform||s.pform)){if(s.pg==='party'&&s.selP)id=s.selP;else if(s.pg==='items'&&s.selI)id=s.selI}
   return '#/'+s.pg+(id?'/'+encodeURIComponent(id):'')}
  function sync(){
   if(!ready||applying)return;
   try{var w=want(),c=location.hash;if(!w||w===c)return;if(c&&c.indexOf('#/')!==0)return;
-   history.replaceState(history.state,'',location.pathname+location.search+w)}catch(e){}}
+   if(booted)history.pushState({lb:1},'',location.pathname+location.search+w);else history.replaceState(history.state,'',location.pathname+location.search+w)}catch(e){}}
  function apply(h){
   var m=/^#\/([a-z]+)(?:\/([^\/]+))?$/.exec(h||'');if(!m||KNOWN.indexOf(m[1])<0)return false;
   var id=m[2]?decodeURIComponent(m[2]):'';applying=true;
@@ -14699,7 +14699,7 @@ html body :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ac,#1a7
  var _r=render;
  render=function(){var r=_r.apply(this,arguments);try{sync()}catch(e){}return r};
  window.addEventListener('hashchange',function(){if(!ready)return;var h=location.hash;if(h===want())return;apply(h)});
- function boot(){try{if(location.hash&&location.hash.indexOf('#/')===0)apply(location.hash)}catch(e){}ready=true;try{sync()}catch(e){}}
+ function boot(){try{if(location.hash&&location.hash.indexOf('#/')===0)apply(location.hash)}catch(e){}ready=true;try{sync()}catch(e){}booted=true}
  if(document.readyState==='complete')setTimeout(boot,700);else window.addEventListener('load',function(){setTimeout(boot,700)});
 })();
 </script>
@@ -23690,13 +23690,13 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v188 (2.87)';
+   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v220 (3.19) Beta');
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
  var _r=window.render;
- if(typeof _r==='function'){window.render=function(){var x=_r.apply(this,arguments);setTimeout(paint,30);return x}}
- setInterval(paint,1500); setTimeout(paint,600);
+ if(typeof _r==='function'){window.render=function(){var x=_r.apply(this,arguments);paint();return x}}
+ paint(); setInterval(paint,1500);
 })();
 </script>
 <script id="voice-note-screen-v36">
@@ -29241,6 +29241,9 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 })();
 </script>
 
+<script id="beta-nav-v220">
+(function(){var _gb=window.goBack;window.goBack=function(){try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='set'&&typeof nav==='function'){nav('more');return}}catch(e){}return _gb&&_gb.apply(this,arguments)};try{goBack=window.goBack}catch(e){}})();
+</script>
 </body>
 
 </html>
