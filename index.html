@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v224 (3.23) Beta';window.LB_VERSION='v224 (3.23) Beta';
+var APPV='Lazy Billing v225 (3.24) Beta';window.LB_VERSION='v225 (3.24) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23694,7 +23694,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v224 (3.23) Beta');
+   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v225 (3.24) Beta');
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28841,9 +28841,14 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 
 </script>
 <script id="beta-cloudflare-sync">
-/* Lazy Billing Beta Cloudflare compressed sync v209.
-   Sirf test.lazybilling.in par chalta hai. Beta me Drive live sync band,
-   sync sirf Cloudflare Worker + D1 se. Live app ko haath nahi lagta. */
+/* Lazy Billing Beta — Vyapar-style EK FILE Cloudflare sync v225.
+   Poori company ka data ek hi compressed file bankar Cloudflare D1 me rehta hai
+   (jaise Vyapar ki .vyb file). Device file download karta hai, kaam karta hai,
+   poori file wapas upload karta hai. Record-record sync Beta me band.
+   Sirf test.lazybilling.in par chalta hai. Live app ko haath nahi lagta.
+   Safety: chhota/purana data bade ko kabhi nahi harayega; server version
+   badal gaya ho to pehle merge, phir upload; file lagane se pehle local
+   safety copy; delete ke nishan (_del) file ke andar rehte hain. */
 (function () {
   'use strict';
   if (location.hostname !== 'test.lazybilling.in') return;
@@ -28851,57 +28856,59 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
   var SECRET = 'ecb3fd35c08de8248ea6e10d73eb9c53e19ec0e865747242';
   var BETA_EMAIL = 'sourabhadvocate23@gmail.com';
   var SHOP = 'beta-sourabhadvocate23';
-  var KNOWN = ['parties','items','bills','pays','docs','trs','dsp','sls','exps'];
-  /* Drive live sync Beta me band */
+  var COLLS = ['parties', 'items', 'bills', 'pays', 'docs', 'trs', 'dsp', 'sls', 'exps'];
+  var SKIP = { ps: 1, _lvBase: 1 }; /* sync-internal state file me nahi jata */
   try { localStorage.removeItem('lvOn'); } catch (e) {}
-  window.lvSyncNow = function () { pill('Beta me Drive sync band hai, Cloudflare sync chal raha hai'); };
+  window.lvSyncNow = function () { pill('Beta me Drive sync band hai, ek-file Cloudflare sync chal raha hai'); };
   window.lvStart = window.lvSyncNow;
 
-  function stripEmpty(v) {
-    if (Array.isArray(v)) return v.map(stripEmpty);
-    if (v && typeof v === 'object') {
-      var out = {};
-      Object.keys(v).forEach(function (k) {
-        var val = stripEmpty(v[k]);
-        if (val === null || val === undefined || val === '') return;
-        if (Array.isArray(val) && !val.length) return;
-        if (val && typeof val === 'object' && !Array.isArray(val) && !Object.keys(val).length) return;
-        out[k] = val;
-      });
-      return out;
-    }
-    return v;
-  }
-  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
-  function unb64(t) { var bin = atob(t), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
-  function deflate(obj) {
-    var data = new TextEncoder().encode(JSON.stringify(stripEmpty(obj)));
-    var cs = new CompressionStream('deflate-raw');
-    return new Response(new Blob([data]).stream().pipeThrough(cs)).arrayBuffer().then(function (buf) { return b64(new Uint8Array(buf)); });
-  }
-  function inflate(t) {
-    var ds = new DecompressionStream('deflate-raw');
-    return new Response(new Blob([unb64(t)]).stream().pipeThrough(ds)).text().then(function (s) { return JSON.parse(s); });
-  }
-  function hash(o) {
-    var s = JSON.stringify(o, function (k, v) { return k === '_u' ? undefined : v; }) || 'null';
-    var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-    return (h >>> 0).toString(36) + ':' + s.length;
+  function deviceId() {
+    var d = null;
+    try { d = localStorage.getItem('lbBetaDevice'); } catch (e) {}
+    if (!d) { d = 'dev-' + Math.random().toString(36).slice(2, 8); try { localStorage.setItem('lbBetaDevice', d); } catch (e) {} }
+    return d;
   }
   function snapshot() {
     var out = {};
-    KNOWN.forEach(function (c) {
-      (window.D && D[c] || []).forEach(function (r) {
-        if (!r || r.id == null) return;
-        out[c + '/' + r.id] = { coll: c, id: String(r.id), data: r, u: +r._u || 1, deleted: false, hash: hash(r) };
-      });
-    });
-    Object.keys((window.D && D._del) || {}).forEach(function (k) {
-      var i = k.indexOf('/'); if (i < 1) return;
-      var u = +D._del[k] || 1;
-      if (!out[k] || u >= out[k].u) out[k] = { coll: k.slice(0, i), id: k.slice(i + 1), data: null, u: u, deleted: true, hash: 'del:' + u };
-    });
+    Object.keys(window.D || {}).forEach(function (k) { if (!SKIP[k]) out[k] = D[k]; });
     return out;
+  }
+  function counts(data) {
+    var c = {}, total = 0;
+    COLLS.forEach(function (k) { c[k] = (data && Array.isArray(data[k])) ? data[k].length : 0; total += c[k]; });
+    c.total = total;
+    return c;
+  }
+  function hashStr(s) {
+    var h1 = 5381, h2 = 52711;
+    for (var i = 0; i < s.length; i++) { var ch = s.charCodeAt(i); h1 = ((h1 << 5) + h1 + ch) | 0; h2 = ((h2 << 5) + h2) ^ ch; }
+    return (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36) + ':' + s.length;
+  }
+  function localHash() { return hashStr(JSON.stringify(snapshot())); }
+  function knownVer() { try { return +localStorage.getItem('lbBetaFileVer') || 0; } catch (e) { return 0; } }
+  function knownHash() { try { return localStorage.getItem('lbBetaFileHash') || ''; } catch (e) { return ''; } }
+  function setKnown(ver, hash) {
+    try { localStorage.setItem('lbBetaFileVer', String(ver)); localStorage.setItem('lbBetaFileHash', hash); } catch (e) {}
+  }
+  function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s); }
+  function unb64(t) { var bin = atob(t), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function pack(data) {
+    var raw = new TextEncoder().encode(JSON.stringify(data));
+    var cs = new CompressionStream('deflate-raw');
+    return new Response(new Blob([raw]).stream().pipeThrough(cs)).arrayBuffer()
+      .then(function (buf) { return b64(new Uint8Array(buf)); });
+  }
+  function unpack(t) {
+    var ds = new DecompressionStream('deflate-raw');
+    return new Response(new Blob([unb64(t)]).stream().pipeThrough(ds)).text()
+      .then(function (s) { return JSON.parse(s); });
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    opts.headers = Object.assign({ 'x-beta-secret': SECRET }, opts.headers || {});
+    return fetch(BASE + path, opts).then(function (r) {
+      return r.json().then(function (j) { j._status = r.status; return j; });
+    });
   }
   function pill(t, err) {
     var el = document.getElementById('lb-beta-sync-pill');
@@ -28914,149 +28921,111 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
     el.textContent = t;
     if (!err) setTimeout(function () { if (el.textContent === t) el.remove(); }, 4000);
   }
-  /* v216 crash fix: pehle syncNow har 20s me saare record (asal data ~30,000)
-     JSON.stringify karke hash karta tha aur badle hue SAARE record ek saath
-     Promise.all se compress karta tha — iPhone Safari memory se crash ho jaata tha.
-     Ab: hash cache (_u badla tabhi naya hash), ek cycle me sirf 300 record,
-     compress chhote batch me saans lekar (yield), bacha hua agle cycle me.
-     Data ko kuch nahi hota — sirf bhejne ki raftaar halki hui hai. */
-  var busy = false, hashCache = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
-  function yieldNow() { return new Promise(function (r) { setTimeout(r, 0); }); }
-  function hashCached(r) {
-    var u = +r._u || 1;
-    if (hashCache) { var c = hashCache.get(r); if (c && c.u === u) return c.h; }
-    var hh = hash(r);
-    if (hashCache) hashCache.set(r, { u: u, h: hh });
-    return hh;
-  }
-  function baseHash(base, k) { var b = base[k]; return (b && typeof b === 'object') ? b.h : b; }
-  function baseU(base, k) { var b = base[k]; return (b && typeof b === 'object') ? (+b.u || 0) : 0; }
-  var MAX_PUSH = 300, BATCH = 25;
-  function syncNow() {
-    if (busy || !window.D || document.hidden) return Promise.resolve();
-    busy = true;
-    var base = {}, cursor = 0, baseDirty = false;
-    try { base = JSON.parse(localStorage.getItem('lbBetaBase') || '{}'); cursor = +localStorage.getItem('lbBetaCursor') || 0; } catch (e) {}
-    return fetch(BASE + '/pull?shop=' + SHOP + '&since=' + cursor, { headers: { 'x-beta-secret': SECRET } })
-      .then(function (r) { return r.json(); })
-      .then(function (p) {
-        var rows = p.rows || [], changed = 0, idx = {};
-        KNOWN.forEach(function (c) { idx[c] = {}; (D[c] || []).forEach(function (x, i) { idx[c][String(x.id)] = i; }); });
-        function applyRow(row) {
-          var key = row.coll + '/' + row.id;
-          if (row.deleted) {
-            if (D[row.coll] && idx[row.coll][row.id] != null) {
-              D[row.coll] = D[row.coll].filter(function (x) { return String(x.id) !== row.id; });
-              idx[row.coll] = {}; D[row.coll].forEach(function (x, i) { idx[row.coll][String(x.id)] = i; });
-              changed++;
-            }
-            D._del = D._del || {}; D._del[key] = row.u;
-            if (baseHash(base, key) !== 'del:' + row.u) { base[key] = { h: 'del:' + row.u, u: row.u }; baseDirty = true; }
-            return Promise.resolve();
-          }
-          return inflate(row.payload).then(function (data) {
-            D[row.coll] = D[row.coll] || [];
-            var i = idx[row.coll][row.id];
-            if (i != null && (+D[row.coll][i]._u || 0) > row.u) return;
-            if (i != null) D[row.coll][i] = data; else { idx[row.coll][row.id] = D[row.coll].length; D[row.coll].push(data); }
-            if (D._del) delete D._del[key];
-            base[key] = { h: hashCached(data), u: row.u }; baseDirty = true; changed++;
-          });
-        }
-        var chain = Promise.resolve();
-        for (var s = 0; s < rows.length; s += BATCH) {
-          (function (part) {
-            chain = chain.then(function () {
-              var c2 = Promise.resolve();
-              part.forEach(function (row) { c2 = c2.then(function () { return applyRow(row); }); });
-              return c2;
-            }).then(yieldNow);
-          })(rows.slice(s, s + BATCH));
-        }
-        return chain.then(function () {
-          cursor = p.seq || cursor;
-          if (changed && typeof window.save === 'function') save();
-          if (changed && typeof window.render === 'function') render();
-          /* badle hue record ginno — hash sirf tab jab _u badla ho ya base purana ho */
-          var pending = [], scanned = 0;
-          function scan() {
-            for (var ci = 0; ci < KNOWN.length; ci++) {
-              var c = KNOWN[ci], arr = D[c] || [];
-              for (var i = 0; i < arr.length; i++) {
-                var r = arr[i]; if (!r || r.id == null) continue;
-                var k = c + '/' + r.id, u = +r._u || 1;
-                if (baseU(base, k) === u && baseHash(base, k)) continue;
-                var hh = hashCached(r);
-                if (baseHash(base, k) === hh) { base[k] = { h: hh, u: u }; baseDirty = true; continue; }
-                pending.push({ coll: c, id: String(r.id), u: u, deleted: false, data: r, key: k, hash: hh });
-              }
-            }
-            Object.keys(D._del || {}).forEach(function (k) {
-              var i2 = k.indexOf('/'); if (i2 < 1) return;
-              var u2 = +D._del[k] || 1;
-              if (baseHash(base, k) === 'del:' + u2) return;
-              if (pending.some(function (x) { return x.key === k; })) return;
-              pending.push({ coll: k.slice(0, i2), id: k.slice(i2 + 1), u: u2, deleted: true, data: null, key: k, hash: 'del:' + u2 });
-            });
-          }
-          scan();
-          var total = pending.length;
-          var jobs = pending.slice(0, MAX_PUSH);
-          var records = [];
-          var c3 = Promise.resolve();
-          for (var s2 = 0; s2 < jobs.length; s2 += BATCH) {
-            (function (part) {
-              c3 = c3.then(function () {
-                return Promise.all(part.map(function (r) {
-                  if (r.deleted) return Promise.resolve({ coll: r.coll, id: r.id, u: r.u, deleted: true, payload: null, key: r.key, hash: r.hash });
-                  return deflate(r.data).then(function (pl) { return { coll: r.coll, id: r.id, u: Math.max(r.u, 1), deleted: false, payload: pl, key: r.key, hash: r.hash }; });
-                })).then(function (out) { records = records.concat(out); });
-              }).then(yieldNow);
-            })(jobs.slice(s2, s2 + BATCH));
-          }
-          return c3.then(function () { return { records: records, total: total }; });
+  /* Do file takrayein (do device ek saath) to record-wise merge karke
+     ek file dobara banti hai — server par hamesha EK hi file rehti hai. */
+  function mergeData(server, local) {
+    var out = {};
+    Object.keys(server || {}).forEach(function (k) { if (!SKIP[k]) out[k] = server[k]; });
+    Object.keys(local || {}).forEach(function (k) { if (!SKIP[k] && !(k in out)) out[k] = local[k]; });
+    var del = {};
+    [server && server._del, local && local._del].forEach(function (d) {
+      Object.keys(d || {}).forEach(function (k) { del[k] = Math.max(del[k] || 0, +d[k] || 0); });
+    });
+    COLLS.forEach(function (c) {
+      var byId = {};
+      [server && server[c], local && local[c]].forEach(function (arr) {
+        (arr || []).forEach(function (r) {
+          if (!r || r.id == null) return;
+          var id = String(r.id), cur = byId[id];
+          if (!cur || (+r._u || 0) >= (+cur._u || 0)) byId[id] = r;
         });
-      })
-      .then(function (pack) {
-        var records = pack.records;
-        if (!records.length) return { accepted: 0, total: pack.total };
-        pill('Cloudflare sync: ' + records.length + ' bhej raha hai' + (pack.total > records.length ? ' (' + pack.total + ' me se)' : '') + '…');
-        var chain = Promise.resolve(), accepted = 0;
-        for (var i = 0; i < records.length; i += 100) {
-          (function (part) {
-            chain = chain.then(function () {
-              return fetch(BASE + '/push', { method: 'POST', headers: { 'content-type': 'application/json', 'x-beta-secret': SECRET }, body: JSON.stringify({ shop: SHOP, records: part }) })
-                .then(function (r) { return r.json(); })
-                .then(function (res) {
-                  accepted += res.accepted || 0;
-                  part.forEach(function (r) { base[r.key] = { h: r.hash, u: r.u }; });
-                  baseDirty = true;
-                });
-            });
-          })(records.slice(i, i + 100));
-        }
-        return chain.then(function () { return { accepted: accepted, total: pack.total }; });
-      })
-      .then(function (res) {
-        if (baseDirty) { try { localStorage.setItem('lbBetaBase', JSON.stringify(base)); } catch (e) {} }
-        try { localStorage.setItem('lbBetaCursor', String(cursor)); } catch (e) {}
-        busy = false;
-        if (res.total > res.accepted && res.accepted > 0) {
-          pill('Cloudflare sync: ' + (res.total - res.accepted) + ' bacha, bhej raha hai…');
-          setTimeout(syncNow, 4000);
-        } else if (res.accepted) pill('Cloudflare sync: synced ✓');
-      })
-      .catch(function (e) { busy = false; pill('Cloudflare sync error: ' + (e.message || e), true); });
+      });
+      out[c] = Object.keys(byId).map(function (id) { return byId[id]; })
+        .filter(function (r) { return !(del[c + '/' + r.id] >= (+r._u || 0) && del[c + '/' + r.id]); });
+    });
+    out._del = del;
+    out.seq = Math.max(+((server || {}).seq) || 1, +((local || {}).seq) || 1);
+    return out;
   }
-  window.LBBetaSync = { syncNow: syncNow, shop: SHOP };
-  function startSync() { setTimeout(syncNow, 8000); setInterval(syncNow, 30000); }
+  function applyData(data) {
+    try { localStorage.setItem('lbBetaPreFileBackup', JSON.stringify(D)); } catch (e) {}
+    var keep = {};
+    Object.keys(SKIP).forEach(function (k) { if (D[k] !== undefined) keep[k] = D[k]; });
+    Object.keys(D).forEach(function (k) { delete D[k]; });
+    Object.keys(data || {}).forEach(function (k) { if (!SKIP[k]) D[k] = data[k]; });
+    Object.keys(keep).forEach(function (k) { D[k] = keep[k]; });
+    if (typeof window.save === 'function') save();
+    if (typeof window.render === 'function') render();
+  }
+  function upload(baseVer, data) {
+    return pack(data).then(function (payload) {
+      return api('/file', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ shop: SHOP, baseVersion: baseVer, device: deviceId(), counts: counts(data), payload: payload })
+      });
+    });
+  }
+  var busy = false;
+  function syncNow(round) {
+    if (busy && !round) return Promise.resolve();
+    if (!window.D) return Promise.resolve();
+    busy = true; round = round || 0;
+    var ver = knownVer(), dirty = localHash() !== knownHash();
+    return api('/file/meta?shop=' + SHOP).then(function (meta) {
+      if (meta._status !== 200) throw new Error(meta.error || 'meta fail');
+      if (!meta.exists) { /* pehli file banti hai */
+        pill('Ek-file sync: pehli file Cloudflare par ban rahi hai…');
+        return upload(0, snapshot()).then(function (res) {
+          if (res._status === 200) { setKnown(res.version, localHash()); pill('Ek-file sync: synced ✓ (file v' + res.version + ')'); }
+          else if (round < 3) return syncNow(round + 1);
+          else throw new Error(res.error || 'upload fail');
+        });
+      }
+      if (meta.version === ver) {
+        if (!dirty) return; /* sab synced */
+        pill('Ek-file sync: file bhej raha hai…');
+        return upload(ver, snapshot()).then(function (res) {
+          if (res._status === 200) { setKnown(res.version, localHash()); pill('Ek-file sync: synced ✓ (file v' + res.version + ')'); }
+          else if (res._status === 409 && round < 3) return syncNow(round + 1);
+          else if (res._status === 422) { pill('Ek-file sync roka: data bahut chhota hai, badi file surakshit hai', true); }
+          else throw new Error(res.error || 'upload fail');
+        });
+      }
+      /* Server par nayi file hai — download karo (Vyapar join jaisa) */
+      pill('Ek-file sync: nayi file download ho rahi hai…');
+      return api('/file?shop=' + SHOP).then(function (f) {
+        if (f._status !== 200 || !f.payload) throw new Error(f.error || 'download fail');
+        return unpack(f.payload).then(function (serverData) {
+          var local = snapshot(), sc = counts(serverData), lc = counts(local);
+          var firstJoin = ver === 0;
+          if (!dirty || (firstJoin && (lc.total < 20 || lc.total < sc.total * 0.5))) {
+            applyData(serverData);
+            setKnown(f.version, localHash());
+            pill('Ek-file sync: file aa gayi ✓ (v' + f.version + ', ' + sc.total + ' record)');
+            return;
+          }
+          /* Dono taraf badlav — merge karke ek file wapas */
+          var merged = mergeData(serverData, local);
+          applyData(merged);
+          return upload(f.version, snapshot()).then(function (res) {
+            if (res._status === 200) { setKnown(res.version, localHash()); pill('Ek-file sync: merge karke synced ✓ (file v' + res.version + ')'); }
+            else if (res._status === 409 && round < 3) return syncNow(round + 1);
+            else throw new Error(res.error || 'merge upload fail');
+          });
+        });
+      });
+    }).then(function () { busy = false; })
+      .catch(function (e) { busy = false; pill('Ek-file sync error: ' + (e.message || e), true); });
+  }
+  window.LBBetaSync = { syncNow: function () { return syncNow(0); }, shop: SHOP, mode: 'one-file' };
+  function startSync() { setTimeout(function () { syncNow(0); }, 3000); setInterval(function () { syncNow(0); }, 20000); }
   function loginBox(msg) {
     if (document.getElementById('lb-beta-login')) return;
     var d = document.createElement('div'); d.id = 'lb-beta-login';
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(10,22,51,.92);display:flex;align-items:center;justify-content:center;padding:20px';
     d.innerHTML = '<div style="background:#fff;border-radius:18px;padding:24px;max-width:360px;width:100%;font-family:system-ui">' +
       '<h2 style="margin:0 0 6px;color:#0d2b45">Lazy Billing Beta</h2>' +
-      '<p style="margin:0 0 16px;color:#555;font-size:14px">Beta login sirf <b>' + BETA_EMAIL + '</b> se hoga. Cloudflare sync isi ID ke data par chalega.</p>' +
+      '<p style="margin:0 0 16px;color:#555;font-size:14px">Beta login sirf <b>' + BETA_EMAIL + '</b> se hoga. Ek-file Cloudflare sync isi ID ke data par chalega.</p>' +
       '<div id="lb-beta-login-err" style="color:#b3261e;font-size:13px;min-height:18px;margin-bottom:8px">' + (msg || '') + '</div>' +
       '<button id="lb-beta-google-btn" style="width:100%;padding:13px;border:0;border-radius:10px;background:#006b6b;color:#fff;font-weight:700;font-size:15px">Google se Beta Login karo</button>' +
       '<p style="margin:12px 0 0;color:#777;font-size:12px;text-align:center">Google par yahi ID chuno. Dusri ID, master ID bhi, Beta me nahi chalegi.</p></div>';
@@ -29107,7 +29076,6 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
   }
   if (document.body) checkLogin(); else document.addEventListener('DOMContentLoaded', checkLogin);
 })();
-
 </script>
 
 <script id="one-number-one-party">
@@ -29249,7 +29217,7 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 (function(){var _gb=window.goBack;window.goBack=function(){try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='set'&&typeof nav==='function'){nav('more');return}}catch(e){}return _gb&&_gb.apply(this,arguments)};try{goBack=window.goBack}catch(e){}})();
 </script>
 <script id="godown-ginti-beta-v224">
-/* Godown Round Ginti — Beta v224 (2026-12-26).
+/* Godown Round Ginti — Beta v225 (2026-12-26).
    Chipki hui 2 peti (2x2) ke liye peti nahi, ROUND ginti:
    2x2 = 2 peti/round, 2x4 = 1 peti/round, custom set ho sakta hai.
    Motai kam (1 peti) wala alag button, har round ki photo log,
