@@ -3812,7 +3812,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v264 (3.63)';window.LB_VERSION='v264 (3.63)';
+var APPV='Lazy Billing v265 (3.64)';window.LB_VERSION='v265 (3.64)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8406,8 +8406,42 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     alag safety backup. Purana backup kabhi overwrite/mitaya nahi jata.
     Backup fail ho toh caller bada badlav rok deta hai. */
  var safetyBusy=null;
+ /* v265: ek hi delete-batch ke liye baar-baar Drive safety backup + popup
+    band. Backup safal hone par un delete keys ko yaad rakho (7 din);
+    wahi keys ya unka bacha hua hissa dobara aaye toh backup dobara nahi
+    banega. Nayi delete key aate hi backup phir banega. Data/record/delete
+    logic bilkul nahi badla — sirf dobara-backup roka hai. */
+ function safetyDelKeys(){
+  var m={};try{m=JSON.parse(LS('gdSafetyDelKeys')||'{}')||{}}catch(e){m={}}
+  var cut=Date.now()-7*24*60*60*1000,out={};
+  Object.keys(m).forEach(function(k){if(+m[k]>=cut)out[k]=+m[k]});
+  return out;
+ }
+ window.lbDriveSafetyDone=function(keys){
+  if(!keys||!keys.length)return false;
+  var m=safetyDelKeys();
+  return keys.every(function(k){return !!m[k]});
+ };
+ function safetyRememberKeys(keys){
+  if(!keys||!keys.length)return;
+  var m=safetyDelKeys(),now=Date.now();
+  keys.forEach(function(k){m[k]=now});
+  var ks=Object.keys(m);
+  if(ks.length>8000){ks.sort(function(a,b){return m[a]-m[b]});ks.slice(0,ks.length-8000).forEach(function(k){delete m[k]})}
+  try{LS('gdSafetyDelKeys',JSON.stringify(m))}catch(e){}
+ }
  function safetyName(reason){var d=new Date();return 'billing_backup-'+today()+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+(String(reason||'safety').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,24)||'safety')+'.json'}
- window.lbDriveSafetyBackup=function(reason,ask){
+ window.lbDriveSafetyBackup=function(reason,ask,keys){
+  if(window.lbDriveSafetyDone(keys))return Promise.resolve({ok:true,skipped:'already-backed-up'});
+  /* v265 pehla update: purane version ne isi batch ka backup abhi-abhi
+     banaya tha (naam me wahi reason, 6 ghante ke andar) toh ek aur mat
+     banao — keys yaad karke aage badho. */
+  if(keys&&keys.length&&!Object.keys(safetyDelKeys()).length
+     &&Date.now()-(+LS('gdSafetyAt')||0)<6*60*60*1000
+     &&String(LS('gdSafetyName')||'').indexOf('-'+reason+'.json')>0){
+    safetyRememberKeys(keys);
+    return Promise.resolve({ok:true,skipped:'recent-backup'});
+  }
   if(window.__LB_BETA__)return Promise.resolve({ok:true,skipped:'beta'});
   if(!hasData())return Promise.resolve({ok:true,skipped:'empty'});
   if(LS('gdLinked')!=='1'){var e0=new Error('Google Drive backup connected nahi hai. Pehle Backup / Restore me Drive account choose karo.');e0.code='not-connected';return Promise.reject(e0)}
@@ -8416,7 +8450,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(safetyBusy)return safetyBusy;
   var name=safetyName(reason);
   safetyBusy=getTok(!!ask).then(function(t){return folderId(t).then(function(fid){return upload(t,fid,name,build(),null)})})
-   .then(function(){LS('gdSafetyAt',String(Date.now()));LS('gdSafetyName',name);LS('gdSafetyFailAt',null);files=null;try{paint()}catch(e){}return {ok:true,name:name}},
+   .then(function(){LS('gdSafetyAt',String(Date.now()));LS('gdSafetyName',name);LS('gdSafetyFailAt',null);safetyRememberKeys(keys);files=null;try{paint()}catch(e){}return {ok:true,name:name}},
     function(e){LS('gdSafetyFailAt',String(Date.now()));throw new Error('Drive safety backup nahi ban paya ('+String(e&&e.message||e)+'). Bada badlav rok diya gaya, kuch badla nahi gaya.')});
   var clear=function(){safetyBusy=null};safetyBusy.then(clear,clear);
   return safetyBusy;
@@ -23814,7 +23848,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v264 (3.63)';
+   d.textContent='Lazy Billing v265 (3.64)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28421,9 +28455,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
        held rahenge — local tombstone bacha rahega, agle din jayenge. */
     var delRows=rows.filter(function(r){return r.deleted});
     var allowance=opts.delAllowance==null?DEL_ROUND_CAP:Math.max(0,Math.min(DEL_ROUND_CAP,opts.delAllowance));
-    var heldDeletes=0;
+    var heldDeletes=0,heldDeleteKeys=[];
     if(delRows.length>allowance){
       heldDeletes=delRows.length-allowance;
+      heldDeleteKeys=delRows.slice(allowance).map(function(r){return r.coll+'/'+r.rec_id});
       var kept=0;
       rows=rows.filter(function(r){if(!r.deleted)return true;kept++;return kept<=allowance});
       try{console.warn('[personal-sync] delete cap: held',heldDeletes)}catch(e){}
@@ -28434,7 +28469,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       rows=rows.filter(function(r){return !r.deleted&&!base[r.coll+'/'+r.rec_id]});
     }
     return {rows:rows,snapshot:snap,stamped:stamped,healNeeded:healNeeded,
-      missing:missingN,stale:staleN,heldDeletes:heldDeletes,
+      missing:missingN,stale:staleN,heldDeletes:heldDeletes,heldDeleteKeys:heldDeleteKeys,
       deleteRows:delRows.length};
   }
   function applyRemote(D,rows,opts){
@@ -28730,8 +28765,13 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       }
       var pushDel=rows.filter(function(r){return r.deleted}).length;
       var totalDel=pushDel+heldPush+(d.heldDeletes||0)+state.heldDel.length;
+      var pushKeys={};
+      rows.forEach(function(r){if(r.deleted)pushKeys[r.coll+'/'+r.rec_id]=1});
+      (d.heldDeleteKeys||[]).forEach(function(k){pushKeys[k]=1});
+      (state.heldDel||[]).forEach(function(r){pushKeys[r.coll+'/'+r.rec_id]=1});
+      pushKeys=Object.keys(pushKeys);
       var pushGate=(pushDel>0&&totalDel>DEL_BACKUP_AT&&root.lbDriveSafetyBackup)
-        ?(status('bahut saare delete: pehle Drive safety backup ban raha hai'),root.lbDriveSafetyBackup('pre-mass-delete',false))
+        ?((root.lbDriveSafetyDone&&root.lbDriveSafetyDone(pushKeys))||status('bahut saare delete: pehle Drive safety backup ban raha hai'),root.lbDriveSafetyBackup('pre-mass-delete',false,pushKeys))
         :Promise.resolve();
       return pushGate.then(function(){return rows},function(e){
         /* backup fail: delete rukenge, alive bill/record phir bhi jayenge */
@@ -28761,11 +28801,16 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       });
     }
     return pullAll().then(function(remote){
-      var delN=(remote||[]).filter(function(r){return r.deleted}).length+(state.heldDel||[]).length;
+      var pullKeys={};
+      (remote||[]).forEach(function(r){if(r.deleted)pullKeys[r.coll+'/'+r.rec_id]=1});
+      (state.heldDel||[]).forEach(function(r){pullKeys[r.coll+'/'+r.rec_id]=1});
+      pullKeys=Object.keys(pullKeys);
+      var delN=pullKeys.length;
       var bigPull=delN>DEL_BACKUP_AT;
       if(bigPull&&root.lbDriveSafetyBackup){
-        status('bada sync badlav: pehle Drive safety backup ban raha hai');
-        return root.lbDriveSafetyBackup('pre-sync-delete',false).then(
+        if(!(root.lbDriveSafetyDone&&root.lbDriveSafetyDone(pullKeys)))
+          status('bada sync badlav: pehle Drive safety backup ban raha hai');
+        return root.lbDriveSafetyBackup('pre-sync-delete',false,pullKeys).then(
           function(){return applyPulled(remote)},
           function(e){
             /* backup fail: delete held rahenge, alive heal data phir bhi aayega */
