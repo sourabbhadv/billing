@@ -3770,7 +3770,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v222 (3.21) Beta';window.LB_VERSION='v222 (3.21) Beta';
+var APPV='Lazy Billing v223 (3.22) Beta';window.LB_VERSION='v223 (3.22) Beta';
 function awGo(k,p){if(!PS().autoWA||!awOn(k))return false;
  if(!obOk()){obToast('Auto message not sent: Outbox is not ready. Open the app again.');return false}
  if(!p||phone(p).length<10){obToast('Auto message not sent: this party has no phone number.');return false}
@@ -23694,7 +23694,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v222 (3.21) Beta');
+   d.textContent=(typeof APPV!=='undefined'?APPV:'Lazy Billing v223 (3.22) Beta');
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -29248,6 +29248,136 @@ window.__aiCtl2={control:control2,undo:function(){return UNDO2?UNDO2.label:null}
 <script id="beta-nav-v222">
 (function(){var _gb=window.goBack;window.goBack=function(){try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='set'&&typeof nav==='function'){nav('more');return}}catch(e){}return _gb&&_gb.apply(this,arguments)};try{goBack=window.goBack}catch(e){}})();
 </script>
+<script id="godown-ginti-beta-v223">
+/* Godown Camera Ginti — Beta DEMO (2026-12-26).
+   Sirf demo screen hai: bill quantity vs ginti, zyada jaane par alert,
+   clip/phone-camera preview counting-line ke saath, Imou link plan.
+   Asli auto-ginti abhi nahi hai — uske liye shop PC par local bridge
+   (Imou RTSP -> AI counting) lagega. Live data/sync/billing touch nahi. */
+(function(){
+ if(window.__lbGodownDemo)return; window.__lbGodownDemo=1;
+ var css=document.createElement('style');
+ css.textContent=[
+ '#lbGodBtn{position:fixed;right:14px;bottom:86px;z-index:9990;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:11px 16px;font:600 14px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer}',
+ '#lbGod{position:fixed;inset:0;z-index:9991;background:#f6f7f9;color:#111827;overflow:auto;font-family:system-ui}',
+ '#lbGod .hd{position:sticky;top:0;background:#0f766e;color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}',
+ '#lbGod .hd b{font-size:18px}#lbGod .hd button{background:#fff;color:#0f766e;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer}',
+ '#lbGod .wrap{max-width:720px;margin:0 auto;padding:14px}',
+ '#lbGod .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;margin-bottom:12px}',
+ '#lbGod label{font-size:13px;color:#4b5563;display:block;margin-bottom:4px}',
+ '#lbGod input{width:100%;box-sizing:border-box;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px}',
+ '#lbGod .row{display:flex;gap:10px}#lbGod .row>*{flex:1}',
+ '#lbGod .big{font-size:56px;font-weight:800;text-align:center;line-height:1.1}',
+ '#lbGod .sub{text-align:center;color:#4b5563;font-size:15px}',
+ '#lbGod .bar{height:14px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin:12px 0}',
+ '#lbGod .bar i{display:block;height:100%;background:#0f766e;width:0;transition:width .3s}',
+ '#lbGod .btn{border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;width:100%}',
+ '#lbGod .plus{background:#0f766e;color:#fff;font-size:20px;padding:18px}',
+ '#lbGod .ghost{background:#eef2f7;color:#111827}',
+ '#lbGod .alert{display:none;background:#fef2f2;border:2px solid #dc2626;color:#991b1b;border-radius:14px;padding:14px;font-weight:800;font-size:17px;text-align:center;margin-bottom:12px}',
+ '#lbGod .ok{display:none;background:#ecfdf5;border:2px solid #059669;color:#065f46;border-radius:14px;padding:14px;font-weight:800;font-size:17px;text-align:center;margin-bottom:12px}',
+ '#lbGod .vid{position:relative;background:#111;border-radius:14px;overflow:hidden;min-height:200px;display:flex;align-items:center;justify-content:center;color:#d1d5db;text-align:center}',
+ '#lbGod video{width:100%;display:block}',
+ '#lbGod .line{position:absolute;left:8%;right:8%;top:55%;border-top:3px dashed #facc15;pointer-events:none}',
+ '#lbGod .line span{position:absolute;right:0;top:-22px;background:#facc15;color:#111;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}',
+ '#lbGod ol{margin:6px 0;padding-left:20px;line-height:1.65;font-size:15px}',
+ '#lbGod .note{font-size:14px;color:#4b5563;line-height:1.55}',
+ '#lbGod .log{font-size:14px;line-height:1.7;max-height:150px;overflow:auto}',
+ '@media(min-width:900px){#lbGodBtn{bottom:24px}}'
+ ].join('');
+ document.head.appendChild(css);
+ var btn=document.createElement('button');
+ btn.id='lbGodBtn'; btn.textContent='Godown Ginti';
+ btn.onclick=openDemo;
+ document.body.appendChild(btn);
+ var timer=null,count=0,rounds=0;
+ function el(id){return document.getElementById(id)}
+ function bill(){return Math.max(0,parseInt(el('lbGodBill').value||'0',10)||0)}
+ function log(msg){
+   var d=el('lbGodLog'); if(!d)return;
+   var t=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+   d.innerHTML='<div>'+t+' — '+msg+'</div>'+d.innerHTML;
+ }
+ function render(){
+   var b=bill(),left=b-count;
+   el('lbGodCount').textContent=count;
+   el('lbGodSub').textContent='Bill: '+b+' box · '+(left>=0?('Baaki: '+left+' box'):('Zyada gaya: '+(-left)+' box'))+' · Round: '+rounds;
+   el('lbGodBar').style.width=(b?Math.min(100,count*100/b):0)+'%';
+   el('lbGodBar').style.background=count>b?'#dc2626':'#0f766e';
+   el('lbGodAlert').style.display=count>b?'block':'none';
+   el('lbGodOk').style.display=(b>0&&count===b)?'block':'none';
+ }
+ function addBox(src){
+   count++; rounds++;
+   log('Box bahar gaya — ginti '+count+(src?' ('+src+')':''));
+   if(count===bill()+1)log('ALERT: bill se zyada box gaya!');
+   render();
+ }
+ function openDemo(){
+   if(el('lbGod')){el('lbGod').style.display='block';return}
+   var d=document.createElement('div'); d.id='lbGod';
+   d.innerHTML=
+   '<div class="hd"><b>Godown Camera Ginti</b><button id="lbGodClose">Band karo</button></div>'+
+   '<div class="wrap">'+
+   '<div class="card"><b>Beta Demo</b><div class="note">Ye demo hai — Imou camera abhi link nahi hai. Bill ke box daalo, phir demo ginti chalao ya apni clip lagakar dekho. Asli auto-ginti camera link hone ke baad hogi.</div></div>'+
+   '<div class="card"><div class="row"><div><label>Party ka naam</label><input id="lbGodParty" placeholder="Jaise: Ramesh Traders"></div>'+
+   '<div><label>Bill me kitne box?</label><input id="lbGodBill" type="number" inputmode="numeric" value="10"></div></div></div>'+
+   '<div class="alert" id="lbGodAlert">RUKO! Bill se zyada box bahar gaya hai!</div>'+
+   '<div class="ok" id="lbGodOk">Poora maal gaya — bill aur ginti barabar hai.</div>'+
+   '<div class="card"><div class="big" id="lbGodCount">0</div><div class="sub" id="lbGodSub"></div>'+
+   '<div class="bar"><i id="lbGodBar"></i></div>'+
+   '<button class="btn plus" id="lbGodPlus">+ 1 Box Bahar Gaya</button>'+
+   '<div class="row" style="margin-top:10px"><button class="btn ghost" id="lbGodMinus">- 1 Galti Sudharo</button>'+
+   '<button class="btn ghost" id="lbGodAuto">Demo Auto-Ginti Chalao</button></div>'+
+   '<button class="btn ghost" id="lbGodReset" style="margin-top:10px">Nayi Ginti Shuru Karo</button></div>'+
+   '<div class="card"><b>Camera / Clip Preview</b><div class="note" style="margin:6px 0 10px">Peeli line ginti wali line hai — box is line ko paar karega toh ginti badhegi (asli system me). Abhi apni godown clip lagakar ya phone camera kholkar dekho.</div>'+
+   '<div class="vid" id="lbGodVid"><div>Yahan camera dikhega</div><div class="line"><span>GINTI LINE</span></div></div>'+
+   '<div class="row" style="margin-top:10px"><button class="btn ghost" id="lbGodClipBtn">Clip Lagao</button>'+
+   '<button class="btn ghost" id="lbGodCamBtn">Phone Camera Kholo</button></div>'+
+   '<input type="file" id="lbGodClip" accept="video/*" style="display:none"></div>'+
+   '<div class="card"><b>Ginti Log</b><div class="log" id="lbGodLog"><div>Abhi koi box nahi gaya.</div></div></div>'+
+   '<div class="card"><b>Imou Camera Link — Plan</b><ol>'+
+   '<li>Camera godown ke gate par <b>fixed</b> lagega — ghumne wala (pan/tilt) mode band, taaki har box ek hi jagah se guzre.</li>'+
+   '<li>Imou Life app me camera ki settings me <b>RTSP/ONVIF on</b> hoga. Camera ka local IP aur label wala safety code lagega (password yahan app me kabhi mat daalna).</li>'+
+   '<li>Shop ke PC par ek chhota <b>bridge program</b> chalega — wahi camera ki feed lekar box ginega aur ginti Lazy Billing ko bhejega. Browser seedha Imou feed nahi khol sakta, isliye ye PC wala hissa zaroori hai. PC on rehna hoga jab maal ja raha ho.</li>'+
+   '<li>Bill bante hi ginti shuru — bill se zyada box gaya toh phone par turant alert, kam gaya toh loading adhuri dikhegi.</li>'+
+   '<li>Pehle ek gate, ek camera par test — ginti sahi aayi toh hi aage badhenge.</li></ol>'+
+   '<div class="note">Chahiye hoga: camera ka model number, godown me Wi-Fi/LAN hai ya nahi, aur shop PC godown ke network par hai ya nahi.</div></div>'+
+   '</div>';
+   document.body.appendChild(d);
+   el('lbGodClose').onclick=function(){stopAuto();d.style.display='none'};
+   el('lbGodBill').oninput=render;
+   el('lbGodPlus').onclick=function(){addBox('haath se')};
+   el('lbGodMinus').onclick=function(){if(count>0){count--;log('Ginti sudhari — ab '+count);render()}};
+   el('lbGodReset').onclick=function(){stopAuto();count=0;rounds=0;el('lbGodLog').innerHTML='<div>Nayi ginti shuru.</div>';render()};
+   el('lbGodAuto').onclick=function(){timer?stopAuto():startAuto()};
+   el('lbGodClipBtn').onclick=function(){el('lbGodClip').click()};
+   el('lbGodClip').onchange=function(){
+     var f=this.files&&this.files[0]; if(!f)return;
+     el('lbGodVid').innerHTML='<video controls autoplay muted playsinline src="'+URL.createObjectURL(f)+'"></video><div class="line"><span>GINTI LINE</span></div>';
+     log('Clip lagi — box line paar kare toh +1 dabao (demo)');
+   };
+   el('lbGodCamBtn').onclick=function(){
+     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert('Is device par camera nahi khul raha.');return}
+     navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(s){
+       el('lbGodVid').innerHTML='<video autoplay muted playsinline></video><div class="line"><span>GINTI LINE</span></div>';
+       el('lbGodVid').querySelector('video').srcObject=s;
+     }).catch(function(){alert('Camera permission nahi mili.');});
+   };
+   render();
+ }
+ function startAuto(){
+   el('lbGodAuto').textContent='Demo Auto-Ginti Roko';
+   log('Demo auto-ginti shuru (camera ki jagah demo hai)');
+   timer=setInterval(function(){addBox('demo camera')},1400);
+ }
+ function stopAuto(){
+   if(timer){clearInterval(timer);timer=null}
+   var b=el('lbGodAuto'); if(b)b.textContent='Demo Auto-Ginti Chalao';
+ }
+})();
+</script>
+
 </body>
 
 </html>
