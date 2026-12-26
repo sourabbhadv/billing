@@ -631,7 +631,7 @@ function vLedger(){
  return h+'</div>';
 }
 function receive(){var a=+prompt('Amount received');if(a>0){D.pays.push({id:uid(),pid:openP,date:Date.now(),amt:a,note:''});save();var p=P(openP);if(confirm('Saved. Send payment receipt on WhatsApp?'))openWA(p,lbWaFoot((window.lbHi&&lbHi())?('🙏 नमस्ते '+p.name+',\nआपका '+money(a)+' का भुगतान हमें मिल गया है। धन्यवाद!\nबाकी बकाया: '+money(Math.max(bal(p),0))+'\n— '+D.shop):('🙏 Namaste '+p.name+',\nwe have received your payment of '+money(a)+'. Thank you!\nRemaining balance: '+money(Math.max(bal(p),0))+'\n— '+D.shop)));render()}}
-function remind(){var p=P(openP),b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+D.shop+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+D.shop+'. Please pay it soon. Thank you.')))}
+function remind(){var p=P(openP),b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+D.shop+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+D.shop+'. Please pay it soon. Thank you. Hope you have a good day.')))}
 /* ---------- BACKUP ---------- */
 function vBk(){return '<div class="card"><b>Backup</b><p class="mu">Data is saved in this browser on this device only. Copy the backup text and keep it safely (WhatsApp to yourself or Notes). To restore, paste it below and tap Restore.</p><textarea id="bt" rows="8" placeholder="To restore: paste your backup text here, then tap Restore."></textarea><div class="row"><button class="b" onclick="cp()">Copy backup</button><button class="s" onclick="rs()">Restore from box</button></div></div>'}
 function cp(){var s=JSON.stringify(D);function fb(){var t=$('#bt');t.value=s;t.select();try{document.execCommand('copy');alert('Copied')}catch(e){alert('Could not copy. Please use Download backup.')}t.value=''}try{navigator.clipboard.writeText(s).then(function(){alert('Copied')},fb)}catch(e){fb()}}
@@ -1358,7 +1358,7 @@ function ledgerRows(p){var r=[];
  D.docs.forEach(function(d){if(d.pid!==p.id||(d.t!=='pur'&&d.t!=='pret'))return;r.push({d:d.date,ty:DT[d.t].s,no:'#'+d.no,tot:d.total,e:d.x?0:(d.t==='pur'?-d.total:d.total),st:docStatus(d),k:"viewD='"+d.id+"';render()",a:'<button class="s" onclick="docMenu(\''+d.id+'\')">⋮</button>'})});
  r.sort(function(a,b){return a.d-b.d});var run=+p.open||0;r.forEach(function(x){run+=x.e;x.bl=run});return r}
 function payFor(id,out){var p=P(id);newPay(out,p?p.name:'')}
-function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+D.shop+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+D.shop+'. Please pay it soon. Thank you.')));else alert('No pending balance to remind for this party.')}
+function remindP(id){var p=P(id),b=bal(p);if(b>0)openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+D.shop+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+D.shop+'. Please pay it soon. Thank you. Hope you have a good day.')));else alert('No pending balance to remind for this party.')}
 function stmtOf(id){var p=P(id);pst=p?p.name:'';rsel='pst';nav('rep')}
 vParties=function(){
  var ps=D.parties.slice().sort(partyCmp).filter(pFilt),sel=P(selP),cur=sel||(window.innerWidth>=900&&!pform?ps[0]:null),hide=!!(sel||pform);
@@ -3386,7 +3386,7 @@ var _dhPr=docHtml;docHtml=function(d){return prOpts(_dhPr(d),d)};
 (function(){var s=document.createElement('style');s.textContent=".sw{position:relative;width:46px;height:26px;flex:0 0 46px;margin:0;display:inline-block}\n.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;z-index:1}\n.sw i{position:absolute;inset:0;background:#c5cbd9;border-radius:99px;transition:.2s}\n.sw i:before{content:\"\";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}\n.sw input:checked+i{background:var(--ac)}\n.sw input:checked+i:before{transform:translateX(20px)}\n.setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--bd)}\n.setrow.first{border-top:0}\n.setrow .t{flex:1;min-width:0}\n.setrow .t b{font-weight:500;display:block}\n.dis{opacity:.45;pointer-events:none}\n.archips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}\n.archip{padding:9px 15px;border-radius:999px;background:#eaf2fe;color:#1a56b8;border:0;font:inherit;font-size:14px;font-weight:500}\n.archip.on{background:var(--ac);color:#fff}\n.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n@media(max-width:600px){.fgrid{grid-template-columns:1fr}}\n";document.head.appendChild(s)})();
 /* ---------- OUTBOX: automatic WhatsApp sending (sender program runs on laptop) ---------- */
 var OB={rows:[],beats:[],sel:{},min:1,err:'',T:null,bulkDone:false,
- tpl:'Hi {name}, this is a friendly reminder. You have {amount} remaining with {shop}. Please pay it soon. Thank you.'};
+ tpl:'Hi {name}, this is a friendly reminder. You have {amount} remaining with {shop}. Please pay it soon. Thank you. Hope you have a good day.'};
 function obOk(){return !!(SB&&SB.from&&window.__sbSess)}
 function obToast(t){var e=document.createElement('div');e.style.cssText='position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--k127,#222);color:var(--k1,#fff);padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;max-width:90%;text-align:center';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3000)}
 function obAdd(list){return Promise.resolve(SB.from('outbox').insert(list).select('id,status,error,phone,kind,created_at')).then(function(r){if(r&&r.error)throw new Error((r.error.message||'Outbox insert failed')+(r.error.code?' ['+r.error.code+']':''));if(!r||!r.data||r.data.length<list.length)throw new Error('Outbox did not accept the message (no row returned). Check sign-in and try again.');return r})}
@@ -3468,15 +3468,15 @@ function obQueue(){
  if(!L.length)return alert('Select at least one party');
  if(!/\{amount\}/.test(OB.tpl)&&!confirm('Your message does not contain {amount}. Continue?'))return;
  if(!confirm('Add '+L.length+' reminders to the Outbox?\nSending takes about '+Math.ceil(L.length*25/60)+' minutes, one message every ~20 seconds, and only while the sender program is running.'))return;
- var _tpl=(window.lbWaLang&&lbWaLang('reminder')==='hi'&&(OB.tpl.indexOf('soft reminder')>=0||OB.tpl.indexOf('gentle reminder')>=0))?'नमस्ते {name}, यह friendly reminder है। {shop} के पास आपके {amount} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।':OB.tpl;
- if(!/auto-generated|स्वतः|ignore कर|अनदेखा/i.test(_tpl))_tpl=_tpl.replace(/\s+$/,'')+'\n\n'+(/[\u0900-\u097F]/.test(_tpl)?'यह एक auto-generated reminder है। यदि भुगतान हो गया है, तो कृपया इसे ignore कर दीजिए।':'This is an auto-generated reminder. If you have already paid, please ignore this message.');
+ var _tpl=(window.lbWaLang&&lbWaLang('reminder')==='hi'&&(OB.tpl.indexOf('soft reminder')>=0||OB.tpl.indexOf('gentle reminder')>=0))?'नमस्ते {name}, यह friendly reminder है। {shop} के पास आपके {amount} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।':OB.tpl;
+
  var arr=L.map(function(p){return {phone:phone(p),party_name:p.name,kind:'reminder',message:lbWaFoot(_tpl.replace(/\{name\}/g,p.name).replace(/\{shop\}/g,D.shop||'').replace(/\{amount\}/g,money(bal(p))))}}),i=0;
  function next(){if(i>=arr.length)return Promise.resolve();var part=arr.slice(i,i+200);i+=200;return obAdd(part).then(next)}
  next().then(function(){obToast(arr.length+' reminders added to Outbox');L.forEach(function(p){OB.sel[p.id]=false});return obLoad()}).then(obPaintBulk).catch(function(e){alert('Could not add: '+(e&&e.message||e))})}
 /* ---------- AUTO REMINDER ENGINE ---------- */
-var AR_DEF_TPL='Hi {name}, this is a friendly reminder. You have {amount} remaining with {shop}. Please pay it soon. Thank you.';
+var AR_DEF_TPL='Hi {name}, this is a friendly reminder. You have {amount} remaining with {shop}. Please pay it soon. Thank you. Hope you have a good day.';
 var AR_OLD_TPLS=['🙏 Namaste {name},\nhope you and your family are well. Just a gentle reminder — {amount} is showing as balance against your name with {shop}.\nNo hurry at all; please pay whenever convenient for you. Thank you for your support and trust. 🙏\n\nThis is an auto-generated reminder. If you have already paid, please ignore this message.','🙏 नमस्ते {name},\nआशा है आप और परिवार ठीक होंगे। बस एक छोटा सा विनम्र स्मरण है — {shop} के खाते में आपके नाम {amount} बाकी दिख रहा है।\nकोई जल्दी नहीं है; जब सुविधा हो, तब भुगतान कर दीजिएगा। आपके सहयोग और विश्वास के लिए दिल से धन्यवाद। 🙏\n\nयह एक auto-generated reminder है। यदि भुगतान हो गया है, तो कृपया इसे ignore कर दीजिए।','Hi {name},\na gentle reminder: {amount} has been pending in your account with {shop} for {days} days.\nPlease pay at your convenience. Thank you!','नमस्ते {name},\nविनम्र याद दिलाना है: {shop} के पास आपके खाते में {amount} पिछले {days} दिनों से बाकी है।\nकृपया अपनी सुविधा से भुगतान कर दीजिए। धन्यवाद!','Hi {name},\nhope you are well. Just a soft reminder that {amount} is showing as balance in your account with {shop}.\nPlease pay whenever convenient for you. Thank you for your support.\n\nThis is an auto-generated reminder. If you have already paid, please ignore this message.','नमस्ते {name},\nआशा है आप ठीक होंगे। विनम्र निवेदन है कि {shop} के पास आपके खाते में {amount} बाकी दिख रहा है।\nकृपया अपनी सुविधा अनुसार भुगतान कर दीजिए। आपके सहयोग के लिए धन्यवाद।\n\nयह स्वतः भेजा गया स्मरण संदेश है। यदि भुगतान हो गया है, तो कृपया इसे अनदेखा कर दीजिए।'];
-var AR_DEF_TPL_HI='नमस्ते {name}, यह friendly reminder है। {shop} के पास आपके {amount} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।';
+var AR_DEF_TPL_HI='नमस्ते {name}, यह friendly reminder है। {shop} के पास आपके {amount} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।';
 var AR_PRESET=[1,2,3,5,7,10,15,30,45,60],AR_BUSY=false;
 function AR(){var a=PS().ar||{};return {on:a.on?1:0,days:Array.isArray(a.days)?a.days:[2,7],rep:+a.rep||0,min:a.min==null?1:+a.min,from:a.from==null?9:+a.from,to:a.to==null?20:+a.to,cap:+a.cap||30,tpl:(a.tpl&&AR_OLD_TPLS.indexOf(a.tpl)<0)?a.tpl:AR_DEF_TPL}}
 function arSet(k,v){var p=PS();p.ar=Object.assign({},p.ar||{});p.ar[k]=v;save()}
@@ -3505,7 +3505,7 @@ function arPlan(){
   else if(a.rep>0&&L.l&&(!days.length||days.every(function(d){return L.d.indexOf(d)>=0||d>age}))&&now-L.l>=a.rep*864e5){kind='Repeat'}
   out.push({p:p,age:age,bal:b,L:L,kind:kind,due:!!kind})});
  return out}
-function arMsg(a,p,bl,age){var tpl=(a.tpl===AR_DEF_TPL&&window.lbWaLang&&lbWaLang('reminder')==='hi')?AR_DEF_TPL_HI:a.tpl;if(!/auto-generated|स्वतः|ignore कर|अनदेखा/i.test(tpl))tpl=tpl.replace(/\s+$/,'')+'\n\n'+(/[\u0900-\u097F]/.test(tpl)?'यह एक auto-generated reminder है। यदि भुगतान हो गया है, तो कृपया इसे ignore कर दीजिए।':'This is an auto-generated reminder. If you have already paid, please ignore this message.');return lbWaFoot(tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age}))}
+function arMsg(a,p,bl,age){var tpl=(a.tpl===AR_DEF_TPL&&window.lbWaLang&&lbWaLang('reminder')==='hi')?AR_DEF_TPL_HI:a.tpl;return lbWaFoot(tpl.replace(/\{name\}/g,function(){return p.name}).replace(/\{shop\}/g,function(){return D.shop||''}).replace(/\{amount\}/g,function(){return money(bl)}).replace(/\{days\}/g,function(){return age}))}
 function arRun(force,quiet){
  var a=AR();
  if(AR_BUSY||!obOk())return Promise.resolve();
@@ -3812,7 +3812,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v263 (3.62)';window.LB_VERSION='v263 (3.62)';
+var APPV='Lazy Billing v264 (3.63)';window.LB_VERSION='v264 (3.63)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -5102,7 +5102,7 @@ window.vIns=function(){var d=data(),m=isM(),T=[['ro','Reorder',d.ro.length],['fu
  var bar=m?'<div class="inschips">'+T.map(function(t){return '<button class="'+(INS.tab===t[0]?'on':'')+'" onclick="INS.tab=\''+t[0]+'\';render()">'+t[1]+(t[2]?' '+t[2]:'')+'</button>'}).join('')+'</div>':'<div class="vtab">'+T.map(function(t){return '<span class="'+(INS.tab===t[0]?'on':'')+'" onclick="INS.tab=\''+t[0]+'\';render()">'+t[1].toUpperCase()+(t[2]?' <b style="color:var(--k90,#e8213a)">('+t[2]+')</b>':'')+'</span>'}).join('')+'</div>';
  var body={ro:tabRO,fu:tabFU,dd:tabDD,lp:tabLP,tr:tabTR}[INS.tab](d,m);
  return bar+body};
-window.INSWA=function(id){var p=P(id);if(!p)return;var b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+(PS().name||D.shop)+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+(PS().name||D.shop)+'. Please pay it soon. Thank you.')))};
+window.INSWA=function(id){var p=P(id);if(!p)return;var b=bal(p);openWA(p,lbWaFoot((window.lbHi&&lbHi())?('नमस्ते '+p.name+', यह friendly reminder है। '+(PS().name||D.shop)+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।'):('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+(PS().name||D.shop)+'. Please pay it soon. Thank you. Hope you have a good day.')))};
 var _vPI=vPage;vPage=function(){return pg==='ins'?vIns():_vPI()};
 var _bnI=buildNav;buildNav=function(){_bnI();var n=$('nav');if(!n||n.querySelector('[data-ins]'))return;var b=document.createElement('button');b.setAttribute('data-ins','1');b.textContent='Insights';if(pg==='ins')b.className='on';b.onclick=function(){nav('ins')};var rp=Array.prototype.find.call(n.children,function(x){return x.textContent==='Reports'});n.insertBefore(b,rp||null)};
 var _vPmI=vPage;vPage=function(){var h=_vPmI();return pg==='more'&&typeof h==='string'?h.replace(/(<div class="mr" onclick="nav\('rep'\)">)/,'<div class="mr" onclick="nav(\'ins\')"><span>Insights</span><span class="mrc">›</span></div>$1'):h};
@@ -6500,7 +6500,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     sale:"🙏 Namaste {{partyName}},\nThank you for your purchase from {{businessName}}.\n\n🧾 Bill #{{invoiceNo}} · {{date}}\n{{items}}\n\nTotal: ₹{{total}}\nPaid: ₹{{paid}}\nBalance: ₹{{balance}}\n\nThank you! 🙏",
     paymentIn:"🙏 Namaste {{partyName}},\nWe have received your payment of ₹{{amount}}. Thank you!\nParty total balance: ₹{{balance}}\n— {{businessName}}",
     paymentOut:"🙏 Namaste {{partyName}},\nWe have paid you ₹{{amount}}.\nPlease confirm once you receive it. Thank you!\n— {{businessName}}",
-    reminder:"Hi {{partyName}}, this is a friendly reminder. You have ₹{{balance}} remaining with {{businessName}}. Please pay it soon. Thank you.",
+    reminder:"Hi {{partyName}}, this is a friendly reminder. You have ₹{{balance}} remaining with {{businessName}}. Please pay it soon. Thank you. Hope you have a good day.",
     saleReturn:"🙏 Namaste {{partyName}},\nYour returned items have been recorded.\n{{items}}\nReturn amount: ₹{{amount}}\nThank you!\n— {{businessName}}",
     purchase:"🙏 Namaste {{partyName}},\n{{transactionType}} #{{invoiceNo}} from {{businessName}}\n{{items}}\nTotal: ₹{{total}}\nThank you!",
     estimate:"🙏 Namaste {{partyName}},\nHere is your estimate #{{invoiceNo}} from {{businessName}}.\n{{items}}\nTotal: ₹{{total}}\nPlease let us know if you would like to proceed. Thank you!",
@@ -6535,7 +6535,7 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
     sale:"🙏 नमस्ते {{partyName}},\n{{businessName}} से खरीदारी के लिए धन्यवाद।\n\n🧾 बिल #{{invoiceNo}} · {{date}}\n{{items}}\n\nकुल: ₹{{total}}\nमिला: ₹{{paid}}\nबाकी: ₹{{balance}}\n\nधन्यवाद! 🙏",
     paymentIn:"🙏 नमस्ते {{partyName}},\nआपका ₹{{amount}} का भुगतान हमें मिल गया है। धन्यवाद!\nकुल बाकी बकाया: ₹{{balance}}\n— {{businessName}}",
     paymentOut:"🙏 नमस्ते {{partyName}},\nहमने आपको ₹{{amount}} भेज दिए हैं।\nकृपया मिलने पर बता दीजिए। धन्यवाद!\n— {{businessName}}",
-    reminder:"नमस्ते {{partyName}}, यह friendly reminder है। {{businessName}} के पास आपके ₹{{balance}} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।",
+    reminder:"नमस्ते {{partyName}}, यह friendly reminder है। {{businessName}} के पास आपके ₹{{balance}} बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।",
     saleReturn:"🙏 नमस्ते {{partyName}},\nआपका लौटाया सामान दर्ज कर लिया गया है।\n{{items}}\nवापसी राशि: ₹{{amount}}\nधन्यवाद!\n— {{businessName}}",
     purchase:"🙏 नमस्ते {{partyName}},\n{{businessName}} से {{transactionType}} #{{invoiceNo}}\n{{items}}\nकुल: ₹{{total}}\nधन्यवाद!",
     estimate:"🙏 नमस्ते {{partyName}},\n{{businessName}} से आपका अनुमान #{{invoiceNo}} भेज रहे हैं।\n{{items}}\nकुल: ₹{{total}}\nकृपया बताइए, क्या आप आगे बढ़ना चाहेंगे? धन्यवाद!",
@@ -6555,10 +6555,6 @@ PSYS += '\nMULTI-ITEM TRANSACTIONS: A single sale, purchase, return, estimate, o
       var value=data[key]==null?'':String(data[key]);
       t=t.split('{{'+key+'}}').join(value);
     });
-    if(k==='reminder'&&!/auto-generated|स्वतः|ignore कर|अनदेखा/i.test(t)){
-      var _hi=/[\u0900-\u097F]/.test(t)||(window.lbWaLang&&lbWaLang('reminder')==='hi');
-      t=t.replace(/\s+$/,'')+'\n\n'+(_hi?'यह एक auto-generated reminder है। यदि भुगतान हो गया है, तो कृपया इसे ignore कर दीजिए।':'This is an auto-generated reminder. If you have already paid, please ignore this message.');
-    }
     return window.lbWaFoot?lbWaFoot(t):t;
   }
   function linesText(lines){
@@ -22697,14 +22693,14 @@ function clip(s,n){s=String(s||'').trim();return s.length>n?s.slice(0,n).trim():
 function vnScript(p){
  var useHi=vnLang()==='hi';
  var b=bal(p),shop=clip((window.D&&D.shop)||'',40),name=clip(p.name,40),aw=amtWords(b,useHi),speak;
- if(useHi)speak='नमस्ते '+name+' जी, यह '+shop+' से friendly reminder है। आपके '+aw+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।';
- else speak='Hi '+name+', this is a friendly reminder from '+shop+'. You have '+aw+' remaining. Please pay it soon. Thank you.';
+ if(useHi)speak='नमस्ते '+name+' जी, यह '+shop+' से friendly reminder है। आपके '+aw+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।';
+ else speak='Hi '+name+', this is a friendly reminder from '+shop+'. You have '+aw+' remaining. Please pay it soon. Thank you. Hope you have a good day.';
  if(speak.length>340){ /* Google TTS takes ~200 chars per request: shorten, keep name+amount+shop */
   name=clip(name,22);shop=clip(shop,26);
-  speak=useHi?('नमस्ते '+name+' जी, यह '+shop+' से friendly reminder है। आपके '+aw+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।')
-            :('Hi '+name+', this is a friendly reminder from '+shop+'. You have '+aw+' remaining. Please pay it soon. Thank you.');}
- var wa=useHi?('नमस्ते '+p.name+', यह friendly reminder है। '+(D.shop||'')+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।')
-           :('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+(D.shop||'')+'. Please pay it soon. Thank you.');
+  speak=useHi?('नमस्ते '+name+' जी, यह '+shop+' से friendly reminder है। आपके '+aw+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।')
+            :('Hi '+name+', this is a friendly reminder from '+shop+'. You have '+aw+' remaining. Please pay it soon. Thank you. Hope you have a good day.');}
+ var wa=useHi?('नमस्ते '+p.name+', यह friendly reminder है। '+(D.shop||'')+' के पास आपके '+money(b)+' बाकी हैं। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।')
+           :('Hi '+p.name+', this is a friendly reminder. You have '+money(b)+' remaining with '+(D.shop||'')+'. Please pay it soon. Thank you. Hope you have a good day.');
  try{if(typeof lbWaFoot==='function')wa=lbWaFoot(wa)}catch(e){}
  return {bal:b,speak:speak,wa:wa,hi:useHi,lang:useHi?'hi':'en'}}
 function vnTtsUrl(s){return 'https://lazy-tts.chandwanisourabh.workers.dev/tts?tl='+(s.hi?'hi':'en-IN')+'&q='+encodeURIComponent(s.speak)}
@@ -23818,7 +23814,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v263 (3.62)';
+   d.textContent='Lazy Billing v264 (3.63)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26998,8 +26994,8 @@ if(typeof _vS98==='function'){
  window.__vnSimpleTest=function(){
    var hiLang=false;try{hiLang=(VN().lang==='hi')}catch(e){}
    var shop='';try{shop=(D&&D.shop)||''}catch(e){}
-   var txt=hiLang?('नमस्ते जी, यह '+shop+' से friendly reminder है। आपकी कुछ राशि बाकी है। कृपया जल्द भुगतान कर दीजिए। धन्यवाद।')
-                  :('Hi, this is a friendly reminder from '+shop+'. You have some amount remaining. Please pay it soon. Thank you.');
+   var txt=hiLang?('नमस्ते जी, यह '+shop+' से friendly reminder है। आपकी कुछ राशि बाकी है। कृपया जल्द भुगतान कर दीजिए। धन्यवाद। आशा है आपका दिन शुभ हो।')
+                  :('Hi, this is a friendly reminder from '+shop+'. You have some amount remaining. Please pay it soon. Thank you. Hope you have a good day.');
    var box=document.getElementById('vns_test_txt');if(box)box.textContent=txt;
    var a=document.getElementById('vns_test_audio');
    if(a){a.style.display='block';a.src='https://lazy-tts.chandwanisourabh.workers.dev/tts?tl='+(hiLang?'hi':'en-IN')+'&q='+encodeURIComponent(txt);
