@@ -449,7 +449,7 @@ function vBill(){
  if(last){var b=D.bills.find(function(x){return x.no===last});if(b)h+='<div class="ok">Bill #'+b.no+' saved. <button class="b" onclick="wa('+b.no+')">Send on WhatsApp</button></div>'}
  if(!D.parties.length||!D.items.length)return h+'<div class="card">First add at least one party (Parties tab) and one item (Stock tab).</div>';
  h+='<div class="card"><b>New bill</b><select onchange="draft.pid=this.value"><option value="">Select party</option>'+D.parties.map(function(p){return '<option value="'+p.id+'"'+(draft.pid===p.id?' selected':'')+'>'+esc(p.name)+'</option>'}).join('')+'</select>';
- h+='<select id="bi" onchange="var i=I(this.value);$(\'#br\').value=i?i.rate:\'\'"><option value="">Select item</option>'+D.items.map(function(i){return '<option value="'+i.id+'">'+esc(i.name)+' ('+i.qty+' '+esc(i.unit)+')</option>'}).join('')+'</select>';
+ h+='<select id="bi" onchange="var i=I(this.value);var pr=i&&window.lbPartyRate?lbPartyRate(i.name,i):null;$(\'#br\').value=i?(pr!=null?pr:i.rate):\'\'"><option value="">Select item</option>'+D.items.map(function(i){return '<option value="'+i.id+'">'+esc(i.name)+' ('+i.qty+' '+esc(i.unit)+')</option>'}).join('')+'</select>';
  h+='<div class="g"><input id="bq" type="number" inputmode="decimal" placeholder="Qty"><input id="br" type="number" inputmode="decimal" placeholder="Rate"></div><button class="s" onclick="addLine()">+ Add item</button>';
  var tot=0;
  draft.lines.forEach(function(l,k){tot+=l.amt;h+='<div class="row" style="margin-top:6px"><span>'+esc(l.name)+'<br><span class="mu">'+l.qty+' × '+l.rate+'</span></span><span>'+money(l.amt)+' <button class="s" onclick="draft.lines.splice('+k+',1);render()">✕</button></span></div>'});
@@ -562,7 +562,7 @@ function fillP(){
  if(p){if(p.phone){$('#bph').value=p.phone;draft.phone=p.phone}b.textContent='Existing party · balance '+money(bal(p))}
  else b.textContent=(draft.name||'').trim()?'New party, will be created when you save':'';
 }
-function fillI(v){var i=findI(v);if(i){$('#br').value=i.rate;$('#bu').value=i.unit}}
+function fillI(v){var i=findI(v);if(i){var pr=window.lbPartyRate?lbPartyRate(v,i):null;$('#br').value=(pr!=null?pr:i.rate);window.__lbAutoRate=+$('#br').value;$('#bu').value=i.unit}}
 function addLine2(){
  var n=$('#bi').value.trim(),q=+$('#bq').value,r=+$('#br').value;
  if(!n||!(q>0)||$('#br').value==='')return alert('Enter item name, qty and rate');
@@ -1527,7 +1527,7 @@ function printRep(){var k=rsel||'sale',o=rep(k);if(k==='pst'){return printStmt()
 /* ---- edit item lines inside the sale form ---- */
 function elnIn(k,f,v,t){return '<input class="eln" type="'+t+'" '+(t==='number'?'inputmode="decimal" ':'')+(f==='name'?'list="il" ':'')+'value="'+esc(String(v))+'" onfocus="this.select()" onchange="editLn('+k+",'"+f+"',this.value)\">"}
 function editLn(k,f,v){var l=draft.lines[k];if(!l)return;
- if(f==='name'){v=(v||'').trim();if(!v){draft.lines.splice(k,1);render();return}l.name=v;var i=findI(v);if(i){l.unit=i.unit||l.unit;l.rate=+i.rate||l.rate}}
+ if(f==='name'){v=(v||'').trim();if(!v){draft.lines.splice(k,1);render();return}l.name=v;var i=findI(v);if(i){l.unit=i.unit||l.unit;var pr=window.lbPartyRate?lbPartyRate(v,i):null;l.rate=(pr!=null?pr:(+i.rate||l.rate))}}
  else if(f==='unit'){l.unit=(v||'').trim()||'pcs'}
  else{l[f]=+v||0}
  l.amt=Math.round((+l.qty||0)*(+l.rate||0)*100)/100;
@@ -3812,7 +3812,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v266 (3.65)';window.LB_VERSION='v266 (3.65)';
+var APPV='Lazy Billing v267 (3.66)';window.LB_VERSION='v267 (3.66)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23848,7 +23848,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v266 (3.65)';
+   d.textContent='Lazy Billing v267 (3.66)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -26347,7 +26347,7 @@ document.addEventListener('keydown',function(e){if(e.target&&e.target.tagName===
   box.style.cssText='position:absolute;z-index:95;background:#fff;border:1.5px solid #c9cde0;border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.14);width:270px;max-width:92vw;font-size:13px;color:#1f2437';
   var html='';
   if(mine&&showParty)html+='<button type="button" data-rate="'+mine.rate+'" style="display:block;width:100%;text-align:left;background:#f4f6ff;border:1.5px solid #c9cde0;border-radius:10px;padding:9px 11px;margin:0 0 6px;font-size:14px;cursor:pointer"><b>Last rate for '+esc2(mine.party)+': Rs '+mine.rate+' · पिछला रेट Rs '+mine.rate+'</b>'+(mine.unit?'<small style="display:block;color:#7b8194;font-size:12px;margin-top:2px">per '+esc2(mine.unit)+' · प्रति '+esc2(mine.unit)+'</small>':'')+'</button>';
-  if(showTxn){html+='<div style="font-weight:700;margin:2px 2px 4px">Last 5 prices</div>';
+  if(showTxn&&!mine){html+='<div style="font-weight:700;margin:2px 2px 4px">Last 5 prices</div>';
   h.slice(0,5).forEach(function(x){
    var d=new Date(x.date),ds=isNaN(d)?'':d.toLocaleDateString('en-IN');
    html+='<button type="button" data-rate="'+x.rate+'" style="display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #e6e9f0;padding:7px 2px;font-size:13px;cursor:pointer"><span>'+esc2(x.party||'—')+'<small style="display:block;color:#7b8194">'+ds+'</small></span><b>Rs '+x.rate+'</b></button>';
@@ -30156,6 +30156,65 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
  function clean(){document.querySelectorAll('table.fit1,table.fit2,table.fit3').forEach(function(t){t.classList.remove('fit1','fit2','fit3');t.style.zoom='';});}
  clean();setTimeout(clean,800);setTimeout(clean,3000);
 }catch(e){}})();</script>
+<script id="fix-v267-party-rate">
+/* v267: party ne pehle ye item liya hai toh usi party ka purana (last) rate
+   bill me automatic aayega — item ka default rate (jo last sale se badal
+   jata hai, matlab kisi aur party ka rate) nahi. Party history ho toh
+   Last 5 popup bhi nahi dikhta (fix-v95 me !mine). */
+(function(){
+ window.lbPartyRate=function(itemName,item){
+  try{
+   if(typeof D==='undefined'||!D.bills)return null;
+   try{if(typeof PS==='function'&&PS().lastRate===0)return null}catch(e){}
+   var bn=document.getElementById('bn');
+   var pn=((bn&&bn.value)||(typeof draft!=='undefined'&&draft.name)||'').trim();
+   if(!pn||pn.toLowerCase()==='cash sale')return null;
+   var p=(typeof findP==='function')?findP(pn):null;
+   var k=String(itemName||(item&&item.name)||'').trim().toLowerCase(); if(!k)return null;
+   var unit=item?(item.unit||''):'';
+   var bills=D.bills.filter(function(b){return b&&!b.x&&!(typeof draft!=='undefined'&&draft.edit&&b.no===draft.edit)})
+     .sort(function(a,b){return (b.date||0)-(a.date||0)});
+   for(var bi=0;bi<bills.length;bi++){
+    var b=bills[bi];
+    var mine=p?(b.pid===p.id):false;
+    if(!mine){
+     var bpn=String(b.pname||'').trim().toLowerCase();
+     if(bpn&&bpn===pn.toLowerCase())mine=true;
+     else if(p&&b.pid===p.id)mine=true;
+    }
+    if(!mine)continue;
+    var lines=b.lines||[];
+    for(var li=lines.length-1;li>=0;li--){
+     var l=lines[li]; if(!l||!(+l.rate>0))continue;
+     var sameItem=(item&&l.iid&&l.iid===item.id)||String(l.name||'').trim().toLowerCase()===k;
+     if(!sameItem)continue;
+     if(unit&&l.unit&&String(l.unit).trim().toLowerCase()!==String(unit).trim().toLowerCase())continue;
+     return +l.rate;
+    }
+   }
+   return null;
+  }catch(e){return null}
+ };
+ /* Party item ke BAAD chuni jaye toh bhi purana rate aa jaye —
+    sirf tab jab rate haath se badla na gaya ho (khaali / item rate /
+    pehle auto aaya rate ho). */
+ document.addEventListener('input',function(e){
+  try{
+   if(!e.target||e.target.id!=='bn')return;
+   var bi=document.getElementById('bi'),br=document.getElementById('br');
+   if(!bi||!br||!bi.value.trim())return;
+   var i=(typeof findI==='function')?findI(bi.value):null; if(!i)return;
+   var cur=br.value.trim();
+   var untouched=(cur===''||+cur===+i.rate||(window.__lbAutoRate!=null&&+cur===+window.__lbAutoRate));
+   if(!untouched)return;
+   var pr=window.lbPartyRate(bi.value,i);
+   var nv=(pr!=null?pr:i.rate);
+   if(+cur!==+nv){br.value=nv;window.__lbAutoRate=+nv;
+     br.dispatchEvent(new Event('input',{bubbles:true}));}
+  }catch(x){}
+ });
+})();
+</script>
 </body>
 
 </html>
