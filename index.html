@@ -3812,7 +3812,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v265 (3.64)';window.LB_VERSION='v265 (3.64)';
+var APPV='Lazy Billing v266 (3.65)';window.LB_VERSION='v266 (3.65)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23848,7 +23848,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v265 (3.64)';
+   d.textContent='Lazy Billing v266 (3.65)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -28386,6 +28386,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
      3) Delete cap: ek round max 50, din bhar kul max 100 (round me ginna,
         queue samet). 20 se zyada par pehle Drive safety backup (round gate). */
   var DEL_ROUND_CAP=50,DEL_DAY_CAP=100,DEL_BACKUP_AT=20;
+  /* v266: purana tombstone (24h se purana delete) cap/backup me nahi ginega */
+  function isOldDel(r,now){return !!(r&&r.deleted&&(+r.rec_u||0)<(now||Date.now())-864e5)}
   function diff(D,base,now,opts){
     now=now||Date.now();opts=opts||{};
     /* v198: marker se purani/barabar local copy yahi hata do, warna Drive se
@@ -28453,14 +28455,14 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
        round me max DEL_ROUND_CAP, aur round din-bhar ki allowance deta hai
        (opts.delAllowance, queue samet ginna round me hota hai). Zyada delete
        held rahenge — local tombstone bacha rahega, agle din jayenge. */
-    var delRows=rows.filter(function(r){return r.deleted});
+    var delRows=rows.filter(function(r){return r.deleted&&!isOldDel(r,now)});
     var allowance=opts.delAllowance==null?DEL_ROUND_CAP:Math.max(0,Math.min(DEL_ROUND_CAP,opts.delAllowance));
     var heldDeletes=0,heldDeleteKeys=[];
     if(delRows.length>allowance){
       heldDeletes=delRows.length-allowance;
       heldDeleteKeys=delRows.slice(allowance).map(function(r){return r.coll+'/'+r.rec_id});
       var kept=0;
-      rows=rows.filter(function(r){if(!r.deleted)return true;kept++;return kept<=allowance});
+      rows=rows.filter(function(r){if(!r.deleted||isOldDel(r,now))return true;kept++;return kept<=allowance});
       try{console.warn('[personal-sync] delete cap: held',heldDeletes)}catch(e){}
     }
     if(healNeeded){
@@ -28481,7 +28483,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     var allowance=opts.delAllowance==null?DEL_ROUND_CAP:Math.max(0,Math.min(DEL_ROUND_CAP,opts.delAllowance));
     var held=[],keptDel=0,appliedDel=0;
     rows=(rows||[]).filter(function(r){
-      if(!r.deleted)return true;
+      if(!r.deleted||isOldDel(r,opts.now))return true;
       keptDel++;
       if(keptDel<=allowance){appliedDel++;return true}
       held.push(r);return false;
@@ -28551,7 +28553,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   }
 
   var Core={MASTER:MASTER,KNOWN:KNOWN,hash:hash,colsOf:colsOf,snapshot:snapshot,diff:diff,applyRemote:applyRemote,baseFromRows:baseFromRows,
-    DEL_ROUND_CAP:DEL_ROUND_CAP,DEL_DAY_CAP:DEL_DAY_CAP,DEL_BACKUP_AT:DEL_BACKUP_AT};
+    DEL_ROUND_CAP:DEL_ROUND_CAP,DEL_DAY_CAP:DEL_DAY_CAP,DEL_BACKUP_AT:DEL_BACKUP_AT,isOldDel:isOldDel};
   root.LBPSCore=Core;
   if(typeof module!=='undefined'&&module.exports){module.exports=Core;return;}
   if(!root.document)return;
@@ -28586,14 +28588,14 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     });
   }
   function persist(){
-    return idb('put',{base:state.base,cursor:state.cursor,queue:state.queue,seeded:state.seeded,delLog:state.delLog,heldDel:state.heldDel}).catch(function(){});
+    return idb('put',{base:state.base,cursor:state.cursor,queue:state.queue,seeded:state.seeded,delLog:state.delLog,delLogV:266,heldDel:state.heldDel}).catch(function(){});
   }
   function restore(){
     return idb('get').then(function(v){
       if(v&&typeof v==='object'){
         state.base=v.base||{};state.cursor=v.cursor||state.cursor;
         state.queue=Array.isArray(v.queue)?v.queue:[];
-        state.delLog=Array.isArray(v.delLog)?v.delLog:[];
+        state.delLog=(Array.isArray(v.delLog)&&v.delLogV===266)?v.delLog:[];
         state.heldDel=Array.isArray(v.heldDel)?v.heldDel:[];
         state.seeded=!!v.seeded;
       }
@@ -28741,7 +28743,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       /* GUARD-3 queue samet cap: queue ke delete bhi allowance me ginnege */
       var heldPush=0,keptPushDel=0;
       rows=rows.filter(function(r){
-        if(!r.deleted)return true;
+        if(!r.deleted||isOldDel(r))return true;
         keptPushDel++;
         if(keptPushDel<=remainAllow)return true;
         heldPush++;return false;
@@ -28763,12 +28765,12 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
         else status('synced, no changes');
         return afterRound();
       }
-      var pushDel=rows.filter(function(r){return r.deleted}).length;
-      var totalDel=pushDel+heldPush+(d.heldDeletes||0)+state.heldDel.length;
+      var pushDel=rows.filter(function(r){return r.deleted&&!isOldDel(r)}).length;
+      var totalDel=pushDel+heldPush+(d.heldDeletes||0)+state.heldDel.filter(function(r){return !isOldDel(r)}).length;
       var pushKeys={};
-      rows.forEach(function(r){if(r.deleted)pushKeys[r.coll+'/'+r.rec_id]=1});
+      rows.forEach(function(r){if(r.deleted&&!isOldDel(r))pushKeys[r.coll+'/'+r.rec_id]=1});
       (d.heldDeleteKeys||[]).forEach(function(k){pushKeys[k]=1});
-      (state.heldDel||[]).forEach(function(r){pushKeys[r.coll+'/'+r.rec_id]=1});
+      (state.heldDel||[]).forEach(function(r){if(!isOldDel(r))pushKeys[r.coll+'/'+r.rec_id]=1});
       pushKeys=Object.keys(pushKeys);
       var pushGate=(pushDel>0&&totalDel>DEL_BACKUP_AT&&root.lbDriveSafetyBackup)
         ?((root.lbDriveSafetyDone&&root.lbDriveSafetyDone(pushKeys))||status('bahut saare delete: pehle Drive safety backup ban raha hai'),root.lbDriveSafetyBackup('pre-mass-delete',false,pushKeys))
@@ -28781,7 +28783,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
       if(!pushList.length)return afterRound();
       status('pushing '+pushList.length+' changed record(s)');
       return pushRows(pushList).then(function(res){
-        noteDeletes(res.accepted.filter(function(r){return r.deleted}).length);
+        noteDeletes(res.accepted.filter(function(r){return r.deleted&&!isOldDel(r)}).length);
         res.accepted.forEach(function(r){
           state.base[r.coll+'/'+r.rec_id]={coll:r.coll,rec_id:r.rec_id,rec_u:r.rec_u,deleted:r.deleted,hash:r.hash};
         });
@@ -28802,8 +28804,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     }
     return pullAll().then(function(remote){
       var pullKeys={};
-      (remote||[]).forEach(function(r){if(r.deleted)pullKeys[r.coll+'/'+r.rec_id]=1});
-      (state.heldDel||[]).forEach(function(r){pullKeys[r.coll+'/'+r.rec_id]=1});
+      (remote||[]).forEach(function(r){if(r.deleted&&!isOldDel(r))pullKeys[r.coll+'/'+r.rec_id]=1});
+      (state.heldDel||[]).forEach(function(r){if(!isOldDel(r))pullKeys[r.coll+'/'+r.rec_id]=1});
       pullKeys=Object.keys(pullKeys);
       var delN=pullKeys.length;
       var bigPull=delN>DEL_BACKUP_AT;
