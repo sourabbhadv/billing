@@ -2150,7 +2150,7 @@ vBill2=function(){
 function pendRead(){var n=($('#bi')||{value:''}).value.trim(),q=+(($('#bq')||{}).value)||0,rv=($('#br')||{value:''}).value;return {n:n,q:q,rv:rv,r:+rv||0}}
 function pendAmt(){var x=pendRead();return x.n&&x.q>0&&x.rv!==''?x.q*x.r:0}
 function subTot(){var s=0;draft.lines.forEach(function(l){s+=l.amt});return s+pendAmt()}
-function flushPend(){var x=pendRead();if(!x.n&&!x.q&&x.rv==='')return true;if(!x.n||!(x.q>0)||x.rv===''){alert('The last item row is half filled. Fill item name, qty and rate, or clear it.');return false}
+function flushPend(){var x=pendRead();if(!x.n&&!x.q&&x.rv==='')return true;if(!isM()&&x.n){var _it=findI(x.n);if(x.rv===''&&_it){var _pr=window.lbPartyRate?lbPartyRate(x.n,_it):null;x.r=_pr!=null?_pr:(+_it.rate||0);x.rv=String(x.r)}if(!(x.q>0)&&x.rv!=='')x.q=1}if(!x.n||!(x.q>0)||x.rv===''){alert('The last item row is half filled. Fill item name, qty and rate, or clear it.');return false}
  draft.lines.push({name:x.n,unit:($('#bu').value||'').trim()||'pcs',qty:x.q,rate:x.r,amt:x.q*x.r,nowq:Math.min(+(($('#bs')||{}).value)||0,x.q)});
  ['bi','bq','bu','br','bs'].forEach(function(i){var e=$('#'+i);if(e)e.value=''});var k=$('#bk');if(k)k.checked=false;return true}
 function doSave(){if(!flushPend())return;if(!draft.lines.length)return alert('Add at least one item first');draft.edit?saveEdit():saveBill2()}
@@ -3812,7 +3812,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v267 (3.66)';window.LB_VERSION='v267 (3.66)';
+var APPV='Lazy Billing v268 (3.67)';window.LB_VERSION='v268 (3.67)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -4397,7 +4397,7 @@ function dkTs(o){var x=o&&o.dt?new Date(o.dt+'T'+(o.tm||'00:00')).getTime():0;re
 function dkGrid(cols,rows,entry,foot){return '<div class="dkg"><table><thead><tr><th style="width:44px"></th>'+cols.map(function(c){return '<th'+(c[2]?' class="n"':'')+(c[1]?' style="width:'+c[1]+'px"':'')+'>'+c[0]+'</th>'}).join('')+'<th style="width:44px"></th></tr></thead><tbody>'+rows+entry+'</tbody><tfoot>'+foot+'</tfoot></table></div>'}
 function dkDDesc(k,v){if(ddraft&&ddraft.lines[k])ddraft.lines[k].desc=v}
 /* ---- documents: estimate, sale order, challan, purchase, purchase return ---- */
-function dkDocFlush(){var a=$('#dit');if(!a)return true;var n=a.value.trim(),q=+$('#dqt').value,rv=$('#drt').value;if(!n&&!q&&rv==='')return true;if(!n||!(q>0)||rv==='')return alert('The last item row is half filled. Fill item name, qty and rate, or clear it.'),false;
+function dkDocFlush(){var a=$('#dit');if(!a)return true;var n=a.value.trim(),q=+$('#dqt').value,rv=$('#drt').value;if(!n&&!q&&rv==='')return true;if(n&&!(q>0)&&rv!=='')q=1;if(!n||!(q>0)||rv==='')return alert('The last item row is half filled. Fill item name, qty and rate, or clear it.'),false;
  var lc=(($('#dlc')||{}).value||'').trim(),ds=(($('#dds')||{}).value||'').trim(),l={name:n,unit:$('#dut').value.trim()||'pcs',qty:q,rate:+rv,amt:q*(+rv),loc:(ddraft.t==='pur'&&lc&&lc!==(ddraft.gd||''))?lc:''};if(ds)l.desc=ds;ddraft.lines.push(l);['dit','dqt','dut','drt','dlc','dds'].forEach(function(i){var e=$('#'+i);if(e)e.value=''});return true}
 function dkDocThen(fn){if(!dkDocFlush())return;var e=ddraft.edit,n0=D.docs.length;saveDoc();var d=e?docById(e):(D.docs.length>n0?D.docs[D.docs.length-1]:null);if(d)fn(d)}
 function dkPaidInput(el){ddraft.paid=el.value;var t2=0;ddraft.lines.forEach(function(l){t2+=l.amt});t2=Math.max(t2-(+ddraft.disc||0),0);var e=document.getElementById('dpdue');if(e)e.textContent=(e.id==='dpdue'&&window.isM&&isM()?'Balance due: ':'')+money(Math.max(t2-(+el.value||0),0));
@@ -4423,7 +4423,7 @@ var _vdfM=vDocForm;vDocForm=function(){return isM()?_vdfM.apply(this,arguments):
 var _adlM=addDocLine;addDocLine=function(){if(isM())return _adlM.apply(this,arguments);if(dkDocFlush()){render();setTimeout(function(){var e=$('#dit');if(e)e.focus()},0)}};
 var _sdDK2=saveDoc;saveDoc=function(){if(isM())return _sdDK2.apply(this,arguments);if(!dkDocFlush())return;var dd=ddraft,x=dkTs(dd),e=dd&&dd.edit,n0=D.docs.length;_sdDK2.apply(this,arguments);if(x){var doc=e?docById(e):(D.docs.length>n0?D.docs[D.docs.length-1]:null);if(doc){doc.date=x;D.pays.forEach(function(y){if(y.dn===doc.id)y.date=x});save()}}};
 /* ---- sale return ---- */
-function dkRetFlush(){var a=$('#rit');if(!a)return true;var n=a.value.trim(),q=+$('#rqt').value,rv=$('#rrt').value;if(!n&&!q&&rv==='')return true;if(!n||!(q>0)||rv==='')return alert('The last item row is half filled. Fill item name, qty and rate, or clear it.'),false;
+function dkRetFlush(){var a=$('#rit');if(!a)return true;var n=a.value.trim(),q=+$('#rqt').value,rv=$('#rrt').value;if(!n&&!q&&rv==='')return true;if(n&&!(q>0)&&rv!=='')q=1;if(!n||!(q>0)||rv==='')return alert('The last item row is half filled. Fill item name, qty and rate, or clear it.'),false;
  var ds=(($('#rds')||{}).value||'').trim(),l={name:n,unit:$('#rut').value.trim()||'pcs',qty:q,rate:+rv,amt:q*(+rv)};if(ds)l.desc=ds;rdraft.lines.push(l);['rit','rqt','rut','rrt','rds'].forEach(function(i){var e=$('#'+i);if(e)e.value=''});return true}
 function dkRet(){var tot=0,qt=0,rows='';if(rdraft.dt===undefined){var z=dkDT(0);rdraft.dt=z.dt;rdraft.tm=z.tm}
  rdraft.lines.forEach(function(l,k){tot+=l.amt;qt+=+l.qty||0;rows+='<tr><td class="rn"><span class="no">'+(k+1)+'</span><button type="button" class="tr" title="Click delete icon to delete row" onclick="rdraft.lines.splice('+k+',1);render()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7"/></svg></button></td><td style="padding:0 10px">'+esc(l.name)+'</td><td style="padding:0 10px;width:200px">'+esc(l.desc||'')+'</td><td style="padding:0 10px;width:100px">'+l.qty+'</td><td style="padding:0 10px;width:110px">'+esc(l.unit)+'</td><td class="n" style="width:130px;padding-right:12px">'+l.rate+'</td><td class="n" style="width:130px;padding-right:12px">'+money(l.amt)+'</td><td></td></tr>'});
@@ -8016,7 +8016,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   var b=bl(n);if(!b)return;viewB=null;
   var ti=-1;try{ti=DKT.findIndex(function(d){return d&&d.edit===n})}catch(e){}
   if(ti>=0){draft=DKT[ti];DKA=ti;form=true;tab='bill';last=null;return render()}
-  ROS['b'+n]=1;
+  /* v268: bill seedha Edit Sale me khulta hai, pehle locked view + Edit button nahi (cancelled bill phir bhi locked) */
   var x=b.x;b.x=0;try{editBill(n)}finally{b.x=x}
   render()}
  function openDocRO(id){
@@ -23848,7 +23848,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v267 (3.66)';
+   d.textContent='Lazy Billing v268 (3.67)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
