@@ -1649,7 +1649,10 @@ var PFILT='all';
 function pFilt(p){return PFILT==='rec'?bal(p)>0.009:PFILT==='pay'?bal(p)<-0.009:true}
 function pChip(){return PFILT==='all'?'':'<div class="chip"><span>Showing only: <b>'+(PFILT==='rec'?'Parties who will pay you':'Parties you have to pay')+'</b></span><button class="s" onclick="PFILT=\'all\';render()">Show all</button></div>'}
 var _nav4=nav;nav=function(k){if(k==='party')PFILT='all';_nav4(k)};
-function homeGo(n){if(n===1){nav('party');PFILT='rec';setPSort('hi')}else if(n===2){nav('party');PFILT='pay';setPSort('lo')}else if(n===3)openRep('sgraph');else if(n===4)nav('pur');else if(n===5)nav('items')}
+function homeGo(n){if(n===1||n===2){/* v273: pehle poori party list do baar render hoti thi (nav + sort) — You'll Get tap freeze. Ab pehla render roko, sort ke saath ek hi render. */
+  var _r=render;render=function(){};try{nav('party')}finally{render=_r}
+  PFILT=n===1?'rec':'pay';setPSort(n===1?'hi':'lo')}
+ else if(n===3)openRep('sgraph');else if(n===4)nav('pur');else if(n===5)nav('items')}
 var _vH4=vHome;vHome=function(){var h=_vH4();
  h=h.replace('<div class="stat"><span class="mu">Total Receivable','<div class="stat clk" onclick="homeGo(1)"><span class="mu">Total Receivable').replace('<div class="stat"><span class="mu">Total Payable','<div class="stat clk" onclick="homeGo(2)"><span class="mu">Total Payable')
  .replace('<div class="card"><div class="row"><div><span class="mu">Total Sale (this month)','<div class="card clk" onclick="homeGo(3)"><div class="row"><div><span class="mu">Total Sale (this month)')
@@ -2118,8 +2121,9 @@ flt=function(v){v=String(v).toLowerCase().trim();var d=dg(v),nm=null;if(d.length
 var _fl5=fillP;
 fillP=function(){var p=findP(draft.name);if(p&&dg(draft.name).length>=6&&!/[a-z]/i.test(draft.name)){draft.name=p.name;var e=$('#bn');if(e)e.value=p.name}_fl5()};
 function decoPL(){
+ if(!document.querySelector('datalist'))return;
  var M={};D.parties.forEach(function(p){M[p.name.trim().toLowerCase()]=p.phone||''});
- document.querySelectorAll('datalist').forEach(function(l){l.querySelectorAll('option').forEach(function(o){var ph=M[String(o.value).trim().toLowerCase()];if(ph)o.label=o.value+' · '+ph})});
+ document.querySelectorAll('datalist').forEach(function(l){l.querySelectorAll('option').forEach(function(o){var ph=M[String(o.value).trim().toLowerCase()];if(ph&&o.dataset.lbph!==ph){o.dataset.lbph=ph;o.label=o.value+' · '+ph}})});
  var b=$('#bph');
  if(b){b.removeAttribute('list');if(b.dataset)delete b.dataset.dl;b.setAttribute('autocomplete','off');b.setAttribute('inputmode','tel')}
 }
@@ -2381,7 +2385,7 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   box.className='';box.dataset.k='';if(window.innerWidth<900||(!it&&!pt))return;
   box.className='dk';box.dataset.k=it?'i':'p';
   var hd=it?'<div class="sugh dkh"><span class="n">'+M.length+' item'+(M.length>1?'s':'')+'</span><span class="c1">SALE PRICE</span><span class="c2">STOCK</span></div>':'<div class="sugh dkh"><span class="n">'+M.length+' part'+(M.length>1?'ies':'y')+'</span><span class="c2">PARTY BALANCE</span></div>';
-  var rows=M.map(function(m){
+  var rows=M.slice(0,80).map(function(m){
    if(it){var n=parseFloat(m.s)||0,u=String(m.s||'').replace(/^\s*-?[\d.]+\s*/,'');
     return '<div class="dkr" data-v="'+esc(m.v)+'"><span class="n">'+esc(m.v)+'</span><span class="c1">'+(m.p!=null&&m.p!==''?fN(+m.p):'')+'</span><span class="c2" style="color:'+(n>0?'#16a36a':'#e5484d')+'">'+(n<0?'-':'')+fN(n)+(u?' <small>'+esc(u)+'</small>':'')+'</span></div>'}
    var ph=(m.l&&m.l.indexOf(m.v+' · ')===0)?m.l.slice(m.v.length+3):'',b=parseFloat(m.b)||0;
@@ -2409,7 +2413,7 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   M.sort(function(x,y){return x.k-y.k||(x.v<y.v?-1:x.v>y.v?1:0)});
   if(!M.length||(M.length===1&&M[0].v.toLowerCase()===q)){hide();return}
   cur=inp;
-  box.innerHTML='<div class="sugh">'+(q?M.length+' found · '+M.length+' मिले':'All '+M.length+' · type to search · टाइप करके खोजें')+'</div>'+M.map(function(m){var tx=(m.l&&m.l!==m.v&&m.l.indexOf(m.v)===0)?m.l:m.v;return '<div data-v="'+esc(m.v)+'" style="padding:12px 14px;border-bottom:1px solid var(--k39,#eef0f5);font-size:16px;cursor:pointer">'+esc(tx)+stkSub(m.s)+'</div>'}).join('')+'<div class="sugft"><span>'+M.length+' item'+(M.length>1?'s':'')+' · scroll</span><b data-d="-1">▲</b><b data-d="1">▼</b></div>';
+  box.innerHTML='<div class="sugh">'+(q?M.length+' found · '+M.length+' मिले':'All '+M.length+' · type to search · टाइप करके खोजें')+'</div>'+M.slice(0,80).map(function(m){var tx=(m.l&&m.l!==m.v&&m.l.indexOf(m.v)===0)?m.l:m.v;return '<div data-v="'+esc(m.v)+'" style="padding:12px 14px;border-bottom:1px solid var(--k39,#eef0f5);font-size:16px;cursor:pointer">'+esc(tx)+stkSub(m.s)+'</div>'}).join('')+'<div class="sugft"><span>'+M.length+' item'+(M.length>1?'s':'')+' · scroll</span><b data-d="-1">▲</b><b data-d="1">▼</b></div>';
   dkBox(M);var ft=box.lastChild;
   box.style.display='block';sIdx=-1;if(box.scrollHeight<=box.clientHeight+2)ft.style.display='none';
   try{var rr=inp.getBoundingClientRect(),vv2=window.visualViewport,vb=vv2?vv2.offsetTop+vv2.height:innerHeight;
@@ -2444,14 +2448,15 @@ function stkSub(t){if(t==null||t==='')return '';var n=parseFloat(t);return '<div
 function stkPr(i){return String(Math.round((+i.rate||0)*100)/100)}
 function stkBal(p){try{return Math.round((+bal(p)||0)*100)/100}catch(e){return 0}}
 function stkKey(){return D.items.length+'|'+D.items.reduce(function(a,i){return a+(+i.qty||0)},0)}
-function sgList(id,html,key){var l=document.getElementById(id);if(!l){l=document.createElement('datalist');l.id=id;document.body.appendChild(l)}if(l.dataset.k!==key){l.dataset.k=key;l.innerHTML=html}}
+function sgList(id,html,key){var l=document.getElementById(id);if(!l){l=document.createElement('datalist');l.id=id;document.body.appendChild(l)}if(l.dataset.k!==key){l.dataset.k=key;l.innerHTML=(typeof html==='function'?html():html)}}
 var _su10=sugUp;
 sugUp=function(){_su10();
  var q=[].slice.call(document.querySelectorAll('input[placeholder*="earch"]')).filter(function(i){return !i.dataset.dl});
  if(!q.length)return;
  var needI=q.some(function(i){return /item/i.test(i.placeholder)});
- sgList('sgP',D.parties.map(function(p){return '<option value="'+esc(p.name)+'" label="'+esc(p.name+(p.phone?' · '+p.phone:''))+'" data-b="'+stkBal(p)+'">'}).join(''),D.parties.length+'|'+D.parties.reduce(function(n,p){return n+(p.phone?1:0)},0)+'|'+D.parties.reduce(function(n,p){return n+stkBal(p)},0));
- if(needI)sgList('sgI',D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join(''),stkKey());
+ /* v273 speed: list ki HTML sirf tab banao jab key badli ho; pehle har render par 2000 options ki string banti thi */
+ sgList('sgP',function(){return D.parties.map(function(p){return '<option value="'+esc(p.name)+'" label="'+esc(p.name+(p.phone?' · '+p.phone:''))+'" data-b="'+stkBal(p)+'">'}).join('')},D.parties.length+'|'+D.parties.reduce(function(n,p){return n+(p.phone?1:0)},0)+'|'+Math.round(D.parties.reduce(function(n,p){return n+stkBal(p)},0)*100));
+ if(needI)sgList('sgI',function(){return D.items.map(function(i){return '<option value="'+esc(i.name)+'" data-s="'+esc(stkTxt(i))+'" data-p="'+esc(stkPr(i))+'">'}).join('')},stkKey());
  q.forEach(function(i){i.dataset.dl=/item/i.test(i.placeholder)?'sgI':'sgP';i.setAttribute('autocomplete','off')})};
 
 /* ---------- LISTS SCROLL INSIDE THEIR OWN BOX (like old software) + BACK FROM SETTINGS TABS ---------- */
@@ -3816,7 +3821,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v272 (3.71)';window.LB_VERSION='v272 (3.71)';
+var APPV='Lazy Billing v273 (3.72)';window.LB_VERSION='v273 (3.72)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -7737,30 +7742,45 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
    if(live&&old.length>200)setTimeout(function(){if(prune())save()},5000);
    return true
   }catch(e){return false}}
+ /* v273 speed: pehle har save ke 600ms baad saare records ek saath stringify hote the
+    (9000 bills + 8000 payments...) — tap ke beech screen freeze. Ab ek-ek collection
+    idle time me, hisaab bilkul wahi, sirf tukdo me. */
+ var RUNNING=0,AGAIN=0;
+ function idle(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:2500});else setTimeout(fn,900)}
  function run(){
   AT=null;
+  if(RUNNING){AGAIN=1;return}
   try{
    if(!D||!D.parties)return;
    if(!PREV.bills){base();return}
    D.acts=D.acts||[];
    if(prune())save();
-   var ev=[];
-   COL.forEach(function(c){
-    var cur=jsonOf(c),old=PREV[c]||{};
-    Object.keys(cur).forEach(function(id){if(old[id]===undefined)ev.push({c:c,a:'add',n:JSON.parse(cur[id])});else if(old[id]!==cur[id])ev.push({c:c,a:'edit',o:JSON.parse(old[id]),n:JSON.parse(cur[id])})});
-    Object.keys(old).forEach(function(id){if(cur[id]===undefined)ev.push({c:c,a:'del',o:JSON.parse(old[id])})});
-    PREV[c]=cur});
-   var sj=setJ();if(SETP!==sj){try{ev.push({c:'set',a:'edit',o:JSON.parse(SETP||'{}').ps,n:JSON.parse(sj).ps})}catch(e){}SETP=sj}
-   if(!ev.length)return;
-   var main=ev.some(function(e){return e.c==='bills'||e.c==='docs'||e.c==='pays'}),n0=D.acts.length;
-   if(ev.length>40){
-    var cnt={add:0,edit:0,del:0};ev.forEach(function(e){cnt[e.a]=(cnt[e.a]||0)+1});
-    entry('bulk','bulk','Bulk change: '+ev.length+' records at once (import, restore or sync)',['Added: '+cnt.add,'Edited: '+cnt.edit,'Deleted: '+cnt.del])}
-   else ev.forEach(function(e){var x=describe(e,main);if(x)entry(x.a,x.c,x.s,x.ch)});
-   if(D.acts.length>8000){D.acts.sort(function(a,b){return a.t-b.t});D.acts.splice(0,D.acts.length-8000)}
-   if(D.acts.length!==n0)save()
-  }catch(e){try{console.error('activity',e)}catch(_){}}}
- function sched(){if(!AT)AT=setTimeout(run,600)}
+   RUNNING=1;
+   var ev=[],qi=0;
+   function step(){
+    try{
+     if(qi<COL.length){
+      var c=COL[qi++];
+      var cur=jsonOf(c),old=PREV[c]||{};
+      Object.keys(cur).forEach(function(id){if(old[id]===undefined)ev.push({c:c,a:'add',n:JSON.parse(cur[id])});else if(old[id]!==cur[id])ev.push({c:c,a:'edit',o:JSON.parse(old[id]),n:JSON.parse(cur[id])})});
+      Object.keys(old).forEach(function(id){if(cur[id]===undefined)ev.push({c:c,a:'del',o:JSON.parse(old[id])})});
+      PREV[c]=cur;
+      idle(step);return}
+     var sj=setJ();if(SETP!==sj){try{ev.push({c:'set',a:'edit',o:JSON.parse(SETP||'{}').ps,n:JSON.parse(sj).ps})}catch(e){}SETP=sj}
+     RUNNING=0;
+     if(ev.length){
+      var main=ev.some(function(e){return e.c==='bills'||e.c==='docs'||e.c==='pays'}),n0=D.acts.length;
+      if(ev.length>40){
+       var cnt={add:0,edit:0,del:0};ev.forEach(function(e){cnt[e.a]=(cnt[e.a]||0)+1});
+       entry('bulk','bulk','Bulk change: '+ev.length+' records at once (import, restore or sync)',['Added: '+cnt.add,'Edited: '+cnt.edit,'Deleted: '+cnt.del])}
+      else ev.forEach(function(e){var x=describe(e,main);if(x)entry(x.a,x.c,x.s,x.ch)});
+      if(D.acts.length>8000){D.acts.sort(function(a,b){return a.t-b.t});D.acts.splice(0,D.acts.length-8000)}
+      if(D.acts.length!==n0)save()}
+     if(AGAIN){AGAIN=0;sched()}
+    }catch(e){RUNNING=0;try{console.error('activity',e)}catch(_){}}}
+   step();
+  }catch(e){RUNNING=0;try{console.error('activity',e)}catch(_){}}}
+ function sched(){if(!AT)AT=setTimeout(function(){AT=null;idle(run)},600)}
  if(typeof save==='function'){var _s=save;save=function(){var r=_s.apply(this,arguments);sched();return r}}
  ['upsert','upsertRaw'].forEach(function(fn){var o=window[fn];if(typeof o!=='function')return;window[fn]=function(c,id,data){var r=o.apply(this,arguments);try{if(PREV[c]&&D[c]){var x=D[c].find(function(q){return q&&q.id===id});if(x)PREV[c][id]=JSON.stringify(x)}}catch(e){}return r}});
  try{if(D){D.acts=D.acts||[];if(typeof COLS!=='undefined'&&COLS.indexOf('acts')<0)COLS.push('acts');base()}}catch(e){}
@@ -8162,12 +8182,13 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
  function localSnap(force,tag){
   if(!hasData()&&!tag)return Promise.resolve(false);
   if(!force&&!tag&&Date.now()-lastSnap<30*60*1000)return Promise.resolve(false);
-  lastSnap=Date.now();var s=full(),cur=(D.bills||[]).length;
+  lastSnap=Date.now();var cur=(D.bills||[]).length;
   var key=tag?(today()+'-'+tag+'-'+Date.now()):today();
   var pre=tag?Promise.resolve(null):tx('snaps','readonly',function(st){return st.get(today())}).catch(function(){return null});
   return pre.then(function(ex){
    /* a wiped/smaller data set must never overwrite today's bigger copy */
    if(ex&&(ex.bills||0)>cur+Math.max(5,Math.ceil((ex.bills||0)*0.02)))return false;
+   var s=full();
    return tx('snaps','readwrite',function(st){return st.put({day:key,ts:Date.now(),size:s.length,bills:cur,data:s})})
     .then(function(){return tx('snaps','readonly',function(st){return st.getAllKeys()})})
    .then(function(keys){keys=(keys||[]).map(String).sort().reverse();var daily=keys.filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)}),old=daily.slice(KEEP).concat(keys.slice(90));if(!old.length)return true;return tx('snaps','readwrite',function(st){old.forEach(function(k){st.delete(k)})}).then(function(){return true})})})
@@ -8208,7 +8229,8 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
   localSnap(false);
   if(LS('bkFile')!=='0'&&LS('bkFileDay')!==today())writeFile(true).then(function(){paint()});
   if(LS('bkMail')==='1'&&(LS('bkEmail')||'').trim()&&LS('bkMailDay')!==today()&&window.SB)sendMail().then(paint,function(e){LS('bkMailErr',String(e&&e.message||e));paint()})}
- setTimeout(daily,8000);setInterval(daily,30*60*1000);
+ function dailyIdle(){if(window.requestIdleCallback)requestIdleCallback(function(){daily()},{timeout:20000});else daily()}
+ setTimeout(dailyIdle,8000);setInterval(dailyIdle,30*60*1000);
  document.addEventListener('visibilitychange',function(){if(document.hidden)localSnap(false)});
 
  /* --- merge a backup into the app (newer records stay) --- */
@@ -13008,7 +13030,7 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
    /* v131: another tab may have saved newer records to IndexedDB while
       this tab holds older data. Union missing records (not delete-marked)
       into D first, so this write can never eat a new bill. */
-   try{if(old&&old.s&&!window.__lbReplacePending){var ox=JSON.parse(old.s),added=0;
+   try{if(old&&old.s&&old.s!==s&&!window.__lbReplacePending){var ox=JSON.parse(old.s),added=0;
     ['parties','items','bills','pays','docs','trs','dsp','sls','exps'].forEach(function(c){
      if(!Array.isArray(ox[c]))return;var have={};(D[c]||[]).forEach(function(r,i){have[r.id]={r:r,i:i}});
      ox[c].forEach(function(r){if(!r||r.id==null)return;var ex=have[r.id];
@@ -13018,11 +13040,12 @@ html body .sfbar .sh{flex:0 0 46px!important;height:46px;padding:0!important;bor
     if(added){s=JSON.stringify(D);try{render()}catch(e){}}}}catch(e){}
    return new Promise(function(res,rej){var tx=db.transaction('kv','readwrite');tx.objectStore('kv').put({t:Date.now(),n:(D.bills||[]).length,s:s},PK);tx.oncomplete=function(){db.close();res()};tx.onerror=tx.onabort=function(){try{db.close()}catch(e){}rej(tx.error)}})})})
   .then(function(){window.__lbReplacePending=0;lastSig=sg;window.__idbOk=Date.now();window.__idbCapT=capT;window.__idbCapKey=PK;window.__saveErr=0;var _e=document.getElementById('qaSaveErr');if(_e)_e.remove();try{sessionStorage.removeItem('qaSaveErrSnooze')}catch(x){}},function(){dirty=1;window.__saveErr=1;if(window.__qaSaveErrShow)window.__qaSaveErrShow()}).then(function(){busy=0;if(again){again=0;clearTimeout(tmr);tmr=setTimeout(put,50)}})}
- function sched(){clearTimeout(tmr);tmr=setTimeout(put,1500)}
+ function sched(){clearTimeout(tmr);tmr=setTimeout(function(){if(window.requestIdleCallback)requestIdleCallback(function(){put()},{timeout:3000});else put()},1500)}
  try{
   window.local=local=function(){
    dirty=1;window.__sbExplicitEmpty=!has();try{if(window.__sbExplicitEmpty)localStorage.setItem('sbEmptyAt',String(Date.now()));else localStorage.removeItem('sbEmptyAt')}catch(e){}
-   if(!big){try{localStorage.setItem('sb',JSON.stringify(D));window.__saveErr=0;try{localStorage.setItem('sbSavedAt',String(Date.now()))}catch(x){}}catch(e){try{localStorage.removeItem('sbCorrupt');localStorage.removeItem('sbCorruptAt');localStorage.setItem('sb',JSON.stringify(D));window.__saveErr=0}catch(e2){big=1;clearTimeout(tmr);tmr=setTimeout(put,50);return}}}
+   if(!big){try{if(localStorage.getItem('lbBigData')===K())big=1}catch(e){}}
+   if(!big){var _s;try{_s=JSON.stringify(D)}catch(e){_s=null}if(_s!=null){try{localStorage.setItem('sb',_s);window.__saveErr=0;try{localStorage.setItem('sbSavedAt',String(Date.now()))}catch(x){}}catch(e){try{localStorage.removeItem('sbCorrupt');localStorage.removeItem('sbCorruptAt');localStorage.setItem('sb',_s);window.__saveErr=0}catch(e2){big=1;try{localStorage.setItem('lbBigData',K())}catch(x){}clearTimeout(tmr);tmr=setTimeout(put,50);return}}}}
    sched()}
  }catch(e){}
   /* each signed-in account keeps its OWN copy (key D:email). Signed out = the old key D. Nothing is ever deleted. */
@@ -15573,7 +15596,9 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   var ph=String(p.phone||'');
   if(b.pn===nmOf(p)&&(b.pph||'')===ph)return 0;
   b.pn=nmOf(p);b.pph=ph;return 1}
- function stampAll(){var n=0;(D.bills||[]).forEach(function(b){n+=stampBill(b)});return n}
+ function stampAll(){var n=0,byId={};(D.parties||[]).forEach(function(q){byId[q.id]=q});
+  (D.bills||[]).forEach(function(b){if(!b||!b.pid)return;var p=byId[b.pid];if(!p||!nmOf(p))return;
+   var ph=String(p.phone||'');if(b.pn===nmOf(p)&&(b.pph||'')===ph)return;b.pn=nmOf(p);b.pph=ph;n++});return n}
  /* after a bill is saved or edited, copy the party name onto it */
  var _sb=saveBill2;
  saveBill2=function(){var n0=D.bills.length;_sb.apply(this,arguments);
@@ -15889,8 +15914,12 @@ html.sn-tx *,html.sn-tx *::before,html.sn-tx *::after{transition:background-colo
   return chip('\uD83D\uDC65 Groups',false,'pgOpen()')+chip('All',!f,"pgF('')")+G.map(function(g){return chip(esc(g.name)+' ('+pgMembers(g.id).length+')',f===g.id,"pgF('"+g.id+"')")}).join('')}
  window.pgF=function(id){window.__pgf=id||'';var b=document.getElementById('pgbar');if(b)b.innerHTML=barHtml();var si=searchInput();if(si)si.dispatchEvent(new Event('input',{bubbles:true}));apply()};
  function apply(){if(!window.pgOn())return;var f=window.__pgf||'';if(f&&!gOf(f))f=window.__pgf='';
+  /* v273 speed: pehle har row ke liye poori parties list filter hoti thi (2000x2000) har render/search par. Ab ek map, aur group hi nahi hai toh seedha bahar. */
+  var anyGrp=false;for(var gi=0;gi<D.parties.length;gi++){if(D.parties[gi].grp&&D.parties[gi].grp.length){anyGrp=true;break}}
+  if(!f&&!anyGrp){var stale=document.querySelectorAll('#v .pgtag');for(var si=0;si<stale.length;si++)stale[si].remove();return}
+  var byId={};D.parties.forEach(function(x){byId[x.id]=x});
   [].forEach.call(document.querySelectorAll('#v [onclick*="selP="]'),function(r){var m=/selP='([^']+)'/.exec(r.getAttribute('onclick')||'');if(!m)return;
-   var p=D.parties.filter(function(x){return x.id===m[1]})[0];if(!p)return;
+   var p=byId[m[1]];if(!p)return;
    if(f&&!(p.grp&&p.grp.indexOf(f)>=0))r.style.display='none';
    var host=r.querySelector('.l span')||r.querySelector(':scope > span');
    if(host){[].forEach.call(host.querySelectorAll('.pgtag'),function(t){t.remove()});
@@ -16114,7 +16143,13 @@ var _n=nav;nav=function(){BACK=null;return _n.apply(this,arguments)};
 /* Close the screen after Save / Delete, and ignore repeated taps on Save */
 (function(){
 var keepOpen=false,pending=false;
-function sig(){return JSON.stringify([D.bills,D.pays,D.docs])}
+function sig(){/* v273 speed: pehle har Save tap par poori bills/pays/docs JSON.stringify hoti thi (2 baar, MBs) — screen freeze. Ab halka hash, badlav pakadne ke liye kaafi. */
+  var h=0,i,x;
+  var B=D.bills||[],Y=D.pays||[],C=D.docs||[];
+  for(i=0;i<B.length;i++){x=B[i];h=(h*31+(+x.no||0)+Math.round((+x.total||0)*100)+Math.round((+x.paid||0)*100)+(+x.date||0)%100000+(x.x?7:0)+(x.lines?x.lines.length:0))|0}
+  for(i=0;i<Y.length;i++){x=Y[i];h=(h*31+Math.round((+x.amt||0)*100)+(+x.date||0)%100000+(x.x?7:0)+(x.out?3:0))|0}
+  for(i=0;i<C.length;i++){x=C[i];h=(h*31+(+x.no||0)+Math.round((+x.total||0)*100)+(+x.date||0)%100000+(x.x?7:0))|0}
+  return B.length+'|'+Y.length+'|'+C.length+'|'+h}
 function toast(t){if(window.snToast)window.snToast(t)}
 function close(page,msg){leave();if(page){pg=page;if(page==='si')tab='bill'}render();window.scrollTo(0,0);toast(msg)}
 function onSave(name,page){var old=window[name];if(typeof old!=='function')return;
@@ -16654,7 +16689,8 @@ new MutationObserver(tagStmtTable).observe(document.body,{childList:true,subtree
    var empty=!((D.bills||[]).length+(D.parties||[]).length+(D.items||[]).length);
    window.__sbExplicitEmpty=empty;
    try{if(empty)localStorage.setItem('sbEmptyAt',String(Date.now()));else localStorage.removeItem('sbEmptyAt')}catch(e){}
-   try{localStorage.setItem('sb',JSON.stringify(D));window.__saveErr=0;saveErr(false);try{localStorage.setItem('sbSavedAt',String(Date.now()))}catch(x){}} catch(e){try{localStorage.removeItem('sbCorrupt');localStorage.removeItem('sbCorruptAt');localStorage.setItem('sb',JSON.stringify(D));window.__saveErr=0;saveErr(false)}catch(e2){}}
+   var _fs=null;try{_fs=JSON.stringify(D)}catch(e){}
+   if(_fs!=null){try{localStorage.setItem('sb',_fs);window.__saveErr=0;saveErr(false);try{localStorage.setItem('sbSavedAt',String(Date.now()))}catch(x){}} catch(e){try{localStorage.removeItem('sbCorrupt');localStorage.removeItem('sbCorruptAt');localStorage.setItem('sb',_fs);window.__saveErr=0;saveErr(false)}catch(e2){}}}
    try{if(typeof local==='function')local()}catch(e){}
   }catch(e){}
  }
@@ -23852,7 +23888,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v272 (3.71)';
+   d.textContent='Lazy Billing v273 (3.72)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -29170,7 +29206,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   for(i=0;i<dc.length;i++)sum+=(+dc[i].total||0)+(dc[i].x?1:0);
   for(i=0;i<pt.length;i++)sum+=(+pt[i].open||0);
   var key=[pt.length,b.length,p.length,dc.length,sum.toFixed(2)].join('|');
-  if(_m&&key===_k)return _m;
+  if(_m&&key===_k){_at=Date.now();return _m} /* v273: _at update nahi hota tha, isliye 2 sec baad har sort comparison poora hisaab dobara gin raha tha — You'll Get tap 5 sec freeze */
   var m={};pt.forEach(function(x){m[x.id]=+x.open||0});
   b.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=+x.total||0});
   p.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=x.out?(+x.amt||0):-(+x.amt||0)});
@@ -29180,9 +29216,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ (\d\d)$/,', $1')};
  if(typeof save==='function'){var _sv=save;save=function(){_m=null;_k='';return _sv.apply(this,arguments)}}
  try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='party'&&!location.search&&!(location.hash&&location.hash.indexOf('#/')===0)){PSORT='tx';setTimeout(function(){try{render()}catch(e){}},0)}}catch(e){}
- var _cmp=partyCmp;
+ var _cmp=partyCmp,_cm=null,_cmAt=0;
  partyCmp=function(a,b){
-  if(PSORT==='hi'||PSORT==='lo'){var m=lbBalMap2(),d=(m[a.id]||0)-(m[b.id]||0),n=a.name.localeCompare(b.name);
+  if(PSORT==='hi'||PSORT==='lo'){var now=Date.now();if(!_cm||now-_cmAt>2000){_cm=lbBalMap2();_cmAt=now}
+   var d=(_cm[a.id]||0)-(_cm[b.id]||0),n=a.name.localeCompare(b.name);
    return PSORT==='hi'?(-d||n):(d||n)}
   return _cmp(a,b)};
 })();
@@ -30027,7 +30064,9 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
 (function(){try{
  var desk=window.innerWidth>=900;
  var _isM=window.isM;
- window.isM=function(){var w=window.innerWidth;if(w>=900)desk=true;else if(w<840)desk=false;return !desk};
+ var _imT=0,_imV=!desk;
+ window.isM=function(){var n=Date.now();if(n-_imT>400){_imT=n;var w=window.innerWidth;if(w>=900)desk=true;else if(w<840)desk=false;_imV=!desk}return _imV};
+ window.addEventListener('resize',function(){_imT=0});
  try{isM=window.isM}catch(e){}
  document.addEventListener('gesturestart',function(e){if(window.innerWidth>=900)e.preventDefault()},{passive:false});
  document.addEventListener('wheel',function(e){if(window.innerWidth>=900&&e.ctrlKey)e.preventDefault()},{passive:false});
