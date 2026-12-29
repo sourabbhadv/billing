@@ -1649,7 +1649,10 @@ var PFILT='all';
 function pFilt(p){return PFILT==='rec'?bal(p)>0.009:PFILT==='pay'?bal(p)<-0.009:true}
 function pChip(){return PFILT==='all'?'':'<div class="chip"><span>Showing only: <b>'+(PFILT==='rec'?'Parties who will pay you':'Parties you have to pay')+'</b></span><button class="s" onclick="PFILT=\'all\';render()">Show all</button></div>'}
 var _nav4=nav;nav=function(k){if(k==='party')PFILT='all';_nav4(k)};
-function homeGo(n){if(n===1){nav('party');PFILT='rec';setPSort('hi')}else if(n===2){nav('party');PFILT='pay';setPSort('lo')}else if(n===3)openRep('sgraph');else if(n===4)nav('pur');else if(n===5)nav('items')}
+function homeGo(n){if(n===1||n===2){/* v273: pehle poori party list do baar render hoti thi (nav + sort) — You'll Get tap freeze. Ab pehla render roko, sort ke saath ek hi render. */
+  var _r=render;render=function(){};try{nav('party')}finally{render=_r}
+  PFILT=n===1?'rec':'pay';setPSort(n===1?'hi':'lo')}
+ else if(n===3)openRep('sgraph');else if(n===4)nav('pur');else if(n===5)nav('items')}
 var _vH4=vHome;vHome=function(){var h=_vH4();
  h=h.replace('<div class="stat"><span class="mu">Total Receivable','<div class="stat clk" onclick="homeGo(1)"><span class="mu">Total Receivable').replace('<div class="stat"><span class="mu">Total Payable','<div class="stat clk" onclick="homeGo(2)"><span class="mu">Total Payable')
  .replace('<div class="card"><div class="row"><div><span class="mu">Total Sale (this month)','<div class="card clk" onclick="homeGo(3)"><div class="row"><div><span class="mu">Total Sale (this month)')
@@ -29203,7 +29206,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   for(i=0;i<dc.length;i++)sum+=(+dc[i].total||0)+(dc[i].x?1:0);
   for(i=0;i<pt.length;i++)sum+=(+pt[i].open||0);
   var key=[pt.length,b.length,p.length,dc.length,sum.toFixed(2)].join('|');
-  if(_m&&key===_k)return _m;
+  if(_m&&key===_k){_at=Date.now();return _m} /* v273: _at update nahi hota tha, isliye 2 sec baad har sort comparison poora hisaab dobara gin raha tha — You'll Get tap 5 sec freeze */
   var m={};pt.forEach(function(x){m[x.id]=+x.open||0});
   b.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=+x.total||0});
   p.forEach(function(x){if(!x.x&&m[x.pid]!=null)m[x.pid]+=x.out?(+x.amt||0):-(+x.amt||0)});
@@ -29213,9 +29216,10 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ (\d\d)$/,', $1')};
  if(typeof save==='function'){var _sv=save;save=function(){_m=null;_k='';return _sv.apply(this,arguments)}}
  try{if(window.innerWidth<900&&typeof pg!=='undefined'&&pg==='party'&&!location.search&&!(location.hash&&location.hash.indexOf('#/')===0)){PSORT='tx';setTimeout(function(){try{render()}catch(e){}},0)}}catch(e){}
- var _cmp=partyCmp;
+ var _cmp=partyCmp,_cm=null,_cmAt=0;
  partyCmp=function(a,b){
-  if(PSORT==='hi'||PSORT==='lo'){var m=lbBalMap2(),d=(m[a.id]||0)-(m[b.id]||0),n=a.name.localeCompare(b.name);
+  if(PSORT==='hi'||PSORT==='lo'){var now=Date.now();if(!_cm||now-_cmAt>2000){_cm=lbBalMap2();_cmAt=now}
+   var d=(_cm[a.id]||0)-(_cm[b.id]||0),n=a.name.localeCompare(b.name);
    return PSORT==='hi'?(-d||n):(d||n)}
   return _cmp(a,b)};
 })();
