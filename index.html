@@ -3821,7 +3821,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v273 (3.72)';window.LB_VERSION='v273 (3.72)';
+var APPV='Lazy Billing v274 (3.73)';window.LB_VERSION='v274 (3.73)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23888,7 +23888,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v273 (3.72)';
+   d.textContent='Lazy Billing v274 (3.73)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -30315,6 +30315,99 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
      br.dispatchEvent(new Event('input',{bubbles:true}));}
   }catch(x){}
  });
+})();
+</script>
+<script id="v274-stock-correction-11">
+/* v274: 30 Dec stock audit ke pakka 11 item correction (Sourabbh order).
+   Niraj design-change + Om double-count se app kam dikha raha tha.
+   Sirf master ID, ek baar (sfix274), sbase par delta taaki backup ke
+   baad ki sale/purchase na mite. Exact sbase guard: sbase expected se
+   alag ho toh haath nahi lagega. Pehle local snapshot + Drive safety
+   backup; backup fail = koi badlav nahi, screen par button aayega.
+   Dinesh Patle / Atlantic / Gego / 10022 / Glaming isme NAHI hain. */
+(function(){
+ try{
+  if(window.__lbStockFix274)return; window.__lbStockFix274=1;
+  var FIX={
+   'i1593':{n:'2*4 REVA AQUA/10009 PRM',d:56,s:-56},
+   'i1572':{n:'2*4 SRV 005 GLOSSY PRM',d:19,s:-19},
+   'i999':{n:'PROOFER GOLD ADHESIVE',d:15,s:-38},
+   'i123':{n:'CHAIR BRACKET STAND',d:2,s:55},
+   'i824':{n:'HANDMADE SINK 24*18',d:2,s:-2},
+   'i1389':{n:'WALL HUNG CARNIVAL',d:2,s:-2},
+   'i504':{n:'BASIN KELON',d:1,s:26},
+   'i1422':{n:'FIA TABLE TOP VARMORA',d:1,s:-1},
+   'i55':{n:'ASSECORIES',d:1,s:-1},
+   'i737':{n:'BELL EWC CLASSIC S TRAP JET 412 JT',d:1,s:8},
+   'i312':{n:'EWC SEAT COVER',d:1,s:-20}
+  };
+  var busy=false;
+  function r2(n){return Math.round((+n||0)*100)/100}
+  function state(){
+   var todo=[],blocked=[],doneN=0;
+   if(typeof D==='undefined'||!D||!Array.isArray(D.items)||D.items.length<1000)return{todo:todo,blocked:blocked,done:doneN,ready:false};
+   if(!(window.PLAN&&PLAN.owner&&PLAN.owner()))return{todo:todo,blocked:blocked,done:doneN,ready:false};
+   if(!window.__lbBootDone)return{todo:todo,blocked:blocked,done:doneN,ready:false};
+   if(window.lbStockRecalc)window.lbStockRecalc();
+   var byId={};D.items.forEach(function(i){if(i&&i.id)byId[i.id]=i});
+   Object.keys(FIX).forEach(function(id){
+    var f=FIX[id],i=byId[id];
+    if(!i||i.name!==f.n||typeof i.sbase!=='number'){blocked.push(id);return}
+    if(Math.abs(r2(i.sbase)-r2(f.s+f.d))<0.005){doneN++;return}
+    if(Math.abs(r2(i.sbase)-f.s)<0.005){todo.push(i);return}
+    blocked.push(id);
+   });
+   return{todo:todo,blocked:blocked,done:doneN,ready:true};
+  }
+  function banner(msg,btn){
+   var b=document.getElementById('lbStockFix274Bar');
+   if(!b){b=document.createElement('div');b.id='lbStockFix274Bar';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:76px;z-index:99999;background:#123c33;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)';
+    document.body.appendChild(b);}
+   b.innerHTML='';
+   var s=document.createElement('span');s.textContent=msg;b.appendChild(s);
+   if(btn){var bt=document.createElement('button');bt.textContent='Backup karke stock sahi karo';
+    bt.style.cssText='display:block;margin-top:8px;background:#f4c542;color:#111;border:0;border-radius:8px;padding:10px 14px;font-weight:700';
+    bt.onclick=function(){apply(true)};b.appendChild(bt);}
+  }
+  function hide(){var b=document.getElementById('lbStockFix274Bar');if(b)b.remove()}
+  function apply(ask){
+   if(busy)return;
+   var st;try{st=state()}catch(e){return}
+   if(!st.ready)return;
+   if(st.blocked.length){banner('Stock correction ruka hai: '+st.blocked.length+' item ka hisaab expected se alag hai. Kuch change nahi hua.',false);return}
+   if(!st.todo.length){hide();return}
+   busy=true;banner('Stock correction lag raha hai ('+st.todo.length+' item)...',false);
+   var snap=window.lbSafetySnapshot?window.lbSafetySnapshot('pre-stock-fix274'):Promise.resolve(false);
+   Promise.resolve(snap).then(function(){
+    if(!window.lbDriveSafetyBackup)throw new Error('Drive backup connected nahi hai');
+    return window.lbDriveSafetyBackup('pre-stock-fix274',!!ask);
+   }).then(function(){
+    var st2=state();
+    if(st2.blocked.length)throw new Error('item hisaab badal gaya, correction roka gaya');
+    var changed=0;
+    st2.todo.forEach(function(i){
+     var f=FIX[i.id];
+     i.sbase=r2(i.sbase+f.d);i.qty=r2((+i.qty||0)+f.d);
+     i.sfix274=1;i._u=Date.now();changed++;
+    });
+    busy=false;
+    if(changed){
+     if(window.lbStockRecalc)window.lbStockRecalc();save();render();
+     var it=(D.items||[]).filter(function(x){return x.id==='i1593'})[0];
+     banner('Stock sahi ho gaya: '+changed+' item. 10009 ab '+(it?it.qty:'?')+' BOX hai.',false);
+     setTimeout(hide,10000);
+    }else hide();
+   }).catch(function(e){
+    busy=false;
+    banner('Stock correction ruka hai: '+String(e&&e.message||e),true);
+   });
+  }
+  window.lbStockFix274Apply=function(){apply(true)};
+  window.lbStockFix274State=function(){var st=state();return{ready:st.ready,todo:st.todo.length,blocked:st.blocked,done:st.done}};
+  setTimeout(function(){apply(false)},4000);
+  setInterval(function(){if(!busy)apply(false)},60000);
+ }catch(e){}
 })();
 </script>
 </body>
