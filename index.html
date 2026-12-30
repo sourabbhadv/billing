@@ -3821,7 +3821,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v274 (3.73)';window.LB_VERSION='v274 (3.73)';
+var APPV='Lazy Billing v275 (3.74)';window.LB_VERSION='v275 (3.74)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -23888,7 +23888,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v274 (3.73)';
+   d.textContent='Lazy Billing v275 (3.74)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -30318,7 +30318,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
 })();
 </script>
 <script id="v274-stock-correction-11">
-/* v274: 30 Dec stock audit ke pakka 11 item correction (Sourabbh order).
+/* v275: v274 correction wahi 11 item; sirf backup hang par timeout+button fix.
+   30 Dec stock audit ke pakka 11 item correction (Sourabbh order).
    Niraj design-change + Om double-count se app kam dikha raha tha.
    Sirf master ID, ek baar (sfix274), sbase par delta taaki backup ke
    baad ki sale/purchase na mite. Exact sbase guard: sbase expected se
@@ -30341,7 +30342,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
    'i737':{n:'BELL EWC CLASSIC S TRAP JET 412 JT',d:1,s:8},
    'i312':{n:'EWC SEAT COVER',d:1,s:-20}
   };
-  var busy=false;
+  var busy=false,failed=false;
+  function withTimeout(p,ms,msg){return Promise.race([Promise.resolve(p),new Promise(function(_,rej){setTimeout(function(){rej(new Error(msg))},ms)})])}
   function r2(n){return Math.round((+n||0)*100)/100}
   function state(){
    var todo=[],blocked=[],doneN=0;
@@ -30373,16 +30375,19 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   function hide(){var b=document.getElementById('lbStockFix274Bar');if(b)b.remove()}
   function apply(ask){
    if(busy)return;
+   if(!ask&&failed)return;
+   if(ask)failed=false;
    var st;try{st=state()}catch(e){return}
    if(!st.ready)return;
    if(st.blocked.length){banner('Stock correction ruka hai: '+st.blocked.length+' item ka hisaab expected se alag hai. Kuch change nahi hua.',false);return}
    if(!st.todo.length){hide();return}
-   busy=true;banner('Stock correction lag raha hai ('+st.todo.length+' item)...',false);
+   busy=true;banner('Stock correction lag raha hai ('+st.todo.length+' item)... Backup ban raha hai, 1 minute tak ruk sakta hai.',false);
    var snap=window.lbSafetySnapshot?window.lbSafetySnapshot('pre-stock-fix274'):Promise.resolve(false);
-   Promise.resolve(snap).then(function(){
+   var backup=Promise.resolve(snap).then(function(){
     if(!window.lbDriveSafetyBackup)throw new Error('Drive backup connected nahi hai');
     return window.lbDriveSafetyBackup('pre-stock-fix274',!!ask);
-   }).then(function(){
+   });
+   withTimeout(backup,60000,'Backup 1 minute me pura nahi hua. Internet check karke button dabao.').then(function(){
     var st2=state();
     if(st2.blocked.length)throw new Error('item hisaab badal gaya, correction roka gaya');
     var changed=0;
@@ -30399,8 +30404,8 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
      setTimeout(hide,10000);
     }else hide();
    }).catch(function(e){
-    busy=false;
-    banner('Stock correction ruka hai: '+String(e&&e.message||e),true);
+    busy=false;failed=true;
+    banner('Stock correction ruka hai: '+String(e&&e.message||e)+' Kuch change nahi hua.',true);
    });
   }
   window.lbStockFix274Apply=function(){apply(true)};
