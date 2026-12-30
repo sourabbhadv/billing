@@ -33,6 +33,53 @@ var iv=setInterval(function(){if(!pending||pending.state!==state){clearInterval(
 if(win&&win.closed){clearInterval(iv);setTimeout(function(){if(pending&&pending.state===state){pending=null;clearTimeout(giveUp);try{localStorage.removeItem('lazyDriveState')}catch(e){}if(cfg.error_callback)cfg.error_callback({type:'popup_closed'})}},1500)}},1000);
 }}},revoke:function(token,cb){try{fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(token),{method:'POST'}).then(function(){cb&&cb()}).catch(function(){cb&&cb()})}catch(e){cb&&cb()}}};
 })();
+</script><script id="lazy-drive-web-redirect">/* v277: iPhone Safari/PWA me GIS popup aksar block hota hai (tap ke baad async
+   token request par user-activation khatm). Popup ki jagah same-page redirect:
+   Google -> drive-callback.html (ldw. state) -> wapas app, token hash se.
+   Safari settings me pop-up allow karne ki zaroorat nahi. Desktop app:// aur
+   Android apne purane raste par hain, ye sirf web Safari/iOS ke liye hai. */
+(function(){if(location.protocol==='app:')return;
+function params(str){var o={};String(str||'').replace(/^[#?]/,'').split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');try{o[decodeURIComponent(i<0?p:p.slice(0,i))]=decodeURIComponent(i<0?'':p.slice(i+1).replace(/\+/g,' '))}catch(e){}});return o}
+function b64url(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+try{var hp=params(location.hash);
+ if(hp.state&&hp.state.indexOf('ldw.')===0){
+  var intent=null;try{intent=JSON.parse(localStorage.getItem('gdRedirect')||'null')}catch(e){}
+  var nonce=hp.state.split('.')[2]||'';
+  try{localStorage.removeItem('gdRedirect')}catch(e){}
+  if(intent&&nonce&&intent.nonce===nonce){
+   if(hp.access_token){var exp=Date.now()+(+hp.expires_in||3600)*1000,rec=JSON.stringify({t:hp.access_token,e:exp,w:''});
+    try{localStorage.setItem('gdTok',rec);localStorage.setItem('lvTok',rec);localStorage.setItem('gdLinked','1');
+        localStorage.setItem('gdRedirectIntent',JSON.stringify(intent));localStorage.removeItem('gdErr')}catch(e){}
+    window.__gdRedirectReturned=true;
+   }else{try{localStorage.setItem('gdErr','Google sign-in pura nahi hua. Back up now ek baar phir dabao.')}catch(e){}}
+  }
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ }}catch(e){}
+window.__gdWebRedirect={
+ eligible:function(cid,defCid){
+  try{var u=navigator.userAgent||'';
+   var ios=/iP(hone|ad|od)/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+   var safari=/Safari\//.test(u)&&!/Chrome\/|Chromium\/|Edg\/|Android|CriOS|FxiOS/.test(u);
+   if(!ios&&!safari)return false;
+   if(cid!==defCid)return false; /* custom Client ID: redirect_uri us project me registered ho, pakka nahi */
+   return /^(app\.lazybilling\.in|lazy-billing\.pages\.dev|localhost)$/.test(location.hostname);
+  }catch(e){return false}},
+ start:function(o){
+  var nonce=Date.now().toString(36)+Math.random().toString(36).slice(2,14);
+  var ret=location.origin+location.pathname;
+  var intent={nonce:nonce,action:o.action||'backup',lock:o.lock||'',choose:!!o.choose,at:Date.now()};
+  try{localStorage.setItem('gdRedirect',JSON.stringify(intent))}catch(e){}
+  var state='ldw.'+b64url(ret)+'.'+nonce;
+  var q=['client_id='+encodeURIComponent(o.cid),
+   'redirect_uri='+encodeURIComponent('https://app.lazybilling.in/drive-callback.html'),
+   'response_type=token','scope='+encodeURIComponent(o.scope),
+   'state='+encodeURIComponent(state),'include_granted_scopes=true'];
+  if(o.prompt)q.push('prompt='+encodeURIComponent(o.prompt));
+  if(o.hint)q.push('login_hint='+encodeURIComponent(o.hint));
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+q.join('&');
+  return true}
+};
+})();
 </script><style id="splash-css">
 html[data-theme=classic]{background:#071631}html[data-theme=neon]{background:#070d1c}html[data-theme=green]{background:#0c2a1e}html[data-theme=glass]{background:#dce8ff}
 #sbSplash{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#071631;color:#fff;opacity:1;transition:opacity .4s ease,transform .4s ease;--sa:#4da3ff;-webkit-tap-highlight-color:transparent}
@@ -3821,7 +3868,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v276 (3.75)';window.LB_VERSION='v276 (3.75)';
+var APPV='Lazy Billing v277 (3.76)';window.LB_VERSION='v277 (3.76)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8338,6 +8385,18 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    tok=null;tokExp=0;window.__gdTok=null;LS('gdTok',null);
   }
   if(!cid())return Promise.reject(new Error('First paste your Google Client ID (open One-time setup).'));
+  /* v277: iPhone/Safari par popup block hota hai — same-page Google redirect.
+     Wapas aane par token milta hai aur backup khud shuru hota hai (resume neeche).
+     Background (bina tap) request redirect nahi karegi; wo tap-button dikhayegi. */
+  if((ask||chooseAccount)&&window.__gdWebRedirect&&window.__gdWebRedirect.eligible(cid(),DEFAULT_GOOGLE_CLIENT_ID)){
+   var _lock=chooseAccount?'':String(LS('gdWho')||LS('gdAcct')||window.__lmC||'').toLowerCase();
+   var _hint=chooseAccount?(String(requestedEmail||'').trim().toLowerCase()||undefined):(_lock||em()||undefined);
+   var _prompt=chooseAccount?'select_account':((LS('gdLinked')!=='1')?'consent select_account':'');
+   say('gdSt','Google khul raha hai isi page par... account choose karke Allow dabao, backup wapas aate hi khud shuru hoga.');
+   window.__gdWebRedirect.start({cid:cid(),scope:SCOPE,prompt:_prompt,hint:_hint,lock:_lock,choose:chooseAccount,
+    action:chooseAccount?'connect':(window.__gdIntentAction||'backup')});
+   return new Promise(function(){}); /* page Google par ja raha hai */
+  }
   /* Safari/iPhone always blocks Google's window when it is opened without a tap. Do not even try: ask for one tap instead (the next tap anywhere reconnects). */
   if(!ask&&!chooseAccount){try{var _u=navigator.userAgent||'',_wk=/iP(hone|ad|od)/.test(_u)||(/Safari\//.test(_u)&&!/Chrome\/|Chromium\/|Edg\/|Android/.test(_u));
    if(_wk&&navigator.userActivation&&!navigator.userActivation.isActive){var _e=new Error('Tap once anywhere: the browser blocks the Google window unless you tap.');_e.blocked=true;return Promise.reject(_e)}}catch(e){}}
@@ -8357,7 +8416,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
       if(requestGeneration!==__gdAuthGeneration){try{google.accounts.oauth2.revoke(r.access_token,function(){})}catch(e){}return rej(new Error('This Google sign-in was superseded by a newer account selection. Please finish the latest sign-in.'))}
       if(lock&&!chooseAccount&&normM(w)!==normM(lock))return rej(wrongAcct(r.access_token,lock,w));acctSw(w);
       accept(r.access_token,r,w)},function(e){try{google.accounts.oauth2.revoke(r.access_token,function(){})}catch(x){}rej(e)})},
-    error_callback:function(e){var t=e&&e.type;rej(new Error(t==='popup_failed_to_open'||t==='popup_blocked_by_browser'?'The browser blocked the Google window. Allow pop-ups for this site, then press Back up now again.':t==='popup_closed'?'The Google window was closed before it finished. Press again, pick your account and tap Allow. If Google showed an error page, this web address or your email is not yet allowed in the Google project.':'Google sign-in did not finish ('+(t||'unknown')+'). Press again.'))}};
+    error_callback:function(e){var t=e&&e.type;rej(new Error(t==='popup_failed_to_open'||t==='popup_blocked_by_browser'?'Google window khul nahi payi. Back up now ek baar phir dabao.':t==='popup_closed'?'The Google window was closed before it finished. Press again, pick your account and tap Allow. If Google showed an error page, this web address or your email is not yet allowed in the Google project.':'Google sign-in did not finish ('+(t||'unknown')+'). Press again.'))}};
    if(hint)cfg.login_hint=hint;
    var c=google.accounts.oauth2.initTokenClient(cfg);
    var promptMode=chooseAccount?'select_account':(ask?((LS('gdLinked')!=='1')?'consent select_account':''):((function(){try{return localStorage.getItem('gdWrongAcct')==='1'}catch(e){return false}})()?'select_account':''));
@@ -8377,7 +8436,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
    var tm=setTimeout(function(){if(done)return;done=true;
     __gdAuthGeneration++; /* a late Google callback must not connect after we gave up */
     if(__gdAuthPending===p)__gdAuthPending=null;
-    rej(new Error('Google did not respond. Check the Google tab / allow pop-ups, then try again.'))},90000);
+    rej(new Error('Google ne jawab nahi diya. Back up now ek baar phir dabao.'))},90000);
    p0.then(function(v){if(done)return;done=true;clearTimeout(tm);res(v)},
            function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})});
   __gdAuthPending=p;
@@ -8445,7 +8504,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
      return Promise.all(old.map(function(o){return api('https://www.googleapis.com/drive/v3/files/'+o.id,{method:'DELETE'},t).catch(function(){})}))})
     .then(function(){return listFiles(t,fid).then(function(l){files=l},function(){files=null})})})})})
   .then(function(){LS('gdDay',today());LS('gdAt',String(Date.now()));LS('gdErr',null);busy=false;hidePend();return true},
-   function(e){busy=false;if(e&&e.status===404)LS('gdFolder',null);LS('gdErr',String(e&&e.message||e));throw e})}
+   function(e){busy=false;var _pb=document.querySelector('#gdpend button');if(_pb)_pb.textContent='Back up to Google Drive now';if(e&&e.status===404)LS('gdFolder',null);LS('gdErr',String(e&&e.message||e));throw e})}
 
  /* v238 DATA SAFETY: bada badlav (restore/merge, bahut saare delete,
     sync se bada drop) lagne se PEHLE Drive par tareekh-time naam wala
@@ -8502,6 +8561,30 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   return safetyBusy;
  };
 
+
+ /* v277: Google redirect se wapas aaye toh ruka hua kaam khud pura karo —
+    account verify, galat account par token radd, phir backup/list/connect. */
+ (function resumeRedirect(){
+  var intent=null;try{intent=JSON.parse(LS('gdRedirectIntent')||'null')}catch(e){}
+  if(!intent)return;
+  if(Date.now()-(+intent.at||0)>15*60*1000){LS('gdRedirectIntent',null);return}
+  if(!tok){LS('gdRedirectIntent',null);return}
+  var tries=0;
+  (function waitReady(){
+   if(!hasData()||!ready()){if(++tries<60)return setTimeout(waitReady,1000);LS('gdRedirectIntent',null);return}
+   LS('gdRedirectIntent',null);
+   whoIs(tok).then(function(w){
+    if(intent.lock&&!intent.choose&&normM(w)!==normM(intent.lock))throw wrongAcct(tok,intent.lock,w);
+    acctSw(w);LS('gdWho',w);LS('gdEmail',w);LS('gdLinked','1');window.__lmC=String(w).toLowerCase();
+    try{LS('gdTok',JSON.stringify({t:tok,e:tokExp,w:w}))}catch(e){}
+    if(intent.action==='connect'){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();alert('Google Drive connected ('+w+'). Ab Back up now dabao.');return}
+    if(intent.action==='list'){window.__gdIntentAction='list';window.gdList();return}
+    window.__gdIntentAction='backup';
+    run(true).then(function(r){if(r)LS('gdOn','1');paint();if(r)alert('Backup saved in your Google Drive'+(LS('gdWho')?' ('+LS('gdWho')+')':'')+'.')},
+     function(e){paint();alert(String(e&&e.message||e))});
+   },function(e){tok=null;tokExp=0;LS('gdTok',null);LS('gdErr',String(e&&e.message||e));paint();alert(String(e&&e.message||e))});
+  })();
+ })();
  /* ---------- daily job: when the app is open, once per day ---------- */
  function ready(){try{return !(typeof DB!=='undefined'&&DB)||!!synced}catch(e){return true}}
  function daily(){
@@ -8526,13 +8609,13 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  /* ---------- actions ---------- */
  window.gdSetCid=function(v){LS('gdCid',(v||'').trim()||null);tok=null;LS('gdFolder',null);paint()};
  window.gdSetEm=function(v){LS('gdEmail',(v||'').trim()||null);tok=null};
- window.gdConnect=function(requestedEmail){/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
+ window.gdConnect=function(requestedEmail){window.__gdIntentAction='connect';/* Pass the typed Gmail to Google as login_hint and force the account chooser. */return getTok(true,true,requestedEmail).then(function(){LS('gdOn','1');LS('gdSkip',null);window.__gdJustConnected=Date.now();paint();return LS('gdWho')||''})};
  window.gdToggle=function(on){
   if(on&&!cid()){alert('First paste your Google Client ID (open One-time setup).');paint();return}
   LS('gdOn',on?'1':'0');if(on)window.gdNow();else paint()};
- window.gdNow=function(){
+ window.gdNow=function(){window.__gdIntentAction='backup';
   run(true).then(function(r){if(r)LS('gdOn','1');paint();if(r)alert('Backup saved in your Google Drive'+(LS('gdWho')?' ('+LS('gdWho')+')':'')+'.')},function(e){paint();alert(String(e&&e.message||e))})};
- window.gdList=function(){
+ window.gdList=function(){window.__gdIntentAction='list';
   say('gdSt','Reading your Google Drive...');
   getTok(true).then(function(t){return folderId(t).then(function(f){return listFiles(t,f)})}).then(function(l){files=l;paint()},function(e){LS('gdErr',String(e&&e.message||e));paint()})};
  function findFolder(t){var f=LS('gdFolder');if(f)return Promise.resolve(f);
@@ -11869,7 +11952,7 @@ window.bcNext=function(){
   var h=otherDevice();if(h&&!LS('gdEmail'))LS('gdEmail',h);
   var _conn=window.gdConnect(typed);
   var _timed=new Promise(function(res,rej){var done=false;
-   var tm=setTimeout(function(){if(done)return;done=true;rej(new Error('Google did not respond. Check the Google tab / allow pop-ups, then try again.'))},90000);
+   var tm=setTimeout(function(){if(done)return;done=true;rej(new Error('Google ne jawab nahi diya. Back up now ek baar phir dabao.'))},90000);
    _conn.then(function(w){if(done)return;done=true;clearTimeout(tm);res(w)},
               function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})});
   _timed.then(function(w){
@@ -23908,7 +23991,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v276 (3.75)';
+   d.textContent='Lazy Billing v277 (3.76)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
