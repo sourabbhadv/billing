@@ -3868,7 +3868,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v277 (3.76)';window.LB_VERSION='v277 (3.76)';
+var APPV='Lazy Billing v278 (3.77)';window.LB_VERSION='v278 (3.77)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8452,10 +8452,14 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
 
  /* ---------- Google Drive calls ---------- */
  function api(url,opt,t){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});if(!opt.method||opt.method==='GET'){opt.cache='no-store';opt.headers['Cache-Control']='no-cache';opt.headers['Pragma']='no-cache';url+=(url.indexOf('?')<0?'?':'&')+'_cb='+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-  return fetch(url,opt).then(function(r){if(r.ok)return r;
-   return r.text().then(function(tx){var m='';try{m=JSON.parse(tx).error.message}catch(e){}
-    if(r.status===401)tok=null;
-    var er=new Error(r.status===403&&/not been used|disabled/i.test(m)?'Turn on "Google Drive API" in your Google project (One-time setup, step 2).':(m||('Google Drive error '+r.status)));er.status=r.status;throw er})})}
+  /* v278: koi Drive step hamesha ke liye atke nahi — 45s timeout, saaf error. */
+  var _ac=(typeof AbortController!=='undefined'&&!opt.signal)?new AbortController():null;
+  if(_ac){opt.signal=_ac.signal;var _tm=setTimeout(function(){try{_ac.abort()}catch(e){}},45000)}
+  return fetch(url,opt).then(function(r){if(_ac)clearTimeout(_tm);if(r.ok)return r;
+   return r.text().then(function(tx){var m='',rs='';try{var _j=JSON.parse(tx);m=_j.error.message;rs=(_j.error.errors&&_j.error.errors[0]&&_j.error.errors[0].reason)||''}catch(e){}
+    if(r.status===401){tok=null;tokExp=0;LS('gdTok',null)}
+    var er=new Error(r.status===401?'Google login expire ho gaya. Back up now ek baar phir dabao, Google khulega.':(r.status===403&&/storageQuotaExceeded|quota/i.test(rs+' '+m))?'Google Drive full hai (storage quota khatm). Drive me jagah khali karke dobara try karo.':r.status===403&&/not been used|disabled/i.test(m)?'Turn on "Google Drive API" in your Google project (One-time setup, step 2).':(m||('Google Drive error '+r.status)));er.status=r.status;throw er})},
+   function(e){if(_ac)clearTimeout(_tm);if(e&&e.name==='AbortError')throw new Error('Google Drive ne 45 second me jawab nahi diya. Internet check karke Back up now dobara dabao.');throw new Error('Google Drive tak pahuncha nahi ('+String(e&&e.message||e)+'). Internet check karke dobara try karo.')})}
  function folderId(t){
   var f=LS('gdFolder');if(f)return Promise.resolve(f);
   var q=encodeURIComponent("name='"+FOLDER+"' and mimeType='application/vnd.google-apps.folder' and trashed=false");
@@ -8466,39 +8470,63 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function listFiles(t,fid){return api('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("'"+fid+"' in parents and trashed=false")+'&orderBy=name%20desc&pageSize=100&fields=files(id,name,size,modifiedTime)',{},t)
   .then(function(r){return r.json()}).then(function(j){return (j.files||[]).filter(function(f){return NAME.test(f.name)})})}
  function upload(t,fid,name,json,ex){
-  /* v276: 8.5MB backup phone par ek bade multipart request me atakta tha.
-     Resumable upload: 1MB tukde, har tukde par retry, 3 minute kul timeout,
-     progress button par dikhta hai. Fail ho toh saaf error, popup rehta hai. */
+  /* v278 ASAL BUG: pehle size json.length (akshar) me ja raha tha, lekin
+     Hindi naamon ki wajah se asal file ~19,546 byte badi thi. Google ko
+     galat total/range milta tha, upload pura mana hi nahi jata tha aur
+     retry me 3 minute nikal jate the — Wi-Fi par bhi. Ab TextEncoder se
+     asal bytes, 4MB tukde, har tukde par 30s timeout + server se poochh
+     kar wahi se resume jahan tak pahuncha hai. */
   var meta={name:name,mimeType:'application/json'};if(!ex)meta.parents=[fid];
-  var deadline=Date.now()+3*60*1000;
-  function prog(pct){var b=document.querySelector('#gdpend button');if(b)b.textContent='Back up to Google Drive now ('+pct+'%)';say('gdSt','Backing up to Google Drive... '+pct+'%')}
+  var bytes;try{bytes=new TextEncoder().encode(json)}catch(e){bytes=null}
+  if(!bytes){var _b=unescape(encodeURIComponent(json));bytes=new Uint8Array(_b.length);for(var i=0;i<_b.length;i++)bytes[i]=_b.charCodeAt(i)}
+  var total=bytes.length,deadline=Date.now()+5*60*1000,tries=0;
+  function prog(done){var pct=total?Math.min(100,Math.round(done/total*100)):100;
+   var b=document.querySelector('#gdpend button');if(b)b.textContent='Back up to Google Drive now ('+pct+'%)';
+   say('gdSt','Backing up to Google Drive... '+pct+'% ('+(done/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB)')}
+  function timedFetch(url,opt,ms){var ac=(typeof AbortController!=='undefined')?new AbortController():null;
+   if(ac){opt.signal=ac.signal;var tm=setTimeout(function(){try{ac.abort()}catch(e){}},ms)}
+   return fetch(url,opt).then(function(r){if(ac)clearTimeout(tm);return r},function(e){if(ac)clearTimeout(tm);throw e})}
   function chunk(url,off){
-   if(Date.now()>deadline)return Promise.reject(new Error('Drive backup 3 minute me pura nahi hua. Internet slow hai, dobara try karo.'));
-   var part=json.slice(off,off+1024*1024),end=off+part.length;
-   var opt={method:'PUT',headers:{'Content-Type':'application/json','Content-Range':'bytes '+off+'-'+(end-1)+'/'+json.length},body:part};
-   return fetch(url,opt).then(function(r){
-    if(r.status===308){var rg=r.headers.get('Range')||'',m=rg.match(/-(\d+)$/),next=m?+m[1]+1:end;prog(Math.round(next/json.length*100));return chunk(url,next)}
-    if(r.ok){prog(100);return r}
-    return r.text().then(function(tx){var mm='';try{mm=JSON.parse(tx).error.message}catch(e){}throw new Error(mm||('Google Drive upload error '+r.status))});
+   if(off>=total){prog(total);return Promise.resolve(true)}
+   if(Date.now()>deadline)return Promise.reject(new Error('Drive backup 5 minute me pura nahi hua ('+Math.round(off/total*100)+'% tak pahuncha). Internet check karke dobara try karo.'));
+   var end=Math.min(total,off+4*1024*1024);
+   var opt={method:'PUT',headers:{'Content-Type':'application/json','Content-Range':'bytes '+off+'-'+(end-1)+'/'+total},body:bytes.subarray(off,end)};
+   return timedFetch(url,opt,60000).then(function(r){
+    if(r.status===308){tries=0;var rg=r.headers.get('Range')||'',m=rg.match(/-(\d+)$/),next=m?+m[1]+1:end;prog(next);return chunk(url,next)}
+    if(r.ok){prog(total);return r}
+    if(r.status===401){tok=null;tokExp=0;LS('gdTok',null);throw new Error('Google login expire ho gaya. Back up now ek baar phir dabao, Google khulega.')}
+    return r.text().then(function(tx){var mm='',rs='';try{var _j=JSON.parse(tx);mm=_j.error.message;rs=(_j.error.errors&&_j.error.errors[0]&&_j.error.errors[0].reason)||''}catch(e){}
+     if(r.status===403&&/storageQuotaExceeded|quota/i.test(rs+' '+mm))throw new Error('Google Drive full hai (storage quota khatm). Drive me jagah khali karke dobara try karo.');
+     if((r.status===500||r.status===502||r.status===503)&&++tries<=5)return new Promise(function(res){setTimeout(res,2000*tries)}).then(function(){return resumeFrom(url,off)});
+     throw new Error((mm||('Google Drive upload error '+r.status))+' (step: upload '+Math.round(off/total*100)+'%)')});
    },function(e){
-    if(Date.now()>deadline)throw new Error('Drive backup 3 minute me pura nahi hua. Internet check karke dobara try karo.');
-    return new Promise(function(res){setTimeout(res,3000)}).then(function(){return chunk(url,off)});
+    if(++tries>5)throw new Error('Drive upload beech me toota ('+Math.round(off/total*100)+'% par, '+String(e&&e.message||e)+'). Internet check karke Back up now dobara dabao.');
+    return new Promise(function(res){setTimeout(res,2000*tries)}).then(function(){return resumeFrom(url,off)});
    });
   }
+  function resumeFrom(url,off){
+   /* Server se poochho kitna pahuncha, wahi se aage — dobara shuru nahi. */
+   return timedFetch(url,{method:'PUT',headers:{'Content-Range':'bytes */'+total}},30000).then(function(r){
+    if(r.ok){prog(total);return r}
+    if(r.status===308){var rg=r.headers.get('Range')||'',m=rg.match(/-(\d+)$/),next=m?+m[1]+1:0;prog(next);return chunk(url,next)}
+    return chunk(url,off);
+   },function(){return chunk(url,off)});
+  }
+  say('gdSt','Backing up to Google Drive... shuru ho raha hai ('+(total/1048576).toFixed(1)+' MB)');
   return api('https://www.googleapis.com/upload/drive/v3/files'+(ex?'/'+ex.id:'')+'?uploadType=resumable&fields=id',
-   {method:ex?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(json.length)},body:JSON.stringify(meta)},t)
+   {method:ex?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(total)},body:JSON.stringify(meta)},t)
    .then(function(r){var loc=r.headers.get('Location');if(!loc)throw new Error('Google Drive ne upload shuru nahi kiya. Dobara try karo.');prog(0);return chunk(loc,0)});
  }
 
  /* ---------- one backup run ---------- */
  function run(ask){
-  if(busy)return Promise.resolve(false);
+  if(busy&&Date.now()-lastTry<6*60*1000)return Promise.resolve(false);busy=false;
   if(!hasData())return Promise.reject(new Error('There is no data to back up yet.'));
-  busy=true;lastTry=Date.now();say('gdSt','Backing up to Google Drive...');
+  busy=true;lastTry=Date.now();say('gdSt','Backing up to Google Drive... Google account check ho raha hai');
    return getTok(ask).then(function(t){return folderId(t).then(function(fid){return listFiles(t,fid).then(function(fl){
     var name=fname(),ex=fl.filter(function(f){return f.name===name})[0];
     var guard=Promise.resolve();
-    if(ex){guard=api('https://www.googleapis.com/drive/v3/files/'+ex.id+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){try{var old=JSON.parse(tx),ob=(old.bills||[]).length,cb=(D.bills||[]).length;if(ob>=20&&cb<ob-Math.max(5,Math.ceil(ob*0.02)))throw new Error('Safety: today\u2019s Drive backup has '+ob+' bills but this device has only '+cb+'. The bigger backup was kept and NOT overwritten. Restore it from Backup / Restore if this device lost data.')}catch(e){if(e&&/Safety:/.test(e.message))throw e}})}
+    if(ex){say('gdSt','Backing up to Google Drive... purana backup check ho raha hai');guard=api('https://www.googleapis.com/drive/v3/files/'+ex.id+'?alt=media',{},t).then(function(r){return r.text()}).then(function(tx){try{var old=JSON.parse(tx),ob=(old.bills||[]).length,cb=(D.bills||[]).length;if(ob>=20&&cb<ob-Math.max(5,Math.ceil(ob*0.02)))throw new Error('Safety: today\u2019s Drive backup has '+ob+' bills but this device has only '+cb+'. The bigger backup was kept and NOT overwritten. Restore it from Backup / Restore if this device lost data.')}catch(e){if(e&&/Safety:/.test(e.message))throw e}},function(e){/* purana backup padha nahi gaya: use overwrite mat karo, naye naam se upload karo */ex=null;name=fname().replace('.json','-'+String(Date.now()).slice(-6)+'.json')})}
     return guard.then(function(){return new Promise(function(r){setTimeout(r,50)})}).then(function(){return upload(t,fid,name,build(),ex)}).then(function(){
      var old=fl.filter(function(f){return f.name!==name&&/-\d{4}-\d\d-\d\d\.json$/.test(f.name)}).sort(function(a,b){return a.name<b.name?1:-1}).slice(KEEP-1);
      return Promise.all(old.map(function(o){return api('https://www.googleapis.com/drive/v3/files/'+o.id,{method:'DELETE'},t).catch(function(){})}))})
@@ -8571,7 +8599,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(!tok){LS('gdRedirectIntent',null);return}
   var tries=0;
   (function waitReady(){
-   if(!hasData()||!ready()){if(++tries<60)return setTimeout(waitReady,1000);LS('gdRedirectIntent',null);return}
+   if(!hasData()||!ready()){if(++tries<60)return setTimeout(waitReady,1000);LS('gdRedirectIntent',null);LS('gdErr','Google se wapas aaye lekin data load pura nahi hua, backup shuru nahi ho paya. App khula rakho aur Back up now dabao.');try{showPend();paint()}catch(e){}return}
    LS('gdRedirectIntent',null);
    whoIs(tok).then(function(w){
     if(intent.lock&&!intent.choose&&normM(w)!==normM(intent.lock))throw wrongAcct(tok,intent.lock,w);
@@ -23991,7 +24019,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v277 (3.76)';
+   d.textContent='Lazy Billing v278 (3.77)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
