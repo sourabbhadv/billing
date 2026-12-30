@@ -3821,7 +3821,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v275 (3.74)';window.LB_VERSION='v275 (3.74)';
+var APPV='Lazy Billing v276 (3.75)';window.LB_VERSION='v276 (3.75)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -8210,7 +8210,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')bwpClose()})
      if(p2!=='granted')return dl();
      return h.getFileHandle(name,{create:true}).then(function(fh){return fh.createWritable()}).then(function(w){return w.write(json).then(function(){return w.close()})}).then(function(){LS('bkFileDay',today());hidePend();return 'folder'})})})
   }).catch(function(){return dl()})}
- function showPend(){if(document.getElementById('bkpend'))return;var b=document.createElement('button');b.id='bkpend';b.className='b';b.style.cssText='position:fixed;right:18px;bottom:18px;z-index:60;box-shadow:0 4px 14px rgba(0,0,0,.25)';b.textContent='Click to save today\u2019s backup file';b.onclick=function(){writeFile(false).then(function(){hidePend();paint()})};document.body.appendChild(b)}
+ function showPend(){if(document.getElementById('bkpend'))return;var w=document.createElement('div');w.id='bkpend';w.style.cssText='position:fixed;right:18px;bottom:18px;z-index:60;display:flex;gap:6px;align-items:center';var b=document.createElement('button');b.className='b';b.style.cssText='box-shadow:0 4px 14px rgba(0,0,0,.25)';b.textContent='Click to save today\u2019s backup file';b.onclick=function(){writeFile(false).then(function(){hidePend();paint()})};w.appendChild(b);document.body.appendChild(w)}
  function hidePend(){var b=document.getElementById('bkpend');if(b)b.remove()}
 
  /* --- email (needs the one-time Supabase function, see setup text) --- */
@@ -8360,7 +8360,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
     error_callback:function(e){var t=e&&e.type;rej(new Error(t==='popup_failed_to_open'||t==='popup_blocked_by_browser'?'The browser blocked the Google window. Allow pop-ups for this site, then press Back up now again.':t==='popup_closed'?'The Google window was closed before it finished. Press again, pick your account and tap Allow. If Google showed an error page, this web address or your email is not yet allowed in the Google project.':'Google sign-in did not finish ('+(t||'unknown')+'). Press again.'))}};
    if(hint)cfg.login_hint=hint;
    var c=google.accounts.oauth2.initTokenClient(cfg);
-   var promptMode=chooseAccount?'select_account':(ask?((LS('gdLinked')!=='1')?'consent select_account':'select_account'):((function(){try{return localStorage.getItem('gdWrongAcct')==='1'}catch(e){return false}})()?'select_account':''));
+   var promptMode=chooseAccount?'select_account':(ask?((LS('gdLinked')!=='1')?'consent select_account':''):((function(){try{return localStorage.getItem('gdWrongAcct')==='1'}catch(e){return false}})()?'select_account':''));
    c.requestAccessToken({prompt:promptMode})})};if(chooseAccount)return loadGsi().then(function(){return _run('')});if(window.__lmC!==undefined&&window.google&&google.accounts&&google.accounts.oauth2)return _run(window.__lmC);return lockMail().then(function(lock){return loadGsi().then(function(){return _run(lock)})})}
  var __gdAuthPending=null,__gdAuthGeneration=0;
  function getTok(ask,chooseAccount,requestedEmail,minLeft){
@@ -8407,9 +8407,29 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  function listFiles(t,fid){return api('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("'"+fid+"' in parents and trashed=false")+'&orderBy=name%20desc&pageSize=100&fields=files(id,name,size,modifiedTime)',{},t)
   .then(function(r){return r.json()}).then(function(j){return (j.files||[]).filter(function(f){return NAME.test(f.name)})})}
  function upload(t,fid,name,json,ex){
-  var b='sbbk'+Date.now(),meta={name:name,mimeType:'application/json'};if(!ex)meta.parents=[fid];
-  var body='--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json+'\r\n--'+b+'--';
-  return api('https://www.googleapis.com/upload/drive/v3/files'+(ex?'/'+ex.id:'')+'?uploadType=multipart&fields=id',{method:ex?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:body},t)}
+  /* v276: 8.5MB backup phone par ek bade multipart request me atakta tha.
+     Resumable upload: 1MB tukde, har tukde par retry, 3 minute kul timeout,
+     progress button par dikhta hai. Fail ho toh saaf error, popup rehta hai. */
+  var meta={name:name,mimeType:'application/json'};if(!ex)meta.parents=[fid];
+  var deadline=Date.now()+3*60*1000;
+  function prog(pct){var b=document.querySelector('#gdpend button');if(b)b.textContent='Back up to Google Drive now ('+pct+'%)';say('gdSt','Backing up to Google Drive... '+pct+'%')}
+  function chunk(url,off){
+   if(Date.now()>deadline)return Promise.reject(new Error('Drive backup 3 minute me pura nahi hua. Internet slow hai, dobara try karo.'));
+   var part=json.slice(off,off+1024*1024),end=off+part.length;
+   var opt={method:'PUT',headers:{'Content-Type':'application/json','Content-Range':'bytes '+off+'-'+(end-1)+'/'+json.length},body:part};
+   return fetch(url,opt).then(function(r){
+    if(r.status===308){var rg=r.headers.get('Range')||'',m=rg.match(/-(\d+)$/),next=m?+m[1]+1:end;prog(Math.round(next/json.length*100));return chunk(url,next)}
+    if(r.ok){prog(100);return r}
+    return r.text().then(function(tx){var mm='';try{mm=JSON.parse(tx).error.message}catch(e){}throw new Error(mm||('Google Drive upload error '+r.status))});
+   },function(e){
+    if(Date.now()>deadline)throw new Error('Drive backup 3 minute me pura nahi hua. Internet check karke dobara try karo.');
+    return new Promise(function(res){setTimeout(res,3000)}).then(function(){return chunk(url,off)});
+   });
+  }
+  return api('https://www.googleapis.com/upload/drive/v3/files'+(ex?'/'+ex.id:'')+'?uploadType=resumable&fields=id',
+   {method:ex?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(json.length)},body:JSON.stringify(meta)},t)
+   .then(function(r){var loc=r.headers.get('Location');if(!loc)throw new Error('Google Drive ne upload shuru nahi kiya. Dobara try karo.');prog(0);return chunk(loc,0)});
+ }
 
  /* ---------- one backup run ---------- */
  function run(ask){
@@ -8476,7 +8496,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
   if(safetyBusy)return safetyBusy;
   var name=safetyName(reason);
   safetyBusy=getTok(!!ask).then(function(t){return folderId(t).then(function(fid){return upload(t,fid,name,build(),null)})})
-   .then(function(){LS('gdSafetyAt',String(Date.now()));LS('gdSafetyName',name);LS('gdSafetyFailAt',null);safetyRememberKeys(keys);files=null;try{paint()}catch(e){}return {ok:true,name:name}},
+   .then(function(){LS('gdSafetyAt',String(Date.now()));LS('gdSafetyName',name);LS('gdSafetyFailAt',null);LS('gdDay',today());LS('gdAt',String(Date.now()));LS('gdErr',null);hidePend();safetyRememberKeys(keys);files=null;try{paint()}catch(e){}return {ok:true,name:name}},
     function(e){LS('gdSafetyFailAt',String(Date.now()));throw new Error('Drive safety backup nahi ban paya ('+String(e&&e.message||e)+'). Bada badlav rok diya gaya, kuch badla nahi gaya.')});
   var clear=function(){safetyBusy=null};safetyBusy.then(clear,clear);
   return safetyBusy;
@@ -8500,7 +8520,7 @@ var _lm0=lockMail;lockMail=function(){return _lm0().then(function(v){window.__lm
  document.addEventListener('visibilitychange',function(){if(!document.hidden)daily()});
 
  /* ---------- "needs a tap" button (phone: above the bottom bar, laptop: corner) ---------- */
- function showPend(){if(document.getElementById('gdpend'))return;var b=document.createElement('button');b.id='gdpend';b.className='b';b.textContent='Back up to Google Drive now';b.onclick=function(){window.gdNow()};document.body.appendChild(b)}
+ function showPend(){if(document.getElementById('gdpend'))return;var w=document.createElement('div');w.id='gdpend';w.style.cssText='position:fixed;right:18px;bottom:76px;z-index:60;display:flex;gap:6px;align-items:center';var b=document.createElement('button');b.className='b';b.textContent='Back up to Google Drive now';b.onclick=function(){window.gdNow()};w.appendChild(b);document.body.appendChild(w)}
  function hidePend(){var b=document.getElementById('gdpend');if(b)b.remove()}
 
  /* ---------- actions ---------- */
@@ -23888,7 +23908,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v275 (3.74)';
+   d.textContent='Lazy Billing v276 (3.75)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -30387,7 +30407,7 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
     if(!window.lbDriveSafetyBackup)throw new Error('Drive backup connected nahi hai');
     return window.lbDriveSafetyBackup('pre-stock-fix274',!!ask);
    });
-   withTimeout(backup,60000,'Backup 1 minute me pura nahi hua. Internet check karke button dabao.').then(function(){
+   withTimeout(backup,180000,'Backup 3 minute me pura nahi hua. Internet check karke button dabao.').then(function(){
     var st2=state();
     if(st2.blocked.length)throw new Error('item hisaab badal gaya, correction roka gaya');
     var changed=0;
