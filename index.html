@@ -2466,17 +2466,26 @@ var _sr8=softRender,_srT=0;softRender=function(){clearTimeout(_srT);_srT=setTime
   try{var rr=inp.getBoundingClientRect(),vv2=window.visualViewport,vb=vv2?vv2.offsetTop+vv2.height:innerHeight;
    if(vb-rr.bottom<190)window.scrollBy(0,rr.bottom-(vb-230))}catch(e){}
   pos();[60,250,600].forEach(function(ms){setTimeout(pos,ms)})}
- var spx=0,spy=0;
- box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}if(t.closest&&t.closest('div[data-v]')){e.preventDefault();spx=e.clientX;spy=e.clientY}});
- box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');if(!d||!cur)return;if(Math.abs(e.clientX-spx)>8||Math.abs(e.clientY-spy)>8)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
+ var spx=0,spy=0,sRow=null,sDown=false;
+ /* v279: tap/click me ungli halki si sarak jaye to bhi pick ho (24px), par
+    ungli usi row par uthni chahiye jis par dabi thi — scroll karne par row
+    badal jati hai, isliye scroll se galti se pick nahi hoga. Dabi hui row
+    yaad rakhi jati hai taaki bill wala confirm jaal sahi item sujha sake. */
+ box.addEventListener('pointerdown',function(e){var t=e.target,bt=t.closest&&t.closest('b[data-d]');if(bt){e.preventDefault();box.scrollTop+=(+bt.dataset.d)*Math.max(120,box.clientHeight*.7);return}var rw=t.closest&&t.closest('div[data-v]');if(rw){e.preventDefault();spx=e.clientX;spy=e.clientY;sRow=rw;sDown=true;try{window.__lbSugPress={v:rw.dataset.v,id:cur?cur.id:'',t:Date.now()}}catch(x){}}});
+ box.addEventListener('pointerup',function(e){var d=e.target.closest&&e.target.closest('div[data-v]');var sameRow=!sRow||d===sRow;sDown=false;sRow=null;if(!d||!cur||!sameRow)return;if(Math.abs(e.clientX-spx)>24||Math.abs(e.clientY-spy)>24)return;var inp=cur;inp.value=d.dataset.v;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));hide();
   if(inp.id==='bi'){var q2=document.getElementById('bq');if(q2){q2.focus();try{q2.select()}catch(x){}}}});
+ box.addEventListener('pointercancel',function(){sDown=false;sRow=null});
+ document.addEventListener('pointerup',function(){sDown=false;sRow=null});
+ document.addEventListener('pointercancel',function(){sDown=false;sRow=null});
  /* Customer / supplier / party and ITEM fields: show nothing until a letter is typed */
  function isPty(t){return /^(pl\d?|vcpl)$/.test(t.dataset.dl||'')}
  function isItm(t){var l=document.getElementById(t.dataset.dl||'');return !!(l&&l.querySelector&&l.querySelector('option[data-s]'))}
  function noOpen(t){return isPty(t)||isItm(t)}
  document.addEventListener('input',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.dl){if(noOpen(t)&&!String(t.value).trim()){hide();return}show(t)}});
  document.addEventListener('focusin',function(e){var t=e.target;if(window.__sugOff&&Date.now()<window.__sugOff)return;if(t&&t.dataset&&t.dataset.dl){if(noOpen(t)&&!String(t.value).trim()){hide();return}show(t)}});
- document.addEventListener('focusout',function(e){setTimeout(function(){if(cur&&document.activeElement!==cur)hide()},120)});
+ /* v279: phone par dheema tap ho to ungli uthne se pehle list band nahi hogi —
+    jab tak ungli/mouse list par daba hai, band karne wala timer rukta rahega. */
+ document.addEventListener('focusout',function(e){var tries=0;setTimeout(function chk(){if(sDown&&tries++<40){setTimeout(chk,150);return}if(cur&&document.activeElement!==cur)hide()},120)});
  window.addEventListener('scroll',pos,true);window.addEventListener('resize',pos);if(window.visualViewport){visualViewport.addEventListener('resize',pos);visualViewport.addEventListener('scroll',pos)}
  document.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
  function sHl(i){var k=box.querySelectorAll('div[data-v]');if(!k.length)return;sIdx=(i+k.length)%k.length;for(var j=0;j<k.length;j++)k[j].style.background=j===sIdx?'#d6e9f9':'';k[sIdx].scrollIntoView({block:'nearest'})}
@@ -3868,7 +3877,7 @@ paidOn=function(b){if(!BC)BC=balMap();
  return (+b.paid||0)+(PDC[b.no]||0)};
 
 /* ---------- AUTO-SEND ON SAVE (uses the Automatic WhatsApp sending settings) ---------- */
-var APPV='Lazy Billing v278 (3.77)';window.LB_VERSION='v278 (3.77)';
+var APPV='Lazy Billing v279 (3.78)';window.LB_VERSION='v279 (3.78)';
 
 /* v210: Payment-In / Payment-Out numbers (PAYIN 5117 / PAYOUT 123).
    Number date order se banta hai, purane payments ko bhi milta hai.
@@ -18059,12 +18068,21 @@ document.addEventListener('keydown',function(e){
 /* mouse pick from suggestions also advances focus */
 document.addEventListener('mousedown',function(e){
   var row=e.target.closest&&e.target.closest('#sug [data-v]');if(!row)return;
-  var active=document.activeElement;
-  setTimeout(function(){
-    if(!active||!active.id)return;
-    if(ITEM_IN.indexOf(active.id)>=0)focusQty(active.id);
-    else if(PARTY_IN.indexOf(active.id)>=0)focusItem(active.id);
-  },80);
+  var active=document.activeElement,rowVal=String(row.getAttribute('data-v')||'').trim();
+  /* v279: focus tabhi aage badhega jab box me wahi naam aa gaya ho jo row par
+     tha (pick asal me hua ho). Pick fail ho to focus item box me hi rahega,
+     select hone ka jhootha bhram nahi hoga. Dheeme click ke liye kuch der
+     tak dekhte raho, phir chhod do. */
+  var tries=0;
+  (function chk(){
+    if(!active||!active.id||!document.contains(active))return;
+    if(String(active.value||'').trim()===rowVal){
+      if(ITEM_IN.indexOf(active.id)>=0)focusQty(active.id);
+      else if(PARTY_IN.indexOf(active.id)>=0)focusItem(active.id);
+      return;
+    }
+    if(tries++<8)setTimeout(chk,80);
+  })();
 },true);
 
 /* ---------- 5. Top search: live party / invoice / item results ---------- */
@@ -24019,7 +24037,7 @@ window.__vnSel={isSel:vsIsSel,count:vsSelCount,sel:vsSel};
    var pg=window.pg; if(['home','dash','more','set'].indexOf(pg)<0)return;
    var v=document.getElementById('v'); if(!v||document.getElementById('lbVer'))return;
    var d=document.createElement('div'); d.id='lbVer';
-   d.textContent='Lazy Billing v278 (3.77)';
+   d.textContent='Lazy Billing v279 (3.78)';
    d.style.cssText='text-align:center;padding:18px 12px 90px;font-size:12.5px;color:#8a93a6;letter-spacing:.02em';
    v.appendChild(d);
  }catch(e){}}
@@ -30543,6 +30561,96 @@ window.payFormBal192=function(){var c=calc();return c?{cur:c.cur,after:c.after,t
   window.lbStockFix274State=function(){var st=state();return{ready:st.ready,todo:st.todo.length,blocked:st.blocked,done:st.done}};
   setTimeout(function(){apply(false)},4000);
   setInterval(function(){if(!busy)apply(false)},60000);
+ }catch(e){}
+})();
+</script>
+
+<script>
+/* v279 — bill item confirm jaal.
+   Item box me typed naam kisi item se exact match na kare, lekin milta-julta
+   item maujud ho (ya abhi-abhi list me koi row dabayi gayi thi), to line
+   add/save se pehle ek baar poochho. Isse pick fail ho jaye tab bhi typed
+   naam ka naya item chup-chaap nahi banega aur stock galat item ka nahi
+   ghatega. Asal naya item (koi milta-julta nahi) bina ruke banta hai.
+   "Block New Items" setting ON ho to ye jaal nahi chalega — wahan purana
+   block wala vyavhaar hi rahega. Stock/sync/delete code bilkul nahi chhua. */
+(function(){
+ try{
+  var newOk={};
+  function words(t){return String(t||'').toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w.length>1})}
+  function similar(typed){
+   var q=String(typed||'').trim().toLowerCase();if(!q)return null;
+   if(typeof findI!=='function'||findI(typed))return null;
+   try{if(typeof PS==='function'&&PS().blki)return null}catch(e){}
+   try{if(window.__bc&&__bc.byCode&&__bc.byCode(typed))return null}catch(e){}
+   if(newOk[q])return null;
+   var ws=words(q);
+   /* abhi-abhi dabayi gayi row sabse pakka sanket hai ki user wahi chahta tha */
+   try{
+    var pr=window.__lbSugPress;
+    if(pr&&pr.id==='bi'&&Date.now()-pr.t<120000){
+     var pi=findI(pr.v);
+     if(pi&&pi.name.trim().toLowerCase()!==q){
+      var pn=pi.name.toLowerCase();
+      if(pn.indexOf(q)>=0||ws.some(function(w){return w.length>=3&&pn.indexOf(w)>=0}))return pi;
+     }
+    }
+   }catch(e){}
+   if(!ws.length)return null;
+   var best=null,bestScore=-1;
+   (D.items||[]).forEach(function(i){
+    var n=String(i.name||'').toLowerCase();if(!n)return;
+    var hits=ws.filter(function(w){return n.indexOf(w)>=0}).length;
+    if(hits<ws.length&&n.indexOf(q)<0)return;
+    var score=hits*1000-n.length;
+    if(score>bestScore){bestScore=score;best=i}
+   });
+   return best;
+  }
+  function ask(typed){
+   var sug=similar(typed);if(!sug)return null;
+   var ok=false;
+   try{ok=confirm('"'+typed+'" naya item banega.\nKya aapka matlab "'+sug.name+'" tha?\n\nOK = Wahi lo\nCancel = Naya banao')}catch(e){}
+   try{window.__lbSugPress=null}catch(e){}
+   if(ok)return sug;
+   newOk[String(typed).trim().toLowerCase()]=1;
+   return null;
+  }
+  function applyPick(sug){
+   var bi=document.getElementById('bi');if(!bi)return;
+   bi.value=sug.name;
+   var bu=document.getElementById('bu');
+   if(bu&&!bu.value.trim())bu.value=sug.unit||'pcs';
+   try{if(window.sugHide)sugHide()}catch(e){}
+  }
+  var _al=window.addLine2;
+  if(typeof _al==='function'){
+   var aw=function(){
+    try{
+     var bi=document.getElementById('bi'),bq=document.getElementById('bq'),br=document.getElementById('br');
+     var v=bi?bi.value.trim():'';
+     if(v&&bq&&+bq.value>0&&br&&br.value!==''){
+      var sug=ask(v);if(sug)applyPick(sug);
+     }
+    }catch(e){}
+    return _al.apply(this,arguments);
+   };
+   window.addLine2=aw;try{addLine2=aw}catch(e){}
+  }
+  var _fp=window.flushPend;
+  if(typeof _fp==='function'){
+   var fw=function(){
+    try{
+     var bi=document.getElementById('bi'),bq=document.getElementById('bq'),br=document.getElementById('br');
+     var v=bi?bi.value.trim():'';
+     if(v&&((bq&&+bq.value>0)||(br&&br.value!==''))){
+      var sug=ask(v);if(sug)applyPick(sug);
+     }
+    }catch(e){}
+    return _fp.apply(this,arguments);
+   };
+   window.flushPend=fw;try{flushPend=fw}catch(e){}
+  }
  }catch(e){}
 })();
 </script>
